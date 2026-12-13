@@ -1,0 +1,159 @@
+"""The desk's runtime: store, images, env, bundled data and the clock, in one object.
+
+app.py builds one Desk from the environment; tests build one over MemoryStore and MemoryImages.
+Nothing here talks to Google Cloud until a store or image method is called.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+
+from . import settings as desk_settings
+from .images import GcsImages, Images, MemoryImages
+from .store import SOURCES, FirestoreStore, MemoryStore, Store
+from .util import error_text, scrub, utcnow
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+# Env names (DESIGN.md "Env"). Values are never logged or returned.
+SECRET_NAMES = ("PATH_TOKEN", "INGEST_TOKEN", "ANTHROPIC_API_KEY", "TWITTERAPI_KEY", "FLICKR_KEY")
+PLAIN_NAMES = ("BUCKET", "GOOGLE_CLOUD_PROJECT")
+LANE_KEYS = {"ANTHROPIC_API_KEY": "Claude (triage, drafts, redraws, captions)",
+             "TWITTERAPI_KEY": "X intake and the day plan",
+             "FLICKR_KEY": "Flickr photo search"}
+SOURCES_STATE = "state"
+
+
+class Desk:
+    def __init__(self, store: Store, images: Images, env: dict[str, str] | None = None,
+                 data_dir: Path | str | None = None, clock: Callable[[], datetime] | None = None) -> None:
+        self.store = store
+        self.images = images
+        source = env if env is not None else os.environ
+        self.env = {k: str(source.get(k) or "") for k in SECRET_NAMES + PLAIN_NAMES}
+        self.data_dir = Path(data_dir) if data_dir else DATA_DIR
+        self._clock = clock or utcnow
+        self._data: dict[str, Any] = {}
+        self._idx: Any = None
+        self._lock = threading.RLock()
+        self.feed_cache: dict[Any, Any] = {}
+        self.feed_lock = threading.Lock()
+
+    # ── construction ──────────────────────────────────────────────────────
+    @classmethod
+    def from_env(cls, env: dict[str, str] | None = None) -> "Desk":
+        env = dict(os.environ if env is None else env)
+        project = env.get("GOOGLE_CLOUD_PROJECT") or None
+        bucket = env.get("BUCKET") or ""
+        images: Images = GcsImages(bucket, project) if bucket else MemoryImages()
+        return cls(FirestoreStore(project=project), images, env)
+
+    @classmethod
+    def memory(cls, env: dict[str, str] | None = None, clock: Callable[[], datetime] | None = None) -> "Desk":
+        return cls(MemoryStore(), MemoryImages(), env or {}, clock=clock)
+
+    # ── clock, keys, hygiene ──────────────────────────────────────────────
+    def now(self) -> datetime:
+        return self._clock()
+
+    def key(self, name: str) -> str:
+        return (self.env.get(name) or "").strip()
+
+    def secrets(self) -> list[str]:
+        return [v for k, v in self.env.items() if k in SECRET_NAMES and v]
+
+    def scrub(self, text: Any, limit: int = 400) -> str:
+        return scrub(text, self.secrets(), limit)
+
+    def error_text(self, exc: BaseException) -> str:
+        return error_text(exc, self.secrets())
+
+    def missing_keys(self) -> dict[str, str]:
+        return {k: label for k, label in LANE_KEYS.items() if not self.key(k)}
+
+    # ── bundled data ──────────────────────────────────────────────────────
+    def _json(self, name: str) -> Any:
+        with self._lock:
+            if name not in self._data:
+                path = self.data_dir / name
+                self._data[name] = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+            return self._data[name]
+
+    @property
+    def people(self) -> list[dict]:
+        return self._json("roster_people.json")
+
+    @property
+    def teams(self) -> list[dict]:
+        return self._json("roster_teams.json")
+
+    @property
+    def sources(self) -> list[dict]:
+        return self._json("sources.json")
+
+    @property
+    def seed_uses(self) -> list[dict]:
+        return self._json("photo_uses.json")
+
+    @property
+    def public_settings(self) -> list[dict]:
+        return self._json("settings_public.json")
+
+    def settings(self) -> dict[str, Any]:
+        return desk_settings.load(self.store, self.public_settings)
+
+    def roster_index(self) -> tuple[Any, str | None]:
+        """(RosterIndex, error). Built once per process by the news port; a bare index when it fails."""
+        with self._lock:
+            if self._idx is not None:
+                return self._idx, None
+        from news import roster as news_roster
+        try:
+            idx = news_roster.build_roster_index(self.people, self.teams)
+        except Exception as exc:  # noqa: BLE001 - a lane error, recorded by the caller
+            return {"people": self.people, "teams": self.teams, "by_person": {}, "by_team": {}}, self.error_text(exc)
+        with self._lock:
+            self._idx = idx
+        return idx, None
+
+    # ── sources ───────────────────────────────────────────────────────────
+    def source_state(self) -> dict[str, Any]:
+        return self.store.get(SOURCES, SOURCES_STATE) or {}
+
+    def source_recs(self, state: dict[str, Any] | None = None) -> list[dict]:
+        """Bundled sources as SourceRec dicts (news/types.py), with George's on/off applied.
+        The seed's own keys (id, lane, enabled, notes) ride along."""
+        state = self.source_state() if state is None else state
+        toggles = state.get("toggles") or {}
+        out = []
+        for row in self.sources:
+            key = row.get("id") or ""
+            on = toggles.get(key, bool(row.get("enabled", True)))
+            out.append({
+                **row,
+                "key": key,
+                "kind": row.get("lane") or key.split(":", 1)[0],
+                "handle": row.get("handle") or "",
+                "url": row.get("url"),
+                "tier": row.get("tier") or "",
+                "lang": row.get("lang") or "",
+                "priority": row.get("priority") or "normal",
+                "on": bool(on),
+                "speaker": row.get("speaker"),
+                "speaker_team": row.get("speaker_team"),
+            })
+        return out
+
+    def sources_by_key(self, recs: list[dict] | None = None) -> dict[str, dict]:
+        return {r["key"]: r for r in (recs if recs is not None else self.source_recs())}
+
+    def source_for_handle(self, handle: str, recs: list[dict] | None = None) -> dict | None:
+        h = (handle or "").lstrip("@").lower()
+        for r in recs if recs is not None else self.source_recs():
+            if r.get("kind") == "x" and (r.get("handle") or "").lower() == h:
+                return r
+        return None

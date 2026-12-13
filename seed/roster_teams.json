@@ -1,0 +1,531 @@
+[
+ {
+  "code": "100T",
+  "name": "100 Thieves",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "100 Thieves",
+   "one hundred thieves",
+   "hundred thieves"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/5/57/100_Thieves_full_darkmode.png"
+ },
+ {
+  "code": "AG",
+  "name": "All Gamers",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "All Gamers"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/1/1f/All_Gamers_full_allmode.png"
+ },
+ {
+  "code": "BBL",
+  "name": "BBL Esports",
+  "flag": "🇹🇷",
+  "region": "emea",
+  "aliases": [
+   "BBL"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/d/dd/BBL_Esports_2022_full_darkmode.png"
+ },
+ {
+  "code": "BLG",
+  "name": "Bilibili Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "BLG",
+   "Bilibili"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/00/Bilibili_Gaming_Valorant_full_allmode.png"
+ },
+ {
+  "code": "C9",
+  "name": "Cloud9",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "Cloud9",
+   "Cloud 9"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/a2/Cloud9_2023_full_allmode.png"
+ },
+ {
+  "code": "DFM",
+  "name": "DetonatioN FocusMe",
+  "flag": "🇯🇵",
+  "region": "pacific",
+  "aliases": [
+   "DetonatioN",
+   "Detonation FocusMe",
+   "DFM"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/08/DetonatioN_FocusMe_2022_full_darkmode.png"
+ },
+ {
+  "code": "DRG",
+  "name": "Dragon Ranger Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "Dragon Ranger",
+   "DRG"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/a0/Dragon_Ranger_Gaming_full_allmode.png"
+ },
+ {
+  "code": "DRX",
+  "name": "KIWOOM DRX",
+  "flag": "🇰🇷",
+  "region": "pacific",
+  "aliases": [
+   "DRX",
+   "Kiwoom DRX",
+   "Vision Strikers"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/d/de/DRX_2026_full_darkmode.png"
+ },
+ {
+  "code": "EDG",
+  "name": "EDward Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "EDG",
+   "Edward Gaming"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/c/c9/EDward_Gaming_2017_darkmode.png"
+ },
+ {
+  "code": "EF",
+  "name": "Eternal Fire",
+  "flag": "🇹🇷",
+  "region": "emea",
+  "aliases": [
+   "Eternal Fire"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/ec/Eternal_Fire_2023_allmode.png"
+ },
+ {
+  "code": "EG",
+  "name": "Evil Geniuses",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "Evil Geniuses"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/ae/Evil_Geniuses_2024_full_darkmode.png"
+ },
+ {
+  "code": "FNC",
+  "name": "FNATIC",
+  "flag": "🇬🇧",
+  "region": "emea",
+  "aliases": [
+   "Fnatic"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/ea/Fnatic_2020_full_darkmode.png"
+ },
+ {
+  "code": "FPX",
+  "name": "FunPlus Phoenix",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "FPX"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/2/20/FunPlus_Phoenix_2021_allmode.png"
+ },
+ {
+  "code": "FS",
+  "name": "FULL SENSE",
+  "flag": "🇹🇭",
+  "region": "pacific",
+  "aliases": [
+   "Full Sense",
+   "Fullsense",
+   "FS"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/8/8b/FULL_SENSE_2025_full_darkmode.png"
+ },
+ {
+  "code": "FUR",
+  "name": "FURIA",
+  "flag": "🇧🇷",
+  "region": "americas",
+  "aliases": [
+   "Furia",
+   "Furia Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/ad/FURIA_Esports_full_darkmode.png"
+ },
+ {
+  "code": "FUT",
+  "name": "FUT Esports",
+  "flag": "🇹🇷",
+  "region": "emea",
+  "aliases": [
+   "FUT",
+   "Futbolist"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/08/Futbolist_2021_darkmode.png"
+ },
+ {
+  "code": "G2",
+  "name": "G2 Esports",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "G2"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/9/9e/G2_Esports_2020_full_darkmode.png"
+ },
+ {
+  "code": "GE",
+  "name": "Global Esports",
+  "flag": "🇮🇳",
+  "region": "pacific",
+  "aliases": [
+   "Global Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/2/23/Global_Esports_2020_allmode.png"
+ },
+ {
+  "code": "GEN",
+  "name": "Gen.G",
+  "flag": "🇰🇷",
+  "region": "pacific",
+  "aliases": [
+   "Gen G",
+   "GenG",
+   "Gen.G Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/07/Gen.G_Esports_2026_allmode.png"
+ },
+ {
+  "code": "GX",
+  "name": "GIANTX",
+  "flag": "🇬🇧",
+  "region": "emea",
+  "aliases": [
+   "GiantX",
+   "Giants",
+   "Giants Gaming"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/d/db/GIANTX_full_darkmode.png"
+ },
+ {
+  "code": "JDG",
+  "name": "JD Mall JDG Esports",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "JDG",
+   "JDG Esports",
+   "JD Gaming"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/f/f3/JD_Gaming_2021_full_allmode.png"
+ },
+ {
+  "code": "KBG",
+  "name": "KeepBest Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "KeepBest",
+   "KBG"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/3/3f/KeepBest_Gaming_full_allmode.png"
+ },
+ {
+  "code": "KC",
+  "name": "Karmine Corp",
+  "flag": "🇫🇷",
+  "region": "emea",
+  "aliases": [
+   "Karmine",
+   "KCorp",
+   "KC Corp"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/ae/Karmine_Corp_full_allmode.png"
+ },
+ {
+  "code": "KRU",
+  "name": "KRÜ Esports",
+  "flag": "🇦🇷",
+  "region": "americas",
+  "aliases": [
+   "KRU",
+   "KRU Esports",
+   "Kru"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/a/ac/KRU_Esports_full_darkmode.png"
+ },
+ {
+  "code": "LEV",
+  "name": "LEVIATÁN",
+  "flag": "🇦🇷",
+  "region": "americas",
+  "aliases": [
+   "Leviatan",
+   "Leviatán",
+   "Levi",
+   "Leviathan"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/d/da/Leviatan_2023_full_allmode.png"
+ },
+ {
+  "code": "LOUD",
+  "name": "LOUD",
+  "flag": "🇧🇷",
+  "region": "americas",
+  "aliases": [
+   "Loud"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/e2/LOUD_2025_full_allmode.png"
+ },
+ {
+  "code": "M8",
+  "name": "Gentle Mates",
+  "flag": "🇫🇷",
+  "region": "emea",
+  "aliases": [
+   "M8",
+   "Mates"
+  ],
+  "logo_url": null
+ },
+ {
+  "code": "MIBR",
+  "name": "MIBR",
+  "flag": "🇧🇷",
+  "region": "americas",
+  "aliases": [
+   "Made in Brazil"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/7/72/MIBR_2018_darkmode.png"
+ },
+ {
+  "code": "NAVI",
+  "name": "Natus Vincere",
+  "flag": "🇺🇦",
+  "region": "emea",
+  "aliases": [
+   "NAVI",
+   "Na'Vi"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/9/95/Natus_Vincere_2021_allmode.png"
+ },
+ {
+  "code": "NRG",
+  "name": "NRG",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "NRG Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/1/16/NRG_2024_allmode.png"
+ },
+ {
+  "code": "NS",
+  "name": "Nongshim RedForce",
+  "flag": "🇰🇷",
+  "region": "pacific",
+  "aliases": [
+   "Nongshim",
+   "NongShim RedForce"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/d/d8/NS_Redforce_allmode.png"
+ },
+ {
+  "code": "NV",
+  "name": "ENVY",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "Envy",
+   "Team Envy"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/6/67/ENVY_2025_full_darkmode.png"
+ },
+ {
+  "code": "PCF",
+  "name": "PCIFIC Esports",
+  "flag": "🇹🇷",
+  "region": "emea",
+  "aliases": [
+   "PCIFIC",
+   "Pacific Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/8/81/PCIFIC_Esports_2025_full_allmode.png"
+ },
+ {
+  "code": "PRX",
+  "name": "Paper Rex",
+  "flag": "🇸🇬",
+  "region": "pacific",
+  "aliases": [
+   "PRX"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/8/80/Paper_Rex_darkmode_full.png"
+ },
+ {
+  "code": "RRQ",
+  "name": "Rex Regum Qeon",
+  "flag": "🇮🇩",
+  "region": "pacific",
+  "aliases": [
+   "RRQ"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/c/c6/Rex_Regum_Qeon_full_darkmode.png"
+ },
+ {
+  "code": "SEN",
+  "name": "Sentinels",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "aliases": [
+   "Sentinels",
+   "Sen"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/1/17/Sentinels_2025_full_darkmode.png"
+ },
+ {
+  "code": "SRB",
+  "name": "Shopify Rebellion Black",
+  "flag": "🇨🇦",
+  "region": "americas",
+  "aliases": [
+   "SRB",
+   "Shopify Rebellion"
+  ],
+  "logo_url": null
+ },
+ {
+  "code": "T1",
+  "name": "T1",
+  "flag": "🇰🇷",
+  "region": "pacific",
+  "aliases": [
+   "T One"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/e4/T1_2019_allmode.png"
+ },
+ {
+  "code": "TE",
+  "name": "Trace Esports",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "Trace"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/3/3f/Trace_Esports_2025_allmode.png"
+ },
+ {
+  "code": "TEC",
+  "name": "Wuxi Titan Esports Club",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "Titan Esports Club",
+   "Titan Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/7/78/Titan_Esports_Club_2025_full_darkmode.png"
+ },
+ {
+  "code": "TH",
+  "name": "Team Heretics",
+  "flag": "🇪🇸",
+  "region": "emea",
+  "aliases": [
+   "Heretics"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/6/66/Team_Heretics_2022_full_darkmode.png"
+ },
+ {
+  "code": "TL",
+  "name": "Team Liquid",
+  "flag": "🇳🇱",
+  "region": "emea",
+  "aliases": [
+   "Liquid"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/2/28/Team_Liquid_2024_full_darkmode.png"
+ },
+ {
+  "code": "TS",
+  "name": "Team Secret",
+  "flag": "🇵🇭",
+  "region": "pacific",
+  "aliases": [
+   "Secret"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/2/23/Team_Secret_full_darkmode.png"
+ },
+ {
+  "code": "TYL",
+  "name": "TYLOO",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "Tyloo"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/5/5f/TyLoo_2016_allmode.png"
+ },
+ {
+  "code": "VARREL",
+  "name": "VARREL",
+  "flag": "🇯🇵",
+  "region": "pacific",
+  "aliases": [
+   "Varrel"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/5/59/VARREL_full_darkmode.png"
+ },
+ {
+  "code": "VIT",
+  "name": "Team Vitality",
+  "flag": "🇫🇷",
+  "region": "emea",
+  "aliases": [
+   "Vitality"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/6/63/Team_Vitality_2026_full_darkmode.png"
+ },
+ {
+  "code": "WOL",
+  "name": "Wolves Esports",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "Wolves"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/3/35/Wolves_Esports_full_darkmode.png"
+ },
+ {
+  "code": "XLG",
+  "name": "Xi Lai Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "aliases": [
+   "XLG",
+   "XLG Esports",
+   "Xi Lai"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/5/5a/XLG_China_2024_allmode.png"
+ },
+ {
+  "code": "ZETA",
+  "name": "ZETA DIVISION",
+  "flag": "🇯🇵",
+  "region": "pacific",
+  "aliases": [
+   "Zeta",
+   "Zeta Division"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/9/95/ZETA_DIVISION_darkmode.png"
+ }
+]

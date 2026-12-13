@@ -1,0 +1,6 @@
+mcp==2.3.0
+requests==2.34.2
+uvicorn==0.54.0
+google-cloud-firestore==2.34.1
+google-cloud-storage==3.17.2
+pillow==13.0.0

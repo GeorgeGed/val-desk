@@ -1,0 +1,922 @@
+"""One tick, every 2 minutes from Cloud Scheduler (DESIGN "The tick", MODULES.md).
+
+lock -> paused? -> queued board work (compose, redraw, alts, new photo) -> X (+ RSS on full sweeps)
+-> store new items -> prefilter -> triage (<=45, batches of 15, under the cap)
+-> draft the best (<= maxDraftsPerTick): dedupe, write, dedupe again, photos, store
+-> spend, errors, lanes, tick row -> unlock
+
+Queued board work runs before intake so George's composer and redraws are not stuck behind a
+busy news minute. Every step is wrapped: a failing lane (NotImplementedError included) records an
+error row and the tick goes on.
+"""
+from __future__ import annotations
+
+import re
+import time
+from datetime import datetime, timedelta
+from typing import Any, Callable
+
+from news import draft as news_draft
+from news import eventkey as news_eventkey
+from news import market as news_market
+from news import photos as news_photos
+from news import prefilter as news_prefilter
+from news import rss as news_rss
+from news import triage as news_triage
+from news import x as news_x
+
+from .context import SOURCES_STATE, Desk
+from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
+                     new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
+from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
+from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use
+from .settings import desk_config
+from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, TICKS, acquire_lock, release_lock
+from .util import epoch_minute, first_line, iso, london_day, parse_iso
+
+LOCK = "tick"
+LOCK_TTL_S = 9 * 60
+SOFT_DEADLINE_S = 240.0
+TRIAGE_MAX = 45
+TRIAGE_BATCH = 15
+PENDING_MAX_AGE = timedelta(hours=6)
+READY_MAX_AGE = timedelta(hours=12)
+MAX_ATTEMPTS = 3
+FULL_EVERY = timedelta(minutes=10)
+PRUNE_EVERY = timedelta(hours=1)
+STATE_DOC = "state"
+CATEGORIES = {"roster", "official", "drama", "update", "other", "market", "quote", "result", "schedule", "stat",
+              "stats", "meme", "clip"}
+X_STATUS = re.compile(r"(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/\w{1,15}/status(?:es)?/\d+(?:\?[^\s)\]>,]*)?",
+                      re.I)
+MAX_ERROR_ROWS = 40
+URL = re.compile(r"https?://\S+", re.I)
+
+
+class CapReached(Exception):
+    pass
+
+
+def run_tick(desk: Desk, now: datetime | None = None, backfill_s: int = 0) -> dict:
+    """One tick. backfill_s (up to 24 h) makes this tick a full sweep that reads X back that far."""
+    now = now or desk.now()
+    owner = new_id("tick-")
+    if not acquire_lock(desk.store, LOCK, owner, LOCK_TTL_S, now.timestamp()):
+        return {"ok": True, "busy": True, "note": "Another tick holds the lock."}
+    tick = Tick(desk, now)
+    tick.backfill_s = max(0, min(int(backfill_s or 0), 24 * 3600))
+    try:
+        tick.run()
+    except Exception as exc:  # noqa: BLE001 - the tick always records itself
+        tick.err("tick", exc)
+    finally:
+        try:
+            tick.finish()
+        finally:
+            release_lock(desk.store, LOCK, owner)
+    return tick.summary
+
+
+class Tick:
+    def __init__(self, desk: Desk, now: datetime) -> None:
+        self.desk = desk
+        self.store = desk.store
+        self.now = now
+        self.backfill_s = 0
+        self.t0 = time.monotonic()
+        self.lanes: dict[str, str] = {}
+        self.errors: list[dict] = []
+        self.settings = desk.settings()
+        self.meter = Meter(desk, float(self.settings.get("capUsd") or 0), now)
+        self.recs = desk.source_recs()
+        self.by_key = {r["key"]: r for r in self.recs}
+        self.idx: Any = None
+        self._uses: list[dict] | None = None
+        self.used_sources: dict[str, int] = {}
+        self.summary: dict[str, Any] = {
+            "ok": True, "minute": epoch_minute(now), "paused": False, "full": False, "fetched": 0, "fresh": 0,
+            "skipped": 0, "triaged": 0, "news": 0, "drafted": 0, "duplicates": 0, "held": 0, "leads": 0,
+            "queue": 0, "errors": 0, "spentToday": 0.0, "ms": 0}
+
+    # ── helpers ───────────────────────────────────────────────────────────
+    def cfg(self) -> dict:
+        return desk_config(self.settings, self.meter.spent)
+
+    def time_left(self) -> float:
+        return SOFT_DEADLINE_S - (time.monotonic() - self.t0)
+
+    def err(self, source: str, exc_or_text: Any) -> str:
+        text = self.desk.error_text(exc_or_text) if isinstance(exc_or_text, BaseException) else self.desk.scrub(exc_or_text)
+        self.errors.append({"source": source, "error": text})
+        return text
+
+    def absorb(self, spend: Any, errors: Any) -> None:
+        self.meter.add(spend or [])
+        for e in errors or []:
+            if isinstance(e, dict) and e.get("error"):
+                self.errors.append({"source": str(e.get("source") or "news"), "error": self.desk.scrub(e["error"])})
+
+    def check_cap(self) -> None:
+        if self.meter.over():
+            raise CapReached(f"Spend cap reached: ${self.meter.spent:.2f} of ${self.meter.cap:.2f} today.")
+
+    def uses(self) -> list[dict]:
+        if self._uses is None:
+            self._uses = recent_uses(self.desk, self.now)
+        return self._uses
+
+    def claude_key(self) -> str:
+        return self.desk.key("ANTHROPIC_API_KEY")
+
+    def known_handles(self) -> list[str]:
+        """Every enabled X source handle: write_draft's quoted-account rule (NEWS-PORT §4 gate 18)."""
+        return [r["handle"] for r in self.recs if r.get("kind") == "x" and r.get("on") and r.get("handle")]
+
+    def write(self, key: str, item: dict, **kw: Any) -> tuple[dict, list, list]:
+        return news_draft.write_draft(key, item, idx=self.idx, cfg=self.cfg(), known_handles=self.known_handles(),
+                                      now=self.now, **kw)
+
+    # ── the run ───────────────────────────────────────────────────────────
+    def run(self) -> None:
+        if self.settings.get("paused"):
+            self.summary["paused"] = True
+            self.lanes["tick"] = "Paused: nothing fetched or written."
+            return
+        self.idx, problem = self.desk.roster_index()
+        if problem:
+            self.err("roster", problem)
+        self.step("queue", self.process_queue)
+        self.step("intake", self.intake)
+        self.step("triage", self.triage)
+        self.step("drafts", self.draft_ready)
+        self.step("prune", self.prune)
+
+    def step(self, name: str, fn: Callable[[], None]) -> None:
+        try:
+            fn()
+        except CapReached as exc:
+            self.lanes[name] = str(exc)
+        except Exception as exc:  # noqa: BLE001
+            self.lanes[name] = f"Failed: {self.err(name, exc)}"
+        finally:
+            self.meter.flush()
+
+    def finish(self) -> None:
+        self.meter.flush()
+        self.summary["errors"] = len(self.errors)
+        self.summary["spentToday"] = round(self.meter.spent, 4)
+        self.summary["ms"] = int((time.monotonic() - self.t0) * 1000)
+        rows = self.errors[:MAX_ERROR_ROWS]
+        if len(self.errors) > MAX_ERROR_ROWS:
+            rows.append({"source": "tick", "error": f"and {len(self.errors) - MAX_ERROR_ROWS} more errors this tick"})
+        record_errors(self.desk, rows, self.now)
+        self._source_stats_used()
+        s = self.summary
+        if not s["paused"]:
+            self.lanes.setdefault("tick", f"{'Full' if s['full'] else 'Fast'} sweep: {s['fresh']} new of {s['fetched']}, "
+                                          f"{s['triaged']} judged, {s['drafted']} drafted.")
+        set_lanes(self.desk, {**key_lane_notes(self.desk), **self.lanes}, self.now)
+        self.store.set(TICKS, str(s["minute"]), {
+            "minute": s["minute"], "at": iso(self.now), "ms": s["ms"], "fetched": s["fetched"], "fresh": s["fresh"],
+            "triaged": s["triaged"], "drafted": s["drafted"], "errors": s["errors"], "paused": s["paused"],
+            "full": s["full"], "queue": s["queue"],
+            "errorSources": sorted({e["source"] for e in self.errors})[:10]})
+
+    # ── queued board work ─────────────────────────────────────────────────
+    def process_queue(self) -> None:
+        entries = sorted(self.store.query(QUEUE, [("status", "==", "queued")]),
+                         key=lambda e: str(e.get("createdAt") or ""))
+        for e in entries:
+            if self.time_left() < 45:
+                self.lanes["queue"] = f"Out of time; {len(entries)} waiting."
+                break
+            kind = e.get("kind")
+            handler = {"compose": self.do_compose, "redraw": self.do_redraw, "alts": self.do_alts,
+                       "newphoto": self.do_newphoto}.get(kind)
+            try:
+                if handler is None:
+                    raise ValueError(f"unknown queue kind {kind}")
+                handler(e)
+                self._close(e, "done")
+            except Exception as exc:  # noqa: BLE001 - CapReached included: tell George, don't keep him waiting
+                text = str(exc) if isinstance(exc, CapReached) else self.err(f"queue:{kind}", exc)
+                attempts = int(e.get("attempts") or 0) + 1
+                if isinstance(exc, CapReached) or kind == "compose" or attempts >= 2:
+                    self._close(e, "error", text)
+                    self._give_up(e, text)
+                else:
+                    self.store.mutate(QUEUE, e["_id"], lambda cur: {**(cur or {}), "attempts": attempts})
+            self.summary["queue"] += 1
+        if entries and "queue" not in self.lanes:
+            self.lanes["queue"] = f"{self.summary['queue']} board jobs done."
+
+    def _close(self, e: dict, status: str, error: str = "") -> None:
+        stamp = e.get("queuedAt")
+
+        def fn(cur: dict | None) -> dict | None:
+            if not cur or cur.get("queuedAt") != stamp:
+                return None       # George queued it again meanwhile: leave the new request
+            return {**cur, "status": status, "error": error, "doneAt": iso(self.now)}
+
+        self.store.mutate(QUEUE, e["_id"], fn)
+
+    def _give_up(self, e: dict, why: str) -> None:
+        kind = e.get("kind")
+        if kind == "compose":
+            self._held_compose(e.get("text") or "", why)
+            return
+        draft_id = e.get("draftId")
+        if not draft_id:
+            return
+
+        def fn(d: dict) -> dict:
+            pend = dict(d.get("pending") or {})
+            if kind == "newphoto":
+                pend["newphoto"] = [s for s in pend.get("newphoto") or [] if s != e.get("slot")]
+                d["imgMsg"] = f"Could not find another photo: {why}"[:200]
+            else:
+                pend[kind] = False
+            d["pending"] = pend
+            return d
+
+        mutate_draft(self.desk, draft_id, fn)
+        record_errors(self.desk, [{"source": f"draft {draft_id}", "error": f"{kind} not done: {why}"}], self.now)
+
+    def _held_compose(self, text: str, why: str) -> None:
+        draft_id, story_id = new_ids(self.desk)
+        n = self.store.next_id("manual")
+        item = self._manual_item(text, n)
+        doc = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane="manual", column="held",
+                        title=first_line(text, 120), caption=text, holdReason=f"Could not write this post: {why}"[:400],
+                        sources=[source_entry("George", "manual", item.get("url") or "")], detectedAt=iso(self.now),
+                        itemKey=item["key"], category="other")
+        put_draft(self.desk, doc, {"item": item})
+        self.summary["held"] += 1
+
+    def _manual_item(self, text: str, n: int) -> dict:
+        links = [u for u in URL.findall(text) if not X_STATUS.match(u)]
+        return {"key": f"manual:{n}", "lane": "manual", "source_key": None, "author": "George",
+                "url": links[0] if links else "", "text": text, "quoted": None, "media": [], "posted_at": iso(self.now),
+                "is_reply": False, "is_retweet": False, "lang": ""}
+
+    def do_compose(self, e: dict) -> None:
+        text = str(e.get("text") or "")
+        key = self.claude_key()
+        if not key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not set.")
+        m = X_STATUS.search(text)
+        source = None
+        note = ""
+        if m:
+            x_key = self.desk.key("TWITTERAPI_KEY")
+            if not x_key:
+                raise RuntimeError("X is off (TWITTERAPI_KEY is not set), so the post link could not be read.")
+            got, spend, errors = news_x.fetch_tweet(x_key, m.group(0))
+            self.absorb(spend, errors)
+            if not got:
+                first = next((str(r.get("error")) for r in errors or [] if isinstance(r, dict)), "")
+                raise RuntimeError("Could not read that post on X" + (f": {first}" if first else "."))
+            item = dict(got)
+            note = (text[:m.start()] + " " + text[m.end():]).strip()
+            source = self.desk.source_for_handle(item.get("author") or "", self.recs)
+        else:
+            item = self._manual_item(text, self.store.next_id("manual"))
+        self.check_cap()
+        copy, spend, errors = self.write(key, item, verdict=None, source=source, note=note)
+        self.absorb(spend, errors)
+        sources = self._sources(item, copy, source) if item.get("lane") != "manual" else []
+        sources.append(source_entry("George", "manual", item.get("url") or ""))
+        if item.get("key") and not self.store.get(ITEMS, item["key"]):
+            self.store.create(ITEMS, item["key"], {"key": item["key"], "lane": item.get("lane") or "manual",
+                                                   "status": "composed", "detectedAt": iso(self.now), "item": item})
+        self._store_draft(item, copy, None, lane="manual", sources=sources, follow=None,
+                          detected=iso(self.now), dedupe=False)
+
+    def do_redraw(self, e: dict) -> None:
+        doc = get_draft(self.desk, e.get("draftId"))
+        if not doc:
+            return
+        key = self.claude_key()
+        if not key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not set.")
+        extras = get_extras(self.desk, doc["id"])
+        item = extras.get("item") or self._manual_item(doc.get("caption") or doc.get("title") or "", 0)
+        # A lead was never written: draft it fresh rather than "rewriting" the raw post.
+        previous = {**extras["copy"], "caption": doc.get("caption") or ""} if extras.get("copy") else None
+        source = self.by_key.get(doc.get("sourceKey") or "")
+        self.check_cap()
+        copy, spend, errors = self.write(key, item, verdict=extras.get("verdict"), source=source,
+                                         note=str(e.get("note") or ""), previous=previous)
+        self.absorb(spend, errors)
+        fields = self._copy_fields(copy, extras.get("verdict") or {}, item)
+
+        def fn(d: dict) -> dict:
+            d.update(fields)
+            d["rev"] = int(d.get("rev") or 1) + 1
+            if d.get("kind") == "new":
+                d["kind"] = "edit"
+            if not fields.get("holdReason") and (d.get("column") == "held"
+                                                  or (d.get("lane") == "lead" and d.get("column") == "skipped")):
+                d["column"] = "unsorted"
+            d["edited"] = False
+            d["pending"] = {**(d.get("pending") or {}), "redraw": False}
+            return d
+
+        new = mutate_draft(self.desk, doc["id"], fn)
+        set_extras(self.desk, doc["id"], {"copy": copy, "item": item})
+        if new and not (new.get("photos") or {}).get("1"):
+            self._photos_for(new, copy)
+
+    def do_alts(self, e: dict) -> None:
+        doc = get_draft(self.desk, e.get("draftId"))
+        if not doc:
+            return
+        key = self.claude_key()
+        if not key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not set.")
+        extras = get_extras(self.desk, doc["id"])
+        copy = {**(extras.get("copy") or {}), "caption": doc.get("caption") or ""}
+        item = extras.get("item") or self._manual_item(doc.get("caption") or "", 0)
+        self.check_cap()
+        alts, spend, errors = news_draft.write_alts(key, copy, item, idx=self.idx, cfg=self.cfg())
+        self.absorb(spend, errors)
+        caption = doc.get("caption") or ""
+        clean = []
+        for a in alts or []:
+            if isinstance(a, str) and a.strip() and a != caption and a not in clean:
+                clean.append(a)
+        if not clean:
+            raise RuntimeError("No other captions came back.")
+        mutate_draft(self.desk, doc["id"], lambda d: {**d, "captionAlts": clean[:2],
+                                                       "pending": {**(d.get("pending") or {}), "alts": False}})
+
+    def do_newphoto(self, e: dict) -> None:
+        doc = get_draft(self.desk, e.get("draftId"))
+        if not doc:
+            return
+        slot = str(e.get("slot") or "1")
+        who = (doc.get("secondSubject") if slot == "2" else "") or doc.get("photoSubject") or ""
+        api_key = self.desk.key("FLICKR_KEY")
+        if not api_key:
+            raise RuntimeError("FLICKR_KEY is not set.")
+        pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
+                                                      primary=doc.get("photoSubject") or "",
+                                                      second=doc.get("secondSubject") or "", uses=self.uses(),
+                                                      now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "")
+        self.absorb(spend, errors)
+        pick = pick or {}
+        order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
+        skip = excluded_ids(doc)
+        pool, seen = [], set()
+        for c in order + list(pick.get("candidates") or []):
+            if not isinstance(c, dict):
+                continue
+            cid = str(c.get("flickr_id") or c.get("key") or c.get("url") or "")
+            if not cid or cid in skip or cid in seen:
+                continue
+            seen.add(cid)
+            pool.append(c)
+        if pool:
+            assign(self.desk, doc["id"], slot, pool[0])
+            set_extras(self.desk, doc["id"], {"candidates": [lean_choice(c) for c in pool[1:41]]})
+            record_use(self.desk, pool[0], "story second" if slot == "2" else "story", doc.get("subjects") or [],
+                       self.now)
+        else:
+            assign(self.desk, doc["id"], slot, None, msg=f"No unused photos of {who or 'this subject'} left.")
+
+    # ── intake ────────────────────────────────────────────────────────────
+    def intake(self) -> None:
+        state = self.store.get(CURSORS, STATE_DOC) or {}
+        last_full = parse_iso(state.get("lastFull"))
+        full = (self.backfill_s > 0 or self.now.minute % 10 == 0 or last_full is None
+                or self.now - last_full >= FULL_EVERY)
+        self.summary["full"] = full
+        if self.backfill_s:
+            self.summary["backfillH"] = round(self.backfill_s / 3600, 1)
+        on = [r for r in self.recs if r.get("on")]
+        items: list[dict] = []
+        stats: list[dict] = []
+        x_key = self.desk.key("TWITTERAPI_KEY")
+        lane = "x_full" if full else "x_fast"
+        if not x_key:
+            self.lanes[lane] = "Off: TWITTERAPI_KEY is not set."
+        else:
+            extra = {"lookback_s": self.backfill_s} if self.backfill_s else {}
+            got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
+                                                                   full=full, now=self.now, cursors=cur, **extra), "x")
+            items += got[0]
+            stats += got[1]
+        if full:
+            got = self._collect("rss", lambda cur: news_rss.collect_rss([r for r in on if r["kind"] == "rss"],
+                                                                        now=self.now, cursors=cur), "rss")
+            items += got[0]
+            stats += got[1]
+            self.store.set(CURSORS, STATE_DOC, {**state, "lastFull": iso(self.now)})
+        self._store_items(items, stats)
+
+    def _collect(self, lane: str, call: Callable[[dict], dict], cursor_doc: str) -> tuple[list[dict], list[dict]]:
+        cur = (self.store.get(CURSORS, cursor_doc) or {}).get("cursors") or {}
+        try:
+            res = call(dict(cur)) or {}
+        except Exception as exc:  # noqa: BLE001
+            self.lanes[lane] = f"Failed: {self.err(lane, exc)}"
+            return [], []
+        self.absorb(res.get("spend"), res.get("errors"))
+        if isinstance(res.get("cursors"), dict):
+            self.store.set(CURSORS, cursor_doc, {"cursors": res["cursors"], "at": iso(self.now)})
+        items = [i for i in res.get("items") or [] if isinstance(i, dict) and i.get("key")]
+        stats = [s for s in res.get("stats") or [] if isinstance(s, dict) and s.get("key")]
+        bad = sum(1 for s in stats if not s.get("ok", True))
+        self.lanes[lane] = f"{len(items)} items from {len(stats)} checks" + (f", {bad} failed" if bad else "") + "."
+        return items, stats
+
+    def _store_items(self, items: list[dict], stats: list[dict]) -> None:
+        by_key: dict[str, dict] = {}
+        for it in items:
+            by_key.setdefault(str(it["key"]), it)
+        self.summary["fetched"] = len(items)
+        existing = self.store.get_many(ITEMS, list(by_key)) if by_key else {}
+        cfg = self.cfg()
+        fresh_by_source: dict[str, list[dict]] = {}
+        prefilter_broken = False
+        for key, it in by_key.items():
+            if key in existing:
+                continue
+            keep, reason = True, ""
+            if not prefilter_broken:
+                try:
+                    keep, reason = news_prefilter.prefilter(it, now=self.now, blocked=cfg["blocked"],
+                                                            source=self.by_key.get(it.get("source_key") or ""))
+                except Exception as exc:  # noqa: BLE001 - everything goes on to triage, which caps itself
+                    prefilter_broken = True
+                    self.err("prefilter", exc)
+            doc = {"key": key, "lane": it.get("lane") or key.split(":", 1)[0], "sourceKey": it.get("source_key"),
+                   "author": it.get("author") or "", "url": it.get("url") or "", "postedAt": it.get("posted_at") or "",
+                   "detectedAt": iso(self.now), "status": "pending" if keep else "skipped", "reason": reason or "",
+                   "attempts": 0, "item": it}
+            if self.store.create(ITEMS, key, doc):
+                self.summary["fresh"] += 1
+                if not keep:
+                    self.summary["skipped"] += 1
+                if it.get("source_key"):
+                    fresh_by_source.setdefault(it["source_key"], []).append(it)
+        self._source_stats(stats, fresh_by_source)
+
+    def _source_stats(self, stats: list[dict], fresh: dict[str, list[dict]]) -> None:
+        if not stats and not fresh:
+            return
+        day = london_day(self.now)
+        keep_days = {london_day(self.now - timedelta(days=i)) for i in range(8)}
+
+        def fn(cur: dict | None) -> dict:
+            doc = dict(cur or {})
+            all_stats = dict(doc.get("stats") or {})
+            for s in stats:
+                row = dict(all_stats.get(s["key"]) or {})
+                row["checked"] = s.get("at") or iso(self.now)
+                row["error"] = None if s.get("ok", True) else self.desk.scrub(s.get("error") or "failed", 200)
+                all_stats[s["key"]] = row
+            for key, items in fresh.items():
+                row = dict(all_stats.get(key) or {})
+                days = {d: v for d, v in (row.get("days") or {}).items() if d in keep_days}
+                today = dict(days.get(day) or {})
+                today["items"] = int(today.get("items") or 0) + len(items)
+                days[day] = today
+                row["days"] = days
+                newest = max((str(i.get("posted_at") or "") for i in items), default="")
+                if newest and newest > str(row.get("last") or ""):
+                    row["last"] = newest
+                all_stats[key] = row
+            doc["stats"] = all_stats
+            return doc
+
+        self.store.mutate(SOURCES, SOURCES_STATE, fn)
+
+    def _source_stats_used(self) -> None:
+        if not self.used_sources:
+            return
+        day = london_day(self.now)
+
+        def fn(cur: dict | None) -> dict:
+            doc = dict(cur or {})
+            all_stats = dict(doc.get("stats") or {})
+            for key, n in self.used_sources.items():
+                row = dict(all_stats.get(key) or {})
+                days = dict(row.get("days") or {})
+                today = dict(days.get(day) or {})
+                today["used"] = int(today.get("used") or 0) + n
+                days[day] = today
+                row["days"] = days
+                all_stats[key] = row
+            doc["stats"] = all_stats
+            return doc
+
+        try:
+            self.store.mutate(SOURCES, SOURCES_STATE, fn)
+        except Exception as exc:  # noqa: BLE001
+            self.err("sources", exc)
+
+    # ── triage ────────────────────────────────────────────────────────────
+    def triage(self) -> None:
+        key = self.claude_key()
+        if not key:
+            self.lanes["triage"] = "Off: ANTHROPIC_API_KEY is not set."
+            return
+        self.check_cap()        # capped: leave the pile unread until the London day turns (Firestore reads cost)
+        pending = self.store.query(ITEMS, [("status", "==", "pending")], limit=500)
+        live = []
+        for p in pending:
+            seen = parse_iso(p.get("detectedAt")) or self.now
+            if self.now - seen > PENDING_MAX_AGE:
+                self.store.set(ITEMS, p["_id"], {**_strip(p), "status": "expired", "reason": "not judged within 6 hours"})
+            else:
+                live.append(p)
+        live.sort(key=lambda p: str(p.get("postedAt") or p.get("detectedAt") or ""), reverse=True)
+        todo = live[:TRIAGE_MAX]
+        judged = news = 0
+        for start in range(0, len(todo), TRIAGE_BATCH):
+            self.check_cap()
+            if self.time_left() < 90:
+                break
+            batch = todo[start:start + TRIAGE_BATCH]
+            verdicts, spend, errors = news_triage.triage_items(key, [b["item"] for b in batch], idx=self.idx,
+                                                               cfg=self.cfg(), sources=self.by_key)
+            self.absorb(spend, errors)
+            vmap = {str(v.get("key")): v for v in verdicts or [] if isinstance(v, dict)}
+            for b in batch:
+                v = vmap.get(b["_id"])
+                doc = _strip(b)
+                if v is None:
+                    doc["attempts"] = int(doc.get("attempts") or 0) + 1
+                    if doc["attempts"] >= MAX_ATTEMPTS:
+                        doc.update(status="unjudged", reason="triage gave no verdict 3 times")
+                    self.store.set(ITEMS, b["_id"], doc)
+                    continue
+                judged += 1
+                doc["verdict"] = v
+                doc["attempts"] = 0
+                score = int(v.get("score") or 0)
+                if v.get("is_news") and score >= int(self.cfg()["draft_min_score"]):
+                    doc["status"] = "ready"
+                    news += 1
+                elif v.get("is_news"):
+                    doc["status"] = "lead"
+                    news += 1
+                    self._lead_draft(doc, v, f"Lead only: scored {board_score(score)}/10, under the drafting bar of "
+                                             f"{int(self.cfg()['draft_min_score']) / 10:g}/10. Restore it and ask for "
+                                             f"a redraw to write it.")
+                else:
+                    doc.update(status="rejected", reason=str(v.get("reject_reason") or v.get("reason") or "not news"))
+                self.store.set(ITEMS, b["_id"], doc)
+        self.summary["triaged"] += judged
+        self.summary["news"] += news
+        self.lanes["triage"] = f"{judged} judged, {news} news, {len(live) - len(todo)} still waiting."
+
+    # ── drafting ──────────────────────────────────────────────────────────
+    def draft_ready(self) -> None:
+        if not self.claude_key():
+            self.lanes["drafts"] = "Off: ANTHROPIC_API_KEY is not set."
+            return
+        ready = self.store.query(ITEMS, [("status", "==", "ready")], limit=200)
+        fresh = []
+        for r in ready:
+            seen = parse_iso(r.get("detectedAt")) or self.now
+            if self.now - seen > READY_MAX_AGE:
+                doc = _strip(r)
+                doc["status"] = "lead"
+                self._lead_draft(doc, r.get("verdict") or {}, "Not drafted within 12 hours"
+                                 + (f" (last error: {r['lastError']})" if r.get("lastError") else "") + ".")
+                self.store.set(ITEMS, r["_id"], doc)
+            else:
+                fresh.append(r)
+        fresh.sort(key=lambda r: (int((r.get("verdict") or {}).get("score") or 0), str(r.get("postedAt") or "")),
+                   reverse=True)
+        limit = int(self.cfg()["max_drafts_per_tick"])
+        done = 0
+        for r in fresh:
+            if done >= limit:
+                break
+            self.check_cap()
+            if self.time_left() < 60:
+                self.lanes["drafts"] = "Out of time this tick."
+                break
+            done += 1
+            self._draft_one(r)
+        self.lanes.setdefault("drafts", f"{self.summary['drafted']} drafted, {self.summary['duplicates']} duplicates, "
+                                        f"{max(0, len(fresh) - done)} waiting.")
+
+    def _draft_one(self, r: dict) -> None:
+        doc = _strip(r)
+        item = doc.get("item") or {}
+        verdict = doc.get("verdict") or {}
+        source = self.by_key.get(item.get("source_key") or "")
+        key = self.claude_key()
+        outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [],
+                                         verdict.get("certainty") or "")
+        if outcome == "duplicate":
+            self._duplicate(doc, story or {}, None)      # costs no drafting call
+            return
+        follow = story if outcome == "update" else None
+        try:
+            copy, spend, errors = self.write(key, item, verdict=verdict, source=source)
+            self.absorb(spend, errors)
+        except CapReached:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            text = self.err("draft", exc)
+            doc["attempts"] = int(doc.get("attempts") or 0) + 1
+            doc["lastError"] = text
+            if doc["attempts"] >= MAX_ATTEMPTS:
+                doc["status"] = "failed"
+                self._failed_draft(doc, f"Could not write this post after {MAX_ATTEMPTS} tries: {text}")
+            self.store.set(ITEMS, r["_id"], doc)
+            return
+        copy = copy or {}
+        outcome2, story2, key2 = self._dedupe(copy.get("kind") or verdict.get("kind") or "",
+                                              copy.get("subjects") or verdict.get("subjects") or [],
+                                              copy.get("certainty") or verdict.get("certainty") or "", copy)
+        if outcome2 == "duplicate" and not (follow and (story2 or {}).get("storyId") == follow.get("storyId")):
+            self._duplicate(doc, story2 or {}, copy)
+            return
+        follow = story2 if outcome2 == "update" else follow
+        draft_id = self._store_draft(item, copy, verdict, lane=item.get("lane") or "x",
+                                     sources=self._sources(item, copy, source), follow=follow,
+                                     detected=doc.get("detectedAt"), dedupe=True, event_key=key2)
+        doc.update(status="drafted", draftId=draft_id)
+        self.store.set(ITEMS, r["_id"], doc)
+        if item.get("source_key"):
+            self.used_sources[item["source_key"]] = self.used_sources.get(item["source_key"], 0) + 1
+
+    @staticmethod
+    def _key_args(copy: dict | None) -> dict:
+        ev = (copy or {}).get("event") or {}
+        return {"action": str(ev.get("action") or ""), "evidence": str(ev.get("evidence_quote") or ""),
+                "team": str(ev.get("team") or ""), "destination": str(ev.get("destination_team") or ""),
+                "game_subject": str(ev.get("game_subject") or "")}
+
+    @staticmethod
+    def _key_subjects(subjects: list) -> list[dict]:
+        """As write_draft keys a story: the first person, then every team."""
+        rows = [s for s in subjects or [] if isinstance(s, dict)]
+        return [s for s in rows if s.get("kind") == "person"][:1] + [s for s in rows if s.get("kind") == "team"]
+
+    def _dedupe(self, kind: str, subjects: list, certainty: str,
+                copy: dict | None = None) -> tuple[str, dict | None, str]:
+        """(new | update | duplicate, the story it matched, the event key to store, "" = the copy's own).
+
+        NEWS-PORT §7: look up every dedupe key, then the port's dedupe_decision (a different club is a
+        new story keyed |t:<club>; a confirmation >= 6 h after a report is an update keyed |c). Before
+        the draft is written only the verdict is known. Dedupe failing never blocks a draft."""
+        if not kind or kind in ("NONE", "RESULT"):
+            return "new", None, ""
+        subjects = self._key_subjects(subjects)
+        args = self._key_args(copy)
+        leak = bool(((copy or {}).get("event") or {}).get("is_leak"))
+        try:
+            if copy is not None and isinstance(copy.get("dedupe_keys"), list):
+                keys = [str(k) for k in copy["dedupe_keys"]]
+            else:
+                keys = news_eventkey.dedupe_keys(kind, subjects, self.idx, now=self.now, is_leak=leak, **args)
+        except Exception as exc:  # noqa: BLE001
+            self.err("dedupe", exc)
+            return "new", None, ""
+        stories = find_stories(self.desk, list(keys or []))
+        if not stories:
+            return "new", None, ""
+        by_id = {s.get("storyId"): s for s in stories}
+        decide = getattr(news_eventkey, "dedupe_decision", None)
+        parts_of = getattr(news_eventkey, "dedupe_parts", None)
+        if decide is not None and parts_of is not None and kind != "GAME_UPDATE":
+            try:
+                parts = parts_of(kind, subjects, self.idx, now=self.now, certainty=certainty, **args)
+                got = decide(parts, [{"id": s.get("storyId"), "event_key": s.get("eventKey") or "",
+                                      "team": s.get("team") or "", "certainty": s.get("certainty") or "",
+                                      "created_at": s.get("createdAt") or "", "first_line": s.get("title") or ""}
+                                     for s in stories], certainty=certainty, now=self.now) or {}
+                outcome = str(got.get("outcome") or "")
+                if outcome == "duplicate":
+                    return "duplicate", by_id.get(got.get("matched_id")) or stories[0], ""
+                if outcome == "update":
+                    return "update", by_id.get(got.get("followup_of")) or stories[0], str(got.get("event_key") or "")
+                if outcome == "new":
+                    return "new", None, str(got.get("event_key") or "")
+            except Exception as exc:  # noqa: BLE001 - fall back to the plain rule below
+                self.err("dedupe", exc)
+        story = stories[0]
+        if any(str(s.get("eventKey") or "").endswith("|c") for s in stories):
+            return "duplicate", story, ""
+        try:
+            follow = news_eventkey.is_follow_up({"certainty": story.get("certainty") or "",
+                                                 "created_at": story.get("createdAt") or "",
+                                                 "event_key": story.get("eventKey") or ""},
+                                                certainty=certainty, now=self.now)
+        except Exception as exc:  # noqa: BLE001
+            self.err("dedupe", exc)
+            follow = False
+        return ("update", story, "") if follow else ("duplicate", story, "")
+
+    def _sources(self, item: dict, copy: dict | None, source: dict | None) -> list[dict]:
+        """The post we read first; then each credited reporter. A credit whose post the story belongs to
+        (copy.source_url, e.g. the quoted post) links that post, else their profile."""
+        credits = [str(c).lstrip("@") for c in (copy or {}).get("credits") or [] if str(c).strip()]
+        author = str(item.get("author") or "")
+        relayed = bool(credits) and author.lower() not in {c.lower() for c in credits}
+        out = [source_entry(author, item.get("lane") or "x", item.get("url") or "", aggregator=relayed)]
+        story_url = str((copy or {}).get("source_url") or "")
+        m = X_STATUS.match(story_url)
+        story_handle = story_url.split("/")[3].lower() if m and story_url.count("/") >= 4 else ""
+        for c in credits:
+            if c.lower() != author.lower():
+                url = story_url if story_handle and c.lower() == story_handle else f"https://x.com/{c}"
+                out.append(source_entry(c, "x", url))
+        return out
+
+    def _copy_fields(self, copy: dict, verdict: dict, item: dict) -> dict:
+        category = copy.get("category") if copy.get("category") in CATEGORIES else (
+            verdict.get("category") if verdict.get("category") in CATEGORIES else "other")
+        kind = copy.get("kind") or verdict.get("kind") or ""
+        line = str(copy.get("market_line") or "")
+        url = str(copy.get("market_url") or "") if line else ""
+        if not url:
+            try:
+                m_line, m_url = news_market.market_line(category, kind)
+                line, url = line or m_line, m_url
+            except Exception:  # noqa: BLE001 - the generic line until the news port fills market_line
+                line, url = line or GENERIC_MARKET[0], GENERIC_MARKET[1]
+        if url and not re.match(r"^https?://", url):
+            url = "https://" + url
+        caption = str(copy.get("caption") or "")
+        title = str(copy.get("title") or "") or (first_line(caption, 120) if not copy.get("headline") else "")
+        return {
+            "caption": caption, "captionAlts": [a for a in copy.get("caption_alts") or [] if isinstance(a, str)
+                                                and a.strip() and a != caption][:2],
+            "headline": str(copy.get("headline") or ""), "title": title, "label": str(copy.get("label") or ""),
+            "category": category, "rumor": bool(copy.get("rumor", verdict.get("rumor", False))),
+            "score100": int(copy.get("score") or verdict.get("score") or 0),
+            "holdReason": str(copy.get("hold_reason") or ""), "sourceReply": str(copy.get("source_reply") or ""),
+            "marketLine": line, "marketUrl": url or "", "marketTitle": market_title(line),
+            "photoSubject": str(copy.get("photo_subject") or ""), "secondSubject": str(copy.get("second_subject") or ""),
+            "eventKind": kind, "certainty": str(copy.get("certainty") or verdict.get("certainty") or ""),
+            "subjects": list(copy.get("subjects") or verdict.get("subjects") or []),
+        }
+
+    def _store_draft(self, item: dict, copy: dict, verdict: dict | None, *, lane: str, sources: list[dict],
+                     follow: dict | None, detected: str | None, dedupe: bool, event_key: str = "") -> int:
+        verdict = verdict or {}
+        fields = self._copy_fields(copy, verdict, item)
+        column = "held" if fields["holdReason"] else "unsorted"
+        ek = ""
+        if dedupe:
+            ek = event_key or str(copy.get("event_key") or "")
+            if not ek and fields["eventKind"] and fields["eventKind"] not in ("NONE", "RESULT"):
+                try:
+                    ek = news_eventkey.event_key(fields["eventKind"], self._key_subjects(fields["subjects"]),
+                                                 self.idx, now=self.now,
+                                                 is_leak=bool((copy.get("event") or {}).get("is_leak")),
+                                                 **self._key_args(copy))
+                except Exception as exc:  # noqa: BLE001
+                    self.err("dedupe", exc)
+            if follow and ek and not ek.endswith("|c"):
+                ek += "|c"
+        draft_id, story_id = new_ids(self.desk)
+        doc = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=lane, column=column,
+                        kind="update" if follow else "new", sources=sources, sourcePostedAt=item.get("posted_at") or None,
+                        detectedAt=detected or iso(self.now), itemKey=item.get("key") or "",
+                        sourceKey=item.get("source_key") or "", eventKey=ek,
+                        followupOf=int(follow["draftId"]) if follow and follow.get("draftId") else None, **fields)
+        if not doc["title"] and not doc["headline"]:
+            doc["title"] = first_line(item.get("text") or "", 120)
+        extras = {"copy": copy, "item": item, "verdict": verdict, "candidates": [], "photoNotes": []}
+        put_draft(self.desk, doc, extras)
+        if ek:
+            put_story(self.desk, story_id=story_id, draft_id=draft_id, event_key=ek, certainty=fields["certainty"],
+                      live=True, title=doc["title"] or doc["headline"], news_kind=fields["eventKind"], now=self.now,
+                      team=str((copy.get("event") or {}).get("team") or ""))
+        self._photos_for(doc, copy)
+        self.summary["drafted"] += 1
+        if column == "held":
+            self.summary["held"] += 1
+        return draft_id
+
+    def _photos_for(self, doc: dict, copy: dict) -> None:
+        api_key = self.desk.key("FLICKR_KEY")
+        if not api_key:
+            mutate_draft(self.desk, doc["id"], lambda d: {**d, "imgMsg": "No photo: FLICKR_KEY is not set."})
+            return
+        try:
+            pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
+                                                          primary=doc.get("photoSubject") or "",
+                                                          second=doc.get("secondSubject") or "", uses=self.uses(),
+                                                          now=self.now, idx=self.idx,
+                                                          item_key=doc.get("itemKey") or "")
+            self.absorb(spend, errors)
+        except Exception as exc:  # noqa: BLE001 - the draft stays, without photos; New photo can try again
+            text = self.err("photos", exc)
+            mutate_draft(self.desk, doc["id"], lambda d: {**d, "imgMsg": f"No photo yet: {text}"[:200]})
+            return
+        pick = pick or {}
+        s1, s2 = pick.get("slot1"), pick.get("slot2")
+        notes = [str(n) for n in pick.get("notes") or []][:10]
+        cands = [lean_choice(c) for c in pick.get("candidates") or [] if isinstance(c, dict)][:40]
+
+        def fn(d: dict) -> dict:
+            v = int(d.get("imgV") or 1)
+            photos = dict(d.get("photos") or {})
+            shown = list(d.get("shown") or [])
+            for slot_no, choice in (("1", s1), ("2", s2)):
+                if isinstance(choice, dict):
+                    photos[slot_no] = ready_slot(self.desk, choice, v)
+                    cid = str(choice.get("flickr_id") or choice.get("key") or choice.get("url") or "")
+                    if cid:
+                        shown.append(cid)
+            d["photos"] = photos
+            d["shown"] = shown
+            if not photos.get("1"):
+                who = d.get("photoSubject") or "this story"
+                d["imgMsg"] = f"No photo found for {who}." + (f" {notes[0]}" if notes else "")
+            return d
+
+        mutate_draft(self.desk, doc["id"], fn)
+        set_extras(self.desk, doc["id"], {"candidates": cands, "photoNotes": notes})
+        subjects = doc.get("subjects") or []
+        record_use(self.desk, s1 if isinstance(s1, dict) else None, "story", subjects, self.now)
+        record_use(self.desk, s2 if isinstance(s2, dict) else None, "story second", subjects, self.now)
+
+    def _lean(self, doc: dict, verdict: dict, *, column: str, hold: str, lane: str, extra: dict | None = None) -> int:
+        item = doc.get("item") or {}
+        text = str(item.get("text") or "")
+        category = verdict.get("category") if verdict.get("category") in CATEGORIES else "other"
+        draft_id, story_id = new_ids(self.desk)
+        source = self.by_key.get(item.get("source_key") or "")
+        new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=lane, column=column,
+                        title=first_line(text, 120), caption=text, holdReason=hold[:400], category=category,
+                        score100=int(verdict.get("score") or 0), rumor=bool(verdict.get("rumor")),
+                        sources=self._sources(item, None, source), sourcePostedAt=item.get("posted_at") or None,
+                        detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",
+                        sourceKey=item.get("source_key") or "", eventKind=str(verdict.get("kind") or ""),
+                        certainty=str(verdict.get("certainty") or ""), subjects=list(verdict.get("subjects") or []),
+                        **(extra or {}))
+        put_draft(self.desk, new, {"item": item, "verdict": verdict, "copy": None, "candidates": []})
+        return draft_id
+
+    def _lead_draft(self, doc: dict, verdict: dict, why: str) -> None:
+        doc["draftId"] = self._lean(doc, verdict, column="skipped", hold=why, lane="lead")
+        self.summary["leads"] += 1
+
+    def _failed_draft(self, doc: dict, why: str) -> None:
+        doc["draftId"] = self._lean(doc, doc.get("verdict") or {}, column="held", hold=why,
+                                    lane=(doc.get("item") or {}).get("lane") or "x")
+        self.summary["held"] += 1
+
+    def _duplicate(self, doc: dict, match: dict, copy: dict | None) -> None:
+        why = f"Same story as #{match.get('draftId')}: {match.get('title') or match.get('eventKey')}"
+        item = doc.get("item") or {}
+        if copy:
+            fields = self._copy_fields(copy, doc.get("verdict") or {}, item)
+            fields["holdReason"] = why[:400]
+            draft_id, story_id = new_ids(self.desk)
+            new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=item.get("lane") or "x",
+                            column="duplicate", sources=self._sources(item, copy, self.by_key.get(
+                                item.get("source_key") or "")), sourcePostedAt=item.get("posted_at") or None,
+                            detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",
+                            sourceKey=item.get("source_key") or "", duplicateOf=match.get("draftId"), **fields)
+            if not new["title"] and not new["headline"]:
+                new["title"] = first_line(item.get("text") or "", 120)
+            put_draft(self.desk, new, {"copy": copy, "item": item, "verdict": doc.get("verdict"), "candidates": []})
+        else:
+            draft_id = self._lean(doc, doc.get("verdict") or {}, column="duplicate", hold=why,
+                                  lane=item.get("lane") or "x", extra={"duplicateOf": match.get("draftId")})
+        doc.update(status="duplicate", draftId=draft_id)
+        self.store.set(ITEMS, doc["key"], doc)
+        self.summary["duplicates"] += 1
+
+    # ── housekeeping ──────────────────────────────────────────────────────
+    def prune(self) -> None:
+        state = self.store.get(CURSORS, STATE_DOC) or {}
+        last = parse_iso(state.get("lastPrune"))
+        if last is not None and self.now - last < PRUNE_EVERY:
+            return
+        n = 0
+        cutoff_min = epoch_minute(self.now - timedelta(days=2))
+        for row in self.store.query(TICKS, [("minute", "<", cutoff_min)], limit=300):
+            self.store.delete(TICKS, row["_id"])
+            n += 1
+        for row in self.store.query(ERRORS, [("at", "<", iso(self.now - timedelta(days=7)))], limit=300):
+            self.store.delete(ERRORS, row["_id"])
+            n += 1
+        for row in self.store.query(ITEMS, [("detectedAt", "<", iso(self.now - timedelta(days=14)))], limit=300):
+            if row.get("lane") != "quote":
+                self.store.delete(ITEMS, row["_id"])
+                n += 1
+        for row in self.store.query(QUEUE, [("createdAt", "<", iso(self.now - timedelta(days=2)))], limit=200):
+            if row.get("status") != "queued":
+                self.store.delete(QUEUE, row["_id"])
+                n += 1
+        latest = self.store.get(CURSORS, STATE_DOC) or {}
+        self.store.set(CURSORS, STATE_DOC, {**latest, "lastPrune": iso(self.now)})
+        if n:
+            self.lanes["prune"] = f"Removed {n} old rows."
+
+
+def _strip(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k != "_id"}

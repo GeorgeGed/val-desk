@@ -1,0 +1,322 @@
+{
+ "tweets": [
+  {
+   "type": "tweet",
+   "id": "2098021935309365510",
+   "url": "https://x.com/RocketBullets/status/2098021935309365510",
+   "twitterUrl": "https://twitter.com/RocketBullets/status/2098021935309365510",
+   "text": "🚨OFFICIAL: BBL 🇹🇷 ROSTER ALLOWED TO EXPLORE OPTIONS\n\nWhile the main squad are all under contract until 2027, the director of esports announced they can explore new teams\n\nTheir assistant coach Viento 🇹🇷 already made an LFT post\n\nCould this mean BBL 🇹🇷 were denied partnership https://t.co/qwBJV01APH",
+   "createdAt": "Thu Sep 10 12:13:03 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 145,
+   "viewCount": 29783,
+   "retweetCount": 1,
+   "replyCount": 3,
+   "author": {
+    "type": "user",
+    "userName": "RocketBullets",
+    "name": "ROCKET",
+    "id": "1274060173112496129",
+    "url": "https://x.com/RocketBullets"
+   },
+   "extendedEntities": {
+    "media": [
+     {
+      "type": "photo",
+      "media_url_https": "https://pbs.twimg.com/media/HR2r1H5aQAAbbBx.jpg",
+      "url": "https://t.co/qwBJV01APH",
+      "id_str": "2098021930565779456"
+     }
+    ]
+   },
+   "quoted_tweet": {
+    "type": "tweet",
+    "id": "2097990815918219302",
+    "url": "https://x.com/aardabayram/status/2097990815918219302",
+    "twitterUrl": "https://twitter.com/aardabayram/status/2097990815918219302",
+    "text": "Selamlar,\n\n2027 sezonu kadro planlamalarımız kapsamında, bazı oyuncularımıza önlerine çıkabilecek farklı seçenekleri değerlendirebilmeleri adına diğer takımlarla görüşme izni verdik.\n\nBu süreç, herhangi bir oyuncumuzla ilgili kesin bir ayrılık veya kadro değişikliği kararı aldığımız anlamına gelmiyor. Tüm oyuncularımızın BBL ile kontratları devam ediyor.\n\nÖnümüzdeki dönemde hem oyuncularımız hem de BBL için en doğru kararları verebilmek adına tüm seçenekleri değerlendireceğiz. Süreç netleştikçe gelişmeleri sizlerle paylaşmaya devam edeceğiz 🙏",
+    "createdAt": "Thu Sep 10 10:09:23 +0000 2026",
+    "lang": "tr",
+    "isReply": false,
+    "inReplyToId": null,
+    "inReplyToUsername": null,
+    "likeCount": 379,
+    "viewCount": 61283,
+    "retweetCount": 8,
+    "replyCount": 29,
+    "author": {
+     "type": "user",
+     "userName": "aardabayram",
+     "name": "Tropik",
+     "id": "595644134",
+     "url": "https://x.com/aardabayram"
+    }
+   },
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2097915799805501757",
+   "url": "https://x.com/LionEsportsGG/status/2097915799805501757",
+   "twitterUrl": "https://twitter.com/LionEsportsGG/status/2097915799805501757",
+   "text": "[SOURCES] FaZe Clan set to return to VALORANT yielding a Brazilian Roster\n\nReport by @AkamaruVal \n\nhttps://t.co/UzG5W36fi4",
+   "createdAt": "Thu Sep 10 05:11:18 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 1012,
+   "viewCount": 91424,
+   "retweetCount": 37,
+   "replyCount": 19,
+   "author": {
+    "type": "user",
+    "userName": "LionEsportsGG",
+    "name": "Lion Esports",
+    "id": "1978165361301168128",
+    "url": "https://x.com/LionEsportsGG"
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2097915976407040297",
+   "url": "https://x.com/AkamaruVal/status/2097915976407040297",
+   "twitterUrl": "https://twitter.com/AkamaruVal/status/2097915976407040297",
+   "text": "RT @LionEsportsGG: [SOURCES] FaZe Clan set to return to VALORANT yielding a Brazilian Roster\n\nReport by @AkamaruVal \n\nhttps://t.co/UzG5W36f…",
+   "createdAt": "Thu Sep 10 05:12:00 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 1012,
+   "viewCount": 91424,
+   "retweetCount": 37,
+   "replyCount": 19,
+   "author": {
+    "type": "user",
+    "userName": "AkamaruVal",
+    "name": "thomas",
+    "id": "873317785182523394",
+    "url": "https://x.com/AkamaruVal"
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": {
+    "type": "tweet",
+    "id": "2097915799805501757",
+    "url": "https://x.com/LionEsportsGG/status/2097915799805501757",
+    "twitterUrl": "https://twitter.com/LionEsportsGG/status/2097915799805501757",
+    "text": "[SOURCES] FaZe Clan set to return to VALORANT yielding a Brazilian Roster\n\nReport by @AkamaruVal \n\nhttps://t.co/UzG5W36fi4",
+    "createdAt": "Thu Sep 10 05:11:18 +0000 2026",
+    "lang": "en",
+    "isReply": false,
+    "inReplyToId": null,
+    "inReplyToUsername": null,
+    "likeCount": 1012,
+    "viewCount": 91424,
+    "retweetCount": 37,
+    "replyCount": 19,
+    "author": {
+     "type": "user",
+     "userName": "LionEsportsGG",
+     "name": "Lion Esports",
+     "id": "1978165361301168128",
+     "url": "https://x.com/LionEsportsGG"
+    }
+   }
+  },
+  {
+   "type": "tweet",
+   "id": "2097904499377516840",
+   "url": "https://x.com/RocketBullets/status/2097904499377516840",
+   "twitterUrl": "https://twitter.com/RocketBullets/status/2097904499377516840",
+   "text": "@GoodGoodGame_ CANT WAIT FOR TEXAS I LOVE TEXAS",
+   "createdAt": "Thu Sep 10 04:26:24 +0000 2026",
+   "lang": "en",
+   "isReply": true,
+   "inReplyToId": "2097895014353571870",
+   "inReplyToUsername": "GoodGoodGame_",
+   "likeCount": 0,
+   "viewCount": 97,
+   "retweetCount": 0,
+   "replyCount": 0,
+   "author": {
+    "type": "user",
+    "userName": "RocketBullets",
+    "name": "ROCKET",
+    "id": "1274060173112496129",
+    "url": "https://x.com/RocketBullets"
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2097911172905529354",
+   "url": "https://x.com/ValorINTEL/status/2097911172905529354",
+   "twitterUrl": "https://twitter.com/ValorINTEL/status/2097911172905529354",
+   "text": "EVIL TUNG TUNG TUNG SAHUR IS CAUSING CHAOS 💀\n\nA hacker was reportedly wiping entire VALORANT lobbies in seconds and even mocking the game’s kernel anti-cheat\n\nRiot’s anti-cheat head says the account was banned after just three games https://t.co/Pg0KB893P0",
+   "createdAt": "Thu Sep 10 04:52:55 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 6653,
+   "viewCount": 261166,
+   "retweetCount": 240,
+   "replyCount": 29,
+   "author": {
+    "type": "user",
+    "userName": "ValorINTEL",
+    "name": "ValorIntel",
+    "id": "1232012105877983237",
+    "url": "https://x.com/ValorINTEL"
+   },
+   "extendedEntities": {
+    "media": [
+     {
+      "type": "photo",
+      "media_url_https": "https://pbs.twimg.com/media/HR1GwCQbQAAmScn.jpg",
+      "url": "https://t.co/Pg0KB893P0",
+      "id_str": "2097910792477949952"
+     }
+    ]
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2097904392129192290",
+   "url": "https://x.com/RocketBullets/status/2097904392129192290",
+   "twitterUrl": "https://twitter.com/RocketBullets/status/2097904392129192290",
+   "text": "Paper Rex 🇸🇬 Head Coach alecks 🇫🇷 speech after their elimination to VARREL 🇯🇵 in Stage 2:\n\n\"In the end, it's over already. So there's really nothing to complain about. The way you guys lost, it's a bit tragic. We lost the same f*cking way, guys. Like, over-obsessed over one piece of utility. No creative solutions. I cannot stress this enough, guys. In practice, when I complain about something and then you still do it, it's because I've seen it not work a hundred times. You cannot tell me it's going to work. Listen to me first, and prove to me that I'm wrong before you all do your own funny sh*t.\"\n\n\"I don't want to complain about this, guys. This is a review thing. I need you guys to go home. We need to practice. Back to our old schedule, because clearly it's a f*cking reps thing. Like, we don't have reps on all the maps that we need to have reps on. Because we took a big-ass break. Sure. We all rested now? Can we go? To the end of the champs? Four scrims a day?\"\n\n\"Like, things like this is like, it's crazy to me. You know what I mean? Like, none of you are making plays anymore. You all just anyhow just panic. The teamwork is so forced, guys. The two of you can't really play default every f*cking round. You think this is how Paper Rex plays? In your f*cking life, you all play like this? When? Guys, when?\"\n\n\"Like, run with clone, go with dog. Dude, some of the f*cking rounds on Lotus you don't even play utility. Some of the rounds on Split, you all just f*cking sit there at B Main. Bro, the f*cking Viper wall up, why are you not shooting through the f*cking wall? All of you. Right? You don't, you guys, you f*ckers don't watch as much as I do. I see everything. You know why I'm stressed? Because I am giving you the f*cking solution and you don't want to reach me here. Right, guys? It cannot f*cking work this way. Right? We don't double peek.\"\n\n\"I keep telling you guys, we need to invent--I told you guys multiple times, when the guy holding an angle, we need to f*cking jumpspot and peek with him. We still haven't done it once. Alright? So many things I told you guys to try and do, right, mechanically, you need to focus on that sh*t. Alright? You need to focus on that in srims because that is going to help you win the rounds. One round, just Chamber sitting in front. If any one of you f*cking jumpspot, right, he will shoot, hit leg, [we] heal. How to lose? You tell me he hit that shot? Impossible. Every one of you f*cking jumpspot, right, you all show your whole f*cking body. Bro if you know he's there, just f*cking show him the elbow, get back, elbow, elbow, suddenly wide swing. He will miss. I've seen the best op-er in the world miss. I've seen Lish miss. Alright? It is hard to hit. But you all don't want to f*cking learn that.\" \n\n(For context, Foxy9 🇰🇷 got 7 with the OP and Zexy 🇰🇷 4 kills)\n\n\"Just f*cking learn la. It's so frustrating. Whatever you guys think you're good at, right, you're not. Not anymore. It's impossible. But you guys need to do it yourselves. At this point, you really need to do it yourself. You all need to sit down and say, 'This is good play, that's good play' You need to watch f*cking VODs. We're playing champs, we have a chance to win. It is a very good chance. I don't give a f*ck about Busan (Stage 2). I told you guys I don't give a f*ck already. But I hate it when you guys lose this way guys. Alright, I know you guys don't want to see me here f*cking talk, f*cking whining and sh*t. But like. *groans*\"\n\n\"I want to murder them, okay? I want f*cking killer instinct. Not this maybe win, maybe lose, bullsh*t that we have, alright? Start to have killer instinct. Whatever it takes, we're going to win this f*cking tournament (Champs)\"\n\n- via Paper Rex YouTube Channel",
+   "createdAt": "Thu Sep 10 04:25:58 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 1088,
+   "viewCount": 79482,
+   "retweetCount": 59,
+   "replyCount": 4,
+   "author": {
+    "type": "user",
+    "userName": "RocketBullets",
+    "name": "ROCKET",
+    "id": "1274060173112496129",
+    "url": "https://x.com/RocketBullets"
+   },
+   "extendedEntities": {
+    "media": [
+     {
+      "type": "video",
+      "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2097898395579121664/img/k6BVdwqwCgkSHS9A.jpg",
+      "url": "https://t.co/kmqvPMqizB",
+      "id_str": "2097898395579121664"
+     }
+    ]
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2098048729802801650",
+   "url": "https://x.com/vctpacific/status/2098048729802801650",
+   "twitterUrl": "https://twitter.com/vctpacific/status/2098048729802801650",
+   "text": "The view when @GlobalEsportsIn became #VCTPacific Champions 🏆 https://t.co/VgSKOZt6p7",
+   "createdAt": "Thu Sep 10 13:59:31 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 409,
+   "viewCount": 7295,
+   "retweetCount": 36,
+   "replyCount": 5,
+   "author": {
+    "type": "user",
+    "userName": "vctpacific",
+    "name": "VCT Pacific",
+    "id": "1329124077458452480",
+    "url": "https://x.com/vctpacific"
+   },
+   "extendedEntities": {
+    "media": [
+     {
+      "type": "video",
+      "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/2098034878726258688/img/-F3BWkL9_O2lRoQm.jpg",
+      "url": "https://t.co/VgSKOZt6p7",
+      "id_str": "2098034878726258688"
+     }
+    ]
+   },
+   "quoted_tweet": null,
+   "retweeted_tweet": null
+  },
+  {
+   "type": "tweet",
+   "id": "2097975585418924536",
+   "url": "https://x.com/valohabercisi/status/2097975585418924536",
+   "twitterUrl": "https://twitter.com/valohabercisi/status/2097975585418924536",
+   "text": "⚠️LAST CHANCE⚠️",
+   "createdAt": "Thu Sep 10 09:08:52 +0000 2026",
+   "lang": "en",
+   "isReply": false,
+   "inReplyToId": null,
+   "inReplyToUsername": null,
+   "likeCount": 46,
+   "viewCount": 13039,
+   "retweetCount": 0,
+   "replyCount": 3,
+   "author": {
+    "type": "user",
+    "userName": "valohabercisi",
+    "name": "valohabercisi",
+    "id": "1516844178097033220",
+    "url": "https://x.com/valohabercisi"
+   },
+   "quoted_tweet": {
+    "type": "tweet",
+    "id": "2095050702632468904",
+    "url": "https://x.com/valohabercisi/status/2095050702632468904",
+    "twitterUrl": "https://twitter.com/valohabercisi/status/2095050702632468904",
+    "text": "RUN IT BACK BUNDLE AVAILABLE FOR ALL REGIONS\n\nAnd i have giveaways to do 👀\n\nTen random people who purchase VP from my store between September 2 and 11 will receive 475 VP; the amount doesn't matter—simply making a purchase enters you into the draw.\n\nRUN IT BACK BUNDLE GIVEAWAY\n\nTo enter:\nFollow\nRT this tweet\nComment your fav skin\n\nThose who shop at my store will have a higher chance of winning.\n\nWinner will be announced at september 11\n\n⬇️⬇️⬇️⬇️⬇️⬇️⬇️⬇️⬇️\nhttps://t.co/Q8pDoc2Au8\n⬆️⬆️⬆️⬆️⬆️⬆️⬆️⬆️⬆️",
+    "createdAt": "Wed Sep 02 07:26:26 +0000 2026",
+    "lang": "en",
+    "isReply": false,
+    "inReplyToId": null,
+    "inReplyToUsername": null,
+    "likeCount": 359,
+    "viewCount": 113099,
+    "retweetCount": 219,
+    "replyCount": 224,
+    "author": {
+     "type": "user",
+     "userName": "valohabercisi",
+     "name": "valohabercisi",
+     "id": "1516844178097033220",
+     "url": "https://x.com/valohabercisi"
+    },
+    "extendedEntities": {
+     "media": [
+      {
+       "type": "photo",
+       "media_url_https": "https://pbs.twimg.com/media/HRMcHIjXkAY8aA-.jpg",
+       "url": "https://t.co/Ii9PC6KgXO",
+       "id_str": "2095049160537903110"
+      }
+     ]
+    }
+   },
+   "retweeted_tweet": null
+  }
+ ],
+ "has_next_page": false,
+ "next_cursor": ""
+}

@@ -1,0 +1,177 @@
+"""Cheap batched triage (NEWS-PORT §9 step 4). OWNER: news builder.
+
+One haiku call per 15 posts with the "is it news" half of extract-event.md (cached system prompt).
+Deterministic rules on top of the model's verdicts:
+  - RESULT is not news in the beta (the results lane is not built).
+  - A rumour on a kind outside PERSON_KINDS + TEAM_KINDS is not news; a roster rumour becomes reported.
+  - A confirmed claim from a non-official source becomes reported, unless a trusted reporter relays an
+    OFFICIAL announcement (§4 gate 13).
+  - A signal (or discovery) source stays a lead: its score is capped below draft_min_score unless the
+    post relays a report (credits, a quoted post, an X status link or a news-site link; §4 gate 20).
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from ._jsre import js
+from ._validate import PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFICIAL_RELAY, _X_STATUS, clean_name, handle_of
+from .claude import ClaudeError, call_tool
+from .prefilter import split_title
+from .prompts import NEWS_CATEGORIES, TRIAGE_SYSTEM, TRIAGE_TOOL
+from .roster import resolve_subjects
+from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
+
+BATCH = 15
+MAX_TOKENS = 4096
+_CREDIT_CUE = js("\\b(according to|via|per|credits?|cr|h/t|hat tip|sources?|thanks to|reported by)\\s*:?\\s*(?:[^\\n]{0,40}?\\s)?@\\w{1,15}", "i")
+_REPORTS_CUE = js("@\\w{1,15}\\s+(reports?|reported|says|claims|understands)\\b", "i")
+
+
+def category_for(kind: str, suggested: str = "") -> str:
+    if kind in PERSON_KINDS:
+        return "roster"
+    if suggested in NEWS_CATEGORIES and suggested != "roster":
+        return suggested
+    return {"STATEMENT": "official", "REPORT": "drama", "GAME_UPDATE": "update"}.get(kind, "other")
+
+
+def relays_report(text: str) -> bool:
+    return bool(QUOTE_LINE.search(text) or _X_STATUS.search(text) or _NEWS_SITE.search(text)
+                or _CREDIT_CUE.search(text) or _REPORTS_CUE.search(text))
+
+
+def _source_label(item: RawItem, src: SourceRec | None) -> str:
+    if item.get("lane") == "x" and item.get("author"):
+        return "@" + str(item["author"])
+    return str((src or {}).get("handle") or item.get("author") or item.get("source_key") or "")
+
+
+def post_payload(item: RawItem, src: SourceRec | None) -> dict[str, Any]:
+    title, body = split_title(item)
+    return {
+        "key": item.get("key"),
+        "source": _source_label(item, src),
+        "source_tier": (src or {}).get("tier"),
+        "speaker": (src or {}).get("speaker") or None,
+        "speaker_team": (src or {}).get("speaker_team") or None,
+        "published_at": item.get("posted_at") or None,
+        "title": title or None,
+        "post": body,
+    }
+
+
+def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
+                   min_score: int) -> Verdict:
+    """The model's verdict plus the deterministic rules."""
+    title, body = split_title(item)
+    text = "\n".join([title or "", body])
+    tier = (src or {}).get("tier")
+    kind = str(raw.get("kind") or "NONE")
+    certainty = str(raw.get("certainty") or "reported")
+    is_news = bool(raw.get("is_news"))
+    reject = str(raw.get("reject_reason") or ("none" if is_news else "other"))
+    reason = str(raw.get("reason") or "").strip()
+    rumor = False
+    try:
+        score = int(round(float(raw.get("score") or 0)))
+    except (TypeError, ValueError):
+        score = 0
+    notes: list[str] = []
+    if is_news and kind == "NONE":
+        is_news, reject = False, "vague_no_event"
+    if is_news and kind == "RESULT":
+        is_news, reject = False, "match_chatter"
+        notes.append("match results lane is not built yet")
+    if is_news and tier == "stats":
+        is_news, reject = False, "other"
+        notes.append("stats lane is not built yet")
+    if certainty == "rumour":
+        if kind not in PERSON_KINDS + TEAM_KINDS:
+            if is_news:
+                notes.append("rumour, not a report")
+            is_news, reject = False, "question_or_speculation"
+        else:
+            certainty, rumor = "reported", True
+    if certainty == "confirmed" and tier != "official":
+        relay = (tier == "trusted_report" and kind != "GAME_UPDATE"
+                 and bool(_OFFICIAL_RELAY.search(re.split(r"\n\nQuoting @", text)[0])))
+        if not relay:
+            certainty = "reported"
+    if is_news and tier in ("signal", "discovery") and not relays_report(text) and score >= min_score:
+        score = max(0, min_score - 1)
+        notes.append(f"{tier} source: a lead, not a source (score capped below {min_score})")
+    if not is_news:
+        kind = "NONE" if kind not in KIND_KEEP_ON_REJECT else kind
+        score = min(score, 19)
+        if reject == "none":
+            reject = "other"
+    else:
+        reject = "none"
+    score = max(0, min(100, score))
+    wanted: list[Subject] = []
+    person = handle_of(clean_name(raw.get("person")))
+    team = clean_name(raw.get("team"))
+    if person:
+        wanted.append({"kind": "person", "name": str(person)})
+    if team:
+        wanted.append({"kind": "team", "name": str(team)})
+    subjects = resolve_subjects(wanted, idx, post_text=text) if wanted else []
+    if notes:
+        reason = (reason + " " if reason else "") + "(" + "; ".join(notes) + ")"
+    return {
+        "key": str(item.get("key")), "is_news": is_news, "reject_reason": reject,
+        "category": category_for(kind, str(raw.get("category") or "")) if is_news else "other",
+        "kind": kind, "certainty": certainty, "rumor": rumor, "score": score, "subjects": subjects,
+        "reason": reason,
+    }
+
+
+KIND_KEEP_ON_REJECT = {"RESULT"}
+
+
+def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: DeskConfig,
+                 sources: dict[str, SourceRec], batch_size: int = BATCH) -> tuple[list[Verdict], list[SpendRow], list[ErrorRow]]:
+    """Up to 15 items per Claude call. Items it could not judge get no verdict (and an error row)."""
+    verdicts: list[Verdict] = []
+    spend: list[SpendRow] = []
+    errors: list[ErrorRow] = []
+    if not items:
+        return verdicts, spend, errors
+    model = cfg.get("triage_model") or "claude-haiku-5-5"
+    min_score = int(cfg.get("draft_min_score") or 55)
+    cap = float(cfg.get("cap_usd") or 0)
+    spent = float(cfg.get("spent_today") or 0)
+    batch_size = max(1, min(int(batch_size or BATCH), BATCH))
+    for start in range(0, len(items), batch_size):
+        batch = items[start:start + batch_size]
+        if cap and spent >= cap:
+            errors.append({"source": "claude", "error": f"daily Claude cap reached (${cap:.2f}); "
+                                                         f"{len(items) - start} posts left for later"})
+            break
+        posts = [post_payload(it, sources.get(str(it.get("source_key") or ""))) for it in batch]
+        user = json.dumps({"posts": posts}, ensure_ascii=False)
+        try:
+            out, meta = call_tool(api_key, model=model, system=TRIAGE_SYSTEM, user=user, tool=TRIAGE_TOOL,
+                                  max_tokens=MAX_TOKENS)
+        except ClaudeError as e:
+            meta = getattr(e, "meta", None)
+            if meta:
+                spend.append({"purpose": "triage", "usd": meta["usd"], "n": len(batch)})
+                spent += meta["usd"]
+            errors.append({"source": "claude", "error": f"triage of {len(batch)} posts failed: {e}"})
+            continue
+        spend.append({"purpose": "triage", "usd": meta["usd"], "n": len(batch)})
+        spent += meta["usd"]
+        by_key: dict[str, dict[str, Any]] = {}
+        for v in out.get("verdicts") or []:
+            if isinstance(v, dict) and v.get("key") is not None:
+                by_key.setdefault(str(v["key"]), v)
+        for it in batch:
+            raw = by_key.get(str(it.get("key")))
+            if raw is None:
+                errors.append({"source": "claude", "error": f"triage gave no verdict for {it.get('key')}"})
+                continue
+            verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score))
+    return verdicts, spend, errors

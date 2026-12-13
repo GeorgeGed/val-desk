@@ -1,0 +1,7 @@
+config.json
+logs/
+cache/
+run.lock/
+state.json
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+*.pyc
+.add-keys.log
+artifact/build/
+.pytest_cache/
+.wrangler/
+.DS_Store
+node_modules/
+*.log

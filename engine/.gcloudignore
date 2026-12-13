@@ -1,0 +1,9 @@
+# `gcloud run deploy --source .` uploads this folder; keep the venv and tests out of the upload.
+.gcloudignore
+.venv
+tests
+**/__pycache__
+.pytest_cache
+requirements-dev.txt
+*.pyc
+.DS_Store

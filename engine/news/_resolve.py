@@ -1,0 +1,195 @@
+"""resolve-flags.js `run`: roster names and flags for an extracted event, the opener and the attribution line.
+
+Returns a plain dict instead of an n8n item:
+  outcome  "continue" | "hold" | "reject", reason
+  event    the event with the roster's handle / team name written back
+  resolved {team, person, person_team, destination, other_teams, background_people}
+  names_with_flags, extra_names_with_flags, opener, attribution_line
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ._text import has_word, norm_flags
+from .roster import SECOND_SIDE, find_person, find_team, split_team_tag, stand_in_team, written_flag
+from .types import RosterIndex
+
+SITE_HANDLES = {"rss:vlr": "VLRdotgg", "rss:thespike": "THESPIKEGG"}
+ATTRIBUTION_STYLE = "[@{handle}]"
+
+
+def _sq(x: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", norm_flags(x))
+
+
+def opener_for(kind: str, certainty: str, is_leak: bool) -> str:
+    if kind == "GAME_UPDATE":
+        return "LEAK 🚨:" if is_leak else "NEW 🚨:"
+    return "NEW 🚨:" if certainty == "confirmed" else "SOURCES 🚨:"
+
+
+def attribution_for(*, certainty: str, tier: str | None, credited: list[str], lane: str | None,
+                    source_key: str | None, author: str | None, style: str = ATTRIBUTION_STYLE) -> str:
+    credited = [c for c in credited or [] if c]
+    if certainty != "reported" and (tier == "official" or not tier):
+        return ""
+    if credited:
+        return "[" + (" & " if len(credited) == 2 else ", ").join(credited) + "]"
+    if lane and lane != "x":
+        site = SITE_HANDLES.get(str(source_key or ""))
+        if site:
+            return style.replace("{handle}", site)
+        return "[" + author + "]" if author else ""
+    return style.replace("{handle}", author) if author else ""
+
+
+def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: str, tier: str | None,
+            lane: str | None, source_key: str | None, author: str | None, speaker_team: str | None,
+            credited: list[str], background_names: list[str],
+            style: str = ATTRIBUTION_STYLE) -> dict[str, Any]:
+    ev = dict(ev_in or {})
+    out: dict[str, Any] = {"outcome": "continue", "reason": None, "event": ev, "names_with_flags": [],
+                           "extra_names_with_flags": [], "opener": "", "attribution_line": "",
+                           "resolved": {"team": None, "person": None, "person_team": None, "destination": None,
+                                        "other_teams": [], "background_people": []}}
+
+    def gate(outcome: str, reason: str) -> dict[str, Any]:
+        out["outcome"], out["reason"] = outcome, reason
+        return out
+
+    # Slot swap (a team in the person slot, a tagged player in the team slot).
+    tag_on_team_slot = (split_team_tag(ev.get("team"), idx)
+                        if ev.get("team") and not find_team(ev.get("team"), idx) and not find_person(ev.get("team"), idx)
+                        else None)
+    team_slot_is_tagged_player = bool(tag_on_team_slot) and not SECOND_SIDE.match(tag_on_team_slot["handle"])
+    person_slot_is_team = bool(ev.get("person") and find_team(ev.get("person"), idx) and not find_person(ev.get("person"), idx))
+    if person_slot_is_team or (team_slot_is_tagged_player and not (ev.get("person") and find_person(ev.get("person"), idx))):
+        team_slot_is_player = bool(ev.get("team") and not find_team(ev.get("team"), idx)
+                                   and (find_person(ev.get("team"), idx) or team_slot_is_tagged_player))
+        if team_slot_is_player:
+            swapped = ev.get("team")
+            ev["team"] = ev.get("person") or None
+            ev["person"] = swapped
+        elif person_slot_is_team:
+            return gate("hold", f'"{ev.get("person")}" is a team, not a person — the extraction put it in the person slot')
+
+    resolved = out["resolved"]
+    names: list[str] = out["names_with_flags"]
+
+    if ev.get("team"):
+        t = find_team(ev["team"], idx)
+        if t:
+            if not t.get("flag"):
+                return gate("hold", f"team {t.get('name')} has no flag in roster_teams")
+            post_handles = [_sq(h[1:]) for h in re.findall(r"@[A-Za-z0-9_]{2,}", body)]
+            spelled_out = [n for n in [t.get("name"), *(t.get("aliases") or [])] if n and len(_sq(n)) >= 5]
+            mentioned = (any(n and has_word(body, n, norm_flags) for n in [t.get("name"), t.get("code"), *(t.get("aliases") or [])])
+                         or any(_sq(n) in post_handles for n in spelled_out))
+            speakers_team = bool(speaker_team) and norm_flags(speaker_team) == norm_flags(t.get("code"))
+            if not mentioned and not speakers_team:
+                return gate("reject", f"team {t.get('name')} is not named in the post")
+            resolved["team"] = {"code": t.get("code"), "name": t.get("name"), "flag": t.get("flag"),
+                                "logo_url": t.get("logo_url") or None, "aliases": list(t.get("aliases") or [])}
+        else:
+            only = stand_in_team(ev["team"], body, idx)
+            if only:
+                resolved["team"] = {"code": only.get("code"), "name": only.get("name"), "flag": only.get("flag"),
+                                    "logo_url": only.get("logo_url") or None, "aliases": list(only.get("aliases") or [])}
+            else:
+                flag = written_flag(ev["team"], body)
+                if not flag:
+                    return gate("hold", f'team "{ev["team"]}" is not in roster_teams and the post gives no flag')
+                if not has_word(body, ev["team"], norm_flags):
+                    return gate("reject", f"team {ev['team']} is not named in the post")
+                resolved["team"] = {"code": None, "name": ev["team"], "flag": flag, "logo_url": None,
+                                    "aliases": [], "unrostered": True}
+        names.append(f"{resolved['team']['name']} {resolved['team']['flag']}")
+
+    for name in ev.get("other_teams") or []:
+        found = find_team(name, idx)
+        o = ({"code": found.get("code"), "name": found.get("name"), "flag": found.get("flag")} if found
+             else ({"code": None, "name": name, "flag": written_flag(name, body)} if written_flag(name, body) else None))
+        if not o:
+            return gate("hold", f'team "{name}" is not in roster_teams and the post gives no flag')
+        if not o["flag"]:
+            return gate("hold", f"team {o['name']} has no flag in roster_teams")
+
+        def same(x: dict[str, Any] | None, o: dict[str, Any] = o) -> bool:
+            if not x:
+                return False
+            return x.get("code") == o["code"] if o["code"] else norm_flags(x.get("name")) == norm_flags(o["name"])
+
+        if same(resolved["team"]) or any(same(x) for x in resolved["other_teams"]):
+            continue
+        resolved["other_teams"].append(o)
+        names.append(f"{o['name']} {o['flag']}")
+
+    if ev.get("person"):
+        person_name = ev["person"]
+        p = find_person(person_name, idx)
+        tagged = split_team_tag(person_name, idx) if not p else None
+        if tagged:
+            person_name = tagged["handle"]
+            p = find_person(person_name, idx)
+            t = tagged["team"]
+            cur = resolved["team"]
+            same_team = bool(cur) and ((cur.get("code") == t.get("code")) if t.get("code")
+                                       else norm_flags(cur.get("name")) == norm_flags(t.get("name")))
+            if t.get("flag") and not same_team:
+                resolved["person_team"] = {"code": t.get("code"), "name": t.get("name"), "flag": t.get("flag")}
+                names.append(f"{t.get('name')} {t.get('flag')}")
+        written = (written_flag(person_name, body) or written_flag(ev["person"], body)) if not p else None
+        if not p and not written:
+            return gate("hold", f'person "{ev["person"]}" is not in roster_people and the post gives no flag')
+        if p and (not p.get("flag") or not p.get("flag_verified")):
+            return gate("hold", f"{p.get('handle')} has no verified flag in roster_people")
+        resolved["person"] = ({"handle": p.get("handle"), "flag": p.get("flag"), "role": p.get("role") or None,
+                               "team_code": p.get("team_code") or None, "aliases": list(p.get("aliases") or [])}
+                              if p else {"handle": person_name, "flag": written, "role": None, "team_code": None,
+                                         "aliases": [], "unrostered": True})
+        names.append(f"{resolved['person']['handle']} {resolved['person']['flag']}")
+
+    if ev.get("destination_team"):
+        d = find_team(ev["destination_team"], idx)
+        if d and d.get("flag"):
+            resolved["destination"] = {"code": d.get("code"), "name": d.get("name"), "flag": d.get("flag")}
+            names.append(f"{d.get('name')} {d.get('flag')}")
+        elif not d and written_flag(ev["destination_team"], body):
+            resolved["destination"] = {"code": None, "name": ev["destination_team"],
+                                       "flag": written_flag(ev["destination_team"], body)}
+            names.append(f"{ev['destination_team']} {resolved['destination']['flag']}")
+
+    if resolved["person"]:
+        ev["person"] = resolved["person"]["handle"]
+    if resolved["team"]:
+        ev["team"] = resolved["team"]["name"]
+
+    already = {norm_flags(n.split(" ")[0]) for n in names}
+    extras: list[str] = []
+    for name in background_names or []:
+        t = find_team(name, idx)
+        p = find_person(name, idx)
+        flag = (t and t.get("flag")) or (p and p.get("flag_verified") and p.get("flag")) or written_flag(name, body)
+        label = t.get("name") if t else (p.get("handle") if p else name)
+        if flag and norm_flags(label) not in already and norm_flags(name) not in already:
+            extras.append(f"{label} {flag}")
+    out["extra_names_with_flags"] = extras[: 5 if ev.get("kind") == "REPORT" else 3]
+
+    people: list[dict[str, Any]] = []
+    for name in background_names or []:
+        p = find_person(name, idx)
+        if not p or not p.get("flag") or not p.get("flag_verified"):
+            continue
+        if any(norm_flags(x["handle"]) == norm_flags(p.get("handle")) for x in people):
+            continue
+        if resolved["person"] and norm_flags(p.get("handle")) == norm_flags(resolved["person"]["handle"]):
+            continue
+        people.append({"handle": p.get("handle"), "flag": p.get("flag"), "role": p.get("role") or None,
+                       "team_code": p.get("team_code") or None, "aliases": list(p.get("aliases") or [])})
+    resolved["background_people"] = people[:3]
+
+    out["opener"] = opener_for(str(ev.get("kind") or ""), certainty, bool(ev.get("is_leak")))
+    out["attribution_line"] = attribution_for(certainty=certainty, tier=tier, credited=credited, lane=lane,
+                                              source_key=source_key, author=author, style=style)
+    return out

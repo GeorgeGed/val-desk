@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- VAL desk photo helper: one pass every 60 seconds. Installed by install.sh. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.georgegeddes.valdesk.photos</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/georgegeddes/valorant-quote-bot-n8n/.venv/bin/python</string>
+		<string>/Users/georgegeddes/val-desk/mac/photo_helper.py</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/Users/georgegeddes/val-desk/mac</string>
+	<key>StartInterval</key>
+	<integer>60</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/Users/georgegeddes/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>HOME</key>
+		<string>/Users/georgegeddes</string>
+		<key>PYTHONUNBUFFERED</key>
+		<string>1</string>
+		<key>PYTHONDONTWRITEBYTECODE</key>
+		<string>1</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/Users/georgegeddes/val-desk/mac/logs/launchd.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/georgegeddes/val-desk/mac/logs/launchd.err.log</string>
+	<key>Nice</key>
+	<integer>5</integer>
+	<key>LowPriorityIO</key>
+	<true/>
+</dict>
+</plist>

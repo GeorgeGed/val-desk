@@ -1,0 +1,7746 @@
+[
+ {
+  "handle": "3water",
+  "team_code": "TEC",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "刘淼"
+  ],
+  "real_name": "Liu Miao",
+  "twitter": null,
+  "liquipedia_page": "3water",
+  "squad_status": null,
+  "birthdate": "1995-08-09T23:00:00.000Z"
+ },
+ {
+  "handle": "7Teen",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Tanner Curtis",
+  "twitter": "7Teen",
+  "liquipedia_page": "7Teen",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "972",
+  "team_code": "GEN",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김태일"
+  ],
+  "real_name": "Kim Tae-il",
+  "twitter": null,
+  "liquipedia_page": "972",
+  "squad_status": null,
+  "birthdate": "2002-04-11T23:00:00.000Z"
+ },
+ {
+  "handle": "AAAAY",
+  "team_code": "FPX",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张杨"
+  ],
+  "real_name": "Zhang Yang",
+  "twitter": null,
+  "liquipedia_page": "AAAAY",
+  "squad_status": null,
+  "birthdate": "2002-12-12T00:00:00.000Z"
+ },
+ {
+  "handle": "ANGE1",
+  "team_code": "NAVI",
+  "role": "staff",
+  "flag": "🇺🇦",
+  "flag_verified": true,
+  "aliases": [
+   "angel",
+   "Кирило Карасьов"
+  ],
+  "real_name": "Kyrylo Karasov",
+  "twitter": "OfficialANGE1",
+  "liquipedia_page": "ANGE1",
+  "squad_status": null,
+  "birthdate": "1989-09-09T23:00:00.000Z"
+ },
+ {
+  "handle": "ANXiOS",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Виктор Трошкин"
+  ],
+  "real_name": "Victor Troshkin",
+  "twitter": "anxios2",
+  "liquipedia_page": "ANXiOS",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Abo",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "韩博皓",
+   "Pikachu, Abo3o"
+  ],
+  "real_name": "Han Bohao",
+  "twitter": "EDG_Abo",
+  "liquipedia_page": "Abo",
+  "squad_status": null,
+  "birthdate": "2004-04-11T23:00:00.000Z"
+ },
+ {
+  "handle": "Absol",
+  "team_code": "ZETA",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kazuki Fujinoki",
+  "twitter": "Absol_s",
+  "liquipedia_page": "Absol",
+  "squad_status": null,
+  "birthdate": "2006-08-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Adeline",
+  "team_code": "T1",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nastasia Adeline",
+  "twitter": "Nastasiadelinee",
+  "liquipedia_page": "Adeline",
+  "squad_status": null,
+  "birthdate": "1998-04-11T23:00:00.000Z"
+ },
+ {
+  "handle": "Afr0nfire",
+  "team_code": "EF",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Hakan Pınarbaşı",
+  "twitter": "Afr0nfire",
+  "liquipedia_page": "Afr0nfire",
+  "squad_status": null,
+  "birthdate": "1992-10-27T00:00:00.000Z"
+ },
+ {
+  "handle": "AfteR",
+  "team_code": "TEC",
+  "role": "staff",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "羅文信"
+  ],
+  "real_name": "Lo Wen-hsin",
+  "twitter": null,
+  "liquipedia_page": "AfteR",
+  "squad_status": null,
+  "birthdate": "1994-02-12T00:00:00.000Z"
+ },
+ {
+  "handle": "Aimix",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Derren dela Cruz",
+  "twitter": "aimixstrange",
+  "liquipedia_page": "Aimix",
+  "squad_status": null,
+  "birthdate": "1998-05-16T23:00:00.000Z"
+ },
+ {
+  "handle": "Aimix Strange",
+  "team_code": "GE",
+  "role": "assistant coach",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Akame",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Akeman",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张浩然"
+  ],
+  "real_name": "Zhang Haoran",
+  "twitter": null,
+  "liquipedia_page": "Akeman",
+  "squad_status": null,
+  "birthdate": "2003-01-08T00:00:00.000Z"
+ },
+ {
+  "handle": "Alfajer",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "alfager",
+   "al fajer"
+  ],
+  "real_name": "Emir Ali Beder",
+  "twitter": "Alfajervl",
+  "liquipedia_page": "Alfajer",
+  "squad_status": null,
+  "birthdate": "2005-06-09T23:00:00.000Z"
+ },
+ {
+  "handle": "Ambrose",
+  "team_code": "G2",
+  "role": "manager",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Anaks",
+  "team_code": "BLG",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "예상준",
+   "Shyboy"
+  ],
+  "real_name": "Ye Sang-jun",
+  "twitter": "Anaks000",
+  "liquipedia_page": "Anaks",
+  "squad_status": null,
+  "birthdate": "1994-12-02T00:00:00.000Z"
+ },
+ {
+  "handle": "Anderzz",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Martin Schelasin",
+  "twitter": "anderzztv",
+  "liquipedia_page": "Anderzz",
+  "squad_status": null,
+  "birthdate": "1992-08-16T23:00:00.000Z"
+ },
+ {
+  "handle": "Argency",
+  "team_code": "DRX",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "권순우"
+  ],
+  "real_name": "Kwon Soon-woo",
+  "twitter": "VS_ARGENCY",
+  "liquipedia_page": "Argency",
+  "squad_status": null,
+  "birthdate": "1991-10-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Ash",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "하현철"
+  ],
+  "real_name": "Ha Hyun-cheol",
+  "twitter": "Ashvlrt",
+  "liquipedia_page": "Ash_(Korean_player)",
+  "squad_status": null,
+  "birthdate": "2004-10-14T23:00:00.000Z"
+ },
+ {
+  "handle": "Asuna",
+  "team_code": "100T",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Петро Мазурик"
+  ],
+  "real_name": "Peter Mazuryk",
+  "twitter": "Asunaa",
+  "liquipedia_page": "Asuna",
+  "squad_status": "active",
+  "birthdate": "2003-07-25T23:00:00.000Z"
+ },
+ {
+  "handle": "Atom",
+  "team_code": "KRU",
+  "role": "staff",
+  "flag": "🇬🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jorge Luis Siero Noriega",
+  "twitter": "valorantatom",
+  "liquipedia_page": "Atom",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Autumn",
+  "team_code": "EDG",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "윤으뜸"
+  ],
+  "real_name": "Yoon Eu-teum",
+  "twitter": "autumnkorea",
+  "liquipedia_page": "Autumn",
+  "squad_status": null,
+  "birthdate": "1991-02-27T00:00:00.000Z"
+ },
+ {
+  "handle": "Avez",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇪🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": "active",
+  "birthdate": null
+ },
+ {
+  "handle": "BABYBAY",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "baby bay"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": "active",
+  "birthdate": null
+ },
+ {
+  "handle": "BOOMBURAPA",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "ชัยวัฒน์ วัตตธรรม"
+  ],
+  "real_name": "Chaiwat Wattatum",
+  "twitter": null,
+  "liquipedia_page": "BOOMBURAPA",
+  "squad_status": null,
+  "birthdate": "1994-06-20T23:00:00.000Z"
+ },
+ {
+  "handle": "Bacon9",
+  "team_code": "TL",
+  "role": "analyst",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Bai",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张泽洋"
+  ],
+  "real_name": "Zhang Zeyang",
+  "twitter": null,
+  "liquipedia_page": "Bai",
+  "squad_status": null,
+  "birthdate": "2004-11-27T00:00:00.000Z"
+ },
+ {
+  "handle": "Bambino",
+  "team_code": "FUT",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Tyler Jay",
+  "twitter": "BambinoVL",
+  "liquipedia_page": "Bambino",
+  "squad_status": null,
+  "birthdate": "1999-04-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Bangovic",
+  "team_code": "VIT",
+  "role": "manager",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Bati",
+  "team_code": "LOUD",
+  "role": "staff",
+  "flag": "🇵🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Miguel Batista",
+  "twitter": "BatiVal_",
+  "liquipedia_page": "Bati",
+  "squad_status": null,
+  "birthdate": "1998-07-15T23:00:00.000Z"
+ },
+ {
+  "handle": "BeYN",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "be yn",
+   "강하빈"
+  ],
+  "real_name": "Kang Ha-bin",
+  "twitter": "BeYNvlrt",
+  "liquipedia_page": "BeYN",
+  "squad_status": null,
+  "birthdate": "2003-09-04T23:00:00.000Z"
+ },
+ {
+  "handle": "Beni",
+  "team_code": "TH",
+  "role": "analyst",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "BerLIN",
+  "team_code": "JDG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "張柏霖"
+  ],
+  "real_name": "Chang Po-lin",
+  "twitter": "berlin0419",
+  "liquipedia_page": "BerLIN",
+  "squad_status": null,
+  "birthdate": "2004-04-18T23:00:00.000Z"
+ },
+ {
+  "handle": "Billyo",
+  "team_code": "TYL",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "李新宇"
+  ],
+  "real_name": "Li Xinyu",
+  "twitter": null,
+  "liquipedia_page": "Billyo",
+  "squad_status": null,
+  "birthdate": "1995-09-02T23:00:00.000Z"
+ },
+ {
+  "handle": "Blank",
+  "team_code": "GEN",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Andrew Leverette",
+  "twitter": "tooblank",
+  "liquipedia_page": "Blank_(American_coach)",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "BoAx",
+  "team_code": "LEV",
+  "role": "staff",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Camila Hernandez",
+  "twitter": "boaxttv",
+  "liquipedia_page": "BoAx",
+  "squad_status": null,
+  "birthdate": "1991-08-31T23:00:00.000Z"
+ },
+ {
+  "handle": "Boaster",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "boester",
+   "boastr"
+  ],
+  "real_name": "Jake Howlett",
+  "twitter": "OfficialBoaster",
+  "liquipedia_page": "Boaster",
+  "squad_status": null,
+  "birthdate": "1995-05-24T23:00:00.000Z"
+ },
+ {
+  "handle": "Boni",
+  "team_code": "M80",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Boo",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇱🇹",
+  "flag_verified": true,
+  "aliases": [
+   "Boo00o, DievasBoo"
+  ],
+  "real_name": "Ričardas Lukaševičius",
+  "twitter": "BooVAL1",
+  "liquipedia_page": "Boo",
+  "squad_status": null,
+  "birthdate": "1997-12-02T00:00:00.000Z"
+ },
+ {
+  "handle": "BuZz",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "bu zz",
+   "유병철"
+  ],
+  "real_name": "Yu Byung-chul",
+  "twitter": "Buzz_kr",
+  "liquipedia_page": "BuZz",
+  "squad_status": "active",
+  "birthdate": "2003-01-13T00:00:00.000Z"
+ },
+ {
+  "handle": "C0M",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "c0 m",
+   "com"
+  ],
+  "real_name": "Corbin Daniel Lee",
+  "twitter": "C0Mtweets",
+  "liquipedia_page": "C0M",
+  "squad_status": null,
+  "birthdate": "2000-05-09T23:00:00.000Z"
+ },
+ {
+  "handle": "C1ndeR",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "고재혁",
+   "C1nder",
+   "c1nde r",
+   "clnder"
+  ],
+  "real_name": "Go Jae-hyuk",
+  "twitter": "C1nder_VLRT",
+  "liquipedia_page": "C1ndeR",
+  "squad_status": null,
+  "birthdate": "1999-04-15T23:00:00.000Z"
+ },
+ {
+  "handle": "CHICHOO",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "Taylor13, Mengquan",
+   "万顺治"
+  ],
+  "real_name": "Wan Shunzhi",
+  "twitter": "EDGCHICHOO",
+  "liquipedia_page": "CHICHOO",
+  "squad_status": "active",
+  "birthdate": "2003-11-27T00:00:00.000Z"
+ },
+ {
+  "handle": "COLDFISH",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "向鹏志"
+  ],
+  "real_name": "Xiang Pengzhi",
+  "twitter": null,
+  "liquipedia_page": "COLDFISH",
+  "squad_status": null,
+  "birthdate": "1997-04-09T23:00:00.000Z"
+ },
+ {
+  "handle": "Caedye",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Amon Mateus Okakura",
+  "twitter": "CaedyeuS",
+  "liquipedia_page": "Caedye",
+  "squad_status": null,
+  "birthdate": "2007-01-10T00:00:00.000Z"
+ },
+ {
+  "handle": "Chaza",
+  "team_code": "KC",
+  "role": "sub",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "CheongGak",
+  "team_code": "T1",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "이일호",
+   "Gak, GAK",
+   "cheong gak"
+  ],
+  "real_name": "Lee Il-ho",
+  "twitter": "CheongGak",
+  "liquipedia_page": "CheongGak",
+  "squad_status": null,
+  "birthdate": "1995-01-18T00:00:00.000Z"
+ },
+ {
+  "handle": "Chobra",
+  "team_code": "NS",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "William Cho",
+  "twitter": "WillChobra",
+  "liquipedia_page": "Chobra",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Chronicle",
+  "team_code": "VIT",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Тимофей Хромов"
+  ],
+  "real_name": "Timofey Khromov",
+  "twitter": "chronicleEZ",
+  "liquipedia_page": "Chronicle",
+  "squad_status": "active",
+  "birthdate": "2002-08-15T23:00:00.000Z"
+ },
+ {
+  "handle": "CigaretteS",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "cgrs",
+   "ปฏิภาณ โพธิ์ศรี"
+  ],
+  "real_name": "Patiphan Posri",
+  "twitter": "CigaretteS_Kla",
+  "liquipedia_page": "CigaretteS",
+  "squad_status": "former",
+  "birthdate": "1996-07-03T23:00:00.000Z"
+ },
+ {
+  "handle": "Click",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [
+   "ClickAbi"
+  ],
+  "real_name": "Haydem Ali",
+  "twitter": "ClickAbi",
+  "liquipedia_page": "Click_(German_player)",
+  "squad_status": null,
+  "birthdate": "2006-04-02T23:00:00.000Z"
+ },
+ {
+  "handle": "Cloud",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Кирилл Нехожин"
+  ],
+  "real_name": "Kirill Nekhozhin",
+  "twitter": "cloudezeee",
+  "liquipedia_page": "Cloud",
+  "squad_status": null,
+  "birthdate": "2003-10-09T23:00:00.000Z"
+ },
+ {
+  "handle": "CoCo",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "丁达建"
+  ],
+  "real_name": "Ding Dajian",
+  "twitter": null,
+  "liquipedia_page": "CoCo",
+  "squad_status": null,
+  "birthdate": "2003-10-16T23:00:00.000Z"
+ },
+ {
+  "handle": "CoJo",
+  "team_code": "FNC",
+  "role": "manager",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Coach Mini",
+  "team_code": null,
+  "role": "coach / streamer",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "coachmini",
+   "coach mini",
+   "CoachMini"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Copper",
+  "team_code": "TH",
+  "role": "manager",
+  "flag": "🇦🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Coreano",
+  "team_code": "LOUD",
+  "role": "staff",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Eduardo Martins",
+  "twitter": "coreano",
+  "liquipedia_page": "Coreano",
+  "squad_status": null,
+  "birthdate": "2000-11-24T00:00:00.000Z"
+ },
+ {
+  "handle": "Crewen",
+  "team_code": "BBL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ali Eren Sargin",
+  "twitter": "Crewenfps",
+  "liquipedia_page": "Crewen",
+  "squad_status": null,
+  "birthdate": "2004-11-17T00:00:00.000Z"
+ },
+ {
+  "handle": "Crws",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Cryocells",
+  "team_code": "100T",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "cryo cells",
+   "Cryo",
+   "cryocell"
+  ],
+  "real_name": "Matthew Dylan Panganiban",
+  "twitter": "Cryocells_",
+  "liquipedia_page": "Cryocells",
+  "squad_status": "active",
+  "birthdate": "2002-12-22T00:00:00.000Z"
+ },
+ {
+  "handle": "CyvOph",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [
+   "cyv oph"
+  ],
+  "real_name": "Clément Millard",
+  "twitter": "CyvOph",
+  "liquipedia_page": "CyvOph",
+  "squad_status": "inactive",
+  "birthdate": "2004-10-13T23:00:00.000Z"
+ },
+ {
+  "handle": "DDY",
+  "team_code": "TE",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "오동언",
+   "大东彦, DONGEON"
+  ],
+  "real_name": "Oh Dong-eon",
+  "twitter": null,
+  "liquipedia_page": "DDY",
+  "squad_status": null,
+  "birthdate": "2001-11-11T00:00:00.000Z"
+ },
+ {
+  "handle": "DH",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "강동호",
+   "dongho"
+  ],
+  "real_name": "Kang Dong-ho",
+  "twitter": "DHvlrt",
+  "liquipedia_page": "DH",
+  "squad_status": "active",
+  "birthdate": "2006-05-10T23:00:00.000Z"
+ },
+ {
+  "handle": "Dambi",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "이혁규"
+  ],
+  "real_name": "Lee Hyuk-kyu",
+  "twitter": "Dambi_vlrt",
+  "liquipedia_page": "Dambi",
+  "squad_status": "active",
+  "birthdate": "2006-06-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Dantedeu5",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [
+   "dantedeus"
+  ],
+  "real_name": "Jesús Federico Larrosa",
+  "twitter": "Dantedeu5",
+  "liquipedia_page": "Dantedeu5",
+  "squad_status": null,
+  "birthdate": "2007-06-01T23:00:00.000Z"
+ },
+ {
+  "handle": "Darker",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇨🇴",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sebastián Castro Cicuamia",
+  "twitter": "DarkerVL",
+  "liquipedia_page": "Darker",
+  "squad_status": "active",
+  "birthdate": "2005-03-25T00:00:00.000Z"
+ },
+ {
+  "handle": "DaviH",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇵🇹",
+  "flag_verified": true,
+  "aliases": [
+   "davi h"
+  ],
+  "real_name": "David Cruz",
+  "twitter": "DaviHIX",
+  "liquipedia_page": "DaviH",
+  "squad_status": "active",
+  "birthdate": "2003-01-28T00:00:00.000Z"
+ },
+ {
+  "handle": "Demon1",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "demonl"
+  ],
+  "real_name": "Maximilian Mazanov",
+  "twitter": "Demon1___",
+  "liquipedia_page": "Demon1",
+  "squad_status": null,
+  "birthdate": "2002-09-06T23:00:00.000Z"
+ },
+ {
+  "handle": "Derke",
+  "team_code": "VIT",
+  "role": "player",
+  "flag": "🇫🇮",
+  "flag_verified": true,
+  "aliases": [
+   "Derkeps",
+   "Никита Сырмытев"
+  ],
+  "real_name": "Nikita Sirmitev",
+  "twitter": "Derke",
+  "liquipedia_page": "Derke",
+  "squad_status": "active",
+  "birthdate": "2003-02-06T00:00:00.000Z"
+ },
+ {
+  "handle": "Derrek",
+  "team_code": null,
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "derrek",
+   "DERREK"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": "Derrek",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Deryeon",
+  "team_code": "WOL",
+  "role": "player",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [
+   "Hazel"
+  ],
+  "real_name": "Derrick Yee Dong Ting",
+  "twitter": "DeryeonVAL",
+  "liquipedia_page": "Deryeon",
+  "squad_status": null,
+  "birthdate": "2000-07-06T23:00:00.000Z"
+ },
+ {
+  "handle": "Desmo",
+  "team_code": "FNC",
+  "role": "staff",
+  "flag": "🇩🇰",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Casper Rasmussen",
+  "twitter": "DesmoFPS",
+  "liquipedia_page": "Desmo",
+  "squad_status": null,
+  "birthdate": "2000-04-18T23:00:00.000Z"
+ },
+ {
+  "handle": "ED101",
+  "team_code": "AG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "ed101",
+   "韩天奇"
+  ],
+  "real_name": "Han Tianqi",
+  "twitter": null,
+  "liquipedia_page": "ED101",
+  "squad_status": null,
+  "birthdate": "1988-02-24T00:00:00.000Z"
+ },
+ {
+  "handle": "ENGH",
+  "team_code": "FNC",
+  "role": "head coach",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Efina",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김낙연",
+   "Ch2ese"
+  ],
+  "real_name": "Kim Nak-yeon",
+  "twitter": "Efinavlrt",
+  "liquipedia_page": "Efina",
+  "squad_status": null,
+  "birthdate": "2001-05-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Eggsterr",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Evan Grady",
+  "twitter": "eggsterr",
+  "liquipedia_page": "Eggsterr",
+  "squad_status": null,
+  "birthdate": "2002-07-30T23:00:00.000Z"
+ },
+ {
+  "handle": "Erv",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "沈志伟"
+  ],
+  "real_name": "Shen Zhiwei",
+  "twitter": null,
+  "liquipedia_page": "Erv",
+  "squad_status": "active",
+  "birthdate": "2004-02-16T00:00:00.000Z"
+ },
+ {
+  "handle": "Ethan",
+  "team_code": "NRG",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ethan Cole Arnold",
+  "twitter": "ethanarnold",
+  "liquipedia_page": "Ethan",
+  "squad_status": "active",
+  "birthdate": "2000-03-02T00:00:00.000Z"
+ },
+ {
+  "handle": "Ewok",
+  "team_code": "SEN",
+  "role": "staff",
+  "flag": "🇿🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Marthinus Jacobus van der Walt",
+  "twitter": "CoachEwok",
+  "liquipedia_page": "Ewok",
+  "squad_status": null,
+  "birthdate": "1998-06-10T23:00:00.000Z"
+ },
+ {
+  "handle": "ExiT",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇸🇦",
+  "flag_verified": true,
+  "aliases": [
+   "exi t"
+  ],
+  "real_name": "Abdullah Al-Twaijri",
+  "twitter": "ExiTgdh",
+  "liquipedia_page": "ExiT",
+  "squad_status": "inactive",
+  "birthdate": "2006-05-21T23:00:00.000Z"
+ },
+ {
+  "handle": "FIN",
+  "team_code": "M80",
+  "role": "coach",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "FNS",
+  "team_code": null,
+  "role": "streamer / former igl",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [
+   "f n s",
+   "fns",
+   "efines"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "FT",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "闫帅博"
+  ],
+  "real_name": "Yan Shuaibo",
+  "twitter": null,
+  "liquipedia_page": "FT",
+  "squad_status": null,
+  "birthdate": "2007-06-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Faded",
+  "team_code": "EG",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniel Hwang",
+  "twitter": "Faded_VL",
+  "liquipedia_page": "Faded",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Fadeout",
+  "team_code": "KRU",
+  "role": "staff",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Alex Argüello",
+  "twitter": "FadeoutFPS",
+  "liquipedia_page": "Fadeout",
+  "squad_status": null,
+  "birthdate": "1998-05-03T23:00:00.000Z"
+ },
+ {
+  "handle": "Favian",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Enes Yiğiter",
+  "twitter": "favianfps",
+  "liquipedia_page": "Favian",
+  "squad_status": null,
+  "birthdate": "2006-04-26T23:00:00.000Z"
+ },
+ {
+  "handle": "FengF",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "宋学峰"
+  ],
+  "real_name": "Song Xuefeng",
+  "twitter": null,
+  "liquipedia_page": "FengF",
+  "squad_status": null,
+  "birthdate": "2003-11-09T00:00:00.000Z"
+ },
+ {
+  "handle": "Fields",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sam Greenfield",
+  "twitter": "Fields_ow",
+  "liquipedia_page": "Fields",
+  "squad_status": null,
+  "birthdate": "2001-05-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Filu",
+  "team_code": "NAVI",
+  "role": "inactive",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "FireBallOps",
+  "team_code": "C9",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "FireBall",
+   "fire ball ops"
+  ],
+  "real_name": "Cameron Tomaselli",
+  "twitter": "fireballops",
+  "liquipedia_page": "FireBallOps",
+  "squad_status": null,
+  "birthdate": "2001-08-18T23:00:00.000Z"
+ },
+ {
+  "handle": "Flex1n",
+  "team_code": "DRG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "罗瑞"
+  ],
+  "real_name": "Luo Rui",
+  "twitter": null,
+  "liquipedia_page": "Flex1n",
+  "squad_status": null,
+  "birthdate": "2001-08-01T23:00:00.000Z"
+ },
+ {
+  "handle": "Flicker",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "윤태희"
+  ],
+  "real_name": "Yoon Tae-hee",
+  "twitter": "flicker_vlrt",
+  "liquipedia_page": "Flicker",
+  "squad_status": null,
+  "birthdate": "2007-07-06T23:00:00.000Z"
+ },
+ {
+  "handle": "Flickless",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇧🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Karel Ivo Maeckelbergh",
+  "twitter": "Flickless_",
+  "liquipedia_page": "Flickless",
+  "squad_status": null,
+  "birthdate": "2002-06-20T23:00:00.000Z"
+ },
+ {
+  "handle": "Fluctra",
+  "team_code": "M80",
+  "role": "manager",
+  "flag": null,
+  "flag_verified": false,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Flynn",
+  "team_code": "NAVI",
+  "role": "analyst",
+  "flag": "🇩🇿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Foxy9",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "정재성",
+   "SeolHwa"
+  ],
+  "real_name": "Jung Jae-sung",
+  "twitter": "Foxy9fps",
+  "liquipedia_page": "Foxy9",
+  "squad_status": null,
+  "birthdate": "2004-11-20T00:00:00.000Z"
+ },
+ {
+  "handle": "Francis",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "Zik",
+   "김무빈"
+  ],
+  "real_name": "Kim Mu-bin",
+  "twitter": "Francisvlrt",
+  "liquipedia_page": "Francis",
+  "squad_status": "active",
+  "birthdate": "2006-07-30T23:00:00.000Z"
+ },
+ {
+  "handle": "FrosT",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "fros t",
+   "frost"
+  ],
+  "real_name": "Hector Rosario",
+  "twitter": "FrosTvsYou",
+  "liquipedia_page": "FrosT",
+  "squad_status": null,
+  "birthdate": "1988-01-20T00:00:00.000Z"
+ },
+ {
+  "handle": "GLYPH",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Conner Garcia",
+  "twitter": "47GLYPH",
+  "liquipedia_page": "GLYPH",
+  "squad_status": null,
+  "birthdate": "2003-12-11T00:00:00.000Z"
+ },
+ {
+  "handle": "GSR",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇷🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Gaser"
+  ],
+  "real_name": "Ognjen Bondžić",
+  "twitter": "GSR233",
+  "liquipedia_page": "GSR",
+  "squad_status": "active",
+  "birthdate": "2008-08-08T23:00:00.000Z"
+ },
+ {
+  "handle": "GUNTER",
+  "team_code": "SEN",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Luke Clives",
+  "twitter": "gunterispenguin",
+  "liquipedia_page": "GUNTER",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "H1ber",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇫🇮",
+  "flag_verified": true,
+  "aliases": [
+   "hlber"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "HSK",
+  "team_code": "GEN",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김해성"
+  ],
+  "real_name": "Kim Hae-seong",
+  "twitter": "hsk_vlrt",
+  "liquipedia_page": "HSK",
+  "squad_status": null,
+  "birthdate": "1994-09-01T23:00:00.000Z"
+ },
+ {
+  "handle": "HYUNMIN",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "송현민"
+  ],
+  "real_name": "Song Hyun-min",
+  "twitter": "HyunminVAL",
+  "liquipedia_page": "HYUNMIN",
+  "squad_status": null,
+  "birthdate": "2006-02-27T00:00:00.000Z"
+ },
+ {
+  "handle": "Haodong",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "郭浩东",
+   "Boommmm"
+  ],
+  "real_name": "Guo Haodong",
+  "twitter": "Haodong0804",
+  "liquipedia_page": "Haodong",
+  "squad_status": null,
+  "birthdate": "2002-08-03T23:00:00.000Z"
+ },
+ {
+  "handle": "Happy",
+  "team_code": "MIBR",
+  "role": "staff",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Vincent Cervoni Schopenhauer",
+  "twitter": "Happy1",
+  "liquipedia_page": "Happy",
+  "squad_status": null,
+  "birthdate": "1991-11-23T00:00:00.000Z"
+ },
+ {
+  "handle": "Harmii",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nico Harms",
+  "twitter": "Harmii_",
+  "liquipedia_page": "Harmii",
+  "squad_status": "former",
+  "birthdate": null
+ },
+ {
+  "handle": "Hehnal",
+  "team_code": "GX",
+  "role": "manager",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Immi",
+  "team_code": "C9",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ian Harding",
+  "twitter": "IanImmi",
+  "liquipedia_page": "Immi",
+  "squad_status": null,
+  "birthdate": "1989-07-23T23:00:00.000Z"
+ },
+ {
+  "handle": "Ivy",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "박성현"
+  ],
+  "real_name": "Park Sung-hyeon",
+  "twitter": "Ivy_vlrt",
+  "liquipedia_page": "Ivy_(Korean_player)",
+  "squad_status": "active",
+  "birthdate": "2006-05-19T23:00:00.000Z"
+ },
+ {
+  "handle": "Izzy",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Baran Yılmaz",
+  "twitter": "Izzyvlr",
+  "liquipedia_page": "Izzy",
+  "squad_status": null,
+  "birthdate": "2001-01-02T00:00:00.000Z"
+ },
+ {
+  "handle": "JKH",
+  "team_code": "DRG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "韩飞"
+  ],
+  "real_name": "Han Fei",
+  "twitter": null,
+  "liquipedia_page": "JKH",
+  "squad_status": null,
+  "birthdate": "1986-02-17T00:00:00.000Z"
+ },
+ {
+  "handle": "Jackk",
+  "team_code": "C9",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jack Foote",
+  "twitter": "Jackkval_",
+  "liquipedia_page": "Jackk",
+  "squad_status": null,
+  "birthdate": "2006-08-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Jamalismcast",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jamal Hasbi",
+  "twitter": "jamalismcast",
+  "liquipedia_page": "Jamalismcast",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Jamppi",
+  "team_code": "VIT",
+  "role": "player",
+  "flag": "🇫🇮",
+  "flag_verified": true,
+  "aliases": [
+   "superjamppi"
+  ],
+  "real_name": "Elias Olkkonen",
+  "twitter": "Jamppi_",
+  "liquipedia_page": "Jamppi",
+  "squad_status": "active",
+  "birthdate": "2001-07-21T23:00:00.000Z"
+ },
+ {
+  "handle": "JeXeN",
+  "team_code": "BLG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王林骁"
+  ],
+  "real_name": "Wang Linxiao",
+  "twitter": null,
+  "liquipedia_page": "JeXeN",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Jemkin",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Максим Баторов"
+  ],
+  "real_name": "Maksim Batorov",
+  "twitter": "Jemkin1",
+  "liquipedia_page": "Jemkin",
+  "squad_status": null,
+  "birthdate": "2004-03-04T00:00:00.000Z"
+ },
+ {
+  "handle": "Jerrwin",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Gurjiwan Gill",
+  "twitter": "JerrwinVal",
+  "liquipedia_page": "Jerrwin",
+  "squad_status": null,
+  "birthdate": "2004-01-08T00:00:00.000Z"
+ },
+ {
+  "handle": "Jesse",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇨🇿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Jhein",
+  "team_code": "LEV",
+  "role": "staff",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Cristian Camaño",
+  "twitter": "jheinlas",
+  "liquipedia_page": "Jhein",
+  "squad_status": null,
+  "birthdate": "1994-03-03T00:00:00.000Z"
+ },
+ {
+  "handle": "Jieni7",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张君泰"
+  ],
+  "real_name": "Zhang Juntai",
+  "twitter": null,
+  "liquipedia_page": "Jieni7",
+  "squad_status": "active",
+  "birthdate": "2005-03-19T00:00:00.000Z"
+ },
+ {
+  "handle": "Jinggg",
+  "team_code": "PRX",
+  "role": "player",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [
+   "jing gee",
+   "jinng",
+   "jing"
+  ],
+  "real_name": "Wang Jing Jie",
+  "twitter": "Jingggxd",
+  "liquipedia_page": "Jinggg",
+  "squad_status": "active",
+  "birthdate": "2003-07-28T23:00:00.000Z"
+ },
+ {
+  "handle": "JitBoyS",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "jit boy s"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "JitboyS",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "จิตธนา นกงาม"
+  ],
+  "real_name": "Jittana Nokngam",
+  "twitter": "jitboyy_",
+  "liquipedia_page": "JitboyS",
+  "squad_status": null,
+  "birthdate": "2005-03-06T00:00:00.000Z"
+ },
+ {
+  "handle": "JohnOlsen",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "ชนะวิน นาคเชียร"
+  ],
+  "real_name": "Chanawin Nakchain",
+  "twitter": "fs_johnolsen",
+  "liquipedia_page": "JohnOlsen",
+  "squad_status": null,
+  "birthdate": "1998-05-19T23:00:00.000Z"
+ },
+ {
+  "handle": "Jomengz",
+  "team_code": "RRQ",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "JonahP",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [
+   "jon p",
+   "jonah p",
+   "jonah"
+  ],
+  "real_name": "Jonah Pulice",
+  "twitter": "JonahP_",
+  "liquipedia_page": "JonahP",
+  "squad_status": null,
+  "birthdate": "2000-03-30T23:00:00.000Z"
+ },
+ {
+  "handle": "JoshRT",
+  "team_code": "G2",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "josh rt",
+   "JoshRTz"
+  ],
+  "real_name": "Josh Lee",
+  "twitter": "JoshRT",
+  "liquipedia_page": "JoshRT",
+  "squad_status": null,
+  "birthdate": "1991-10-01T23:00:00.000Z"
+ },
+ {
+  "handle": "Jovi",
+  "team_code": "RRQ",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jovanni Vera",
+  "twitter": "ImJoviGG",
+  "liquipedia_page": "Jovi",
+  "squad_status": null,
+  "birthdate": "1994-04-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Jupi",
+  "team_code": "GX",
+  "role": "staff",
+  "flag": "🇦🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniela Gradl",
+  "twitter": "JupiTTV",
+  "liquipedia_page": "Jupi",
+  "squad_status": null,
+  "birthdate": "1996-11-14T00:00:00.000Z"
+ },
+ {
+  "handle": "Juv3nile",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Preston Dornon",
+  "twitter": "juv3nileval",
+  "liquipedia_page": "Juv3nile",
+  "squad_status": "inactive",
+  "birthdate": "1989-01-13T00:00:00.000Z"
+ },
+ {
+  "handle": "K1ra",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "黄志豪"
+  ],
+  "real_name": "Huang Zhihao",
+  "twitter": null,
+  "liquipedia_page": "K1ra",
+  "squad_status": null,
+  "birthdate": "2004-05-27T23:00:00.000Z"
+ },
+ {
+  "handle": "KDG",
+  "team_code": "T1",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김동건"
+  ],
+  "real_name": "Kim Dong-gun",
+  "twitter": "dgkimmm",
+  "liquipedia_page": "KDG",
+  "squad_status": null,
+  "birthdate": "1988-11-29T00:00:00.000Z"
+ },
+ {
+  "handle": "KEY",
+  "team_code": "BBL",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Mert Çelebi",
+  "twitter": "KEYcsgod",
+  "liquipedia_page": "KEY",
+  "squad_status": null,
+  "birthdate": "1993-04-04T23:00:00.000Z"
+ },
+ {
+  "handle": "KROSTALY",
+  "team_code": "FUT",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Okan Alaçam",
+  "twitter": "krostaly",
+  "liquipedia_page": "KROSTALY",
+  "squad_status": "active",
+  "birthdate": "2006-02-24T00:00:00.000Z"
+ },
+ {
+  "handle": "KUNDIKUNDI",
+  "team_code": "M8",
+  "role": "staff",
+  "flag": "🇫🇮",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jiri Honkala",
+  "twitter": "kundikundiVAL",
+  "liquipedia_page": "KUNDIKUNDI",
+  "squad_status": null,
+  "birthdate": "1995-11-05T00:00:00.000Z"
+ },
+ {
+  "handle": "Kai",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "卢智楠"
+  ],
+  "real_name": "Lu Zhinan",
+  "twitter": null,
+  "liquipedia_page": "Kai",
+  "squad_status": null,
+  "birthdate": "2003-09-30T23:00:00.000Z"
+ },
+ {
+  "handle": "Kaimera",
+  "team_code": "100T",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nathan McAdams",
+  "twitter": "Kaimera_",
+  "liquipedia_page": "Kaimera",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Kamino",
+  "team_code": "FUR",
+  "role": "staff",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Lucas Kamino",
+  "twitter": "KaminoLucas",
+  "liquipedia_page": "Kamino",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Karon",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "huNter",
+   "김원태"
+  ],
+  "real_name": "Kim Won-tae",
+  "twitter": "Karonvlrt",
+  "liquipedia_page": "Karon",
+  "squad_status": null,
+  "birthdate": "2002-10-20T23:00:00.000Z"
+ },
+ {
+  "handle": "Kicks",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇪🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kimmie Laasner",
+  "twitter": "KicksVAL",
+  "liquipedia_page": "Kicks",
+  "squad_status": "active",
+  "birthdate": "2005-09-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Killua",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Klaus",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김민혁"
+  ],
+  "real_name": "Kim Min-hyuk",
+  "twitter": "KlausVLRT",
+  "liquipedia_page": "Klaus_(Korean_player)",
+  "squad_status": null,
+  "birthdate": "2007-02-05T00:00:00.000Z"
+ },
+ {
+  "handle": "Knight",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "刘宇翔"
+  ],
+  "real_name": "Liu Yuxiang",
+  "twitter": "BLG_KnightQaQ",
+  "liquipedia_page": "Knight",
+  "squad_status": null,
+  "birthdate": "2003-10-13T23:00:00.000Z"
+ },
+ {
+  "handle": "Kocul",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Lukas Yanto",
+  "twitter": "lukasyantoo",
+  "liquipedia_page": "Kocul",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Koyo",
+  "team_code": "PCF",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Koray Arpat",
+  "twitter": "koyoJ1n",
+  "liquipedia_page": "Koyo",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Kr1stal",
+  "team_code": "GE",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "krlstal",
+   "Савва Фёдоров"
+  ],
+  "real_name": "Savva Fedorov",
+  "twitter": "Kr1stalru",
+  "liquipedia_page": "Kr1stal",
+  "squad_status": "active",
+  "birthdate": "2003-04-02T23:00:00.000Z"
+ },
+ {
+  "handle": "Krst1Ng",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "丁思瀚"
+  ],
+  "real_name": "Ding Sihan",
+  "twitter": null,
+  "liquipedia_page": "Krst1Ng",
+  "squad_status": null,
+  "birthdate": "2003-08-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Kushy",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "Gemma, Kush"
+  ],
+  "real_name": "Bryan Carlos Setiawan",
+  "twitter": "Kushvlrt",
+  "liquipedia_page": "Kushy",
+  "squad_status": null,
+  "birthdate": "2002-01-16T00:00:00.000Z"
+ },
+ {
+  "handle": "Kyu",
+  "team_code": "M80",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "LAMMYSNAX",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "อิลัม ราฮีม ข่าน ปาทาน"
+  ],
+  "real_name": "Elamrahim Khanpathan",
+  "twitter": "lammyHAHA",
+  "liquipedia_page": "LAMMYSNAX",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "LEGIJA",
+  "team_code": "FPX",
+  "role": "staff",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [
+   "Никола Нинић"
+  ],
+  "real_name": "Nikola Ninić",
+  "twitter": "FPX_LEGIJA",
+  "liquipedia_page": "LEGIJA",
+  "squad_status": null,
+  "birthdate": "1990-10-14T23:00:00.000Z"
+ },
+ {
+  "handle": "LRojo",
+  "team_code": "LEV",
+  "role": "staff",
+  "flag": "🇪🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Lucas Rojo",
+  "twitter": "LucasRojo",
+  "liquipedia_page": "LRojo",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "LT",
+  "team_code": "DRG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "黄彪洪"
+  ],
+  "real_name": "Huang Biaohong",
+  "twitter": null,
+  "liquipedia_page": "LT",
+  "squad_status": null,
+  "birthdate": "1988-06-19T23:00:00.000Z"
+ },
+ {
+  "handle": "Lar0k",
+  "team_code": "BBL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "larok"
+  ],
+  "real_name": "Yusuf Kaan Kanber",
+  "twitter": "Lar0kvlr",
+  "liquipedia_page": "Lar0k",
+  "squad_status": null,
+  "birthdate": "2007-11-06T00:00:00.000Z"
+ },
+ {
+  "handle": "Lateu",
+  "team_code": "BBL",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Hilal Yaşar",
+  "twitter": "LateuVL",
+  "liquipedia_page": "Lateu",
+  "squad_status": null,
+  "birthdate": "1998-03-05T00:00:00.000Z"
+ },
+ {
+  "handle": "Laz",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "Lazvell, Chester",
+   "牛田 浩二"
+  ],
+  "real_name": "Koji Ushida",
+  "twitter": "lazvell",
+  "liquipedia_page": "Laz",
+  "squad_status": null,
+  "birthdate": "1995-11-26T00:00:00.000Z"
+ },
+ {
+  "handle": "Less",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Felipe de Loyola Basso",
+  "twitter": "loud_less",
+  "liquipedia_page": "Less",
+  "squad_status": null,
+  "birthdate": "2005-02-24T00:00:00.000Z"
+ },
+ {
+  "handle": "Leviathan",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Thanyathon Nakmee",
+  "twitter": "Leviathan_vlrth",
+  "liquipedia_page": "Leviathan_(Thai_player)",
+  "squad_status": null,
+  "birthdate": "2003-01-15T00:00:00.000Z"
+ },
+ {
+  "handle": "LewN",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "lew n"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Life",
+  "team_code": "DRG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "瞿东豪"
+  ],
+  "real_name": "Qu Donghao",
+  "twitter": "FPX_LifeVal",
+  "liquipedia_page": "Life",
+  "squad_status": null,
+  "birthdate": "2002-08-08T23:00:00.000Z"
+ },
+ {
+  "handle": "Lizhi",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "Lizhi, 雪乃荔荔枝"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": "Lizhi",
+  "squad_status": null,
+  "birthdate": "1998-06-16T23:00:00.000Z"
+ },
+ {
+  "handle": "LohaN",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇵🇹",
+  "flag_verified": true,
+  "aliases": [
+   "loha n"
+  ],
+  "real_name": "Ivo Renato Da Silva Santos Albino",
+  "twitter": "LohaN_vlr",
+  "liquipedia_page": "LohaN",
+  "squad_status": null,
+  "birthdate": "1990-04-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Loita",
+  "team_code": "BBL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Utku Kart",
+  "twitter": "loitatolo",
+  "liquipedia_page": "Loita",
+  "squad_status": null,
+  "birthdate": "2007-09-23T23:00:00.000Z"
+ },
+ {
+  "handle": "Lothar",
+  "team_code": "DRX",
+  "role": "staff",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jakub Szygulski",
+  "twitter": "LotharHS",
+  "liquipedia_page": "Lothar",
+  "squad_status": null,
+  "birthdate": "1985-04-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Luinwess",
+  "team_code": "M8",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "LuoK1ng",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张展鹏",
+   "LuoKing"
+  ],
+  "real_name": "Zhang Zhanpeng",
+  "twitter": "LuoK1ng",
+  "liquipedia_page": "LuoK1ng",
+  "squad_status": null,
+  "birthdate": "2002-03-28T00:00:00.000Z"
+ },
+ {
+  "handle": "Lynx",
+  "team_code": "DRX",
+  "role": "staff",
+  "flag": "🇻🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nguyễn Duy Anh",
+  "twitter": null,
+  "liquipedia_page": "Lynx",
+  "squad_status": null,
+  "birthdate": "1999-03-15T00:00:00.000Z"
+ },
+ {
+  "handle": "Lysoar",
+  "team_code": "XLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "梁优好"
+  ],
+  "real_name": "Liang Youhao",
+  "twitter": "lysoar21586",
+  "liquipedia_page": "Lysoar",
+  "squad_status": null,
+  "birthdate": "2005-02-22T00:00:00.000Z"
+ },
+ {
+  "handle": "LêwN",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Burak Alkan",
+  "twitter": "LewNvlr",
+  "liquipedia_page": "LêwN",
+  "squad_status": "active",
+  "birthdate": "2006-11-05T00:00:00.000Z"
+ },
+ {
+  "handle": "MaKo",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김명관",
+   "ma ko",
+   "babo"
+  ],
+  "real_name": "Kim Myeong-kwan",
+  "twitter": "MakoVlrt",
+  "liquipedia_page": "MaKo",
+  "squad_status": null,
+  "birthdate": "2002-01-15T00:00:00.000Z"
+ },
+ {
+  "handle": "ManyFender",
+  "team_code": "M8",
+  "role": "manager",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Marved",
+  "team_code": "SEN",
+  "role": "stand-in",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Mavera",
+  "team_code": "M8",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Erim Sasal",
+  "twitter": "MaveraFPS",
+  "liquipedia_page": "Mavera",
+  "squad_status": null,
+  "birthdate": "1996-12-08T00:00:00.000Z"
+ },
+ {
+  "handle": "Mazino",
+  "team_code": "MIBR",
+  "role": "player",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Roberto Francisco Rivas Bugueño",
+  "twitter": "Mazinofps",
+  "liquipedia_page": "Mazino",
+  "squad_status": null,
+  "birthdate": "2001-06-28T23:00:00.000Z"
+ },
+ {
+  "handle": "Mccarthy_404",
+  "team_code": "KBG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "Mccarthy, MccOuO, Sorrymaker",
+   "杨思哲"
+  ],
+  "real_name": "Yang Sizhe",
+  "twitter": null,
+  "liquipedia_page": "Mccarthy_404",
+  "squad_status": null,
+  "birthdate": "1999-11-11T00:00:00.000Z"
+ },
+ {
+  "handle": "Meiy",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "関 芽生",
+   "MAIYINSANE"
+  ],
+  "real_name": "Ibuki Seki",
+  "twitter": "meiyfps",
+  "liquipedia_page": "Meiy",
+  "squad_status": null,
+  "birthdate": "2003-04-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Melofovia",
+  "team_code": "DFM",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "Melofo, Meowfo, Okazakimakaya",
+   "岡崎　弘貴"
+  ],
+  "real_name": "Hirotaka Okazaki",
+  "twitter": "revySheryl_inc",
+  "liquipedia_page": "Melofovia",
+  "squad_status": null,
+  "birthdate": "1992-12-06T00:00:00.000Z"
+ },
+ {
+  "handle": "Meseka",
+  "team_code": "FUT",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Melih Serkan Kaya",
+  "twitter": "mesekafps",
+  "liquipedia_page": "Meseka",
+  "squad_status": null,
+  "birthdate": "1998-10-08T23:00:00.000Z"
+ },
+ {
+  "handle": "Meteor",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김태오"
+  ],
+  "real_name": "Kim Tae-oh",
+  "twitter": "Meteorvlrt",
+  "liquipedia_page": "Meteor",
+  "squad_status": "active",
+  "birthdate": "1999-12-19T00:00:00.000Z"
+ },
+ {
+  "handle": "Mew",
+  "team_code": "GX",
+  "role": "performance coach",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Mighty",
+  "team_code": "FUT",
+  "role": "manager",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Mini",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "MiniBoo",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇱🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Dominykas Lukaševičius",
+  "twitter": "M1niBoo",
+  "liquipedia_page": "MiniBoo",
+  "squad_status": "inactive",
+  "birthdate": "2005-07-10T23:00:00.000Z"
+ },
+ {
+  "handle": "Minny",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇨🇿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Patrik Hušek",
+  "twitter": "minnyfn",
+  "liquipedia_page": "Minny",
+  "squad_status": null,
+  "birthdate": "2005-05-13T23:00:00.000Z"
+ },
+ {
+  "handle": "Mol",
+  "team_code": "TL",
+  "role": "manager",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Momochan",
+  "team_code": "NS",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Monica Mariska",
+  "twitter": "heyitsmomochan",
+  "liquipedia_page": "Momochan",
+  "squad_status": null,
+  "birthdate": "1990-06-05T23:00:00.000Z"
+ },
+ {
+  "handle": "Monyet",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Munchkin",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "변상범"
+  ],
+  "real_name": "Byeon Sang-beom",
+  "twitter": "MUNCHKING_",
+  "liquipedia_page": "Munchkin",
+  "squad_status": "active",
+  "birthdate": "1998-03-27T00:00:00.000Z"
+ },
+ {
+  "handle": "N4RRATE",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "narrate",
+   "n4 rrate"
+  ],
+  "real_name": "Marshall Massey",
+  "twitter": "N4RRATE",
+  "liquipedia_page": "N4RRATE",
+  "squad_status": "active",
+  "birthdate": "2002-11-25T00:00:00.000Z"
+ },
+ {
+  "handle": "NINJA",
+  "team_code": "PCF",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [
+   "M4lyninja"
+  ],
+  "real_name": "Patryk Koczyba",
+  "twitter": "NINJA_vlr",
+  "liquipedia_page": "NINJA",
+  "squad_status": null,
+  "birthdate": "2006-02-16T00:00:00.000Z"
+ },
+ {
+  "handle": "NaThanD",
+  "team_code": "DRG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "邓森侨",
+   "MinosICK"
+  ],
+  "real_name": "Deng Senqiao",
+  "twitter": null,
+  "liquipedia_page": "NaThanD",
+  "squad_status": null,
+  "birthdate": "1996-06-24T23:00:00.000Z"
+ },
+ {
+  "handle": "Naint",
+  "team_code": "KBG",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Мингиян Голдаев"
+  ],
+  "real_name": "Mingiyan Goldaev",
+  "twitter": "InfinityNaint",
+  "liquipedia_page": "Naint",
+  "squad_status": null,
+  "birthdate": "1988-12-20T00:00:00.000Z"
+ },
+ {
+  "handle": "Nandinnn",
+  "team_code": "MIBR",
+  "role": "manager",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "NaturE",
+  "team_code": "SRB",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "CSNaturE"
+  ],
+  "real_name": "Nicholas Garrison",
+  "twitter": "CSNaturEE",
+  "liquipedia_page": "NaturE",
+  "squad_status": null,
+  "birthdate": "2001-12-02T00:00:00.000Z"
+ },
+ {
+  "handle": "Nbs",
+  "team_code": "100T",
+  "role": "staff",
+  "flag": "🇱🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Laurynas Kisielius",
+  "twitter": "FollowNbs",
+  "liquipedia_page": "Nbs",
+  "squad_status": null,
+  "birthdate": "1990-08-12T23:00:00.000Z"
+ },
+ {
+  "handle": "Neon",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Bruno Rodríguez",
+  "twitter": "neonnnval",
+  "liquipedia_page": "Neon_(Argentine_player)",
+  "squad_status": null,
+  "birthdate": "2008-01-28T00:00:00.000Z"
+ },
+ {
+  "handle": "NiSMO",
+  "team_code": "M80",
+  "role": "player",
+  "flag": "🇱🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Nicc",
+  "team_code": "DRG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "邵亦群"
+  ],
+  "real_name": "Shao Yi-chun",
+  "twitter": null,
+  "liquipedia_page": "Nicc",
+  "squad_status": null,
+  "birthdate": "2002-10-31T00:00:00.000Z"
+ },
+ {
+  "handle": "Niklas",
+  "team_code": "TH",
+  "role": "manager",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "NoMan",
+  "team_code": "XLG",
+  "role": "player",
+  "flag": "🇭🇰",
+  "flag_verified": true,
+  "aliases": [
+   "文家傑"
+  ],
+  "real_name": "James Man Ga Kit",
+  "twitter": "noman_val",
+  "liquipedia_page": "NoMan",
+  "squad_status": null,
+  "birthdate": "2004-09-12T23:00:00.000Z"
+ },
+ {
+  "handle": "Norman",
+  "team_code": "T1",
+  "role": "manager",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "NorthernLights",
+  "team_code": "DFM",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Tsubasa Ando",
+  "twitter": "lights_vl",
+  "liquipedia_page": "NorthernLights",
+  "squad_status": null,
+  "birthdate": "2002-06-04T23:00:00.000Z"
+ },
+ {
+  "handle": "OXY",
+  "team_code": "C9",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Francis Hoang",
+  "twitter": "Lft_Oxy",
+  "liquipedia_page": "OXY",
+  "squad_status": null,
+  "birthdate": "2005-04-29T23:00:00.000Z"
+ },
+ {
+  "handle": "Ominous",
+  "team_code": "TYL",
+  "role": "staff",
+  "flag": "🇳🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sushant Jha",
+  "twitter": "_SushantJha",
+  "liquipedia_page": "Ominous",
+  "squad_status": null,
+  "birthdate": "1999-07-28T23:00:00.000Z"
+ },
+ {
+  "handle": "Onur",
+  "team_code": "LEV",
+  "role": "staff",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Rodrigo Milton Dalmagro",
+  "twitter": "onurthegreat",
+  "liquipedia_page": "Onur",
+  "squad_status": null,
+  "birthdate": "1987-04-05T23:00:00.000Z"
+ },
+ {
+  "handle": "P0PPIN",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Matteo Weber",
+  "twitter": "P0PPIN",
+  "liquipedia_page": "P0PPIN",
+  "squad_status": null,
+  "birthdate": "2004-10-17T23:00:00.000Z"
+ },
+ {
+  "handle": "PAL",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Gregor Morton",
+  "twitter": "PAL_TTV",
+  "liquipedia_page": "PAL",
+  "squad_status": null,
+  "birthdate": "1999-11-26T00:00:00.000Z"
+ },
+ {
+  "handle": "PROFEK",
+  "team_code": "VIT",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Dawid Święć",
+  "twitter": "profekval",
+  "liquipedia_page": "PROFEK",
+  "squad_status": "active",
+  "birthdate": "2004-07-24T23:00:00.000Z"
+ },
+ {
+  "handle": "Paincakes",
+  "team_code": "EG",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "pancakes",
+   "pain cakes"
+  ],
+  "real_name": "Jake Hass",
+  "twitter": "PaincakesVAL",
+  "liquipedia_page": "Paincakes",
+  "squad_status": null,
+  "birthdate": "2002-05-04T23:00:00.000Z"
+ },
+ {
+  "handle": "Palla",
+  "team_code": "FX",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Panda",
+  "team_code": "PRX",
+  "role": "performance coach",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "PatMen",
+  "team_code": "GE",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [
+   "pat men"
+  ],
+  "real_name": "Jhon Patrick Ramos Mendoza",
+  "twitter": "patmenVLR",
+  "liquipedia_page": "PatMen",
+  "squad_status": "active",
+  "birthdate": "2001-12-05T00:00:00.000Z"
+ },
+ {
+  "handle": "Platoon",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniel Zhou",
+  "twitter": "PlatoonVAL",
+  "liquipedia_page": "Platoon_(Canadian_coach)",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Primmie",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "ปภาพัฒน ศรีประภา"
+  ],
+  "real_name": "Papaphat Sriprapha",
+  "twitter": "SnowFake769437",
+  "liquipedia_page": "Primmie",
+  "squad_status": null,
+  "birthdate": "2004-10-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Proxh",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Yusuf Emre Tunc",
+  "twitter": "proxhh",
+  "liquipedia_page": "Proxh",
+  "squad_status": null,
+  "birthdate": "2003-04-24T23:00:00.000Z"
+ },
+ {
+  "handle": "Psiarthurleon",
+  "team_code": "KRU",
+  "role": "staff",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "R3THME",
+  "team_code": "VARREL",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김기운"
+  ],
+  "real_name": "Kim Ki-woon",
+  "twitter": "R3THME_",
+  "liquipedia_page": "R3THME",
+  "squad_status": null,
+  "birthdate": "1997-08-29T23:00:00.000Z"
+ },
+ {
+  "handle": "Rarga",
+  "team_code": "XLG",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Артур Чурюмов"
+  ],
+  "real_name": "Arthur Churyumov",
+  "twitter": "Rarga9",
+  "liquipedia_page": "Rarga",
+  "squad_status": null,
+  "birthdate": "2001-11-20T00:00:00.000Z"
+ },
+ {
+  "handle": "RaxcaL",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "Raxcal",
+   "김민석"
+  ],
+  "real_name": "Kim Min-seok",
+  "twitter": "Raxcal_vlrt",
+  "liquipedia_page": "RaxcaL",
+  "squad_status": null,
+  "birthdate": "2008-06-15T23:00:00.000Z"
+ },
+ {
+  "handle": "Raxcal",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Rb",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "구상민"
+  ],
+  "real_name": "Goo Sang-min",
+  "twitter": "Rbvlrt",
+  "liquipedia_page": "Rb",
+  "squad_status": "active",
+  "birthdate": "2001-12-07T00:00:00.000Z"
+ },
+ {
+  "handle": "Rbtx",
+  "team_code": "TS",
+  "role": "staff",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jose Carlo Jamir",
+  "twitter": "Secret_Rbtx",
+  "liquipedia_page": "Rbtx",
+  "squad_status": null,
+  "birthdate": "1987-06-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Rebecca",
+  "team_code": "RRQ",
+  "role": "performance coach",
+  "flag": "🇲🇾",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Reduxx",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "redux"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "RieNs",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "rie ns"
+  ],
+  "real_name": "Enes Ecirli",
+  "twitter": "RieNsfps",
+  "liquipedia_page": "RieNs",
+  "squad_status": null,
+  "birthdate": "2005-05-19T23:00:00.000Z"
+ },
+ {
+  "handle": "Rob",
+  "team_code": "TH",
+  "role": "performance coach",
+  "flag": "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Rob Moore",
+  "team_code": "SEN",
+  "role": "owner",
+  "flag": null,
+  "flag_verified": false,
+  "aliases": [
+   "rob more",
+   "robmoore"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Robert",
+  "team_code": "G2",
+  "role": "performance coach",
+  "flag": "🇮🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Romanilly",
+  "team_code": "LOUD",
+  "role": "staff",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Gonzalo Manzano",
+  "twitter": "romanilly1",
+  "liquipedia_page": "Romanilly",
+  "squad_status": null,
+  "birthdate": "1997-03-30T23:00:00.000Z"
+ },
+ {
+  "handle": "Rossy",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniel Abedrabbo",
+  "twitter": "RossyUA",
+  "liquipedia_page": "Rossy",
+  "squad_status": null,
+  "birthdate": "2003-04-27T23:00:00.000Z"
+ },
+ {
+  "handle": "Rosé",
+  "team_code": "BBL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "rose"
+  ],
+  "real_name": "Eren Erzan",
+  "twitter": "Roseval0",
+  "liquipedia_page": "Rosé",
+  "squad_status": null,
+  "birthdate": "2004-01-09T00:00:00.000Z"
+ },
+ {
+  "handle": "Ruxic",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Uğur Güç",
+  "twitter": "ruxicvlr",
+  "liquipedia_page": "Ruxic",
+  "squad_status": "active",
+  "birthdate": "2004-07-18T23:00:00.000Z"
+ },
+ {
+  "handle": "Ry",
+  "team_code": "NRG",
+  "role": "manager",
+  "flag": "🇨🇴",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "SSeeS",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "沖村 智紀",
+   "ssee s"
+  ],
+  "real_name": "Tomonori Okimura",
+  "twitter": "SSeeS_S_S",
+  "liquipedia_page": "SSeeS",
+  "squad_status": null,
+  "birthdate": "1997-02-15T00:00:00.000Z"
+ },
+ {
+  "handle": "STYRON",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Tidus Goh Zhen Wei",
+  "twitter": "STYR0N",
+  "liquipedia_page": "STYRON",
+  "squad_status": null,
+  "birthdate": "2001-09-05T23:00:00.000Z"
+ },
+ {
+  "handle": "SUYGETSU",
+  "team_code": "KC",
+  "role": "player",
+  "flag": null,
+  "flag_verified": true,
+  "aliases": [
+   "sui getsu",
+   "Дмитрий Илюшин",
+   "suy getsu"
+  ],
+  "real_name": "Dmitrii Iliushin",
+  "twitter": "suygetsu",
+  "liquipedia_page": "SUYGETSU",
+  "squad_status": "active",
+  "birthdate": "2002-07-15T23:00:00.000Z"
+ },
+ {
+  "handle": "Saadhak",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Matias Delipetro",
+  "twitter": "saadhakW",
+  "liquipedia_page": "Saadhak",
+  "squad_status": null,
+  "birthdate": "1997-03-08T00:00:00.000Z"
+ },
+ {
+  "handle": "Sacy",
+  "team_code": null,
+  "role": "streamer / former initiator",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sac",
+   "sacy"
+  ],
+  "real_name": "Gustavo Rossi",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Salah",
+  "team_code": "NAVI",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Salah Barakat",
+  "twitter": "SALAHihb",
+  "liquipedia_page": "Salah",
+  "squad_status": null,
+  "birthdate": "2000-09-09T23:00:00.000Z"
+ },
+ {
+  "handle": "Sato",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Eduardo Kenzo Nagahama Sato",
+  "twitter": "sato_pequeno",
+  "liquipedia_page": "Sato",
+  "squad_status": null,
+  "birthdate": "2007-02-07T00:00:00.000Z"
+ },
+ {
+  "handle": "Sayonara",
+  "team_code": "VIT",
+  "role": "player",
+  "flag": "🇲🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ștefan Mîtcu",
+  "twitter": "VITsayonara",
+  "liquipedia_page": "Sayonara",
+  "squad_status": "active",
+  "birthdate": "2008-03-04T00:00:00.000Z"
+ },
+ {
+  "handle": "Scales",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张震"
+  ],
+  "real_name": "Zhang Zhen",
+  "twitter": null,
+  "liquipedia_page": "Scales",
+  "squad_status": "active",
+  "birthdate": "2004-10-19T23:00:00.000Z"
+ },
+ {
+  "handle": "Scuttt",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇮🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Benjamin Hutchinson",
+  "twitter": "Scuttt_cs",
+  "liquipedia_page": "Scuttt",
+  "squad_status": null,
+  "birthdate": "2001-02-26T00:00:00.000Z"
+ },
+ {
+  "handle": "SeasoNz",
+  "team_code": "RRQ",
+  "role": "manager",
+  "flag": "🇲🇾",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "SergioFFerra",
+  "team_code": "TH",
+  "role": "staff",
+  "flag": "🇪🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Frenezy"
+  ],
+  "real_name": "Sergio Ferra Salcedo",
+  "twitter": "SergioFFerra",
+  "liquipedia_page": "SergioFFerra",
+  "squad_status": null,
+  "birthdate": "2000-11-01T00:00:00.000Z"
+ },
+ {
+  "handle": "Setrod",
+  "team_code": "FPX",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "欧泰赓"
+  ],
+  "real_name": "Ou Tai-keng",
+  "twitter": null,
+  "liquipedia_page": "Setrod",
+  "squad_status": null,
+  "birthdate": "2004-10-17T23:00:00.000Z"
+ },
+ {
+  "handle": "ShahZaM",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "shazam",
+   "shaz",
+   "shahzam"
+  ],
+  "real_name": "Shahzeeb Khan",
+  "twitter": "ShahZaMk",
+  "liquipedia_page": "ShahZaM",
+  "squad_status": null,
+  "birthdate": "1993-10-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Shanks",
+  "team_code": "G2",
+  "role": "staff",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ryan Ngo",
+  "twitter": "Shanks_TTV",
+  "liquipedia_page": "Shanks",
+  "squad_status": null,
+  "birthdate": "2002-05-05T23:00:00.000Z"
+ },
+ {
+  "handle": "Shao",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": null,
+  "flag_verified": true,
+  "aliases": [
+   "Андрей Кипрский"
+  ],
+  "real_name": "Andrei Kiprskii",
+  "twitter": "Shaolele",
+  "liquipedia_page": "Shao",
+  "squad_status": "inactive",
+  "birthdate": "2000-01-27T00:00:00.000Z"
+ },
+ {
+  "handle": "Sheydos",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Богдан Нау́мов"
+  ],
+  "real_name": "Bogdan Naumov",
+  "twitter": "Sheydosk1ng",
+  "liquipedia_page": "Sheydos",
+  "squad_status": "inactive",
+  "birthdate": "2001-09-30T23:00:00.000Z"
+ },
+ {
+  "handle": "Shr1mp",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "杨勇"
+  ],
+  "real_name": "Yang Yong",
+  "twitter": null,
+  "liquipedia_page": "Shr1mp",
+  "squad_status": null,
+  "birthdate": "2003-03-21T00:00:00.000Z"
+ },
+ {
+  "handle": "Shyy",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Fabian Usnayo",
+  "twitter": "ShyyFab",
+  "liquipedia_page": "Shyy",
+  "squad_status": null,
+  "birthdate": "2004-09-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Sideshow",
+  "team_code": null,
+  "role": "analyst / caster",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "side show",
+   "brian sideshow"
+  ],
+  "real_name": "Josh Wilkinson",
+  "twitter": null,
+  "liquipedia_page": "Sideshow",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "SilKanoN",
+  "team_code": "NS",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sil kano n",
+   "김경민"
+  ],
+  "real_name": "Kim Gyeong-min",
+  "twitter": "SilKanoN97",
+  "liquipedia_page": "SilKanoN",
+  "squad_status": null,
+  "birthdate": "1997-07-02T23:00:00.000Z"
+ },
+ {
+  "handle": "SiuFatBB",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇭🇰",
+  "flag_verified": true,
+  "aliases": [
+   "龐加曦"
+  ],
+  "real_name": "Pong Ka Hei",
+  "twitter": "SiuFat",
+  "liquipedia_page": "SiuFatBB",
+  "squad_status": "active",
+  "birthdate": "1999-07-18T23:00:00.000Z"
+ },
+ {
+  "handle": "Sleepy",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Andi Andana Bangsawan",
+  "twitter": "sleepystudiostv",
+  "liquipedia_page": "Sleepy_(Indonesian_coach)",
+  "squad_status": null,
+  "birthdate": "1995-11-22T00:00:00.000Z"
+ },
+ {
+  "handle": "Sliggy",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "sliggytv"
+  ],
+  "real_name": "Connor Blomfield",
+  "twitter": "Sliggy_",
+  "liquipedia_page": "Sliggy",
+  "squad_status": null,
+  "birthdate": "1989-08-22T23:00:00.000Z"
+ },
+ {
+  "handle": "Smoggy",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张钊",
+   "Mikasa"
+  ],
+  "real_name": "Zhang Zhao",
+  "twitter": "SmoggyO_o",
+  "liquipedia_page": "Smoggy",
+  "squad_status": "active",
+  "birthdate": "2002-06-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Smoke",
+  "team_code": "SRB",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": "Smoke_val",
+  "liquipedia_page": "Smoke_(American_player)",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Snail",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "朱东楠",
+   "izyy"
+  ],
+  "real_name": "Zhu Dongnan",
+  "twitter": null,
+  "liquipedia_page": "Snail",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Son",
+  "team_code": "RRQ",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Antonius Willson",
+  "twitter": "GeneralSonCast",
+  "liquipedia_page": "Son",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Spaz",
+  "team_code": "M80",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Spear",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Arda Burak Kartal",
+  "twitter": "spearvl",
+  "liquipedia_page": "Spear",
+  "squad_status": null,
+  "birthdate": "2007-03-29T23:00:00.000Z"
+ },
+ {
+  "handle": "Spin",
+  "team_code": "TS",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "Fawkes"
+  ],
+  "real_name": "Peter Bradford",
+  "twitter": "coach_spin",
+  "liquipedia_page": "Spin",
+  "squad_status": null,
+  "birthdate": "1991-03-09T00:00:00.000Z"
+ },
+ {
+  "handle": "SpiritZ1",
+  "team_code": "DRG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "林定宇"
+  ],
+  "real_name": "Lin Ting-yu",
+  "twitter": "Spirit_Z1",
+  "liquipedia_page": "SpiritZ1",
+  "squad_status": null,
+  "birthdate": "2006-09-12T23:00:00.000Z"
+ },
+ {
+  "handle": "Spitfires",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "辛明阳"
+  ],
+  "real_name": "Xin Mingyang",
+  "twitter": null,
+  "liquipedia_page": "Spitfires",
+  "squad_status": null,
+  "birthdate": "2003-06-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Splash",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "RibEye, JINGGLYYY"
+  ],
+  "real_name": "Moses Christophe Jonathan",
+  "twitter": "mosescj14",
+  "liquipedia_page": "Splash",
+  "squad_status": "active",
+  "birthdate": "2007-08-13T23:00:00.000Z"
+ },
+ {
+  "handle": "Spring",
+  "team_code": "WOL",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "劉俊霆"
+  ],
+  "real_name": "Liu Chun-ting",
+  "twitter": "SpringVLRT",
+  "liquipedia_page": "Spring",
+  "squad_status": null,
+  "birthdate": "2003-09-14T23:00:00.000Z"
+ },
+ {
+  "handle": "Stunner",
+  "team_code": "NV",
+  "role": "staff",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Dakota MacLeod",
+  "twitter": "StunnerFPS",
+  "liquipedia_page": "Stunner",
+  "squad_status": null,
+  "birthdate": "1996-01-14T00:00:00.000Z"
+ },
+ {
+  "handle": "Subroza",
+  "team_code": null,
+  "role": "streamer / former player",
+  "flag": "🇲🇦",
+  "flag_verified": true,
+  "aliases": [
+   "subroza",
+   "SUBROZA"
+  ],
+  "real_name": "Yassine Taoufik",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "SugarZ3ro",
+  "team_code": "ZETA",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "渡邊 翔太",
+   "sugar zero",
+   "sugarzero",
+   "sugar z3ro"
+  ],
+  "real_name": "Shota Watanabe",
+  "twitter": "SugarZ3roVL",
+  "liquipedia_page": "SugarZ3ro",
+  "squad_status": null,
+  "birthdate": "2003-03-18T00:00:00.000Z"
+ },
+ {
+  "handle": "Sunday",
+  "team_code": "VARREL",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김민수"
+  ],
+  "real_name": "Kim Min-soo",
+  "twitter": "SundayVLRT",
+  "liquipedia_page": "Sunday",
+  "squad_status": null,
+  "birthdate": "1991-09-03T23:00:00.000Z"
+ },
+ {
+  "handle": "Sungmin",
+  "team_code": "NS",
+  "role": "coach",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Sushiboys",
+  "team_code": "FS",
+  "role": "assistant coach",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Sylvan",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "고영섭"
+  ],
+  "real_name": "Ko Young-sub",
+  "twitter": "Sylvan_4",
+  "liquipedia_page": "Sylvan",
+  "squad_status": null,
+  "birthdate": "2001-10-03T23:00:00.000Z"
+ },
+ {
+  "handle": "SyouTa",
+  "team_code": "ZETA",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "青木 翔太",
+   "syou ta",
+   "SyoutaOwO"
+  ],
+  "real_name": "Shota Aoki",
+  "twitter": "SyouTa_fps",
+  "liquipedia_page": "SyouTa",
+  "squad_status": null,
+  "birthdate": "2003-01-09T00:00:00.000Z"
+ },
+ {
+  "handle": "Szed",
+  "team_code": "FNC",
+  "role": "performance coach",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "THEE",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "theeluvfamily",
+   "ธนภัทร ลิมปพันธ์"
+  ],
+  "real_name": "Thanaphat Limpaphan",
+  "twitter": null,
+  "liquipedia_page": "THEE",
+  "squad_status": null,
+  "birthdate": "2000-04-07T23:00:00.000Z"
+ },
+ {
+  "handle": "THEELOVEFAMILY",
+  "team_code": "FS",
+  "role": "coach",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "TK9",
+  "team_code": "VARREL",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "TK9_주",
+   "구태균"
+  ],
+  "real_name": "Goo Tae-kyun",
+  "twitter": "TK9_wn",
+  "liquipedia_page": "TK9_주",
+  "squad_status": null,
+  "birthdate": "1997-10-13T23:00:00.000Z"
+ },
+ {
+  "handle": "Taeri",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "손호세"
+  ],
+  "real_name": "Hose Son",
+  "twitter": "GeTaeri",
+  "liquipedia_page": "Taeri",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "TcK",
+  "team_code": null,
+  "role": "streamer",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "tck10",
+   "tick"
+  ],
+  "real_name": "Heitor Tomazela",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "TenZ",
+  "team_code": null,
+  "role": "streamer / former duelist",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [
+   "ten z",
+   "tens"
+  ],
+  "real_name": "Tyson Ngo",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Timotino",
+  "team_code": "100T",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Timothée Lavigne Dupont",
+  "twitter": "Timotino7",
+  "liquipedia_page": "Timotino",
+  "squad_status": "active",
+  "birthdate": "2007-07-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Tommy",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kumaresan Ramani",
+  "twitter": "TommyKumaresan",
+  "liquipedia_page": "Tommy",
+  "squad_status": "former",
+  "birthdate": "1993-12-28T00:00:00.000Z"
+ },
+ {
+  "handle": "Tomy",
+  "team_code": "RRQ",
+  "role": "staff",
+  "flag": "🇻🇳",
+  "flag_verified": true,
+  "aliases": [
+   "Tumi"
+  ],
+  "real_name": "Đào Trọng Lê Tomy",
+  "twitter": "darealtomy",
+  "liquipedia_page": "Tomy",
+  "squad_status": null,
+  "birthdate": "2000-05-21T23:00:00.000Z"
+ },
+ {
+  "handle": "Tonk",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇭🇰",
+  "flag_verified": true,
+  "aliases": [
+   "戴镇宇"
+  ],
+  "real_name": "Dai Zhenyu",
+  "twitter": "Tonk1121",
+  "liquipedia_page": "Tonk",
+  "squad_status": null,
+  "birthdate": "2006-11-21T00:00:00.000Z"
+ },
+ {
+  "handle": "UdoTan",
+  "team_code": "GE",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "고경원",
+   "udo tan",
+   "Stun"
+  ],
+  "real_name": "Go Kyung-won",
+  "twitter": "GyeongggW",
+  "liquipedia_page": "UdoTan",
+  "squad_status": "active",
+  "birthdate": "2004-05-09T23:00:00.000Z"
+ },
+ {
+  "handle": "UnknowN",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Vatsal",
+  "team_code": "GE",
+  "role": "manager",
+  "flag": "🇮🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Veer",
+  "team_code": "C9",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Wyatt Blevins",
+  "twitter": "WyattVeer",
+  "liquipedia_page": "Veer",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Veqaj",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sylvain Jean-Pierre Pattyn",
+  "twitter": "VeqajVLR",
+  "liquipedia_page": "Veqaj",
+  "squad_status": null,
+  "birthdate": "2003-10-17T23:00:00.000Z"
+ },
+ {
+  "handle": "Verno",
+  "team_code": "MIBR",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Andrew Maust",
+  "twitter": "VernoFPS",
+  "liquipedia_page": "Verno",
+  "squad_status": null,
+  "birthdate": "2006-04-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Viento",
+  "team_code": "BBL",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Göktuğ Alp Çebi",
+  "twitter": "goktugalpcebi",
+  "liquipedia_page": "Viento",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Viva",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "7174",
+   "冉立凡"
+  ],
+  "real_name": "Ran Lifan",
+  "twitter": null,
+  "liquipedia_page": "Viva",
+  "squad_status": null,
+  "birthdate": "2000-02-20T00:00:00.000Z"
+ },
+ {
+  "handle": "Vlad",
+  "team_code": "FUT",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Berke Kantürk",
+  "twitter": "BerkeKanturk",
+  "liquipedia_page": "Vlad",
+  "squad_status": null,
+  "birthdate": "1996-01-18T00:00:00.000Z"
+ },
+ {
+  "handle": "Vorz",
+  "team_code": "DFM",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "五十嵐 駆"
+  ],
+  "real_name": "Kakeru Ikarashi",
+  "twitter": "v6rzu",
+  "liquipedia_page": "Vorz",
+  "squad_status": null,
+  "birthdate": "1997-07-05T23:00:00.000Z"
+ },
+ {
+  "handle": "WKN",
+  "team_code": "NV",
+  "role": "staff",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Álvaro Bustos",
+  "twitter": "wknfps",
+  "liquipedia_page": "WKN",
+  "squad_status": null,
+  "birthdate": "1993-04-20T23:00:00.000Z"
+ },
+ {
+  "handle": "Warbirds",
+  "team_code": "RRQ",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Evan Olzem",
+  "twitter": "WarbirdsVal",
+  "liquipedia_page": "Warbirds",
+  "squad_status": null,
+  "birthdate": "1998-05-26T23:00:00.000Z"
+ },
+ {
+  "handle": "Wendler",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ashton Wendler",
+  "twitter": "WendlerTV",
+  "liquipedia_page": "Wendler",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Wenty",
+  "team_code": "LOUD",
+  "role": "manager",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Wo0t",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "woot"
+  ],
+  "real_name": "Mert Alkan",
+  "twitter": "WootVL",
+  "liquipedia_page": "Wo0t",
+  "squad_status": null,
+  "birthdate": "2006-03-16T00:00:00.000Z"
+ },
+ {
+  "handle": "WoohyuN",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "woohyu n"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "WsLeo",
+  "team_code": "XLG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "黄品维"
+  ],
+  "real_name": "Huang Ping-wei",
+  "twitter": "WsLeo_vlrt",
+  "liquipedia_page": "WsLeo",
+  "squad_status": null,
+  "birthdate": "2001-03-18T00:00:00.000Z"
+ },
+ {
+  "handle": "XQQ",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "XQ, IAMXQ, xqlolita",
+   "本山 響"
+  ],
+  "real_name": "Hibiki Motoyama",
+  "twitter": "IAMXQ",
+  "liquipedia_page": "XQQ",
+  "squad_status": null,
+  "birthdate": "1996-08-25T23:00:00.000Z"
+ },
+ {
+  "handle": "Xan",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇲🇾",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Xccurate",
+  "team_code": "T1",
+  "role": "staff",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kevin Susanto",
+  "twitter": "xccuratevlr",
+  "liquipedia_page": "Xccurate",
+  "squad_status": "former",
+  "birthdate": "1998-02-18T00:00:00.000Z"
+ },
+ {
+  "handle": "Xdll",
+  "team_code": "ZETA",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Yuto Mizomori",
+  "twitter": "xdllvl",
+  "liquipedia_page": "Xdll",
+  "squad_status": null,
+  "birthdate": "2005-12-11T00:00:00.000Z"
+ },
+ {
+  "handle": "Xiesta",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "정시환"
+  ],
+  "real_name": "Jung Si-hwan",
+  "twitter": "Xiestavlrt",
+  "liquipedia_page": "Xiesta",
+  "squad_status": null,
+  "birthdate": "2010-03-16T00:00:00.000Z"
+ },
+ {
+  "handle": "Xlele",
+  "team_code": "FPX",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "赵炎博"
+  ],
+  "real_name": "Zhao Yanbo",
+  "twitter": null,
+  "liquipedia_page": "Xlele",
+  "squad_status": null,
+  "birthdate": "2004-08-08T23:00:00.000Z"
+ },
+ {
+  "handle": "Xross",
+  "team_code": "NS",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "정환"
+  ],
+  "real_name": "Jung Hwan",
+  "twitter": "Xrosssir",
+  "liquipedia_page": "Xross",
+  "squad_status": "active",
+  "birthdate": "2007-11-20T00:00:00.000Z"
+ },
+ {
+  "handle": "XuNa",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "xu na",
+   "김태건"
+  ],
+  "real_name": "Kim Tae-geon",
+  "twitter": "XuNavlrt",
+  "liquipedia_page": "XuNa",
+  "squad_status": null,
+  "birthdate": "2007-10-29T00:00:00.000Z"
+ },
+ {
+  "handle": "Ying",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王晨旭"
+  ],
+  "real_name": "Wang Chenxu",
+  "twitter": null,
+  "liquipedia_page": "Ying",
+  "squad_status": null,
+  "birthdate": "2007-07-13T23:00:00.000Z"
+ },
+ {
+  "handle": "Yinsu",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "Yinsu Collins"
+  ],
+  "real_name": "Yinsu Collins",
+  "twitter": "YinsuCollins",
+  "liquipedia_page": "Yinsu",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Yiyee",
+  "team_code": "TE",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "张天元"
+  ],
+  "real_name": "Zhang Tianyuan",
+  "twitter": null,
+  "liquipedia_page": "Yiyee",
+  "squad_status": null,
+  "birthdate": "1999-06-07T23:00:00.000Z"
+ },
+ {
+  "handle": "Yong",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김호용"
+  ],
+  "real_name": "Kim Ho-yong",
+  "twitter": "Yong_vlrt",
+  "liquipedia_page": "Yong",
+  "squad_status": null,
+  "birthdate": "2008-02-15T00:00:00.000Z"
+ },
+ {
+  "handle": "YorkMonster",
+  "team_code": "FPX",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "York",
+   "姚堃"
+  ],
+  "real_name": "Yao Kun",
+  "twitter": null,
+  "liquipedia_page": "YorkMonster",
+  "squad_status": null,
+  "birthdate": "1996-12-24T00:00:00.000Z"
+ },
+ {
+  "handle": "Yuicaw",
+  "team_code": "JDG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "黃湧傑",
+   "YuAngeR"
+  ],
+  "real_name": "Huang Yung-chieh",
+  "twitter": "yuicawfps",
+  "liquipedia_page": "Yuicaw",
+  "squad_status": null,
+  "birthdate": "2004-02-20T00:00:00.000Z"
+ },
+ {
+  "handle": "ZE1SH",
+  "team_code": "KC",
+  "role": "staff",
+  "flag": "🇪🇬",
+  "flag_verified": true,
+  "aliases": [
+   "zelsh",
+   "ze1 sh"
+  ],
+  "real_name": "Ahmed El Sheikh",
+  "twitter": "ZE1SHH",
+  "liquipedia_page": "ZE1SH",
+  "squad_status": "former",
+  "birthdate": "1999-06-25T23:00:00.000Z"
+ },
+ {
+  "handle": "ZONYK",
+  "team_code": "KRU",
+  "role": "staff",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nicolas Carboni",
+  "twitter": "ZONYKfps",
+  "liquipedia_page": "ZONYK",
+  "squad_status": null,
+  "birthdate": "1995-09-27T23:00:00.000Z"
+ },
+ {
+  "handle": "ZaeS",
+  "team_code": "PCF",
+  "role": "staff",
+  "flag": "🇪🇸",
+  "flag_verified": true,
+  "aliases": [
+   "zae s",
+   "ZaeSBouM"
+  ],
+  "real_name": "Dario Gomez",
+  "twitter": "ZaeSBouM_",
+  "liquipedia_page": "ZaeS",
+  "squad_status": null,
+  "birthdate": "2003-12-12T00:00:00.000Z"
+ },
+ {
+  "handle": "Zanatsu",
+  "team_code": "FX",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Zander",
+  "team_code": "SRB",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Alexander Dituri",
+  "twitter": "zander_fps",
+  "liquipedia_page": "Zander",
+  "squad_status": null,
+  "birthdate": "2001-09-30T23:00:00.000Z"
+ },
+ {
+  "handle": "Zellsis",
+  "team_code": "C9",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jordan Montemurro",
+  "twitter": "zellsis",
+  "liquipedia_page": "Zellsis",
+  "squad_status": null,
+  "birthdate": "1998-03-02T00:00:00.000Z"
+ },
+ {
+  "handle": "Zeus",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jhian Zeus Dela Vega",
+  "twitter": null,
+  "liquipedia_page": "Zeus_(Filipino_player)",
+  "squad_status": null,
+  "birthdate": "2008-04-18T23:00:00.000Z"
+ },
+ {
+  "handle": "Zexy",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "Zikz",
+  "team_code": "100T",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Anthony Gray",
+  "twitter": "zikzlol",
+  "liquipedia_page": "Zikz",
+  "squad_status": null,
+  "birthdate": "1993-08-10T23:00:00.000Z"
+ },
+ {
+  "handle": "ZmjjKK",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "郑永康",
+   "KK, KangKang"
+  ],
+  "real_name": "Zheng Yongkang",
+  "twitter": "zmjjkk",
+  "liquipedia_page": "ZmjjKK",
+  "squad_status": "active",
+  "birthdate": "2004-03-03T00:00:00.000Z"
+ },
+ {
+  "handle": "Zuzanna",
+  "team_code": "NAVI",
+  "role": "performance coach",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "ZynX",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김동하"
+  ],
+  "real_name": "Kim Dong-ha",
+  "twitter": "ZynX_vlrt",
+  "liquipedia_page": "ZynX",
+  "squad_status": null,
+  "birthdate": "2007-10-15T23:00:00.000Z"
+ },
+ {
+  "handle": "Zyto",
+  "team_code": "SEN",
+  "role": "manager",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "aceu",
+  "team_code": "Sentinels",
+  "role": "streamer",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Aceu",
+   "ACEU",
+   "acesu"
+  ],
+  "real_name": "Brandon Winn",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "aco",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "acoming"
+  ],
+  "real_name": null,
+  "twitter": "acomingZZ",
+  "liquipedia_page": "Aco",
+  "squad_status": null,
+  "birthdate": "2004-02-16T00:00:00.000Z"
+ },
+ {
+  "handle": "afr0nfire",
+  "team_code": "EF",
+  "role": "head coach",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "afronfire"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "akame",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "유광희"
+  ],
+  "real_name": "Yu Gwang-hui",
+  "twitter": "Akame_o3",
+  "liquipedia_page": "Akame",
+  "squad_status": null,
+  "birthdate": "2003-12-20T00:00:00.000Z"
+ },
+ {
+  "handle": "al0rante",
+  "team_code": "PCF",
+  "role": "player",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [
+   "alorante",
+   "al0"
+  ],
+  "real_name": "Felix Brandl",
+  "twitter": "al0rante",
+  "liquipedia_page": "Al0rante",
+  "squad_status": null,
+  "birthdate": "2002-05-28T23:00:00.000Z"
+ },
+ {
+  "handle": "alecks",
+  "team_code": "PRX",
+  "role": "staff",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [
+   "alex",
+   "aleks",
+   "alecs"
+  ],
+  "real_name": "Alexandre Sallé",
+  "twitter": "aleckzon",
+  "liquipedia_page": "Alecks",
+  "squad_status": null,
+  "birthdate": "1989-08-07T23:00:00.000Z"
+ },
+ {
+  "handle": "alexRr",
+  "team_code": "WOL",
+  "role": "staff",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Alexander Frisch",
+  "twitter": "alexRr",
+  "liquipedia_page": "AlexRr",
+  "squad_status": null,
+  "birthdate": "1995-08-20T23:00:00.000Z"
+ },
+ {
+  "handle": "aluba",
+  "team_code": "WOL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "balua, 8luA, Alu8",
+   "钟皓钧"
+  ],
+  "real_name": "Zhong Haojun",
+  "twitter": null,
+  "liquipedia_page": "Aluba",
+  "squad_status": null,
+  "birthdate": "2000-10-03T23:00:00.000Z"
+ },
+ {
+  "handle": "alvinboy",
+  "team_code": "M80",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "alym",
+  "team_code": null,
+  "role": "player",
+  "flag": "🇰🇬",
+  "flag_verified": true,
+  "aliases": [
+   "Alym",
+   "ALYM"
+  ],
+  "real_name": "Torogul Baidyldaev",
+  "twitter": null,
+  "liquipedia_page": "Alym",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "ara",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇷🇴",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Eduard-George Hanceriuc",
+  "twitter": "ara999_",
+  "liquipedia_page": "Ara",
+  "squad_status": null,
+  "birthdate": "2005-03-30T23:00:00.000Z"
+ },
+ {
+  "handle": "ardiis",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇱🇻",
+  "flag_verified": true,
+  "aliases": [
+   "icepaperhands"
+  ],
+  "real_name": "Ardis Svarenieks",
+  "twitter": "ardiis",
+  "liquipedia_page": "Ardiis",
+  "squad_status": "former",
+  "birthdate": "1998-04-30T23:00:00.000Z"
+ },
+ {
+  "handle": "artzin",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Arthur Araujo",
+  "twitter": "1artzin",
+  "liquipedia_page": "Artzin",
+  "squad_status": null,
+  "birthdate": "2003-11-29T00:00:00.000Z"
+ },
+ {
+  "handle": "aspas",
+  "team_code": "MIBR",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "as pass",
+   "aspass",
+   "as-pas"
+  ],
+  "real_name": "Erick Santos",
+  "twitter": "aspaszin",
+  "liquipedia_page": "Aspas",
+  "squad_status": null,
+  "birthdate": "2003-06-14T23:00:00.000Z"
+ },
+ {
+  "handle": "audaz",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Soner Ekiz",
+  "twitter": "audazVlr",
+  "liquipedia_page": "Audaz",
+  "squad_status": null,
+  "birthdate": "2006-06-01T23:00:00.000Z"
+ },
+ {
+  "handle": "autumn",
+  "team_code": "GE",
+  "role": "player",
+  "flag": "🇦🇺",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kale Dunne",
+  "twitter": "autumnfps",
+  "liquipedia_page": "Autumn_(Australian_player)",
+  "squad_status": "active",
+  "birthdate": "2001-11-09T00:00:00.000Z"
+ },
+ {
+  "handle": "avez",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇪🇬",
+  "flag_verified": true,
+  "aliases": [
+   "حازم خالد"
+  ],
+  "real_name": "Hazem Khaled",
+  "twitter": "AvezValo",
+  "liquipedia_page": "Avez",
+  "squad_status": "active",
+  "birthdate": "2004-10-04T23:00:00.000Z"
+ },
+ {
+  "handle": "babybay",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Andrej Francisty",
+  "twitter": "babybay",
+  "liquipedia_page": "Babybay",
+  "squad_status": "active",
+  "birthdate": "1995-06-22T23:00:00.000Z"
+ },
+ {
+  "handle": "bail",
+  "team_code": "JDG",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "이성재",
+   "BaiL"
+  ],
+  "real_name": "Lee Sung-jae",
+  "twitter": "bailvlrt",
+  "liquipedia_page": "Bail",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "bajerski",
+  "team_code": "LOUD",
+  "role": "performance coach",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "balax",
+  "team_code": "LOUD",
+  "role": "staff",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Thong Chern Kwi",
+  "twitter": "totallynotbalax",
+  "liquipedia_page": "Balax",
+  "squad_status": null,
+  "birthdate": "2004-10-09T23:00:00.000Z"
+ },
+ {
+  "handle": "bang",
+  "team_code": "100T",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sean Christian Bezerra",
+  "twitter": "bangzerra",
+  "liquipedia_page": "Bang",
+  "squad_status": "active",
+  "birthdate": "2004-03-13T00:00:00.000Z"
+ },
+ {
+  "handle": "bao",
+  "team_code": "EG",
+  "role": "player",
+  "flag": "🇻🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Bao Nguyen",
+  "twitter": "banhbaoval",
+  "liquipedia_page": "Bao_(Vietnamese_player)",
+  "squad_status": null,
+  "birthdate": "2006-11-16T00:00:00.000Z"
+ },
+ {
+  "handle": "basic",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Luiz Henrique Ferlin Tessaro",
+  "twitter": "basicvlr",
+  "liquipedia_page": "Basic",
+  "squad_status": null,
+  "birthdate": "2006-07-18T23:00:00.000Z"
+ },
+ {
+  "handle": "benjyfishy",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "benjy fishey",
+   "benji fishy"
+  ],
+  "real_name": "Benjy David Fish",
+  "twitter": "benjyfishy",
+  "liquipedia_page": "Benjyfishy",
+  "squad_status": null,
+  "birthdate": "2004-04-01T23:00:00.000Z"
+ },
+ {
+  "handle": "beyAz",
+  "team_code": "M8",
+  "role": "staff",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Beyazıt Körpe",
+  "twitter": "beyAzBEAST",
+  "liquipedia_page": "BeyAz",
+  "squad_status": null,
+  "birthdate": "1996-11-04T00:00:00.000Z"
+ },
+ {
+  "handle": "bipo",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇮🇹",
+  "flag_verified": true,
+  "aliases": [
+   "pipo, bupo"
+  ],
+  "real_name": "Taranvir Singh",
+  "twitter": "bipoval",
+  "liquipedia_page": "Bipo",
+  "squad_status": null,
+  "birthdate": "2003-08-06T23:00:00.000Z"
+ },
+ {
+  "handle": "blowz",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "blowz1n"
+  ],
+  "real_name": "Guilherme Oliveira",
+  "twitter": "blowzval",
+  "liquipedia_page": "Blowz",
+  "squad_status": null,
+  "birthdate": "2007-11-08T00:00:00.000Z"
+ },
+ {
+  "handle": "bonkar",
+  "team_code": "NRG",
+  "role": "staff",
+  "flag": "🇸🇪",
+  "flag_verified": true,
+  "aliases": [
+   "bon car",
+   "bonker",
+   "bonar"
+  ],
+  "real_name": "Malkolm Rench",
+  "twitter": "officialbonkar",
+  "liquipedia_page": "Bonkar",
+  "squad_status": null,
+  "birthdate": "1995-09-19T23:00:00.000Z"
+ },
+ {
+  "handle": "brawk",
+  "team_code": "NRG",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "brock"
+  ],
+  "real_name": "Brock Somerhalder",
+  "twitter": "brawk",
+  "liquipedia_page": "Brawk",
+  "squad_status": "active",
+  "birthdate": "2000-06-04T23:00:00.000Z"
+ },
+ {
+  "handle": "bud",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "杨韧余"
+  ],
+  "real_name": "Yang Renyu",
+  "twitter": null,
+  "liquipedia_page": "Bud",
+  "squad_status": null,
+  "birthdate": "2006-07-24T23:00:00.000Z"
+ },
+ {
+  "handle": "casteLL0",
+  "team_code": "EF",
+  "role": "staff",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "caste ll0",
+   "castello"
+  ],
+  "real_name": "Hazım Orhun Dalbeyler",
+  "twitter": "casteLL0vlr",
+  "liquipedia_page": "CasteLL0",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "cauanzin",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Cauan Pereira",
+  "twitter": "cauanzinvlr",
+  "liquipedia_page": "Cauanzin",
+  "squad_status": "former",
+  "birthdate": null
+ },
+ {
+  "handle": "cauzed",
+  "team_code": "TL",
+  "role": "manager",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "chloric",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Caide Heaton",
+  "twitter": "Chloricc",
+  "liquipedia_page": "Chloric",
+  "squad_status": "inactive",
+  "birthdate": "2002-04-23T23:00:00.000Z"
+ },
+ {
+  "handle": "coconut",
+  "team_code": "FPX",
+  "role": "player",
+  "flag": "🇭🇰",
+  "flag_verified": true,
+  "aliases": [
+   "鍾弘祖"
+  ],
+  "real_name": "Colin Patrick Chung",
+  "twitter": "coconutsir_",
+  "liquipedia_page": "Coconut",
+  "squad_status": null,
+  "birthdate": "2003-04-03T23:00:00.000Z"
+ },
+ {
+  "handle": "cortezia",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "cortez"
+  ],
+  "real_name": "Gabriel Araujo Lobo Cortez",
+  "twitter": "corteziafps",
+  "liquipedia_page": "Cortezia",
+  "squad_status": null,
+  "birthdate": "2004-12-16T00:00:00.000Z"
+ },
+ {
+  "handle": "crashies",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Austin Roberts",
+  "twitter": "Crashies",
+  "liquipedia_page": "Crashies",
+  "squad_status": null,
+  "birthdate": "1997-12-20T00:00:00.000Z"
+ },
+ {
+  "handle": "crazyguy",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇻🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ngô Công Anh",
+  "twitter": "crazyguyfps",
+  "liquipedia_page": "Crazyguy",
+  "squad_status": null,
+  "birthdate": "1996-08-26T23:00:00.000Z"
+ },
+ {
+  "handle": "crow",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [
+   "丸岡 智明"
+  ],
+  "real_name": "Tomoaki Maruoka",
+  "twitter": "no960fps",
+  "liquipedia_page": "Crow",
+  "squad_status": null,
+  "birthdate": "1997-11-28T00:00:00.000Z"
+ },
+ {
+  "handle": "crownfisher",
+  "team_code": "JDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "李翱"
+  ],
+  "real_name": "Li Ao",
+  "twitter": null,
+  "liquipedia_page": "Crownfisher",
+  "squad_status": null,
+  "birthdate": "2005-10-23T23:00:00.000Z"
+ },
+ {
+  "handle": "d00mbr0s",
+  "team_code": "100T",
+  "role": "staff",
+  "flag": "🇸🇪",
+  "flag_verified": true,
+  "aliases": [
+   "Erik",
+   "doombros"
+  ],
+  "real_name": "Carl Erik Victor William Sandgren",
+  "twitter": "d00mbr0s",
+  "liquipedia_page": "D00mbr0s",
+  "squad_status": null,
+  "birthdate": "1994-12-24T00:00:00.000Z"
+ },
+ {
+  "handle": "d4v41",
+  "team_code": "PRX",
+  "role": "player",
+  "flag": "🇲🇾",
+  "flag_verified": true,
+  "aliases": [
+   "davey",
+   "daval",
+   "davi",
+   "davai"
+  ],
+  "real_name": "Ahmad Khalish Rusyaidee bin Nordin",
+  "twitter": "d4v41vlr",
+  "liquipedia_page": "D4v41",
+  "squad_status": "active",
+  "birthdate": "1998-10-13T23:00:00.000Z"
+ },
+ {
+  "handle": "deLb",
+  "team_code": "TE",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "deLbyy"
+  ],
+  "real_name": "Delbert Tanoto",
+  "twitter": "delbvlr",
+  "liquipedia_page": "DeLb",
+  "squad_status": null,
+  "birthdate": "2004-09-09T23:00:00.000Z"
+ },
+ {
+  "handle": "destroyeR",
+  "team_code": "TE",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "顾佳鸣",
+   "DeStRoYeR"
+  ],
+  "real_name": "Gu Jiaming",
+  "twitter": null,
+  "liquipedia_page": "DestroyeR",
+  "squad_status": null,
+  "birthdate": "1994-04-24T23:00:00.000Z"
+ },
+ {
+  "handle": "dgzin",
+  "team_code": "EG",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "dgz"
+  ],
+  "real_name": "Douglas De Santana Da Silva",
+  "twitter": "realdgzin",
+  "liquipedia_page": "Dgzin",
+  "squad_status": null,
+  "birthdate": "2000-07-05T23:00:00.000Z"
+ },
+ {
+  "handle": "dos9",
+  "team_code": "KC",
+  "role": "player",
+  "flag": "🇰🇿",
+  "flag_verified": true,
+  "aliases": [
+   "Дастан Жұмағали"
+  ],
+  "real_name": "Dastan Zhumagali",
+  "twitter": "dos9gg",
+  "liquipedia_page": "Dos9",
+  "squad_status": "active",
+  "birthdate": "2004-06-02T23:00:00.000Z"
+ },
+ {
+  "handle": "dynamite",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "赵梓浩",
+   "Zhao2"
+  ],
+  "real_name": "Zhao Zihao",
+  "twitter": null,
+  "liquipedia_page": "Dynamite",
+  "squad_status": null,
+  "birthdate": "2005-06-24T23:00:00.000Z"
+ },
+ {
+  "handle": "eKo",
+  "team_code": "ZETA",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "e ko",
+   "염왕룡"
+  ],
+  "real_name": "Yeom Wang-ryong",
+  "twitter": "eKoVLRT",
+  "liquipedia_page": "EKo",
+  "squad_status": null,
+  "birthdate": "2003-02-12T00:00:00.000Z"
+ },
+ {
+  "handle": "echo",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ömür Serkan Şenol",
+  "twitter": "echo1tap",
+  "liquipedia_page": "Echo_(Turkish_player)",
+  "squad_status": null,
+  "birthdate": "2008-02-20T00:00:00.000Z"
+ },
+ {
+  "handle": "eeiu",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniel Vucenovic",
+  "twitter": "777eeiu",
+  "liquipedia_page": "Eeiu",
+  "squad_status": null,
+  "birthdate": "2001-05-13T23:00:00.000Z"
+ },
+ {
+  "handle": "effys",
+  "team_code": "SRB",
+  "role": "staff",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Loic Sauvageau",
+  "twitter": "effysgo",
+  "liquipedia_page": "Effys",
+  "squad_status": null,
+  "birthdate": "1992-09-18T23:00:00.000Z"
+ },
+ {
+  "handle": "erde",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Roberto Lobos",
+  "twitter": "erdeatovich",
+  "liquipedia_page": "Erde",
+  "squad_status": "active",
+  "birthdate": "2008-02-12T00:00:00.000Z"
+ },
+ {
+  "handle": "exa",
+  "team_code": "SRB",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김이환"
+  ],
+  "real_name": "Kim Lee-hwan",
+  "twitter": "exavl",
+  "liquipedia_page": "Exa",
+  "squad_status": null,
+  "birthdate": "2008-09-26T23:00:00.000Z"
+ },
+ {
+  "handle": "f0rsakeN",
+  "team_code": "PRX",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "f0rsake n",
+   "forsaking",
+   "for saken",
+   "forsaken"
+  ],
+  "real_name": "Jason Susanto",
+  "twitter": "jasonsusantoo",
+  "liquipedia_page": "F0rsakeN",
+  "squad_status": "active",
+  "birthdate": "2004-03-25T00:00:00.000Z"
+ },
+ {
+  "handle": "f4ngeer",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Роман Смирнов"
+  ],
+  "real_name": "Roman Smirnov",
+  "twitter": "f4ngeervl",
+  "liquipedia_page": "F4ngeer",
+  "squad_status": null,
+  "birthdate": "2007-04-07T23:00:00.000Z"
+ },
+ {
+  "handle": "fRoD",
+  "team_code": "MIBR",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "f ro d"
+  ],
+  "real_name": "Daniel Montaner",
+  "twitter": "OfficialfRoD",
+  "liquipedia_page": "FRoD",
+  "squad_status": null,
+  "birthdate": "1986-08-12T23:00:00.000Z"
+ },
+ {
+  "handle": "free1ng",
+  "team_code": "DRX",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "노하준",
+   "freelng"
+  ],
+  "real_name": "No Ha-jun",
+  "twitter": "free1ng",
+  "liquipedia_page": "Freeing",
+  "squad_status": null,
+  "birthdate": "2001-11-24T00:00:00.000Z"
+ },
+ {
+  "handle": "glacier",
+  "team_code": "WOL",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "梁哲愷"
+  ],
+  "real_name": "Liang Zhe-kai",
+  "twitter": null,
+  "liquipedia_page": "Glacier_(Taiwanese_player)",
+  "squad_status": null,
+  "birthdate": "2008-03-30T23:00:00.000Z"
+ },
+ {
+  "handle": "glow",
+  "team_code": "DRX",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김민수"
+  ],
+  "real_name": "Kim Min-soo",
+  "twitter": "glowkr",
+  "liquipedia_page": "Glow",
+  "squad_status": null,
+  "birthdate": "1988-02-28T00:00:00.000Z"
+ },
+ {
+  "handle": "guigui",
+  "team_code": "FPX",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王昊"
+  ],
+  "real_name": "Wang Hao",
+  "twitter": null,
+  "liquipedia_page": "Guigui",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "gya9",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Shuhei Takasaki",
+  "twitter": "gya9_",
+  "liquipedia_page": "Gya9",
+  "squad_status": null,
+  "birthdate": "1994-04-25T23:00:00.000Z"
+ },
+ {
+  "handle": "happywei",
+  "team_code": "XLG",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "鄧閔維",
+   "happywe1"
+  ],
+  "real_name": "Teng Min-wei",
+  "twitter": "happywei_413",
+  "liquipedia_page": "Happywei",
+  "squad_status": null,
+  "birthdate": "2004-04-12T23:00:00.000Z"
+ },
+ {
+  "handle": "heat",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Olavo Marcelo Saabi Batista Lemes",
+  "twitter": "heatfps",
+  "liquipedia_page": "Heat",
+  "squad_status": null,
+  "birthdate": "2003-02-07T00:00:00.000Z"
+ },
+ {
+  "handle": "heav1n",
+  "team_code": "EDG",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "陈旺"
+  ],
+  "real_name": "Chen Wang",
+  "twitter": null,
+  "liquipedia_page": "Heav1n",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "hiro",
+  "team_code": "NAVI",
+  "role": "player",
+  "flag": "🇳🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Emirhan Kat",
+  "twitter": "hiroaims",
+  "liquipedia_page": "Hiro",
+  "squad_status": "active",
+  "birthdate": "2006-03-10T00:00:00.000Z"
+ },
+ {
+  "handle": "hvoya",
+  "team_code": "XLG",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Александр Еремин",
+   "hvqya"
+  ],
+  "real_name": "Aleksandr Eremin",
+  "twitter": "hvoya1337",
+  "liquipedia_page": "Hvoya",
+  "squad_status": null,
+  "birthdate": "1998-06-12T23:00:00.000Z"
+ },
+ {
+  "handle": "hypnotizing",
+  "team_code": "TYL",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "谢昊志",
+   "Despair"
+  ],
+  "real_name": "Xie Haozhi",
+  "twitter": null,
+  "liquipedia_page": "Hypnotizing",
+  "squad_status": null,
+  "birthdate": "1998-08-21T23:00:00.000Z"
+ },
+ {
+  "handle": "iZu",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "함우주",
+   "i zu"
+  ],
+  "real_name": "Ham Woo-Joo",
+  "twitter": "iZuvlrt",
+  "liquipedia_page": "IZu",
+  "squad_status": "active",
+  "birthdate": "2004-09-22T23:00:00.000Z"
+ },
+ {
+  "handle": "iamgrq",
+  "team_code": "AG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "高锐琦"
+  ],
+  "real_name": "Gao Ruiqi",
+  "twitter": null,
+  "liquipedia_page": "Iamgrq",
+  "squad_status": null,
+  "birthdate": "2004-09-19T23:00:00.000Z"
+ },
+ {
+  "handle": "indigo",
+  "team_code": "EDG",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "설도훈"
+  ],
+  "real_name": "Seol Do-hoon",
+  "twitter": "PUBGindigo",
+  "liquipedia_page": "Indigo",
+  "squad_status": null,
+  "birthdate": "1994-10-28T00:00:00.000Z"
+ },
+ {
+  "handle": "invy",
+  "team_code": "PRX",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [
+   "envie"
+  ],
+  "real_name": "Adrian Jiggs Aisa Reyes",
+  "twitter": "invyzz",
+  "liquipedia_page": "Invy",
+  "squad_status": "active",
+  "birthdate": "2004-07-07T23:00:00.000Z"
+ },
+ {
+  "handle": "ion",
+  "team_code": "NV",
+  "role": "inactive",
+  "flag": "🇮🇳",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "ion2x",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ayan Rastogi",
+  "twitter": "ion2x_",
+  "liquipedia_page": "Ion2x",
+  "squad_status": null,
+  "birthdate": "2009-01-07T00:00:00.000Z"
+ },
+ {
+  "handle": "jawgemo",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "jaw gemo",
+   "jaw mao",
+   "jog emo",
+   "jag mao",
+   "jaugemo"
+  ],
+  "real_name": "Alexander Mor",
+  "twitter": "jawgemo",
+  "liquipedia_page": "Jawgemo",
+  "squad_status": "active",
+  "birthdate": "1999-06-23T23:00:00.000Z"
+ },
+ {
+  "handle": "jkuro",
+  "team_code": "JDG",
+  "role": "player",
+  "flag": "🇭🇰",
+  "flag_verified": true,
+  "aliases": [
+   "JK",
+   "楊浩聰"
+  ],
+  "real_name": "Yeung Ho Chung",
+  "twitter": null,
+  "liquipedia_page": "Jkuro",
+  "squad_status": null,
+  "birthdate": "2005-03-01T00:00:00.000Z"
+ },
+ {
+  "handle": "johnqt",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇲🇦",
+  "flag_verified": true,
+  "aliases": [
+   "jon cutie",
+   "jon q t",
+   "john cutie",
+   "jon qt",
+   "john q t",
+   "john qt",
+   "محمد أمين وريد"
+  ],
+  "real_name": "Mohamed Amine Ouarid",
+  "twitter": "1johnqt",
+  "liquipedia_page": "Johnqt",
+  "squad_status": null,
+  "birthdate": "1998-09-20T23:00:00.000Z"
+ },
+ {
+  "handle": "jzz",
+  "team_code": "FX",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "kaajak",
+  "team_code": "FNC",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [
+   "kajak"
+  ],
+  "real_name": "Kajetan Haremski",
+  "twitter": "kaajakval",
+  "liquipedia_page": "Kaajak",
+  "squad_status": null,
+  "birthdate": "2004-08-07T23:00:00.000Z"
+ },
+ {
+  "handle": "kamo",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kamil Frąckowiak",
+  "twitter": "kamoyeess",
+  "liquipedia_page": "Kamo",
+  "squad_status": "active",
+  "birthdate": "2005-04-10T23:00:00.000Z"
+ },
+ {
+  "handle": "kaplan",
+  "team_code": "M80",
+  "role": "head coach",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "keiko",
+  "team_code": "NRG",
+  "role": "player",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Georgio Sanassy",
+  "twitter": "keikofps",
+  "liquipedia_page": "Keiko",
+  "squad_status": "active",
+  "birthdate": "2003-09-11T23:00:00.000Z"
+ },
+ {
+  "handle": "kellyS",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [
+   "kelly s"
+  ],
+  "real_name": "Kelly Kent Sedillo",
+  "twitter": "kellyS_val",
+  "liquipedia_page": "KellyS",
+  "squad_status": null,
+  "birthdate": "2000-01-07T00:00:00.000Z"
+ },
+ {
+  "handle": "keznit",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [
+   "kez nit",
+   "kanezer",
+   "kane zer",
+   "keznitdeuS"
+  ],
+  "real_name": "Angelo Mori",
+  "twitter": "keznitdeuS",
+  "liquipedia_page": "Keznit",
+  "squad_status": null,
+  "birthdate": "2001-08-13T23:00:00.000Z"
+ },
+ {
+  "handle": "kiNgg",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [
+   "ki ngg"
+  ],
+  "real_name": "Francisco Alberto Aravena",
+  "twitter": "kiNggfps",
+  "liquipedia_page": "KiNgg",
+  "squad_status": null,
+  "birthdate": "2001-10-22T23:00:00.000Z"
+ },
+ {
+  "handle": "killua",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Tanate Teerasawad",
+  "twitter": "killuaX456",
+  "liquipedia_page": "Killua",
+  "squad_status": null,
+  "birthdate": "2003-07-04T23:00:00.000Z"
+ },
+ {
+  "handle": "koalanoob",
+  "team_code": "FUR",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [
+   "gianny"
+  ],
+  "real_name": "GianFranco Potestio",
+  "twitter": "koalanoob",
+  "liquipedia_page": "Koalanoob",
+  "squad_status": null,
+  "birthdate": "2003-01-15T00:00:00.000Z"
+ },
+ {
+  "handle": "koshmaras",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇱🇹",
+  "flag_verified": true,
+  "aliases": [
+   "kosh maras",
+   "kosh maris",
+   "koshmaris"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "leaf",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Nathan Orf",
+  "twitter": "leaf_cs",
+  "liquipedia_page": "Leaf",
+  "squad_status": "active",
+  "birthdate": "2003-11-24T00:00:00.000Z"
+ },
+ {
+  "handle": "lovers rock",
+  "team_code": "BBL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "umu7"
+  ],
+  "real_name": "Umut Pekdoğan",
+  "twitter": "loversrockvlr",
+  "liquipedia_page": "Lovers_rock",
+  "squad_status": null,
+  "birthdate": "2006-03-02T00:00:00.000Z"
+ },
+ {
+  "handle": "lucas",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "路昀昆"
+  ],
+  "real_name": "Lu Yunkun",
+  "twitter": "iuc43",
+  "liquipedia_page": "Lucas",
+  "squad_status": null,
+  "birthdate": "2006-09-14T23:00:00.000Z"
+ },
+ {
+  "handle": "lukxo",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Lucca Travaioli",
+  "twitter": "loud_lukxo",
+  "liquipedia_page": "Lukxo",
+  "squad_status": "active",
+  "birthdate": "2007-03-07T00:00:00.000Z"
+ },
+ {
+  "handle": "lukzera",
+  "team_code": "FUR",
+  "role": "staff",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "luk"
+  ],
+  "real_name": "Lucas Soares",
+  "twitter": "lukzeraa",
+  "liquipedia_page": "Lukzera",
+  "squad_status": null,
+  "birthdate": "1998-02-04T00:00:00.000Z"
+ },
+ {
+  "handle": "mada",
+  "team_code": "NRG",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Adam Pampuch",
+  "twitter": "madafps",
+  "liquipedia_page": "Mada",
+  "squad_status": "active",
+  "birthdate": "2003-12-16T00:00:00.000Z"
+ },
+ {
+  "handle": "marteen",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇨🇿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Martin Pátek",
+  "twitter": "imthemarteen",
+  "liquipedia_page": "Marteen",
+  "squad_status": null,
+  "birthdate": "2004-10-20T23:00:00.000Z"
+ },
+ {
+  "handle": "mazin",
+  "team_code": "FX",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "meco1e",
+  "team_code": "EG",
+  "role": "assistant coach",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "meg",
+  "team_code": "FNC",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Megan Garner",
+  "twitter": "megsoundslikegg",
+  "liquipedia_page": "Meg",
+  "squad_status": null,
+  "birthdate": "1997-10-21T23:00:00.000Z"
+ },
+ {
+  "handle": "mitch",
+  "team_code": "NRG",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Mitchell Semago",
+  "twitter": "mitchfps",
+  "liquipedia_page": "Mitch",
+  "squad_status": null,
+  "birthdate": "1996-07-30T23:00:00.000Z"
+ },
+ {
+  "handle": "mixwell",
+  "team_code": null,
+  "role": "streamer / former igl",
+  "flag": "🇪🇸",
+  "flag_verified": true,
+  "aliases": [
+   "mixwel",
+   "mix well"
+  ],
+  "real_name": "Óscar Cañellas",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "monyet",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "I Made Adhi Cahya Nugraha",
+  "twitter": "cahyanug_",
+  "liquipedia_page": "Monyet",
+  "squad_status": null,
+  "birthdate": "2005-06-04T23:00:00.000Z"
+ },
+ {
+  "handle": "mwzera",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "mw"
+  ],
+  "real_name": "Leonardo da Silva Serrati",
+  "twitter": "mwzera",
+  "liquipedia_page": "Mwzera",
+  "squad_status": null,
+  "birthdate": "2001-06-29T23:00:00.000Z"
+ },
+ {
+  "handle": "nAts",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "n ats",
+   "Аяз Ахметшин"
+  ],
+  "real_name": "Ayaz Akhmetshin",
+  "twitter": "nAts__ss",
+  "liquipedia_page": "NAts",
+  "squad_status": "active",
+  "birthdate": "2002-06-30T23:00:00.000Z"
+ },
+ {
+  "handle": "naTz",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "noxxy, natzlorant, naTzuoKa, Laze, Jonathan"
+  ],
+  "real_name": "Jonathan Adiputra",
+  "twitter": "natzVAL_",
+  "liquipedia_page": "NaTz",
+  "squad_status": null,
+  "birthdate": "2001-07-31T23:00:00.000Z"
+ },
+ {
+  "handle": "natz",
+  "team_code": "TS",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "neT",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "ne t"
+  ],
+  "real_name": "Michael Bernet",
+  "twitter": "neT_valorant",
+  "liquipedia_page": "NeT",
+  "squad_status": null,
+  "birthdate": "2002-12-06T00:00:00.000Z"
+ },
+ {
+  "handle": "neilzinho",
+  "team_code": "TH",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [
+   "nEiLZiNHo"
+  ],
+  "real_name": "Neil Finlay",
+  "twitter": "neilzinho",
+  "liquipedia_page": "Neilzinho",
+  "squad_status": null,
+  "birthdate": "1991-01-05T00:00:00.000Z"
+ },
+ {
+  "handle": "nekky",
+  "team_code": "EF",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Anıl Dağdeviren",
+  "twitter": "nekkyvl",
+  "liquipedia_page": "Nekky",
+  "squad_status": null,
+  "birthdate": "2004-09-03T23:00:00.000Z"
+ },
+ {
+  "handle": "nephh",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [
+   "陈凯文"
+  ],
+  "real_name": "Marcus Tan Kai Wen",
+  "twitter": "nephhyJESUS",
+  "liquipedia_page": "Nephh",
+  "squad_status": null,
+  "birthdate": "2003-03-21T00:00:00.000Z"
+ },
+ {
+  "handle": "nightz",
+  "team_code": "NV",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Christian Smith",
+  "twitter": "nightz1x",
+  "liquipedia_page": "Nightz",
+  "squad_status": null,
+  "birthdate": "2008-07-12T23:00:00.000Z"
+ },
+ {
+  "handle": "nobody",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王森旭"
+  ],
+  "real_name": "Wang Senxu",
+  "twitter": "nobodyVal",
+  "liquipedia_page": "Nobody",
+  "squad_status": "active",
+  "birthdate": "2002-12-05T00:00:00.000Z"
+ },
+ {
+  "handle": "oderus",
+  "team_code": "SRB",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "odeShiMa"
+  ],
+  "real_name": "Chad Miller",
+  "twitter": "oderuscs",
+  "liquipedia_page": "Oderus",
+  "squad_status": null,
+  "birthdate": "1999-06-27T23:00:00.000Z"
+ },
+ {
+  "handle": "ohnePixel",
+  "team_code": null,
+  "role": "streamer / watch party host",
+  "flag": "🇩🇪",
+  "flag_verified": true,
+  "aliases": [
+   "ohnepixel",
+   "OhnePixel",
+   "OHNEPIXEL"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "oonzmlp",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "신상범"
+  ],
+  "real_name": "Shin Sang-beom",
+  "twitter": "sinsangbeom06",
+  "liquipedia_page": "Oonzmlp",
+  "squad_status": null,
+  "birthdate": "2006-10-07T23:00:00.000Z"
+ },
+ {
+  "handle": "pa1ka",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Иван Жилинский",
+   "whhhitedark, WHHH17"
+  ],
+  "real_name": "Ivan Zhilinskiy",
+  "twitter": "pa1kaVLR",
+  "liquipedia_page": "Pa1ka",
+  "squad_status": null,
+  "birthdate": "2006-08-30T23:00:00.000Z"
+ },
+ {
+  "handle": "peri",
+  "team_code": "GEN",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "정범기"
+  ],
+  "real_name": "Jung Beom-gi",
+  "twitter": "peri_kr",
+  "liquipedia_page": "Peri",
+  "squad_status": null,
+  "birthdate": "1991-01-13T00:00:00.000Z"
+ },
+ {
+  "handle": "pho",
+  "team_code": "EG",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Mike Panza",
+  "twitter": "phoFPS",
+  "liquipedia_page": "Pho",
+  "squad_status": null,
+  "birthdate": "1993-08-21T23:00:00.000Z"
+ },
+ {
+  "handle": "pipsoN",
+  "team_code": "GX",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Даниил Мещеряков",
+   "pipso n"
+  ],
+  "real_name": "Daniil Meshcheryakov",
+  "twitter": "pipson",
+  "liquipedia_page": "PipsoN",
+  "squad_status": null,
+  "birthdate": "1995-02-10T00:00:00.000Z"
+ },
+ {
+  "handle": "potter",
+  "team_code": "EG",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "크리스틴 치"
+  ],
+  "real_name": "Christine Chi",
+  "twitter": "omgitspotter",
+  "liquipedia_page": "Potter_(Christine_Chi)",
+  "squad_status": null,
+  "birthdate": "1986-10-31T00:00:00.000Z"
+ },
+ {
+  "handle": "primmie",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "purp0",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Семён Борчев",
+   "purpo"
+  ],
+  "real_name": "Semyon Borchev",
+  "twitter": "purp03",
+  "liquipedia_page": "Purp0",
+  "squad_status": "inactive",
+  "birthdate": "2003-02-03T00:00:00.000Z"
+ },
+ {
+  "handle": "qpert",
+  "team_code": "PCF",
+  "role": "player",
+  "flag": "🇷🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Mateja Mijović",
+  "twitter": "qpert999",
+  "liquipedia_page": "Qpert",
+  "squad_status": null,
+  "birthdate": "2003-01-05T00:00:00.000Z"
+ },
+ {
+  "handle": "ra1ny",
+  "team_code": "TEC",
+  "role": "player",
+  "flag": "🇹🇼",
+  "flag_verified": true,
+  "aliases": [
+   "陈葆桓",
+   "ra1ny n1ght"
+  ],
+  "real_name": "Chen Baohuan",
+  "twitter": null,
+  "liquipedia_page": "Ra1ny",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "reduxx",
+  "team_code": "SEN",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Yassin Aboulalazm",
+  "twitter": "NotReduxx",
+  "liquipedia_page": "Reduxx",
+  "squad_status": null,
+  "birthdate": "2007-04-22T23:00:00.000Z"
+ },
+ {
+  "handle": "rushia",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王晓杰"
+  ],
+  "real_name": "Wang Xiaojie",
+  "twitter": null,
+  "liquipedia_page": "Rushia",
+  "squad_status": null,
+  "birthdate": "2006-09-08T23:00:00.000Z"
+ },
+ {
+  "handle": "ryota-",
+  "team_code": "ZETA",
+  "role": "staff",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ryota Okayama",
+  "twitter": "ryotavlt",
+  "liquipedia_page": "Ryota-",
+  "squad_status": null,
+  "birthdate": "1997-08-20T23:00:00.000Z"
+ },
+ {
+  "handle": "s0m",
+  "team_code": "NRG",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Sam Oh",
+  "twitter": "s0mcs",
+  "liquipedia_page": "S0m",
+  "squad_status": "former",
+  "birthdate": "2002-06-06T23:00:00.000Z"
+ },
+ {
+  "handle": "s0pp",
+  "team_code": "FUT",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sopp"
+  ],
+  "real_name": "Efe Tur",
+  "twitter": "_s0pp",
+  "liquipedia_page": "S0pp",
+  "squad_status": "active",
+  "birthdate": "2008-03-24T00:00:00.000Z"
+ },
+ {
+  "handle": "saadhak",
+  "team_code": "KRU",
+  "role": "player",
+  "flag": "🇦🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sad hawk",
+   "sadhak"
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "salah",
+  "team_code": "NAVI",
+  "role": "assistant coach",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "satellite",
+  "team_code": "SRB",
+  "role": "player",
+  "flag": "🇨🇦",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Derrick Xu",
+  "twitter": "satelliteval_",
+  "liquipedia_page": "Satellite",
+  "squad_status": null,
+  "birthdate": "2005-12-10T00:00:00.000Z"
+ },
+ {
+  "handle": "seph1roth",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "sephlroth",
+   "ชินกฤต ภูเจริญ",
+   "furiouss"
+  ],
+  "real_name": "Chinnakrit Phoojaroen",
+  "twitter": "seph1roth_x",
+  "liquipedia_page": "Seph1roth",
+  "squad_status": null,
+  "birthdate": "2003-12-27T00:00:00.000Z"
+ },
+ {
+  "handle": "seven",
+  "team_code": "PCF",
+  "role": "player",
+  "flag": "🇲🇽",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Johann Hernandez",
+  "twitter": "sevvn",
+  "liquipedia_page": "Seven",
+  "squad_status": null,
+  "birthdate": "2005-08-12T23:00:00.000Z"
+ },
+ {
+  "handle": "sgares",
+  "team_code": "100T",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "seangares, sg@res"
+  ],
+  "real_name": "Sean Gares",
+  "twitter": "seangares",
+  "liquipedia_page": "Sgares",
+  "squad_status": null,
+  "birthdate": "1988-06-09T23:00:00.000Z"
+ },
+ {
+  "handle": "sh1n",
+  "team_code": null,
+  "role": "player",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "shaW",
+  "team_code": "FUR",
+  "role": "staff",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sha w"
+  ],
+  "real_name": "Ian Jardim",
+  "twitter": "shaw_vlr",
+  "liquipedia_page": "ShaW",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "sheydos",
+  "team_code": "KC",
+  "role": "inactive",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": "inactive",
+  "birthdate": null
+ },
+ {
+  "handle": "shhhack",
+  "team_code": "G2",
+  "role": "staff",
+  "flag": "🇸🇰",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Peter Belej",
+  "twitter": "_shhhack",
+  "liquipedia_page": "Shhhack",
+  "squad_status": null,
+  "birthdate": "1992-01-07T00:00:00.000Z"
+ },
+ {
+  "handle": "sibeastw0w",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Антон Говорухин"
+  ],
+  "real_name": "Anton Govorukhin",
+  "twitter": "sibeastw0w",
+  "liquipedia_page": "Sibeastw0w",
+  "squad_status": null,
+  "birthdate": "2000-06-07T23:00:00.000Z"
+ },
+ {
+  "handle": "signed",
+  "team_code": "EDG",
+  "role": "staff",
+  "flag": "🇳🇿",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Dale Tang",
+  "twitter": "signedworld",
+  "liquipedia_page": "Signed",
+  "squad_status": null,
+  "birthdate": "2001-01-29T00:00:00.000Z"
+ },
+ {
+  "handle": "simoz",
+  "team_code": "KC",
+  "role": "staff",
+  "flag": "🇮🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Simone Giovannini",
+  "twitter": "simozVAL",
+  "liquipedia_page": "Simoz",
+  "squad_status": null,
+  "birthdate": "1995-12-29T00:00:00.000Z"
+ },
+ {
+  "handle": "sinatraa",
+  "team_code": null,
+  "role": "streamer / former player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Sinatraa",
+   "SINATRAA"
+  ],
+  "real_name": "Jay Won",
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "skuba",
+  "team_code": "NRG",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "scuba"
+  ],
+  "real_name": "Logan Jenkins",
+  "twitter": "skubacs",
+  "liquipedia_page": "Skuba",
+  "squad_status": "active",
+  "birthdate": "2002-12-03T00:00:00.000Z"
+ },
+ {
+  "handle": "skye",
+  "team_code": "TS",
+  "role": "analyst",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "skyeSG",
+  "team_code": "TS",
+  "role": "staff",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Felipe Skye Lim",
+  "twitter": "_skyeSG",
+  "liquipedia_page": "SkyeSG",
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "slk",
+  "team_code": "VIT",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Алексей Лунксов"
+  ],
+  "real_name": "Aleksey Lynksov",
+  "twitter": "s4dlikekeanu",
+  "liquipedia_page": "Slk",
+  "squad_status": null,
+  "birthdate": "1994-03-11T00:00:00.000Z"
+ },
+ {
+  "handle": "slowly",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "孙科伦"
+  ],
+  "real_name": "Sun Kelun",
+  "twitter": null,
+  "liquipedia_page": "Slowly",
+  "squad_status": "active",
+  "birthdate": "2001-09-22T23:00:00.000Z"
+ },
+ {
+  "handle": "sociablEE",
+  "team_code": "FUT",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "sociabl ee"
+  ],
+  "real_name": "Volkan Yönal",
+  "twitter": "sociablEEvl",
+  "liquipedia_page": "SociablEE",
+  "squad_status": "active",
+  "birthdate": "1996-04-28T23:00:00.000Z"
+ },
+ {
+  "handle": "solo",
+  "team_code": "GEN",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "강근철"
+  ],
+  "real_name": "Kang Keun-chul",
+  "twitter": "solo_VLRT",
+  "liquipedia_page": "Solo",
+  "squad_status": null,
+  "birthdate": "1988-01-15T00:00:00.000Z"
+ },
+ {
+  "handle": "something",
+  "team_code": "PRX",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "smthlikeyou",
+   "Илья Петров"
+  ],
+  "real_name": "Ilia Petrov",
+  "twitter": "smthlikeyou11",
+  "liquipedia_page": "Something",
+  "squad_status": "active",
+  "birthdate": "2002-02-11T00:00:00.000Z"
+ },
+ {
+  "handle": "spike",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "spikeziN",
+  "team_code": "LEV",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Rodrigo Lombardi",
+  "twitter": "spikezinho_",
+  "liquipedia_page": "SpikeziN",
+  "squad_status": null,
+  "birthdate": "2007-06-01T23:00:00.000Z"
+ },
+ {
+  "handle": "starxo",
+  "team_code": "M8",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Patryk Kopczyński",
+  "twitter": "starxo5",
+  "liquipedia_page": "Starxo",
+  "squad_status": null,
+  "birthdate": "2001-08-27T23:00:00.000Z"
+ },
+ {
+  "handle": "stax",
+  "team_code": "T1",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "김구택"
+  ],
+  "real_name": "Kim Gu-taek",
+  "twitter": "staxVLRT",
+  "liquipedia_page": "Stax",
+  "squad_status": "active",
+  "birthdate": "2000-02-16T00:00:00.000Z"
+ },
+ {
+  "handle": "steady",
+  "team_code": "XLG",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Дмитрий Прутков"
+  ],
+  "real_name": "Dmitry Prutkov",
+  "twitter": "steadyNomGo",
+  "liquipedia_page": "Steady",
+  "squad_status": null,
+  "birthdate": "1997-02-18T00:00:00.000Z"
+ },
+ {
+  "handle": "stew",
+  "team_code": "EDG",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "박영찬"
+  ],
+  "real_name": "Park Young-chan",
+  "twitter": "X_stewyc",
+  "liquipedia_page": "Stew",
+  "squad_status": "active",
+  "birthdate": "2005-03-18T00:00:00.000Z"
+ },
+ {
+  "handle": "stkJ",
+  "team_code": "FX",
+  "role": "coach",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "sungmin",
+  "team_code": "NS",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "SoYeon",
+   "소성민"
+  ],
+  "real_name": "So Seong-min",
+  "twitter": "Sungmin_So",
+  "liquipedia_page": "Sungmin",
+  "squad_status": null,
+  "birthdate": "2004-11-01T00:00:00.000Z"
+ },
+ {
+  "handle": "supamen",
+  "team_code": "EG",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Phat Le",
+  "twitter": "supamen",
+  "liquipedia_page": "Supamen",
+  "squad_status": null,
+  "birthdate": "1997-07-15T23:00:00.000Z"
+ },
+ {
+  "handle": "sushiboys",
+  "team_code": "FS",
+  "role": "staff",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [
+   "ปัญญวัต ทรัพย์ศิริโรจน์"
+  ],
+  "real_name": "Panyawat Subsiriroj",
+  "twitter": "ImSushiboys",
+  "liquipedia_page": "Sushiboys",
+  "squad_status": null,
+  "birthdate": "2000-11-06T00:00:00.000Z"
+ },
+ {
+  "handle": "suyjing",
+  "team_code": "KBG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王斯澄",
+   "Obito, OMEGA"
+  ],
+  "real_name": "Wang Sicheng",
+  "twitter": null,
+  "liquipedia_page": "Suyjing",
+  "squad_status": null,
+  "birthdate": "2003-03-31T23:00:00.000Z"
+ },
+ {
+  "handle": "sword9",
+  "team_code": "TYL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "李卫"
+  ],
+  "real_name": "Li Wei",
+  "twitter": "edg_sword9",
+  "liquipedia_page": "Sword9",
+  "squad_status": "former",
+  "birthdate": "1995-12-11T00:00:00.000Z"
+ },
+ {
+  "handle": "t3xture",
+  "team_code": "GEN",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "tex ture",
+   "s3xture",
+   "김나라",
+   "texture"
+  ],
+  "real_name": "Kim Na-ra",
+  "twitter": "t3xture_kr",
+  "liquipedia_page": "T3xture",
+  "squad_status": null,
+  "birthdate": "1999-07-19T23:00:00.000Z"
+ },
+ {
+  "handle": "taeri",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "tarik",
+  "team_code": "SEN",
+  "role": "staff",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "TaRiK, TommySalami69",
+   "tarik celik"
+  ],
+  "real_name": "Tarik Celik",
+  "twitter": "tarik",
+  "liquipedia_page": "Tarik",
+  "squad_status": null,
+  "birthdate": "1996-02-18T00:00:00.000Z"
+ },
+ {
+  "handle": "termi",
+  "team_code": "DRX",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "편선호"
+  ],
+  "real_name": "Pyeon Seon-ho",
+  "twitter": "termi_kr",
+  "liquipedia_page": "Termi",
+  "squad_status": null,
+  "birthdate": "1986-07-26T23:00:00.000Z"
+ },
+ {
+  "handle": "tex",
+  "team_code": "MIBR",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ian Botsch",
+  "twitter": "texerino",
+  "liquipedia_page": "Tex",
+  "squad_status": null,
+  "birthdate": "1999-08-01T23:00:00.000Z"
+ },
+ {
+  "handle": "thinkii",
+  "team_code": "PCF",
+  "role": "staff",
+  "flag": "🇪🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Manuel Martínez",
+  "twitter": "thinkiiCS",
+  "liquipedia_page": "Thinkii",
+  "squad_status": null,
+  "birthdate": "1994-11-29T00:00:00.000Z"
+ },
+ {
+  "handle": "thyy",
+  "team_code": "FS",
+  "role": "player",
+  "flag": "🇹🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Anupong Preamsak",
+  "twitter": "thyy_ball",
+  "liquipedia_page": "Thyy",
+  "squad_status": null,
+  "birthdate": "2006-12-15T00:00:00.000Z"
+ },
+ {
+  "handle": "tkzin",
+  "team_code": "LOUD",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Enzo Zimiani",
+  "twitter": "fpstkzin",
+  "liquipedia_page": "Tkzin",
+  "squad_status": "active",
+  "birthdate": "2008-02-13T00:00:00.000Z"
+ },
+ {
+  "handle": "tomaszy",
+  "team_code": "GX",
+  "role": "inactive",
+  "flag": "🇵🇹",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "torito",
+  "team_code": "KRU",
+  "role": "manager",
+  "flag": "🇨🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "trent",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "Habib"
+  ],
+  "real_name": "Trent Cairns",
+  "twitter": "trentFPS",
+  "liquipedia_page": "Trent",
+  "squad_status": "active",
+  "birthdate": "2004-12-09T00:00:00.000Z"
+ },
+ {
+  "handle": "trexx",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "Никита Чередниченко"
+  ],
+  "real_name": "Nikita Cherednichenko",
+  "twitter": "trexxfps",
+  "liquipedia_page": "Trexx",
+  "squad_status": "active",
+  "birthdate": "2004-04-23T23:00:00.000Z"
+ },
+ {
+  "handle": "tuyz",
+  "team_code": "FX",
+  "role": "player",
+  "flag": "🇧🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "v1c",
+  "team_code": "C9",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "vlc"
+  ],
+  "real_name": "Victor Truong",
+  "twitter": "v1c_cs",
+  "liquipedia_page": "V1c",
+  "squad_status": null,
+  "birthdate": "2004-12-31T00:00:00.000Z"
+ },
+ {
+  "handle": "valyn",
+  "team_code": "G2",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "balin",
+   "ballin",
+   "valen",
+   "valin"
+  ],
+  "real_name": "Jacob Batio",
+  "twitter": "valynfps",
+  "liquipedia_page": "Valyn",
+  "squad_status": "active",
+  "birthdate": "2003-01-04T00:00:00.000Z"
+ },
+ {
+  "handle": "vladk0r",
+  "team_code": "GE",
+  "role": "staff",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Vladimir Kornev",
+  "twitter": "vladk0r_vlr",
+  "liquipedia_page": "Vladk0r",
+  "squad_status": null,
+  "birthdate": "2003-03-08T00:00:00.000Z"
+ },
+ {
+  "handle": "vo0kashu",
+  "team_code": "DRG",
+  "role": "player",
+  "flag": "🇷🇺",
+  "flag_verified": true,
+  "aliases": [
+   "wadexzoi, aimzerro",
+   "Илья Ушаков"
+  ],
+  "real_name": "Ilya Ushakov",
+  "twitter": "vo0kashu",
+  "liquipedia_page": "Vo0kashu",
+  "squad_status": null,
+  "birthdate": "2002-08-01T23:00:00.000Z"
+ },
+ {
+  "handle": "vora",
+  "team_code": "100T",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jordan Pulwer",
+  "twitter": "vorazune",
+  "liquipedia_page": "Vora",
+  "squad_status": "active",
+  "birthdate": "2004-08-31T23:00:00.000Z"
+ },
+ {
+  "handle": "waddle",
+  "team_code": "PCF",
+  "role": "player",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Wadir Taraki",
+  "twitter": "waddlefps",
+  "liquipedia_page": "Waddle",
+  "squad_status": null,
+  "birthdate": "2001-08-03T23:00:00.000Z"
+ },
+ {
+  "handle": "wayLander",
+  "team_code": "GX",
+  "role": "staff",
+  "flag": "🇫🇮",
+  "flag_verified": true,
+  "aliases": [
+   "wlndr, wLander",
+   "Ян Рахконен",
+   "way lander"
+  ],
+  "real_name": "Jan Rahkonen",
+  "twitter": "waylanderCS",
+  "liquipedia_page": "WayLander",
+  "squad_status": null,
+  "birthdate": "1994-04-21T23:00:00.000Z"
+ },
+ {
+  "handle": "wayne",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇸🇬",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Wayne Chang Wei Jie",
+  "twitter": "wayneeeVLR",
+  "liquipedia_page": "Wayne",
+  "squad_status": "inactive",
+  "birthdate": "2007-03-26T23:00:00.000Z"
+ },
+ {
+  "handle": "weber",
+  "team_code": "TH",
+  "role": "staff",
+  "flag": "🇬🇧",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Brandon William Weber",
+  "twitter": "weber_vl",
+  "liquipedia_page": "Weber",
+  "squad_status": null,
+  "birthdate": "1993-12-08T00:00:00.000Z"
+ },
+ {
+  "handle": "westside",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Miłosz Tomasz Duda",
+  "twitter": "euwestside",
+  "liquipedia_page": "Westside",
+  "squad_status": null,
+  "birthdate": "2005-10-14T23:00:00.000Z"
+ },
+ {
+  "handle": "whz",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王昊哲",
+   "whzy"
+  ],
+  "real_name": "Wang Haozhe",
+  "twitter": "BLGwhzy",
+  "liquipedia_page": "Whz",
+  "squad_status": null,
+  "birthdate": "2003-07-27T23:00:00.000Z"
+ },
+ {
+  "handle": "xan",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇲🇾",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Xan Ng",
+  "twitter": "XanVLR",
+  "liquipedia_page": "Xan",
+  "squad_status": null,
+  "birthdate": "2007-01-02T00:00:00.000Z"
+ },
+ {
+  "handle": "xavi8k",
+  "team_code": "GE",
+  "role": "player",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Xavier Juan",
+  "twitter": "xavi8k_",
+  "liquipedia_page": "Xavi8k",
+  "squad_status": "active",
+  "birthdate": "2001-10-27T23:00:00.000Z"
+ },
+ {
+  "handle": "xeus",
+  "team_code": "FUT",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Yusuf Doğan Gözgen",
+  "twitter": "xeus1tap",
+  "liquipedia_page": "Xeus",
+  "squad_status": "active",
+  "birthdate": "2004-10-24T23:00:00.000Z"
+ },
+ {
+  "handle": "xffero",
+  "team_code": "RRQ",
+  "role": "player",
+  "flag": "🇮🇩",
+  "flag_verified": true,
+  "aliases": [
+   "xeravSSS, Tehbotol"
+  ],
+  "real_name": "David Sean Michael Monangin",
+  "twitter": "davidmichs",
+  "liquipedia_page": "Xffero",
+  "squad_status": null,
+  "birthdate": "2001-08-03T23:00:00.000Z"
+ },
+ {
+  "handle": "yamyam yui",
+  "team_code": "TS",
+  "role": "manager",
+  "flag": "🇵🇭",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "yaotziN",
+  "team_code": "TL",
+  "role": "staff",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Daniel Roczniak",
+  "twitter": "yaotziN",
+  "liquipedia_page": "YaotziN",
+  "squad_status": null,
+  "birthdate": "1998-05-11T23:00:00.000Z"
+ },
+ {
+  "handle": "yaotziN.",
+  "team_code": "TL",
+  "role": "assistant coach",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [
+   "yaotzi n."
+  ],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "yasiek",
+  "team_code": "GX",
+  "role": "player",
+  "flag": "🇵🇱",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Jan Kozaczuk",
+  "twitter": "yasiekVAL",
+  "liquipedia_page": "Yasiek",
+  "squad_status": null,
+  "birthdate": "2002-11-18T00:00:00.000Z"
+ },
+ {
+  "handle": "yatsuka",
+  "team_code": "DFM",
+  "role": "player",
+  "flag": "🇯🇵",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Kazuya Ikeda",
+  "twitter": "yatsuka_07",
+  "liquipedia_page": "Yatsuka",
+  "squad_status": null,
+  "birthdate": "2007-01-05T00:00:00.000Z"
+ },
+ {
+  "handle": "yetujey",
+  "team_code": "FUT",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [
+   "yetu, y2j"
+  ],
+  "real_name": "Eray Budak",
+  "twitter": "yetujey",
+  "liquipedia_page": "Yetujey",
+  "squad_status": "active",
+  "birthdate": "2005-11-08T00:00:00.000Z"
+ },
+ {
+  "handle": "yilai",
+  "team_code": "BLG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "顾依铭"
+  ],
+  "real_name": "Gu Yiming",
+  "twitter": null,
+  "liquipedia_page": "Yilai",
+  "squad_status": null,
+  "birthdate": "2008-02-29T00:00:00.000Z"
+ },
+ {
+  "handle": "yoman",
+  "team_code": "NS",
+  "role": "staff",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "채영문"
+  ],
+  "real_name": "Chae Young-mun",
+  "twitter": "yomanvlr",
+  "liquipedia_page": "Yoman",
+  "squad_status": "former",
+  "birthdate": "1996-07-10T23:00:00.000Z"
+ },
+ {
+  "handle": "yong",
+  "team_code": "DRX",
+  "role": "sub",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": null,
+  "twitter": null,
+  "liquipedia_page": null,
+  "squad_status": null,
+  "birthdate": null
+ },
+ {
+  "handle": "yosemite",
+  "team_code": "WOL",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "王磊",
+   "nightsama, night"
+  ],
+  "real_name": "Wang Lei",
+  "twitter": "YosemiteOvO",
+  "liquipedia_page": "Yosemite",
+  "squad_status": null,
+  "birthdate": "2002-06-21T23:00:00.000Z"
+ },
+ {
+  "handle": "zekken",
+  "team_code": "MIBR",
+  "role": "player",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [
+   "zeck in",
+   "zekkin",
+   "zeken"
+  ],
+  "real_name": "Zachary Jude Patrone",
+  "twitter": "zekkenVAL",
+  "liquipedia_page": "Zekken",
+  "squad_status": null,
+  "birthdate": "2005-03-19T00:00:00.000Z"
+ },
+ {
+  "handle": "zerona",
+  "team_code": "EG",
+  "role": "player",
+  "flag": "🇲🇽",
+  "flag_verified": true,
+  "aliases": [
+   "SUPERALPHAWOLF69, 1zerona"
+  ],
+  "real_name": "Javan Varela",
+  "twitter": "1zerona",
+  "liquipedia_page": "Zerona",
+  "squad_status": null,
+  "birthdate": "2005-07-10T23:00:00.000Z"
+ },
+ {
+  "handle": "zexy",
+  "team_code": "VARREL",
+  "role": "player",
+  "flag": "🇰🇷",
+  "flag_verified": true,
+  "aliases": [
+   "장석현"
+  ],
+  "real_name": "Jang Suk-hyun",
+  "twitter": "zexyzin",
+  "liquipedia_page": "Zexy",
+  "squad_status": null,
+  "birthdate": "2006-06-14T23:00:00.000Z"
+ },
+ {
+  "handle": "zhe",
+  "team_code": "JDG",
+  "role": "player",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "牛哲"
+  ],
+  "real_name": "Niu Zhe",
+  "twitter": null,
+  "liquipedia_page": "Zhe",
+  "squad_status": null,
+  "birthdate": "2004-07-20T23:00:00.000Z"
+ },
+ {
+  "handle": "雨童",
+  "team_code": "LEV",
+  "role": "staff",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "胡雨童"
+  ],
+  "real_name": "Hu Yutong",
+  "twitter": null,
+  "liquipedia_page": "YuTong",
+  "squad_status": null,
+  "birthdate": "1996-03-03T00:00:00.000Z"
+ }
+]

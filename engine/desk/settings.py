@@ -1,0 +1,175 @@
+"""Desk settings: every DeskSettings key the board reads (BOARD-CONTRACT §1c, §6) plus the desk's own.
+
+The board saves one key per change ({"linksOff": true}); lists arrive as string arrays.
+Number boxes on the board already refuse values outside the ranges below; the desk checks again.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from .store import SETTINGS, Store
+
+# Board keys, with the beta's values (§6). Whales, clips, results and auto-posting are off in the beta.
+BOARD_DEFAULTS: dict[str, Any] = {
+    "linksOff": False,
+    "tierFilter": True,
+    "t2FlagScore": 8,
+    "famousTopN": 20,
+    "famousTeams": [],
+    "tier1Events": [],
+    "autoClips": False,
+    "autoResults": False,
+    "teamClips": False,
+    "whales": False,
+    "whaleMin": 200000,
+    "whalePayoutMin": 500000,
+    "autoWhales": False,
+    "clipAccounts": [],
+    "organizerAccounts": [],
+    "autoMaxPerHour": 0,
+    "autoMaxPerDay": 0,
+    "originality": True,
+    "mapPicks": "off",
+    "schedule": "off",
+    "hypeStars": 3,
+    "ranking": False,
+}
+
+# The desk's own keys (DESIGN: models, spend cap, drafting thresholds, pause).
+DESK_DEFAULTS: dict[str, Any] = {
+    "paused": False,
+    "capUsd": 10.0,
+    "draftMinScore": 55,
+    "maxDraftsPerTick": 5,
+    "triageModel": "claude-haiku-5-5",
+    "draftModel": "claude-sonnet-5-5",
+    "blockedAccounts": [],
+    "accountHandle": "PolymarketVAL",
+}
+
+LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
+BOOL_KEYS = {k for k, v in {**BOARD_DEFAULTS, **DESK_DEFAULTS}.items() if isinstance(v, bool)}
+RANGES: dict[str, tuple[float, float]] = {
+    "t2FlagScore": (1, 10),
+    "famousTopN": (0, 50),
+    "autoMaxPerHour": (0, 20),
+    "autoMaxPerDay": (0, 100),
+    "hypeStars": (1, 5),
+    "whaleMin": (0, 1_000_000_000),
+    "whalePayoutMin": (0, 1_000_000_000),
+    "capUsd": (0, 500),
+    "draftMinScore": (0, 100),
+    "maxDraftsPerTick": (0, 20),
+}
+FLOAT_KEYS = {"capUsd"}
+ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"}}
+STRING_KEYS = {"triageModel", "draftModel", "accountHandle"}
+
+DOC = "desk"
+
+
+def blocked_from_public(rows: list[dict]) -> list[str]:
+    """settings_public.json's blocked_accounts: a comma/space list, lowercased, @ stripped."""
+    for row in rows or []:
+        if row.get("key") == "blocked_accounts":
+            parts = re.split(r"[\s,]+", str(row.get("value") or ""))
+            return [p.lstrip("@").lower() for p in parts if p.strip("@ ")]
+    return []
+
+
+def defaults(public_rows: list[dict] | None = None) -> dict[str, Any]:
+    out = {**BOARD_DEFAULTS, **DESK_DEFAULTS}
+    out = {k: (list(v) if isinstance(v, list) else v) for k, v in out.items()}
+    out["blockedAccounts"] = blocked_from_public(public_rows or [])
+    return out
+
+
+def board_defaults() -> dict[str, Any]:
+    return {k: (list(v) if isinstance(v, list) else v) for k, v in BOARD_DEFAULTS.items()}
+
+
+def load(store: Store, public_rows: list[dict] | None = None) -> dict[str, Any]:
+    """Defaults merged with what was saved; lists always lists."""
+    out = defaults(public_rows)
+    saved = store.get(SETTINGS, DOC) or {}
+    for key, value in saved.items():
+        if key in out:
+            out[key] = value
+    for key in LIST_KEYS:
+        if not isinstance(out.get(key), list):
+            out[key] = []
+    return out
+
+
+def clean_value(key: str, value: Any) -> tuple[Any, str | None]:
+    """(value to store, error sentence)."""
+    if key in LIST_KEYS:
+        if isinstance(value, str):
+            value = [v for v in re.split(r"[\n,]+", value)]
+        if not isinstance(value, list):
+            return None, f"{key} must be a list of names."
+        items = [str(v).strip() for v in value if str(v).strip()]
+        if key == "blockedAccounts":
+            items = [v.lstrip("@").lower() for v in items]
+        return list(dict.fromkeys(items)), None
+    if key in BOOL_KEYS:
+        if isinstance(value, bool):
+            return value, None
+        if value in ("true", "false"):
+            return value == "true", None
+        return None, f"{key} must be on or off."
+    if key in RANGES:
+        if isinstance(value, bool):
+            return None, f"{key} must be a number."
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            return None, f"{key} must be a number."
+        lo, hi = RANGES[key]
+        if not lo <= num <= hi:
+            return None, f"{key} must be between {lo:g} and {hi:g}."
+        return (num if key in FLOAT_KEYS else int(num)), None
+    if key in ENUMS:
+        if value not in ENUMS[key]:
+            return None, f"{key} must be one of {', '.join(sorted(ENUMS[key]))}."
+        return value, None
+    if key in STRING_KEYS:
+        if not isinstance(value, str) or not value.strip():
+            return None, f"{key} must be a name."
+        return value.strip(), None
+    return None, f"Unknown setting: {key}."
+
+
+def save(store: Store, patch: dict[str, Any], public_rows: list[dict] | None = None) -> tuple[dict[str, Any] | None, str | None]:
+    """Validate every key first; store nothing if one is wrong. Returns (merged settings, error)."""
+    if not isinstance(patch, dict) or not patch:
+        return None, "Send at least one setting."
+    clean: dict[str, Any] = {}
+    for key, value in patch.items():
+        val, err = clean_value(key, value)
+        if err:
+            return None, err
+        clean[key] = val
+
+    def fn(cur: dict | None) -> dict:
+        out = dict(cur or {})
+        out.update(clean)
+        return out
+
+    store.mutate(SETTINGS, DOC, fn)
+    return load(store, public_rows), None
+
+
+def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
+    """The DeskConfig the news functions take (news/types.py)."""
+    return {
+        "triage_model": settings.get("triageModel") or DESK_DEFAULTS["triageModel"],
+        "draft_model": settings.get("draftModel") or DESK_DEFAULTS["draftModel"],
+        "cap_usd": float(settings.get("capUsd") if settings.get("capUsd") is not None else DESK_DEFAULTS["capUsd"]),
+        "spent_today": float(spent_today or 0.0),
+        "draft_min_score": int(settings.get("draftMinScore") if settings.get("draftMinScore") is not None else 55),
+        "max_drafts_per_tick": int(settings.get("maxDraftsPerTick") if settings.get("maxDraftsPerTick") is not None else 5),
+        "blocked": [str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []],
+        "account_handle": settings.get("accountHandle") or "PolymarketVAL",
+    }
