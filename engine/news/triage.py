@@ -62,6 +62,14 @@ def post_payload(item: RawItem, src: SourceRec | None) -> dict[str, Any]:
     }
 
 
+# A result that sends a team to (or out of) a VCT event, or wins it a title, is news on this desk
+# (13 Dec 2026: Xipto Esports and QT DIG∞ qualifying for VCT Pacific Kickoff were rejected as chatter).
+_QUALIFY = re.compile(r"\b(qualif(?:y|ies|ied|ication)\b|eliminated from|knocked out of|out of (?:contention|the running)|"
+                      r"(?:headed|heading|going|through|off|advance[sd]?) to (?:the )?#?(?:vct|kickoff|masters|champions|lcq|"
+                      r"last chance|ascension)|(?:won|wins?|claim(?:s|ed)?|lift(?:s|ed)?) the (?:title|trophy|event|tournament)|"
+                      r"crowned|champions of|secure[sd]? (?:a |their |the )?(?:spot|place|slot|ticket))", re.I)
+
+
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
                    min_score: int) -> Verdict:
     """The model's verdict plus the deterministic rules."""
@@ -81,12 +89,15 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     notes: list[str] = []
     if is_news and kind == "NONE":
         is_news, reject = False, "vague_no_event"
+    if is_news and kind == "RESULT" and _QUALIFY.search(text):
+        kind = "REPORT"            # going through to (or out of) a VCT event, or a title: news (docs/lanes/news.md)
+        notes.append("qualification or title: a report, not a plain result")
     if is_news and kind == "RESULT":
         is_news, reject = False, "match_chatter"
-        notes.append("match results lane is not built yet")
+        notes.append("match results are the results lane's")
     if is_news and tier == "stats":
         is_news, reject = False, "other"
-        notes.append("stats lane is not built yet")
+        notes.append("stats posts are the stats lane's")
     if certainty == "rumour":
         if kind not in PERSON_KINDS + TEAM_KINDS:
             if is_news:
