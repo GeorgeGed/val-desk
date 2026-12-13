@@ -80,9 +80,25 @@ def known_handles(recs: list[dict], idx: Any = None) -> list[str]:
 
 
 # ── one story per team per day ────────────────────────────────────────────────
-def _clubs(subjects: list | None, team: str = "") -> list[str]:
+def _club_id(name: str, idx: Any) -> str:
+    """One id per club whatever the spelling: the roster's team name when it knows the club, else the bare name."""
+    if idx is not None:
+        try:
+            row = find_team(name, idx)
+            if row and row.get("name"):
+                return "r:" + str(row["name"]).lower()
+        except Exception:  # noqa: BLE001 - a bare index: fall back to the words
+            pass
+    return "b:" + (bare_club(name) or norm_event(name) or "")
+
+
+def _clubs(subjects: list | None, team: str = "", idx: Any = None) -> list[str]:
+    """Every spelling of the one club a team-level story is about; [] when it names two or more clubs
+    (a final, a bracket, a matchup), so those never fold a later story about one of the teams into them."""
     rows = [s for s in subjects or [] if isinstance(s, dict)]
-    names = [s.get("name") for s in rows if s.get("kind") == "team"] + [team]
+    names = [str(n) for n in [s.get("name") for s in rows if s.get("kind") == "team"] + [team] if n and str(n).strip()]
+    if len({_club_id(n, idx) for n in names}) != 1:
+        return []
     clubs: list[str] = []
     for n in names:
         for c in (norm_event(n or ""), bare_club(n or "")):
@@ -91,8 +107,9 @@ def _clubs(subjects: list | None, team: str = "") -> list[str]:
     return clubs
 
 
-def team_day_keys(subjects: list | None, team: str, now: datetime, *, lookup: bool = True) -> list[str]:
-    """Alias keys for a team-level story (no person in it): teamday|<club>|<UTC day>, for every spelling of
+def team_day_keys(subjects: list | None, team: str, now: datetime, *, lookup: bool = True,
+                  idx: Any = None) -> list[str]:
+    """Alias keys for a story about one team and no person: teamday|<club>|<UTC day>, for every spelling of
     the club; a lookup also checks the day before. On 13 Dec the Xipto Esports qualification became drafts
     181 (kind SIGNING, then REPORT) and 182 (STATEMENT, then a result key): their topic keys never met."""
     rows = [s for s in subjects or [] if isinstance(s, dict)]
@@ -100,7 +117,7 @@ def team_day_keys(subjects: list | None, team: str, now: datetime, *, lookup: bo
         return []
     day = int(now.timestamp() // 86400)
     days = (day, day - 1) if lookup else (day,)
-    return [f"{TEAMDAY}{c}|{d}" for c in _clubs(rows, team) for d in days]
+    return [f"{TEAMDAY}{c}|{d}" for c in _clubs(rows, team, idx) for d in days]
 
 
 def put_aliases(desk: Desk, *, story_id: int, draft_id: int, keys: list[str], certainty: str, title: str,

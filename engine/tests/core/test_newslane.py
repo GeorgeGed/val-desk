@@ -154,3 +154,11 @@ def test_team_day_keys_skip_person_stories(clock):
                                   clock()) == []
     keys = newslane.team_day_keys(XIPTO, "", clock())
     assert any(k.startswith("teamday|xipto esports|") for k in keys) and any(k.startswith("teamday|xipto|") for k in keys)
+
+
+def test_a_story_about_two_teams_gets_no_team_day_key(clock):
+    final = [{"kind": "team", "name": "QT DIG∞"}, {"kind": "team", "name": "Murash Gaming"}]
+    assert newslane.team_day_keys(final, "", clock()) == []
+    assert newslane.team_day_keys(final, "QT DIG∞", clock(), lookup=False) == []
+    same_club = [{"kind": "team", "name": "XIPTO ESPORTS"}]
+    assert newslane.team_day_keys(same_club, "Xipto Esports", clock(), lookup=False)

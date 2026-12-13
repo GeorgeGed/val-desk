@@ -392,7 +392,7 @@ class Tick:
                 put_story(self.desk, story_id=story_id, draft_id=int(doc["id"]), event_key=ek,
                           certainty=fields.get("certainty") or "", live=True, title=title, news_kind=kind,
                           now=self.now, team=team)
-            aliases = newslane.team_day_keys(fields.get("subjects") or [], team, self.now, lookup=False)
+            aliases = newslane.team_day_keys(fields.get("subjects") or [], team, self.now, lookup=False, idx=self.idx)
             if old and old != ek:
                 aliases.append(old)
             newslane.put_aliases(self.desk, story_id=story_id, draft_id=int(doc["id"]), keys=aliases,
@@ -809,7 +809,7 @@ class Tick:
                         exclude: int | None = None) -> tuple[str, dict | None, str] | None:
         team = str(((copy or {}).get("event") or {}).get("team") or "")
         try:
-            keys = newslane.team_day_keys(subjects, team, self.now)
+            keys = newslane.team_day_keys(subjects, team, self.now, idx=self.idx)
             rows = [r for r in find_stories(self.desk, keys) if int(r.get("draftId") or 0) != (exclude or -1)] \
                 if keys else []
         except Exception as exc:  # noqa: BLE001
@@ -910,7 +910,7 @@ class Tick:
                       team=team)
         if dedupe:
             newslane.put_aliases(self.desk, story_id=story_id, draft_id=draft_id,
-                                 keys=newslane.team_day_keys(fields["subjects"], team, self.now, lookup=False),
+                                 keys=newslane.team_day_keys(fields["subjects"], team, self.now, lookup=False, idx=self.idx),
                                  certainty=fields["certainty"], title=doc["title"] or doc["headline"],
                                  news_kind=fields["eventKind"], now=self.now, team=team)
         self._photos_for(doc, copy)
