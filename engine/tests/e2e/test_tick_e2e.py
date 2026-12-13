@@ -231,6 +231,8 @@ class Net:
         raise AssertionError(f"the desk tried to POST {url}")
 
     def _x(self, url: str, params: dict, headers: dict) -> FakeResponse:
+        if "filter:native_video" in params.get("query", ""):        # the Clips lane's searches (desk/clips.py)
+            return self._x_clips(url, params, headers)
         self.log.append(("x", params.get("query", "")))
         if headers.get("X-API-Key") != ENV["TWITTERAPI_KEY"]:
             return FakeResponse(401, {"status": "error", "msg": "Unauthorized"})
@@ -240,6 +242,15 @@ class Net:
         since = int(re.search(r"since_time:(\d+)", params["query"]).group(1))
         got = [t for t in self.tweets if t["author"]["userName"].lower() in handles and created(t) >= since]
         return FakeResponse(200, {"tweets": got, "has_next_page": False, "next_cursor": ""})
+
+    def _x_clips(self, url: str, params: dict, headers: dict) -> FakeResponse:
+        """No video posts on this page; tests/e2e/test_clips_e2e.py answers with some."""
+        self.log.append(("x_clips", params.get("query", "")))
+        if headers.get("X-API-Key") != ENV["TWITTERAPI_KEY"]:
+            return FakeResponse(401, {"status": "error", "msg": "Unauthorized"})
+        assert url == news.x.SEARCH_URL, url
+        assert params.get("queryType") in ("Latest", "Top") and len(params["query"]) <= 512
+        return FakeResponse(200, {"tweets": [], "has_next_page": False, "next_cursor": ""})
 
     def _flickr(self, params: dict) -> FakeResponse:
         self.log.append(("flickr", f"{params.get('method')} {params.get('user_id')} {params.get('text')}"))
@@ -391,7 +402,11 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
     "imgMsg": (False, _str), "expected": (False, lambda v: v is None or isinstance(v, dict)),
     "typicalViews": (False, lambda v: v is None or _int(v)), "auto": (False, lambda v: v is None or isinstance(v, dict)),
     "tier2": (False, _opt_str),
+    # beta 2 fields Alex's board never had: the lane that made the draft, and a clip's video size and shape
+    "lane": (False, _str),
+    "video": (False, lambda v: isinstance(v, dict) and {"bytes", "parts", "partBytes", "durationMs", "w", "h"} <= set(v)),
 }
+DESK_ONLY = {"lane", "video"}
 
 
 def assert_board_draft(d: dict) -> None:
@@ -573,7 +588,8 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
 def test_the_board_draft_type_matches_api_ts():
     if not BOARD_API_TS.is_file():
         pytest.skip("val-board is not beside val-desk")
-    assert api_ts_draft_fields() == {name: required for name, (required, _) in DRAFT_TYPE.items()}
+    assert api_ts_draft_fields() == {name: required for name, (required, _) in DRAFT_TYPE.items()
+                                     if name not in DESK_ONLY}
 
 
 # ── the Mac helper, with its own client ──────────────────────────────────────

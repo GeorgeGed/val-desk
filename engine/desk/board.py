@@ -11,6 +11,7 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 
 from news import x as news_x
 
+from . import clips as desk_clips
 from . import feed as desk_feed
 from . import library
 from . import shrink
@@ -115,6 +116,8 @@ def _get(desk: Desk, segs: list[str], q: dict) -> dict:
     if route == "draft" and len(segs) == 3:
         doc = _need(desk, _draft_id(segs[2]))
         return {"draft": board_draft(doc, desk.settings())}
+    if route == "video" and len(segs) == 3:
+        return desk_clips.video_part(desk, _draft_id(segs[2]), q)
     raise BoardError(f"Unknown path: /{'/'.join(segs)}.")
 
 
@@ -322,6 +325,8 @@ def act(desk: Desk, draft_id: int, body: Any) -> dict:
     if action in ("redraw", "alts"):
         if doc.get("lane") == "quote" or doc.get("category") == "quote":
             raise BoardError("Quote posts keep the speaker's own words. Edit the text instead.")
+        if doc.get("lane") == "clips":
+            raise BoardError("Clip posts are written once from the clip's post. Edit the text instead.")
         if desk.settings().get("paused"):
             raise BoardError(PAUSED)
         if not desk.key("ANTHROPIC_API_KEY"):

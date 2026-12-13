@@ -3,6 +3,7 @@
 lock -> paused? -> queued board work (compose, redraw, alts, new photo) -> X (+ RSS on full sweeps)
 -> store new items -> prefilter -> triage (<=45, batches of 15, under the cap)
 -> draft the best (<= maxDraftsPerTick): dedupe, write, dedupe again, photos, store
+-> the Clips lane on its own 10-minute cadence (desk/clips.py)
 -> spend, errors, lanes, tick row -> unlock
 
 Queued board work runs before intake so George's composer and redraws are not stuck behind a
@@ -25,6 +26,7 @@ from news import rss as news_rss
 from news import triage as news_triage
 from news import x as news_x
 
+from . import clips as desk_clips
 from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
                      new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
@@ -149,6 +151,7 @@ class Tick:
         self.step("intake", self.intake)
         self.step("triage", self.triage)
         self.step("drafts", self.draft_ready)
+        self.step("clips", lambda: desk_clips.run(self))
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:

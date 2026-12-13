@@ -1,0 +1,508 @@
+"""The Clips lane (desk/clips.py): X video posts -> judged -> clip drafts with their mp4, served in parts.
+
+X searches, the CDN and Claude are fakes (tests/core/conftest.py FakeNews, and call_tool below); the
+roster is the real bundled one, so flags come from the real index.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+import news.claude
+from desk import board
+from desk import clips as desk_clips
+from desk.drafts import get_draft, get_extras
+from desk.ops import spend_rows_today
+from desk.store import CURSORS, ERRORS, QUEUE
+from desk.tick import run_tick
+from desk.videos import GcsVideos, MemoryVideos, video_key, videos_for
+from news.roster import build_roster_index as real_roster_index
+
+MP4 = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41" + bytes(range(256)) * 3000   # ~768 KB
+VID = "https://video.twimg.com/amplify_video/2131945300000000000/vid/avc1/1280x720/zj8viKtdSt_bTyMV.mp4?tag=14"
+VID_LOW = "https://video.twimg.com/amplify_video/2131945300000000000/vid/avc1/640x360/low.mp4?tag=14"
+VID_1080 = "https://video.twimg.com/amplify_video/2131945300000000000/vid/avc1/1920x1080/big.mp4?tag=14"
+POSTER = "https://pbs.twimg.com/amplify_video_thumb/2131945300000000000/img/poster.jpg"
+
+
+def jpeg(w: int = 1280, h: int = 720) -> bytes:
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (40, 60, 90)).save(buf, "JPEG", quality=80)
+    return buf.getvalue()
+
+
+def x_time(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y")
+
+
+def video_tweet(tid: str, author: str, text: str, *, media: str = "2131945300000000000", ms: int = 40780,
+                likes: int = 2101, at: datetime | None = None, source: str = "", source_author: str = "",
+                variants: list[dict] | None = None, followers: int = 25000, poster: str = POSTER) -> dict:
+    """Shaped like twitterapi.io's advanced_search answer for a native-video post (13 Dec 2026)."""
+    at = at or datetime(2026, 12, 13, 10, 52, 36, tzinfo=timezone.utc)
+    m = {"type": "video", "id_str": media, "media_key": f"13_{media}", "media_url_https": poster,
+         "expanded_url": (f"https://x.com/{source_author}/status/{source}/video/1" if source
+                          else f"https://x.com/{author}/status/{tid}/video/1"),
+         "original_info": {"height": 720, "width": 1280, "focus_rects": []},
+         "video_info": {"duration_millis": ms, "variants": variants if variants is not None else [
+             {"content_type": "application/x-mpegURL", "url": f"https://video.twimg.com/amplify_video/{media}/pl/x.m3u8"},
+             {"content_type": "video/mp4", "bitrate": 832000, "url": VID_LOW},
+             {"content_type": "video/mp4", "bitrate": 2176000, "url": VID},
+             {"content_type": "video/mp4", "bitrate": 10368000, "url": VID_1080}]}}
+    if source:
+        m["source_status_id_str"] = source
+    return {"type": "tweet", "id": tid, "url": f"https://x.com/{author}/status/{tid}", "text": text,
+            "retweetCount": 176, "replyCount": 40, "likeCount": likes, "quoteCount": 12, "viewCount": 146823,
+            "createdAt": x_time(at), "lang": "en", "isReply": False, "isRetweet": False, "possiblySensitive": False,
+            "author": {"userName": author, "name": author, "followers": followers},
+            "extendedEntities": {"media": [m]}}
+
+
+MARTEEN = video_tweet("2131945353964626429", "FNATIC_JP", "THIS. IS. MARTEEN. @imthemarteen https://t.co/5AB7xToSCB")
+
+
+class FakeJudge:
+    """news.claude.call_tool for the clip_verdicts tool: answers by the post's author."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[dict]] = []
+        self.by_author: dict[str, dict] = {
+            "@FNATIC_JP": {"keep": True, "score": 82, "player": "marteen", "team": "FNATIC", "play": "ace",
+                           "event": "Red Bull Home Ground",
+                           "caption": "{{marteen}} 🇫🇷 drops an ace for {{FNATIC}} at Red Bull Home Ground 🔥",
+                           "why": "pro ace at an event"},
+        }
+        self.default = {"keep": False, "score": 12, "why": "skin showcase, not a clip"}
+
+    def __call__(self, api_key, *, model, system, user, tool, max_tokens, timeout=90.0, retries=1):
+        assert tool["name"] == "clip_verdicts" and "{{" in system and api_key == "sk-ant-test-key-123456"
+        rows = json.loads(user.split("\n", 1)[1])
+        self.calls.append(rows)
+        out = [{"n": r["n"], **self.by_author.get(r["author"], self.default)} for r in rows]
+        return {"clips": out}, {"usd": 0.02, "input_tokens": 1000, "output_tokens": 300, "model": model}
+
+
+@pytest.fixture
+def judge(monkeypatch) -> FakeJudge:
+    j = FakeJudge()
+    monkeypatch.setattr(news.claude, "call_tool", j)
+    return j
+
+
+@pytest.fixture
+def clipdesk(desk, fake, judge):
+    desk._idx = real_roster_index(desk.people, desk.teams)       # the real roster: flags are the real ones
+    fake.clip_tweets = [MARTEEN]
+    fake.clip_files = {VID: MP4, POSTER: jpeg()}
+    return desk
+
+
+def clip_drafts(desk) -> list[dict]:
+    return [d for d in board.get(desk, "/board/feed")["drafts"] if d.get("lane") == "clips"]
+
+
+def lanes(desk) -> dict:
+    return {r["lane"]: r["note"] for r in board.get(desk, "/board/health")["lanes"]}
+
+
+def whole_video(desk, draft_id: int, **q) -> bytes:
+    first = board.get(desk, f"/board/video/{draft_id}", {"part": "0", **q})
+    assert set(first) >= {"mime", "parts", "part", "data"} and first["mime"] == "video/mp4"
+    data = base64.b64decode(first["data"])
+    for n in range(1, first["parts"]):
+        got = board.get(desk, f"/board/video/{draft_id}?part={n}", q)
+        assert got["part"] == n and got["parts"] == first["parts"]
+        data += base64.b64decode(got["data"])
+    return data
+
+
+# ── the whole lane through a real tick ────────────────────────────────────────
+def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, judge):
+    desk = clipdesk
+    out = run_tick(desk)
+    assert out["clips"] == 1
+    [d] = clip_drafts(desk)
+    assert d["category"] == "clip" and d["format"] == "clip" and d["column"] == "unsorted" and d["hasVideo"] is True
+    # Flags from the roster (marteen is Czech, not the model's 🇫🇷), the source credit last.
+    assert d["caption"] == "marteen 🇨🇿 drops an ace for FNATIC 🇬🇧 at Red Bull Home Ground 🔥\n\n[@FNATIC_JP]"
+    assert d["sourceReply"] == "[@FNATIC_JP]" and d["score"] == 8
+    assert d["title"] == "marteen 🇨🇿 drops an ace for FNATIC 🇬🇧 at Red Bull Home Ground 🔥"
+    assert d["sources"] == [{"who": "FNATIC_JP", "lane": "x", "url": "https://x.com/FNATIC_JP/status/2131945353964626429",
+                             "aggregator": False}]
+    assert d["marketLine"] == "Trade on everything VALORANT: polymarket.com/esports/valorant"
+    assert d["photoSubject"] == "marteen" and d["secondSubject"] == "FNATIC"
+    assert d["video"] == {"bytes": len(MP4), "parts": 2, "partBytes": 384 * 1024, "durationMs": 40780, "w": 1280,
+                          "h": 720}
+    # The 720p file (not 360p, not 1080p) went to storage and comes back whole, part by part.
+    assert fake.calls["clip_bytes"] == [VID, POSTER]
+    doc = get_draft(desk, d["id"])
+    assert doc["lane"] == "clips" and doc["video"]["key"] == video_key(d["id"], "2131945300000000000")
+    assert whole_video(desk, d["id"]) == MP4
+    assert whole_video(desk, d["id"], kb="100") == MP4
+    # Image 1 is the poster frame (bytes on hand); image 2 is a Flickr photo the Mac helper fetches.
+    assert d["hasImages"] is True
+    got, _ = board.image(desk, f"/board/img/{d['id']}/1")
+    assert got and got[1] == "image/jpeg"
+    assert doc["photos"]["1"]["src"] == "video" and doc["photos"]["2"]["url"].startswith("https://live.staticflickr")
+    assert doc["needsPhotos"] is True
+    assert fake.calls["pick_photos"][-1]["primary"] == "marteen"
+    assert get_extras(desk, d["id"])["candidates"]
+    # The judge saw the handle resolved to the player, and the strongest label among the searches that
+    # found the post (the fake answers every search with it, the league one included).
+    [rows] = judge.calls
+    assert rows[0]["mentions"] == {"@imthemarteen": "marteen (player)"}
+    assert rows[0]["account"] == "official league account"
+    assert "https://t.co" not in rows[0]["text"]
+    # Spend, lane note, cursor.
+    spent = {r["purpose"]: r for r in spend_rows_today(desk)}
+    assert spent["clips"]["usd"] == 0.02 and spent["clips"]["n"] == 1
+    assert spent["clips_x"]["usd"] > 0 and spent["clips_x"]["n"] == len(fake.calls["clip_search"])
+    assert lanes(desk)["clips"].endswith("1 clips kept, 0 not clips, 1 drafted.")
+    state = desk.store.get(CURSORS, "clips")
+    assert state["lastRun"] and state["lastDiscover"] and set(state["since"]) == {"league", "team", "clip"}
+
+
+def test_searches_cover_league_team_and_discovery_under_the_query_limit(clipdesk, fake):
+    run_tick(clipdesk)
+    calls = fake.calls["clip_search"]
+    assert all(len(c["query"]) <= 512 and "filter:native_video" in c["query"] and "-filter:replies" in c["query"]
+               for c in calls)
+    asked = " ".join(c["query"] for c in calls)
+    for h in ("vctpacific", "ValorantEsports", "valesports_jp", "Sentinels", "G2VALORANT", "zetadivision"):
+        assert f"from:{h}" in asked
+    assert sum(1 for c in calls if c["type"] == "Top") == 2
+    assert sum(1 for c in calls if c["type"] == "Latest") >= 3
+
+
+def test_cadence_second_tick_waits_then_reads_on_from_the_last_run(clipdesk, fake, clock):
+    run_tick(clipdesk)
+    n = len(fake.calls["clip_search"])
+    clock.advance(minutes=2)
+    run_tick(clipdesk)
+    assert len(fake.calls["clip_search"]) == n                      # every 10 minutes, not every tick
+    clock.advance(minutes=9)
+    run_tick(clipdesk)
+    later = fake.calls["clip_search"][n:]
+    assert later and all(c["type"] == "Latest" for c in later)      # search runs hourly
+    since = int(later[0]["query"].rsplit("since_time:", 1)[1])
+    assert since == int((clock() - timedelta(minutes=11) - timedelta(minutes=10)).timestamp())
+    assert len(clip_drafts(clipdesk)) == 1                          # the same clip is never drafted twice
+
+
+def test_backfill_reads_a_day_back_at_once(clipdesk, fake, clock):
+    run_tick(clipdesk)
+    n = len(fake.calls["clip_search"])
+    clock.advance(minutes=2)
+    run_tick(clipdesk, backfill_s=6 * 3600)
+    later = fake.calls["clip_search"][n:]
+    assert later and any(c["type"] == "Top" for c in later)
+    since = int(later[0]["query"].rsplit("since_time:", 1)[1])
+    assert since == int((clock() - timedelta(hours=6)).timestamp())
+
+
+def test_reposts_of_the_same_video_make_one_draft_crediting_the_uploader(clipdesk, fake, judge):
+    original = video_tweet("2131751028605214912", "lukxo019", "Campeão e MVP do Radiant International 2026",
+                           media="2131750900000000000", ms=47771, likes=11514)
+    repost = video_tweet("2131752668099952756", "PoderValorant", "Radiant Invitational 2026 >>> VCT Champions",
+                         media="2131750900000000000", ms=47771, likes=367, source="2131751028605214912",
+                         source_author="lukxo019")
+    lone = video_tweet("2131752668099952999", "ClipFan", "lukxo MVP", media="2131750911111111111", ms=47771,
+                       likes=900, source="2131751028605214000", source_author="lukxo019")
+    fake.clip_tweets = [repost, original, lone]
+    keep = {"keep": True, "score": 75, "player": "lukxo", "team": "", "play": "moment",
+            "caption": "{{lukxo}} is the MVP of the Radiant International Invitational", "why": "MVP moment"}
+    judge.by_author = {"@lukxo019": keep, "@ClipFan": keep}
+    run_tick(clipdesk)
+    seen_by_judge = [r["author"] for rows in judge.calls for r in rows]
+    assert "@PoderValorant" not in seen_by_judge                     # same media id as the original
+    drafts = sorted(clip_drafts(clipdesk), key=lambda d: d["id"])
+    assert [d["sources"][0]["who"] for d in drafts] == ["lukxo019", "ClipFan"]
+    first, second = drafts
+    assert first["caption"].endswith("[@lukxo019]") and first["column"] == "unsorted"
+    # ClipFan shows lukxo019's video (source_status_id): credited to the uploader, and the same player
+    # with the same length as a clip already drafted is held as a possible repeat.
+    assert second["caption"].endswith("[@lukxo019]")
+    assert second["sources"][1] == {"who": "lukxo019", "lane": "x", "aggregator": False,
+                                    "url": "https://x.com/lukxo019/status/2131751028605214000"}
+    assert second["column"] == "duplicate" and second["holdReason"] == f"Same clip as #{first['id']}?"
+
+
+def test_rejected_and_unusable_posts_are_recorded_not_drafted(clipdesk, fake, judge):
+    skin = video_tweet("2132197816017576169", "ValorantUpdated", "Finally Tung Tung Sahur Vandal is coming",
+                       media="2132197800000000000", ms=6176, likes=4962)
+    long_one = video_tweet("2131766023825367258", "ValorantEsports", "26 of the best clutches from #VCT 2026",
+                           media="2131766000000000000", ms=907790)
+    blocked = video_tweet("2131766023825360000", "spammy", "free skins", media="2131766000000000011")
+    reply = dict(video_tweet("2131766023825360001", "someone", "reply", media="2131766000000000012"), isReply=True)
+    old = video_tweet("2131766023825360002", "oldnews", "old clip", media="2131766000000000013",
+                      at=datetime(2026, 12, 11, 9, 0, tzinfo=timezone.utc))
+    fake.clip_tweets = [skin, long_one, blocked, reply, old]
+    board.post(clipdesk, "/board/settings", {"blockedAccounts": ["spammy"]})
+    run_tick(clipdesk)
+    assert [r["author"] for rows in judge.calls for r in rows] == ["@ValorantUpdated"]
+    assert clip_drafts(clipdesk) == []
+    row = clipdesk.store.get(desk_clips.SEEN, "t2132197816017576169")
+    assert row["status"] == "rejected" and row["why"] == "skin showcase, not a clip"
+    assert "0 clips kept, 1 not clips, 0 drafted" in lanes(clipdesk)["clips"]
+
+
+def test_a_failed_download_tries_once_more_then_gives_up(clipdesk, fake, clock):
+    fake.clip_files = {POSTER: jpeg()}                              # the mp4 answers 404
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == []
+    row = clipdesk.store.get(desk_clips.SEEN, "t2131945353964626429")
+    assert row["status"] == "waiting" and row["attempts"] == 1 and row["verdict"]["keep"] is True
+    assert any("2131945353964626429" in r["error"] and "HTTP 404" in r["error"]
+               for r in clipdesk.store.query(ERRORS))
+    clock.advance(minutes=11)
+    run_tick(clipdesk)
+    assert clipdesk.store.get(desk_clips.SEEN, "t2131945353964626429")["status"] == "failed"
+    clock.advance(minutes=11)
+    fake.clip_files = {VID: MP4, POSTER: jpeg()}
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == []                              # given up: never drafted later
+
+
+def test_a_waiting_clip_is_drafted_next_run_without_judging_again(clipdesk, fake, judge, clock, monkeypatch):
+    monkeypatch.setattr(desk_clips, "MAX_DRAFTS", 0)
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == [] and len(judge.calls) == 1
+    assert "1 waiting" in lanes(clipdesk)["clips"]
+    monkeypatch.setattr(desk_clips, "MAX_DRAFTS", 5)
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    assert len(clip_drafts(clipdesk)) == 1 and len(judge.calls) == 1
+
+
+def test_judge_overflow_waits_for_the_next_run(clipdesk, fake, judge, clock, monkeypatch):
+    monkeypatch.setattr(desk_clips, "JUDGE_MAX", 1)
+    other = video_tweet("2131959024598020401", "Sentinels", "the first @canezerra clutch on the big stage",
+                        media="2131958801939238913", ms=15633, likes=3754)
+    fake.clip_tweets = [MARTEEN, other]
+    run_tick(clipdesk)
+    assert sum(len(rows) for rows in judge.calls) == 1
+    clock.advance(minutes=10)
+    fake.clip_tweets = []
+    run_tick(clipdesk)
+    assert sum(len(rows) for rows in judge.calls) == 2
+
+
+def test_lane_switches_and_missing_keys(clipdesk, fake, clock, env):
+    board.post(clipdesk, "/board/settings", {"teamClips": False})
+    run_tick(clipdesk)
+    asked = " ".join(c["query"] for c in fake.calls["clip_search"])
+    assert "from:Sentinels" not in asked and "from:vctpacific" in asked
+    board.post(clipdesk, "/board/settings", {"autoClips": False, "clipAccounts": ["VCTScrims"]})
+    n = len(fake.calls["clip_search"])
+    clock.advance(minutes=30)
+    run_tick(clipdesk)
+    assert len(fake.calls["clip_search"]) == n
+    assert lanes(clipdesk)["clips"] == "Off: Clips from matches is switched off in Settings."
+    board.post(clipdesk, "/board/settings", {"autoClips": True})
+    clock.advance(minutes=30)
+    run_tick(clipdesk)
+    assert "from:VCTScrims" in " ".join(c["query"] for c in fake.calls["clip_search"][n:])
+
+
+def test_no_keys_no_searches(desk, fake, judge, env):
+    desk.env["TWITTERAPI_KEY"] = ""
+    run_tick(desk)
+    assert fake.calls["clip_search"] == []
+    assert lanes(desk)["clips"] == "Off: TWITTERAPI_KEY is not set."
+
+
+def test_image_two_goes_to_the_queue_when_the_tick_is_short(clipdesk, fake, monkeypatch):
+    monkeypatch.setattr(desk_clips, "PHOTO_INLINE_S", 10_000.0)
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    q = clipdesk.store.get(QUEUE, f"newphoto-{d['id']}-2")
+    assert q["kind"] == "newphoto" and q["slot"] == "2" and q["status"] == "queued"
+    assert get_draft(clipdesk, d["id"])["pending"] == {"newphoto": ["2"]}
+    assert fake.calls["pick_photos"] == []
+
+
+def test_videos_are_cleared_after_three_days(clipdesk, fake, clock):
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    key = get_draft(clipdesk, d["id"])["video"]["key"]
+    assert videos_for(clipdesk).listing()[0]["key"] == key
+    fake.clip_tweets = []
+    clock.advance(days=3, hours=1)
+    run_tick(clipdesk)
+    assert videos_for(clipdesk).listing() == []
+    doc = get_draft(clipdesk, d["id"])
+    assert doc["hasVideo"] is False and doc["video"]["deletedAt"] and "cleared" in doc["imgMsg"]
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=0") == {
+        "error": "No video: it was cleared 3 days after the clip came in."}
+    assert "Cleared 1 clip videos" in lanes(clipdesk)["clips_prune"]
+
+
+def test_a_lifecycle_deleted_file_is_noticed_too(clipdesk, fake, clock):
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    videos_for(clipdesk).files.clear()                              # the bucket rule got there first
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=0") == {"error": "No video: the file is missing from storage."}
+    fake.clip_tweets = []
+    clock.advance(days=3, hours=1)
+    run_tick(clipdesk)
+    assert get_draft(clipdesk, d["id"])["hasVideo"] is False
+
+
+# ── serving ───────────────────────────────────────────────────────────────────
+def test_video_part_errors(clipdesk):
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert board.get(clipdesk, "/board/video/999?part=0") == {"error": "Draft 999 not found."}
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=2") == {
+        "error": "Part 2 is out of range: this video has 2 parts, 0 to 1."}
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=-1")["error"].startswith("Part -1 is out of range")
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=x")["error"].startswith("Part x is out of range")
+    assert board.get(clipdesk, "/board/video/abc") == {"error": "Draft ids are numbers."}
+    small = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "1"})      # floor: 64 KB parts
+    assert small["partBytes"] == 64 * 1024 and small["parts"] == 12
+    big = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "9999"})     # ceiling: 384 KB
+    assert big["partBytes"] == 384 * 1024 and len(base64.b64decode(big["data"])) == 384 * 1024
+    assert len(big["data"]) == 512 * 1024                           # base64 of a full part: 512 KiB
+    news_draft = board.get(clipdesk, "/board/feed")["drafts"]
+    assert all(x.get("hasVideo") is not True for x in news_draft if x.get("lane") != "clips")
+
+
+def test_news_drafts_have_no_video(desk):
+    from tests.core.conftest import make_draft
+    d = make_draft(desk)
+    assert board.get(desk, f"/board/video/{d['id']}?part=0") == {"error": "No video"}
+    view = board.get(desk, f"/board/draft/{d['id']}")["draft"]
+    assert view["hasVideo"] is False and "video" not in view and view["lane"] == "x"
+
+
+def test_board_refuses_redraw_and_alts_for_clips(clipdesk):
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    for action in ("redraw", "alts"):
+        out = board.post(clipdesk, f"/board/draft/{d['id']}", {"action": action})
+        assert out == {"error": "Clip posts are written once from the clip's post. Edit the text instead."}
+    edited = board.post(clipdesk, f"/board/draft/{d['id']}", {"action": "edit", "caption": "New text\n\n[@FNATIC_JP]"})
+    assert edited["draft"]["caption"] == "New text\n\n[@FNATIC_JP]"
+
+
+# ── pieces ────────────────────────────────────────────────────────────────────
+def test_account_queries_pack_every_handle_under_the_limit():
+    handles = list(desk_clips.TEAM_ACCOUNTS) + list(desk_clips.LEAGUE_ACCOUNTS) + ["bad handle!", "@Extra_1"]
+    qs = desk_clips.account_queries(handles, 1797033600)
+    assert len(qs) >= 2 and all(len(q) <= desk_clips.MAX_QUERY_CHARS for q in qs)
+    assert all(q.endswith(" filter:native_video -filter:replies -filter:retweets since_time:1797033600") for q in qs)
+    joined = " ".join(qs)
+    assert "from:Extra_1" in joined and "bad" not in joined
+    assert sum(joined.count(f"from:{h} ") + joined.count(f"from:{h})") for h in desk_clips.TEAM_ACCOUNTS) == \
+        len(desk_clips.TEAM_ACCOUNTS)
+
+
+def test_candidate_reads_the_api_shape():
+    c, why = desk_clips.candidate(MARTEEN, "team")
+    assert why == "" and c["mediaId"] == "2131945300000000000" and c["durationMs"] == 40780
+    assert [v["bitrate"] for v in c["variants"]] == [832000, 2176000, 10368000]
+    assert c["variants"][1] == {"url": VID, "bitrate": 2176000, "w": 1280, "h": 720}
+    assert c["poster"] == POSTER and c["postedAt"] == "2026-12-13T10:52:36.000Z" and c["originalAuthor"] == ""
+    no_video = dict(MARTEEN, extendedEntities={"media": [{"type": "photo", "media_url_https": POSTER}]})
+    assert desk_clips.candidate(no_video, "team") == (None, "no video")
+    gif = video_tweet("1", "a", "gif", variants=[{"content_type": "video/mp4", "bitrate": 0,
+                                                  "url": "https://video.twimg.com/tweet_video/abc.mp4"}])
+    gif["extendedEntities"]["media"][0]["type"] = "animated_gif"
+    assert desk_clips.candidate(gif, "team") == (None, "no video")
+
+
+def test_pick_variant_prefers_720p_and_respects_the_size_cap():
+    c, _ = desk_clips.candidate(MARTEEN, "team")
+    assert desk_clips.pick_variant(c["variants"], 40_000)["bitrate"] == 2176000
+    assert desk_clips.pick_variant(c["variants"], 110_000)["bitrate"] == 832000       # 720p would pass 24 MB
+    only_big = [v for v in c["variants"] if v["bitrate"] > 2_500_000]
+    assert desk_clips.pick_variant(only_big, 15_000)["bitrate"] == 10368000           # smallest that fits
+    assert desk_clips.pick_variant(only_big, 60_000) is None
+
+
+@pytest.fixture
+def idx(desk):
+    return real_roster_index(desk.people, desk.teams)
+
+
+def test_render_caption_flags_names_once_and_credits_last(idx):
+    caption, body, subjects, hold = desk_clips.render_caption(
+        "{{Meteor}} drops a 4K — and {{Meteor}} keeps {{QT DIG}} ahead in OT! #VCTPacific https://t.co/x @Meteorvlrt",
+        idx, "vctpacific")
+    assert body == "Meteor 🇰🇷 drops a 4K, and Meteor keeps QT DIG ahead in OT! VCTPacific Meteorvlrt"
+    assert caption == body + "\n\n[@vctpacific]" and hold == ""
+    assert [(s["kind"], s["name"], s["flag"]) for s in subjects] == [("person", "Meteor", "🇰🇷")]
+
+
+def test_render_caption_puts_the_flag_after_a_possessive_and_uses_roster_spelling(idx):
+    _, body, _, _ = desk_clips.render_caption("{{MARTEEN}}'s ace for {{fnatic}}", idx, "FNATIC")
+    assert body == "marteen's 🇨🇿 ace for fnatic 🇬🇧"
+
+
+def test_render_caption_holds_what_george_must_fix(idx):
+    assert desk_clips.render_caption("We win it in OT for {{FNATIC}}", idx, "FNATIC")[3].startswith(
+        "The caption reads first person")
+    assert desk_clips.render_caption("{{s1mple}} with a CS2 ace", idx, "x")[3] == (
+        "The caption names another game. This account posts VALORANT only.")
+    assert "over X's 280" in desk_clips.render_caption("word " * 70, idx, "x")[3]
+    assert desk_clips.render_caption("", idx, "x")[3] == "No caption came back for this clip."
+    # A name the roster does not know gets no flag, ever.
+    assert desk_clips.render_caption("{{Nobody Known}} aces", idx, "x")[1] == "Nobody Known aces"
+
+
+def test_gcs_videos_range_reads_and_deletes_through_the_client_api():
+    from google.api_core.exceptions import NotFound
+
+    class Blob:
+        def __init__(self, bucket, name):
+            self.bucket, self.name = bucket, name
+
+        @property
+        def size(self):
+            return len(self.bucket.data[self.name])
+
+        @property
+        def time_created(self):
+            return self.bucket.created[self.name]
+
+        def upload_from_string(self, data, content_type=None):
+            assert content_type == "video/mp4"
+            self.bucket.data[self.name] = bytes(data)
+            self.bucket.created[self.name] = datetime(2026, 12, 13, tzinfo=timezone.utc)
+
+        def download_as_bytes(self, start=None, end=None):
+            if self.name not in self.bucket.data:
+                raise NotFound("no such object")
+            return self.bucket.data[self.name][start:end + 1]                       # GCS ranges are inclusive
+
+        def delete(self):
+            if self.bucket.data.pop(self.name, None) is None:
+                raise NotFound("no such object")
+
+    class Bucket:
+        def __init__(self):
+            self.data, self.created = {}, {}
+
+        def blob(self, name):
+            return Blob(self, name)
+
+        def list_blobs(self, prefix=""):
+            return [Blob(self, n) for n in sorted(self.data) if n.startswith(prefix)]
+
+    g = GcsVideos("valbot-desk-board")
+    g._bucket = Bucket()
+    key = video_key(7, "2131945300000000000")
+    g.put(key, MP4)
+    assert g.read(key, 0, 10) == MP4[:10] and g.read(key, 100, 100) == b""
+    assert g.read(key, len(MP4) - 5, len(MP4)) == MP4[-5:]
+    assert g.listing() == [{"key": key, "bytes": len(MP4), "created": datetime(2026, 12, 13, tzinfo=timezone.utc)}]
+    assert g.delete(key) is True and g.delete(key) is False and g.read(key, 0, 10) is None
+
+
+def test_memory_videos_is_the_test_store(desk):
+    assert isinstance(videos_for(desk), MemoryVideos) and videos_for(desk) is videos_for(desk)

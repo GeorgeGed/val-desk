@@ -20,6 +20,7 @@ import news.roster
 import news.rss
 import news.triage
 import news.x
+from desk import clips as desk_clips
 from desk.context import Desk
 from desk.drafts import new_draft, new_ids, put_draft
 from desk.images import MemoryImages
@@ -70,6 +71,20 @@ class FakeNews:
         self.photo_n = 0
         self.no_photos = False
         self.copies: dict[str, dict] = {}     # item key -> fields merged into write_draft's copy
+        self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
+        self.clip_files: dict[str, bytes] = {}
+
+    # the Clips lane's network (desk/clips.py): no X search finds a video unless a test adds one
+    def clip_search(self, api_key, query, query_type, cursor=""):
+        self.calls["clip_search"].append({"query": query, "type": query_type})
+        self._boom("clip_search")
+        return 200, {"tweets": [dict(t) for t in self.clip_tweets], "has_next_page": False, "next_cursor": ""}, ""
+
+    def clip_bytes(self, url, max_bytes):
+        self.calls["clip_bytes"].append(url)
+        if url not in self.clip_files:
+            raise desk_clips.ClipError("video.twimg.com answered HTTP 404")
+        return self.clip_files[url]
 
     def item(self, n: int, text: str, author: str = "VALORANT", source_key: str = "x:VALORANT",
              posted_at: str = "2026-12-13T11:58:00.000Z") -> dict:
@@ -240,6 +255,8 @@ def fake(monkeypatch) -> FakeNews:
         for name in names:
             monkeypatch.setattr(mod, name, getattr(f, name))
     monkeypatch.setattr(news.photos, "STAGE_PHOTOS", [dict(p) for p in STAGE])
+    monkeypatch.setattr(desk_clips, "search", f.clip_search)
+    monkeypatch.setattr(desk_clips, "fetch_bytes", f.clip_bytes)
     return f
 
 

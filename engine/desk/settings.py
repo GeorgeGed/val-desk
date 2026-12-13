@@ -10,7 +10,8 @@ from typing import Any
 
 from .store import SETTINGS, Store
 
-# Board keys, with the beta's values (§6). Whales, clips, results and auto-posting are off in the beta.
+# Board keys, with the beta's values (§6). Whales, results and auto-posting are off in the beta. Clips are on
+# (beta 2): autoClips runs the Clips lane (league, organizer and clip accounts, search), teamClips adds team accounts.
 BOARD_DEFAULTS: dict[str, Any] = {
     "linksOff": False,
     "tierFilter": True,
@@ -18,9 +19,9 @@ BOARD_DEFAULTS: dict[str, Any] = {
     "famousTopN": 20,
     "famousTeams": [],
     "tier1Events": [],
-    "autoClips": False,
+    "autoClips": True,
     "autoResults": False,
-    "teamClips": False,
+    "teamClips": True,
     "whales": False,
     "whaleMin": 200000,
     "whalePayoutMin": 500000,

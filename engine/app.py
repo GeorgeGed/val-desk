@@ -55,7 +55,7 @@ server = MCPServer(
     name="VAL Desk",
     instructions=(
         "George's VALORANT news desk board. board_get reads a /board/* path (feed, dayplan, library, "
-        "lib/player, results, tier2, perf, sources, health, settings, draft/<id>). board_post writes one "
+        "lib/player, results, tier2, perf, sources, health, settings, draft/<id>, video/<id>?part=N). board_post writes one "
         "(draft/<id> actions, photo/newphoto/pick, compose, settings, sources, playbook). board_image returns "
         "one image (/board/img/<id>/<slot>, /board/lib/player/<name>/<id>, /board/lib/stock/<key>). Answers are "
         "the board API's JSON; an error is {\"error\": sentence}."

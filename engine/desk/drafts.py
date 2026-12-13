@@ -2,7 +2,7 @@
 
 Stored draft (collection drafts, id = str(int id)): every board field, camelCase, except that
 `score100` (0-100) replaces `score` and `imgV` is an int; plus the desk's own fields:
-    lane          x | rss | manual | quote | lead
+    lane          x | rss | manual | quote | lead | clips
     itemKey, sourceKey, eventKind, certainty, subjects, eventKey, duplicateOf, followupOf
     edited, moved George changed the text / the column (quote ingest never overwrites those)
     cardId, cardHash, quoteFull       quote drafts
@@ -10,6 +10,7 @@ Stored draft (collection drafts, id = str(int id)): every board field, camelCase
     needsPhotos   a slot waits for bytes from the Mac helper (the /photos/jobs query)
     rejected      Flickr ids / urls the Mac helper refused for this draft
     pending       {"alts": bool, "redraw": bool, "newphoto": [slots]}
+    hasVideo, video, clip   clip drafts (desk/clips.py): the mp4 in GCS and where the clip came from
 Big things live beside it in draftx/<id>: {copy, item, verdict, candidates, photoNotes}.
 
 Slot: {src, url, thumb, flickrId, key, owner, shoot, subject, title, event, v,
@@ -26,6 +27,7 @@ from typing import Any, Callable
 from .context import Desk
 from .store import COUNTERS, DRAFTS, STORIES
 from .util import iso
+from .videos import video_meta
 
 DRAFTX = "draftx"
 COLUMNS = ("unsorted", "scheduled", "posted", "held", "duplicate", "skipped")
@@ -223,7 +225,10 @@ def board_draft(doc: dict, settings: dict | None = None, lean: bool = False) -> 
         d[key] = doc.get(key)
     d["createdAt"] = str(doc.get("createdAt") or "")
     d["hasImages"] = has_images(doc)
-    d["hasVideo"] = False
+    d["hasVideo"] = bool(doc.get("hasVideo"))
+    if d["hasVideo"]:
+        d["video"] = video_meta(doc)
+    d["lane"] = str(doc.get("lane") or "")
     d["imgV"] = str(int(doc.get("imgV") or 1))
     d["imgMsg"] = img_msg(doc)
     if lean:
