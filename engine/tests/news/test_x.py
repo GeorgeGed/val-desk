@@ -50,15 +50,22 @@ def test_core_shaped_rows_with_normal_priority_still_get_the_fast_set(seed_sourc
 
 def test_query_shape_and_watermark():
     assert x.build_query(["a", "b"], 1757500000) == "(from:a OR from:b) since_time:1757500000"
+    assert x.build_query(["a"], 1757500000, 1757503600) == "(from:a) since_time:1757500000 until_time:1757503600"
     now_s = int(NOW.timestamp())
-    # no watermark: now - 30 min
-    assert x.since_for(["a"], {}, now_s) == now_s - 1800
-    # watermark minus 180 s, never earlier than now - 30 min
+    # no watermark (a new source, the first run): the last 24 h
+    assert x.since_for(["a"], {}, now_s) == now_s - 24 * 3600
+    # watermark minus 180 s
     assert x.since_for(["a", "B"], {"x:a": str(now_s - 300), "x:b": str(now_s - 600)}, now_s) == now_s - 780
-    assert x.since_for(["a"], {"x:a": str(now_s - 7200)}, now_s) == now_s - 1800
-    # a backfill reads the whole window, watermarks or not
+    # after a 2 h gap the query reaches back to the last good read (beta 1 floored this at 30 min and lost 1.5 h)
+    assert x.since_for(["a"], {"x:a": str(now_s - 7200)}, now_s) == now_s - 7200 - 180
+    # ... but never further than 24 h
+    assert x.since_for(["a"], {"x:a": str(now_s - 3 * 86400)}, now_s) == now_s - 24 * 3600
+    # a backfill or the safety sweep reads the whole window, watermarks or not
     assert x.since_for(["a"], {"x:a": str(now_s - 300)}, now_s, 18 * 3600) == now_s - 18 * 3600
-    assert x.since_for(["a"], {}, now_s, 60) == now_s - 1800          # never shorter than the 30 min floor
+    assert x.since_for(["a"], {"x:a": str(now_s - 300)}, now_s, 60) == now_s - 480    # short lookbacks: watermarks
+    # 5 pages for the normal window, 20 when catching up
+    assert x.pages_for(now_s - 780, now_s) == 5
+    assert x.pages_for(now_s - 7380, now_s) == 20
 
 
 def test_normalize_real_search_page():
@@ -118,7 +125,7 @@ def test_collect_fast_sweep_paginates_charges_and_moves_watermarks(monkeypatch):
     assert len(rec.calls) == 2
     q = rec.calls[0]["params"]["query"]
     assert q.startswith("(from:AkamaruVal OR from:LionEsportsGG OR from:RocketBullets") and q.endswith(
-        f"since_time:{int(NOW.timestamp()) - 1800}")
+        f"since_time:{int(NOW.timestamp()) - 24 * 3600}"), "a first read covers the last 24 h"
     assert len(out["items"]) == 6
     assert out["spend"] == [{"purpose": "x", "usd": round((2 + 8) * 0.00015, 6), "n": 2}]
     assert out["cursors"]["x:rocketbullets"] == str(int(NOW.timestamp()))
@@ -155,9 +162,12 @@ def test_collect_page_cap_and_key_never_in_errors(monkeypatch):
     _quiet(monkeypatch)
     rec = Recorder(lambda call: FakeResponse(200, {"tweets": [], "has_next_page": True, "next_cursor": "more"}))
     monkeypatch.setattr(requests, "get", rec)
-    out = x.collect_x("tk", SOURCES, full=True, now=NOW, cursors={}, settle_s=0)
-    assert len(rec.calls) == 5
+    now_s = int(NOW.timestamp())
+    marks = {f"x:{s['handle'].lower()}": str(now_s - 600) for s in SOURCES if s["kind"] == "x"}
+    out = x.collect_x("tk", SOURCES, full=True, now=NOW, cursors=marks, settle_s=0)
+    assert len(rec.calls) == 5, "the normal 13 min window reads at most 5 pages"
     assert "page cap hit" in out["errors"][0]["error"]
+    assert out["cursors"]["xhole:rocketbullets"] == f"{now_s - 780}:{now_s}:0", "the unread stretch is queued"
 
     def boom(call):
         return requests.ConnectionError("HTTPSConnectionPool: failed with key secret-key-123")
@@ -165,6 +175,78 @@ def test_collect_page_cap_and_key_never_in_errors(monkeypatch):
     monkeypatch.setattr(requests, "get", Recorder(boom))
     out = x.collect_x("secret-key-123", SOURCES, full=True, now=NOW, cursors={}, settle_s=0)
     assert out["errors"] and all("secret-key-123" not in e["error"] for e in out["errors"])
+
+
+def _tweet(tid: int, author: str, ts: int) -> dict:
+    when = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y")
+    return {"type": "tweet", "id": str(tid), "url": f"https://x.com/{author}/status/{tid}", "text": f"post {tid}",
+            "createdAt": when, "author": {"userName": author}}
+
+
+def test_gap_catch_up_reads_back_to_the_watermark_with_more_pages(monkeypatch):
+    """Beta 1 lost everything a 2 h outage hid: the query floor was now - 30 min."""
+    _quiet(monkeypatch)
+    now_s = int(NOW.timestamp())
+    queries = []
+
+    def handler(call):
+        queries.append(call["params"]["query"])
+        return FakeResponse(200, {"tweets": [_tweet(1, "RocketBullets", now_s - 6000)], "has_next_page": False})
+
+    monkeypatch.setattr(requests, "get", Recorder(handler))
+    srcs = [dict(s, priority="fast") if s["kind"] == "x" else s for s in SOURCES]
+    marks = {f"x:{s['handle'].lower()}": str(now_s - 7200) for s in SOURCES if s["kind"] == "x"}
+    out = x.collect_x("tk", srcs, full=False, now=NOW, cursors=marks, settle_s=0)
+    assert queries[0].endswith(f"since_time:{now_s - 7200 - 180}")
+    assert [i["key"] for i in out["items"]] == ["x:1"], "a post from 100 min ago is read after the gap"
+    assert out["cursors"]["x:rocketbullets"] == str(now_s)
+
+
+def test_capped_catch_up_is_finished_by_the_next_full_sweep(monkeypatch):
+    _quiet(monkeypatch)
+    now_s = int(NOW.timestamp())
+    seen = []
+
+    def first(call):
+        seen.append(call["params"]["query"])
+        n = len(seen)
+        return FakeResponse(200, {"tweets": [_tweet(100 + n, "RocketBullets", now_s - 60 * n)],
+                                  "has_next_page": True, "next_cursor": f"c{n}"})
+
+    monkeypatch.setattr(requests, "get", Recorder(first))
+    srcs = [s for s in SOURCES if s["handle"] in ("RocketBullets", "VLR.gg")]
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={"x:rocketbullets": str(now_s - 5 * 3600)}, settle_s=0)
+    assert len(seen) == 20, "a 5 h catch-up reads 20 pages"
+    hole = out["cursors"]["xhole:rocketbullets"]
+    assert hole == f"{now_s - 5 * 3600 - 180}:{now_s - 60 * 20}:0"
+    seen.clear()
+    later = NOW.replace(minute=10)
+
+    def second(call):
+        seen.append(call["params"]["query"])
+        if "until_time" in call["params"]["query"]:
+            return FakeResponse(200, {"tweets": [_tweet(900, "RocketBullets", now_s - 4 * 3600)], "has_next_page": False})
+        return FakeResponse(200, {"tweets": [], "has_next_page": False})
+
+    monkeypatch.setattr(requests, "get", Recorder(second))
+    out2 = x.collect_x("tk", srcs, full=True, now=later, cursors=out["cursors"], settle_s=0)
+    assert any(q.endswith(f"since_time:{now_s - 5 * 3600 - 180} until_time:{now_s - 1200 + 1}") for q in seen)
+    assert "xhole:rocketbullets" not in out2["cursors"], "a finished re-read clears the stretch"
+    assert [i["key"] for i in out2["items"]] == ["x:900"]
+
+
+def test_a_stretch_that_never_finishes_is_given_up_loudly(monkeypatch):
+    _quiet(monkeypatch)
+    now_s = int(NOW.timestamp())
+    monkeypatch.setattr(requests, "get", Recorder(lambda call: FakeResponse(200, {"tweets": [], "has_next_page": True,
+                                                                                   "next_cursor": "more"})))
+    srcs = [s for s in SOURCES if s["handle"] == "RocketBullets"]
+    cur = {"x:rocketbullets": str(now_s), "xhole:rocketbullets": f"{now_s - 3600}:{now_s - 1800}:{x.HOLE_TRIES - 1}"}
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors=cur, settle_s=0)
+    assert out["cursors"]["xhole:rocketbullets"].endswith(f":{x.HOLE_TRIES}")
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors=out["cursors"], settle_s=0)
+    assert "xhole:rocketbullets" not in out["cursors"]
+    assert any("gave up re-reading" in e["error"] for e in out["errors"])
 
 
 def test_collect_without_key_or_sources():

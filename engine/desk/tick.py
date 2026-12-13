@@ -25,13 +25,14 @@ from news import rss as news_rss
 from news import triage as news_triage
 from news import x as news_x
 
+from . import newslane
 from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
                      new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use
 from .settings import desk_config
-from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, TICKS, acquire_lock, release_lock
+from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
 from .util import epoch_minute, first_line, iso, london_day, parse_iso
 
 LOCK = "tick"
@@ -91,6 +92,7 @@ class Tick:
         self.recs = desk.source_recs()
         self.by_key = {r["key"]: r for r in self.recs}
         self.idx: Any = None
+        self._known: list[str] | None = None
         self._uses: list[dict] | None = None
         self.used_sources: dict[str, int] = {}
         self.summary: dict[str, Any] = {
@@ -129,8 +131,11 @@ class Tick:
         return self.desk.key("ANTHROPIC_API_KEY")
 
     def known_handles(self) -> list[str]:
-        """Every enabled X source handle: write_draft's quoted-account rule (NEWS-PORT §4 gate 18)."""
-        return [r["handle"] for r in self.recs if r.get("kind") == "x" and r.get("on") and r.get("handle")]
+        """write_draft's quoted-account rule (NEWS-PORT §4 gate 18): enabled X sources, team and staff
+        accounts, roster people's own handles (newslane.known_handles)."""
+        if self._known is None:
+            self._known = newslane.known_handles(self.recs, self.idx)
+        return self._known
 
     def write(self, key: str, item: dict, **kw: Any) -> tuple[dict, list, list]:
         return news_draft.write_draft(key, item, idx=self.idx, cfg=self.cfg(), known_handles=self.known_handles(),
@@ -308,24 +313,94 @@ class Tick:
         copy, spend, errors = self.write(key, item, verdict=extras.get("verdict"), source=source,
                                          note=str(e.get("note") or ""), previous=previous)
         self.absorb(spend, errors)
+        copy = copy or {}
         fields = self._copy_fields(copy, extras.get("verdict") or {}, item)
+        # Beta 1 never deduped a redraw, so a redrawn draft could turn into a story already on the board
+        # (13 Dec: drafts 181 and 182, both Xipto Esports). The older draft stays; the other one moves to
+        # the duplicate column, unless George already scheduled, posted or moved it.
+        dup_of, demote = self._redraw_duplicate(doc, copy, fields)
+        ek = "" if dup_of else self._restory(doc, copy, fields)
 
         def fn(d: dict) -> dict:
             d.update(fields)
             d["rev"] = int(d.get("rev") or 1) + 1
             if d.get("kind") == "new":
                 d["kind"] = "edit"
+            lead = d.get("via") == "lead" or d.get("lane") == "lead"
             if not fields.get("holdReason") and (d.get("column") == "held"
-                                                  or (d.get("lane") == "lead" and d.get("column") == "skipped")):
+                                                  or (lead and d.get("column") == "skipped")):
                 d["column"] = "unsorted"
+            if lead:
+                d["via"] = (item.get("lane") or "x") if d.get("via") == "lead" else d.get("via")
+            d["lane"] = newslane.LANE
+            if ek:
+                d["eventKey"] = ek
+            if dup_of:
+                d["column"] = "duplicate"
+                d["duplicateOf"] = int(dup_of["id"])
+                d["holdReason"] = f"Same story as #{dup_of['id']}: {dup_of.get('title') or dup_of.get('headline') or ''}"[:400]
             d["edited"] = False
             d["pending"] = {**(d.get("pending") or {}), "redraw": False}
             return d
 
         new = mutate_draft(self.desk, doc["id"], fn)
         set_extras(self.desk, doc["id"], {"copy": copy, "item": item})
-        if new and not (new.get("photos") or {}).get("1"):
+        if demote:
+            why = f"Same story as #{doc['id']}: {fields.get('title') or fields.get('headline') or ''}"[:400]
+            mutate_draft(self.desk, demote["id"], lambda d: {**d, "column": "duplicate", "duplicateOf": int(doc["id"]),
+                                                             "holdReason": why})
+            self.summary["duplicates"] += 1
+        if new and not dup_of and not (new.get("photos") or {}).get("1"):
             self._photos_for(new, copy)
+
+    def _redraw_duplicate(self, doc: dict, copy: dict, fields: dict) -> tuple[dict | None, dict | None]:
+        """(the draft this one duplicates, or None; the draft to move to duplicate instead, or None)."""
+        if fields.get("eventKind") in ("", "NONE") and not fields.get("subjects"):
+            return None, None
+        outcome, story, _ = self._dedupe(fields.get("eventKind") or "", fields.get("subjects") or [],
+                                         fields.get("certainty") or "", copy, exclude=int(doc["id"]))
+        if outcome != "duplicate" or not story:
+            return None, None
+        other = get_draft(self.desk, story.get("draftId"))
+        if not other or other.get("column") in ("duplicate", "skipped") or int(other["id"]) == int(doc["id"]):
+            return None, None
+        other_locked = other.get("column") in ("scheduled", "posted") or bool(other.get("moved"))
+        mine_locked = doc.get("column") in ("scheduled", "posted") or bool(doc.get("moved"))
+        if other_locked and mine_locked:
+            return None, None                      # George kept both: leave them
+        if other_locked or (not mine_locked and int(other["id"]) < int(doc["id"])):
+            return other, None                     # this draft is the copy
+        return None, other                         # the other draft is the copy
+
+    def _restory(self, doc: dict, copy: dict, fields: dict) -> str:
+        """Point the draft's story at its new event key (the old key and the team-day keys stay as aliases)."""
+        kind = fields.get("eventKind") or ""
+        ek = str(copy.get("event_key") or "")
+        if not ek and kind and kind not in ("NONE", "RESULT"):
+            try:
+                ek = news_eventkey.event_key(kind, self._key_subjects(fields.get("subjects") or []), self.idx,
+                                             now=self.now, is_leak=bool((copy.get("event") or {}).get("is_leak")),
+                                             **self._key_args(copy))
+            except Exception as exc:  # noqa: BLE001
+                self.err("dedupe", exc)
+        story_id = int(doc.get("storyId") or doc["id"])
+        old = str((self.store.get(STORIES, str(story_id)) or {}).get("eventKey") or doc.get("eventKey") or "")
+        team = str((copy.get("event") or {}).get("team") or "")
+        title = fields.get("title") or fields.get("headline") or doc.get("title") or ""
+        try:
+            if ek:
+                put_story(self.desk, story_id=story_id, draft_id=int(doc["id"]), event_key=ek,
+                          certainty=fields.get("certainty") or "", live=True, title=title, news_kind=kind,
+                          now=self.now, team=team)
+            aliases = newslane.team_day_keys(fields.get("subjects") or [], team, self.now, lookup=False)
+            if old and old != ek:
+                aliases.append(old)
+            newslane.put_aliases(self.desk, story_id=story_id, draft_id=int(doc["id"]), keys=aliases,
+                                 certainty=fields.get("certainty") or "", title=title, news_kind=kind, now=self.now,
+                                 team=team)
+        except Exception as exc:  # noqa: BLE001 - the redraw itself still lands
+            self.err("dedupe", exc)
+        return ek
 
     def do_alts(self, e: dict) -> None:
         doc = get_draft(self.desk, e.get("draftId"))
@@ -400,18 +475,26 @@ class Tick:
         lane = "x_full" if full else "x_fast"
         if not x_key:
             self.lanes[lane] = "Off: TWITTERAPI_KEY is not set."
-        else:
-            extra = {"lookback_s": self.backfill_s} if self.backfill_s else {}
+        safety = False
+        if x_key:
+            safety = full and not self.backfill_s and newslane.safety_due(state, self.settings, self.now)
+            lookback = self.backfill_s or (news_x.SAFETY_LOOKBACK_S if safety else 0)
+            extra = {"lookback_s": lookback} if lookback else {}
             got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
                                                                    full=full, now=self.now, cursors=cur, **extra), "x")
             items += got[0]
             stats += got[1]
+            safety = safety and any(st.get("ok") for st in got[1])     # a failed safety sweep runs again next time
+            if safety:
+                self.summary["xSafety"] = True
+                self.lanes[lane] = "24 h safety sweep: " + self.lanes.get(lane, "")
         if full:
             got = self._collect("rss", lambda cur: news_rss.collect_rss([r for r in on if r["kind"] == "rss"],
                                                                         now=self.now, cursors=cur), "rss")
             items += got[0]
             stats += got[1]
-            self.store.set(CURSORS, STATE_DOC, {**state, "lastFull": iso(self.now)})
+            self.store.set(CURSORS, STATE_DOC, {**state, "lastFull": iso(self.now),
+                                                **({"lastSafety": iso(self.now)} if safety else {})})
         self._store_items(items, stats)
 
     def _collect(self, lane: str, call: Callable[[dict], dict], cursor_doc: str) -> tuple[list[dict], list[dict]]:
@@ -446,7 +529,8 @@ class Tick:
             if not prefilter_broken:
                 try:
                     keep, reason = news_prefilter.prefilter(it, now=self.now, blocked=cfg["blocked"],
-                                                            source=self.by_key.get(it.get("source_key") or ""))
+                                                            source=self.by_key.get(it.get("source_key") or ""),
+                                                            max_age_hours=newslane.STALE_HOURS)
                 except Exception as exc:  # noqa: BLE001 - everything goes on to triage, which caps itself
                     prefilter_broken = True
                     self.err("prefilter", exc)
@@ -661,12 +745,17 @@ class Tick:
         return [s for s in rows if s.get("kind") == "person"][:1] + [s for s in rows if s.get("kind") == "team"]
 
     def _dedupe(self, kind: str, subjects: list, certainty: str,
-                copy: dict | None = None) -> tuple[str, dict | None, str]:
+                copy: dict | None = None, exclude: int | None = None) -> tuple[str, dict | None, str]:
         """(new | update | duplicate, the story it matched, the event key to store, "" = the copy's own).
 
         NEWS-PORT §7: look up every dedupe key, then the port's dedupe_decision (a different club is a
         new story keyed |t:<club>; a confirmation >= 6 h after a report is an update keyed |c). Before
-        the draft is written only the verdict is known. Dedupe failing never blocks a draft."""
+        the draft is written only the verdict is known. Dedupe failing never blocks a draft.
+        A team-level story (no person) also matches any live story about the same team that day, whatever
+        kind either post got (newslane.team_day_keys: drafts 181 and 182)."""
+        hit = self._team_day_match(subjects, copy, certainty, exclude=exclude)
+        if hit is not None:
+            return hit
         if not kind or kind in ("NONE", "RESULT"):
             return "new", None, ""
         subjects = self._key_subjects(subjects)
@@ -680,7 +769,8 @@ class Tick:
         except Exception as exc:  # noqa: BLE001
             self.err("dedupe", exc)
             return "new", None, ""
-        stories = find_stories(self.desk, list(keys or []))
+        stories = [s for s in find_stories(self.desk, list(keys or []))
+                   if exclude is None or int(s.get("draftId") or 0) != exclude]
         if not stories:
             return "new", None, ""
         by_id = {s.get("storyId"): s for s in stories}
@@ -705,6 +795,29 @@ class Tick:
         story = stories[0]
         if any(str(s.get("eventKey") or "").endswith("|c") for s in stories):
             return "duplicate", story, ""
+        try:
+            follow = news_eventkey.is_follow_up({"certainty": story.get("certainty") or "",
+                                                 "created_at": story.get("createdAt") or "",
+                                                 "event_key": story.get("eventKey") or ""},
+                                                certainty=certainty, now=self.now)
+        except Exception as exc:  # noqa: BLE001
+            self.err("dedupe", exc)
+            follow = False
+        return ("update", story, "") if follow else ("duplicate", story, "")
+
+    def _team_day_match(self, subjects: list, copy: dict | None, certainty: str,
+                        exclude: int | None = None) -> tuple[str, dict | None, str] | None:
+        team = str(((copy or {}).get("event") or {}).get("team") or "")
+        try:
+            keys = newslane.team_day_keys(subjects, team, self.now)
+            rows = [r for r in find_stories(self.desk, keys) if int(r.get("draftId") or 0) != (exclude or -1)] \
+                if keys else []
+        except Exception as exc:  # noqa: BLE001
+            self.err("dedupe", exc)
+            return None
+        if not rows:
+            return None
+        story = rows[0]
         try:
             follow = news_eventkey.is_follow_up({"certainty": story.get("certainty") or "",
                                                  "created_at": story.get("createdAt") or "",
@@ -747,7 +860,7 @@ class Tick:
             url = "https://" + url
         caption = str(copy.get("caption") or "")
         title = str(copy.get("title") or "") or (first_line(caption, 120) if not copy.get("headline") else "")
-        return {
+        fields = {
             "caption": caption, "captionAlts": [a for a in copy.get("caption_alts") or [] if isinstance(a, str)
                                                 and a.strip() and a != caption][:2],
             "headline": str(copy.get("headline") or ""), "title": title, "label": str(copy.get("label") or ""),
@@ -759,6 +872,8 @@ class Tick:
             "eventKind": kind, "certainty": str(copy.get("certainty") or verdict.get("certainty") or ""),
             "subjects": list(copy.get("subjects") or verdict.get("subjects") or []),
         }
+        fields.update(newslane.photo_plan(copy, fields, self.idx))
+        return fields
 
     def _store_draft(self, item: dict, copy: dict, verdict: dict | None, *, lane: str, sources: list[dict],
                      follow: dict | None, detected: str | None, dedupe: bool, event_key: str = "") -> int:
@@ -779,8 +894,8 @@ class Tick:
             if follow and ek and not ek.endswith("|c"):
                 ek += "|c"
         draft_id, story_id = new_ids(self.desk)
-        doc = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=lane, column=column,
-                        kind="update" if follow else "new", sources=sources, sourcePostedAt=item.get("posted_at") or None,
+        doc = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE, via=lane,
+                        column=column, kind="update" if follow else "new", sources=sources, sourcePostedAt=item.get("posted_at") or None,
                         detectedAt=detected or iso(self.now), itemKey=item.get("key") or "",
                         sourceKey=item.get("source_key") or "", eventKey=ek,
                         followupOf=int(follow["draftId"]) if follow and follow.get("draftId") else None, **fields)
@@ -788,10 +903,16 @@ class Tick:
             doc["title"] = first_line(item.get("text") or "", 120)
         extras = {"copy": copy, "item": item, "verdict": verdict, "candidates": [], "photoNotes": []}
         put_draft(self.desk, doc, extras)
+        team = str((copy.get("event") or {}).get("team") or "")
         if ek:
             put_story(self.desk, story_id=story_id, draft_id=draft_id, event_key=ek, certainty=fields["certainty"],
                       live=True, title=doc["title"] or doc["headline"], news_kind=fields["eventKind"], now=self.now,
-                      team=str((copy.get("event") or {}).get("team") or ""))
+                      team=team)
+        if dedupe:
+            newslane.put_aliases(self.desk, story_id=story_id, draft_id=draft_id,
+                                 keys=newslane.team_day_keys(fields["subjects"], team, self.now, lookup=False),
+                                 certainty=fields["certainty"], title=doc["title"] or doc["headline"],
+                                 news_kind=fields["eventKind"], now=self.now, team=team)
         self._photos_for(doc, copy)
         self.summary["drafted"] += 1
         if column == "held":
@@ -848,8 +969,8 @@ class Tick:
         category = verdict.get("category") if verdict.get("category") in CATEGORIES else "other"
         draft_id, story_id = new_ids(self.desk)
         source = self.by_key.get(item.get("source_key") or "")
-        new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=lane, column=column,
-                        title=first_line(text, 120), caption=text, holdReason=hold[:400], category=category,
+        new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE, via=lane,
+                        column=column, title=first_line(text, 120), caption=text, holdReason=hold[:400], category=category,
                         score100=int(verdict.get("score") or 0), rumor=bool(verdict.get("rumor")),
                         sources=self._sources(item, None, source), sourcePostedAt=item.get("posted_at") or None,
                         detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",
@@ -875,8 +996,8 @@ class Tick:
             fields = self._copy_fields(copy, doc.get("verdict") or {}, item)
             fields["holdReason"] = why[:400]
             draft_id, story_id = new_ids(self.desk)
-            new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=item.get("lane") or "x",
-                            column="duplicate", sources=self._sources(item, copy, self.by_key.get(
+            new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE,
+                            via=item.get("lane") or "x", column="duplicate", sources=self._sources(item, copy, self.by_key.get(
                                 item.get("source_key") or "")), sourcePostedAt=item.get("posted_at") or None,
                             detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",
                             sourceKey=item.get("source_key") or "", duplicateOf=match.get("draftId"), **fields)

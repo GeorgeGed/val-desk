@@ -1,0 +1,176 @@
+"""The news lane's desk-side rules (docs/lanes/news.md). Small helpers the tick calls:
+
+- the 24 h safety sweep schedule and the 24 h stale cutoff,
+- which X accounts count as sources the desk knows (NEWS-PORT §4 gate 18),
+- story alias keys: one team-level story per team per day, whatever event kind each post got,
+- the redraw path's dedupe, and
+- photo subjects: the main subject, a second one, and the background people of a report.
+
+News drafts carry lane "news" (the board tab) and `via` = x | rss | manual | lead (how they came in).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from news._text import norm_event
+from news.eventkey import bare_club
+from news.roster import find_person, find_team
+
+from .context import Desk
+from .store import STORIES
+from .util import iso, parse_iso
+
+LANE = "news"
+STALE_HOURS = 24.0          # an RSS article or post older than this is skipped as stale (n8n used 6 h)
+SAFETY_HOURS = 6.0          # default gap between 24 h safety sweeps (setting xSafetyHours, 0 = off)
+DATA = Path(__file__).resolve().parent.parent / "data"
+TEAMDAY = "teamday|"
+
+_accounts: list[dict] | None = None
+
+
+# ── intake ────────────────────────────────────────────────────────────────────
+def safety_hours(settings: dict[str, Any] | None) -> float:
+    raw = (settings or {}).get("xSafetyHours")
+    try:
+        return float(SAFETY_HOURS if raw is None else raw)
+    except (TypeError, ValueError):
+        return SAFETY_HOURS
+
+
+def safety_due(state: dict[str, Any] | None, settings: dict[str, Any] | None, now: datetime) -> bool:
+    """A full sweep re-reads the last 24 h of every X handle when the last such sweep is xSafetyHours old.
+    The first full sweep after a deploy runs one, so a deploy needs no manual backfill."""
+    hours = safety_hours(settings)
+    if hours <= 0:
+        return False
+    last = parse_iso((state or {}).get("lastSafety"))
+    return last is None or now - last >= timedelta(hours=hours)
+
+
+# ── sources the desk knows ────────────────────────────────────────────────────
+def team_accounts() -> list[dict]:
+    """Teams' and staff members' own X accounts. They sit disabled in the n8n sources table (never polled);
+    data/team_accounts.json is that table's export, 13 Dec 2026."""
+    global _accounts
+    if _accounts is None:
+        try:
+            rows = json.loads((DATA / "team_accounts.json").read_text(encoding="utf-8"))
+            _accounts = [r for r in rows if isinstance(r, dict) and r.get("handle")]
+        except (OSError, ValueError):
+            _accounts = []
+    return _accounts
+
+
+def known_handles(recs: list[dict], idx: Any = None) -> list[str]:
+    """Gate 18 (a claim only in a quoted post) passes when the quoted account is one of these: every enabled
+    X source, every team and staff account from the n8n table, and every roster person's own X handle.
+    Beta 1 knew only the enabled sources, so it held RRQ's own announcement of pho (draft 180, 13 Dec)
+    because @teamrrqofficial was "not a source the desk knows"."""
+    out = [r["handle"] for r in recs if r.get("kind") == "x" and r.get("on") and r.get("handle")]
+    out += [a["handle"] for a in team_accounts()]
+    for p in (idx or {}).get("people") or []:
+        if isinstance(p, dict) and p.get("twitter"):
+            out.append(str(p["twitter"]))
+    return list(dict.fromkeys(h.lstrip("@") for h in out if h))
+
+
+# ── one story per team per day ────────────────────────────────────────────────
+def _clubs(subjects: list | None, team: str = "") -> list[str]:
+    rows = [s for s in subjects or [] if isinstance(s, dict)]
+    names = [s.get("name") for s in rows if s.get("kind") == "team"] + [team]
+    clubs: list[str] = []
+    for n in names:
+        for c in (norm_event(n or ""), bare_club(n or "")):
+            if c and len(c) >= 2 and c not in clubs:
+                clubs.append(c)
+    return clubs
+
+
+def team_day_keys(subjects: list | None, team: str, now: datetime, *, lookup: bool = True) -> list[str]:
+    """Alias keys for a team-level story (no person in it): teamday|<club>|<UTC day>, for every spelling of
+    the club; a lookup also checks the day before. On 13 Dec the Xipto Esports qualification became drafts
+    181 (kind SIGNING, then REPORT) and 182 (STATEMENT, then a result key): their topic keys never met."""
+    rows = [s for s in subjects or [] if isinstance(s, dict)]
+    if any(s.get("kind") == "person" for s in rows):
+        return []
+    day = int(now.timestamp() // 86400)
+    days = (day, day - 1) if lookup else (day,)
+    return [f"{TEAMDAY}{c}|{d}" for c in _clubs(rows, team) for d in days]
+
+
+def put_aliases(desk: Desk, *, story_id: int, draft_id: int, keys: list[str], certainty: str, title: str,
+                news_kind: str, now: datetime, team: str = "") -> None:
+    """Extra story rows pointing at the same draft (find_stories reads them like the main row)."""
+    for k in dict.fromkeys(k for k in keys if k):
+        doc_id = f"{int(story_id)}~{hashlib.sha1(k.encode()).hexdigest()[:10]}"
+        desk.store.set(STORIES, doc_id, {
+            "storyId": int(story_id), "draftId": int(draft_id), "eventKey": k, "certainty": certainty or "",
+            "live": True, "title": title or "", "kind": news_kind or "", "team": team or "", "createdAt": iso(now),
+            "alias": True})
+
+
+# ── photo subjects ────────────────────────────────────────────────────────────
+def _is_team(name: str, idx: Any) -> bool:
+    if not name:
+        return False
+    try:
+        return bool(find_team(name, idx)) and not find_person(name, idx)
+    except Exception:  # noqa: BLE001 - a bare index: guess from the words
+        return bool(bare_club(name) != norm_event(name))
+
+
+def photo_plan(copy: dict | None, fields: dict, idx: Any) -> dict:
+    """photoSubject, secondSubject and photoPeople for the photo job.
+
+    Beta 1 left the second subject empty for every team-level story (draft 181: "XIPTO ESPORTS" and nothing),
+    so the card had one photo. The second subject is now, in order: the given one; the other side of the
+    move (destination team, the person's team); the first person the post names behind the story; the team.
+    photoPeople lists everyone else the report names (background people), so the photo job can fill a slot
+    with one of them when there is no photo of the main subject."""
+    copy = copy or {}
+    ev = copy.get("event") or {}
+    main = str(fields.get("photoSubject") or "").strip()
+    second = str(fields.get("secondSubject") or "").strip()
+    subjects = [s for s in fields.get("subjects") or [] if isinstance(s, dict)]
+    people: list[str] = []
+    teams: list[str] = []
+
+    def add(name: Any, kind: str = "") -> None:
+        n = str(name or "").strip()
+        if not n or len(n) > 40:
+            return
+        team = kind == "team" or (kind != "person" and _is_team(n, idx))
+        bucket = teams if team else people
+        if all(norm_event(n) != norm_event(x) for x in bucket):
+            bucket.append(n)
+
+    for s in subjects:
+        add(s.get("name"), str(s.get("kind") or ""))
+    add(ev.get("person"), "person")
+    add(ev.get("team"), "team")
+    add(ev.get("destination_team"), "team")
+    for m in ev.get("more_events") or []:
+        if isinstance(m, dict):
+            add(m.get("person"), "person")
+            add(m.get("team"), "team")
+    for n in ev.get("background_names") or []:
+        add(n)
+    for n in ev.get("other_teams") or []:
+        add(n, "team")
+    kind = str(fields.get("eventKind") or copy.get("kind") or "")
+    if kind != "GAME_UPDATE":
+        if not main:
+            main = (people or teams or [""])[0]
+        if not second or norm_event(second) == norm_event(main):
+            pool = ([t for t in teams if norm_event(t) != norm_event(main)]
+                    if main in people else [p for p in people if norm_event(p) != norm_event(main)])
+            pool += [x for x in people + teams if norm_event(x) != norm_event(main)]
+            second = pool[0] if pool else ""
+    used = {norm_event(main), norm_event(second)}
+    background = [p for p in people if norm_event(p) not in used][:6]
+    return {"photoSubject": main, "secondSubject": second, "photoPeople": background}
