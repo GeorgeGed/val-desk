@@ -8,6 +8,10 @@ page/dist/dev.html    the same page on mock connectors and the fixtures in page/
                       Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,nolanefilter,toolarge,
                       or, where the query is dropped (the Browser pane opens files as data: URLs), in the console:
                       window.__mockFlags.add("down"); window.__mockRefresh()
+                      A new post arriving: window.__mockArrive() (draft 210 waits for it).
+
+Fixtures: News, Results and Clips come from the live desk on 14 Dec (page/fixtures/live, page/dev/capture_live.py),
+Quotes from the 13 Dec capture (feed.json, which the tests also read), Stats and two edge-case clips from mocks.
 """
 from __future__ import annotations
 
@@ -41,8 +45,11 @@ def fixtures() -> dict:
     keep = {d["id"] for d in sorted(quotes, key=lambda d: d["createdAt"], reverse=True)[:DEV_QUOTES]}
     feed["drafts"] = [d for d in feed["drafts"] if d.get("category") != "quote" or d["id"] in keep]
     feed["trimmed"] = len(quotes) - len(keep)
+    live = FIX / "live"
     return {
         "feed": feed,
+        "live": json.loads((live / "feed.json").read_text(encoding="utf-8")) if (live / "feed.json").exists() else None,
+        "liveHealth": json.loads((live / "health.json").read_text(encoding="utf-8")) if (live / "health.json").exists() else None,
         "health": json.loads((FIX / "health.json").read_text(encoding="utf-8")),
         "suggest": json.loads((FIX / "suggest.json").read_text(encoding="utf-8")),
         "mocks": json.loads((FIX / "mock_drafts.json").read_text(encoding="utf-8")),
@@ -53,7 +60,7 @@ def fixtures() -> dict:
 
 DEV_MARK = ('<div style="position:fixed;left:8px;bottom:8px;z-index:80;pointer-events:none;font:600 10px/1.2 '
             'system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:4px;'
-            'background:#0e1422;color:#fff;opacity:.72">Dev harness · mock connectors · fixtures of 13 Dec</div>')
+            'background:#0e1422;color:#fff;opacity:.72">Dev harness · mock connectors · fixtures of 13-14 Dec</div>')
 
 
 def page(dev: bool = False) -> str:
