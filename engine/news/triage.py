@@ -62,6 +62,21 @@ def post_payload(item: RawItem, src: SourceRec | None) -> dict[str, Any]:
     }
 
 
+# A result that sends a team to (or out of) a VCT event, or wins it a title, is news on this desk
+# (13 Dec 2026: Xipto Esports and QT DIG∞ qualifying for VCT Pacific Kickoff were rejected as chatter).
+# Going through to a stage inside an event (playoffs, a final) stays a match result for the results lane.
+_VCT_EVENT = (r"(?:the\s+)?#?(?:vct\w*|valorant\s+champions|kick-?off|masters|champions|ascension|lcq|last\s+chance|"
+              r"pacific|emea|americas|china)\b")
+_QUALIFY = re.compile(
+    r"\bqualif(?:y|ies|ied|ying|ication)\b[^.!?\n]{0,40}?\b(?:for|to|at)\s+" + _VCT_EVENT
+    + r"|\b(?:eliminated\s+from|knocked\s+out\s+of|out\s+of|no\s+longer\s+qualify\s+for)\s+" + _VCT_EVENT
+    + r"|\b(?:headed|heading|going|through|off|advance[sd]?|on\s+their\s+way)\s+(?:to|at)\s+" + _VCT_EVENT
+    + r"|\b(?:secure[sd]?|book(?:s|ed)?|clinch(?:es|ed)?|earn(?:s|ed)?)\s+(?:a|their|the)\s+(?:spot|place|slot|ticket|berth)"
+      r"\s+(?:at|in|for|to)\s+" + _VCT_EVENT
+    + r"|\b(?:won|wins?|claim(?:s|ed)?|lift(?:s|ed)?)\s+the\s+(?:\w+\s+){0,3}?(?:title|trophy)\b|\bcrowned\b",
+    re.I)
+
+
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
                    min_score: int) -> Verdict:
     """The model's verdict plus the deterministic rules."""
@@ -81,12 +96,15 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     notes: list[str] = []
     if is_news and kind == "NONE":
         is_news, reject = False, "vague_no_event"
+    if is_news and kind == "RESULT" and _QUALIFY.search(text):
+        kind = "REPORT"            # going through to (or out of) a VCT event, or a title: news (docs/lanes/news.md)
+        notes.append("qualification or title: a report, not a plain result")
     if is_news and kind == "RESULT":
         is_news, reject = False, "match_chatter"
-        notes.append("match results lane is not built yet")
+        notes.append("match results are the results lane's")
     if is_news and tier == "stats":
         is_news, reject = False, "other"
-        notes.append("stats lane is not built yet")
+        notes.append("stats posts are the stats lane's")
     if certainty == "rumour":
         if kind not in PERSON_KINDS + TEAM_KINDS:
             if is_news:

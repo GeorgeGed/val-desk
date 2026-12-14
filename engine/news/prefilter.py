@@ -14,6 +14,13 @@ HYPE = js("\\b(tune in|watch (it )?live|starting soon|who wins\\??|who will win|
 OTHER_GAME = js("\\b(cs2|counter-?strike|cs:?go|league of legends|lck|lec|lpl|overwatch|apex legends|fortnite|rainbow six|r6 ?siege|deadlock|marvel rivals|dota ?2?|rocket league|trackmania|riftbound|teamfight tactics|call of duty|pubg|mobile legends|mlbb|wild rift)\\b", "i")
 GAME_CHANGERS = js("(#vctgamechangers|\\bgame ?changers?\\b|\\bgcc?\\b)", "i")
 SELF_NEWS = js("\\b(lft|looking for (a |new )?team|free agent|exploring options|explore options|explore my options|contract|signed|signing|sign with|joining|joined|leaving|left the team|part(ing)? ways|parted ways|benched|inactive|stepping down|step down|retir\\w*|new team|next chapter|my time (at|with)|trial|tryout|loan|announce\\w*|officially|unveil\\w*|new era|new roster|our roster|line-?up|welcom\\w*|bem-vind\\w*|bienvenid\\w*|apresenta\\w*|nova line|novo time)\\b", "i")
+# News lane calibration (docs/lanes/news.md, 13 Dec 2026). The n8n rules above stay verbatim; these widen them.
+# A player's own move or future in other words: xavi8k's "Excited to play for the Kingdom. VIVA RRQ!" (12 Dec)
+# and Saadhak's "não vou aposentar" were dropped as "player account, no roster news".
+SELF_NEWS_MORE = js("\\b(excited to (play|represent|compete|join|be part)|(play|playing|compete|competing) for (the |my )?new|new journey|nova jornada|novo (projeto|desafio|clube)|nuevo (equipo|proyecto|reto|camino)|nueva etapa|aposent\\w*|agente (livre|libre)|procurando (time|equipe)|buscando equipo)\\b", "i")
+# A tournament announcement is a report even when it ends with "Predictions?" or "Who wins?": the VCT Kickoff
+# bracket reveals and the Pacific LCQ field (13 Dec) were dropped as hype or as a question without a report.
+TOURNAMENT_CUE = js("\\b(qualif\\w*|eliminat\\w*|knocked out|brackets?|the draw|seed(s|ed|ing)?|schedule[sd]?|formats?|invit(ed|es|ation)\\w*|lcq|last chance|revealed|line-?ups?|first matches|match-?ups?|teams? (at|in|for)\\b)", "i")
 SELF_MILESTONE = js("\\b(\\d{2,4}\\s?(k|m|thousand|million)\\s+(followers?|subs?|subscribers?|views?)|thank you .{0,30}\\b(followers?|subs?|support)\\b)", "i")
 COMPETITION = js("\\b(riot ?games?|champions|masters|vct|kickoff|playoffs?|grand ?finals?|lan|tournament|the event|this event|the venue|the stage|on stage|servers?|production|broadcast|organis\\w+|organiz\\w+|admins?|referees?|officials?|desks?|booths?)\\b", "i")
 GRIEVANCE = js("\\b(stutter\\w*|lag\\w*|desync|packet loss|frame ?drops?|fps drops?|crash\\w*|freez\\w*|frozen|unplayable|broken|bugged|bugs?|glitch\\w*|technical|tech issues?|pauses?|restart\\w*|monitors?|mouse|mice|peripherals?|keyboards?|unacceptable|embarrass\\w*|disgrace\\w*|disrespect\\w*|ridiculous|pathetic|scuffed|rigged|unfair|robbed|excuses?|a joke|fix (it|this|the)|every (single )?(event|year|time)|year after year|years in a row|still (not|isn'?t|hasn'?t|happening)|nothing has changed|worse|worst|fail\\w*|cost us)\\b", "i")
@@ -25,6 +32,8 @@ _RT = js("^RT @\\w+")
 _SENTENCES = js("(?<=[.!?])\\s+|\\n+")
 _ENDS_WITH_Q = js("\\?\\s*$")
 _QUOTE_AUTHOR = re.compile(r"\n\nQuoting @([A-Za-z0-9_]{1,15})")
+_QUOTE_SPLIT = re.compile(r"\n\nQuoting @")
+_URL_ONLY = re.compile(r"^https?://\S+$")
 
 
 def grievance(text: str) -> bool:
@@ -70,7 +79,7 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
     speaker = src.get("speaker")
     own_grievance = bool(speaker) and grievance(text)
     if (not preset_event and speaker and src.get("tier") == "official" and not SELF_NEWS.search(text)
-            and not SELF_MILESTONE.search(text) and not own_grievance):
+            and not SELF_NEWS_MORE.search(text) and not SELF_MILESTONE.search(text) and not own_grievance):
         return False, "player account, no roster news"
     if OTHER_GAME.search(text) and not VALORANT_NAMED.search(text):
         return False, "other game"
@@ -80,12 +89,28 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
         return False, "advertisement or promotion"
     if THROWBACK.search(text):
         return False, "throwback or old content"
-    if HYPE.search(text) and not REPORT_CUE.search(text):
+    if HYPE.search(text) and not REPORT_CUE.search(text) and not TOURNAMENT_CUE.search(text):
         return False, "hype or promo"
-    own_words = QUOTED.sub(" ", TRAILER.sub("", body, count=1))
+    # The poster's own words only: a question inside the post it quotes is not the poster's question
+    # (RocketBullets' Rob Moore post of 13 Dec quoted its own "Q: Is Sentinels 2027 expensive?").
+    mine = _QUOTE_SPLIT.split(body, maxsplit=1)[0]
+    own_words = QUOTED.sub(" ", TRAILER.sub("", mine, count=1))
     if "?" in own_words:
         sentences = [x.strip() for x in _SENTENCES.split(own_words) if x and x.strip()]
-        asserted = own_grievance or any(REPORT_CUE.search(x) and not _ENDS_WITH_Q.search(x) for x in sentences)
-        if not asserted:
+        asserted = own_grievance or any((REPORT_CUE.search(x) or TOURNAMENT_CUE.search(x)) and not _ENDS_WITH_Q.search(x)
+                                        for x in sentences)
+        if not asserted and not (_quotes_someone(mine) or _list_then_question(own_words)):
             return False, "question without a report"
     return True, ""
+
+
+def _quotes_someone(text: str) -> bool:
+    """Words in quotation marks long enough to be a statement (an interview answer), not a nickname."""
+    return any(len(m.group(0)) >= 40 for m in QUOTED.finditer(text))
+
+
+def _list_then_question(own_words: str) -> bool:
+    """A report laid out as lines (teams, players, matchups) that ends by asking followers something."""
+    lines = [ln.strip() for ln in own_words.splitlines() if ln.strip() and not _URL_ONLY.match(ln.strip())]
+    first_q = next((i for i, ln in enumerate(lines) if "?" in ln), None)
+    return first_q is not None and first_q >= 3

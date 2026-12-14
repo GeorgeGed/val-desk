@@ -99,7 +99,7 @@ def check_event(ev_in: dict[str, Any], *, title: str, body: str, tier: str | Non
     if kind == "NONE":
         return gate("reject", "not news: no event kind")
     if kind == "RESULT":
-        return gate("reject", "match results lane is not built yet")
+        return gate("reject", "a match result: the Results tab posts these")
     if kind == "REPORT" and not ev.get("person") and not ev.get("team") and not str(ev.get("action") or "").strip():
         return gate("reject", "report without anyone or anything it happened to")
     if ev.get("certainty") == "rumour":
