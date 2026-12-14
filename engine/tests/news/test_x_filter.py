@@ -87,20 +87,40 @@ def test_the_filter_rows_in_sources_json():
     filtered = {r["handle"] for r in rows if r.get("filter") == "valorant"}
     assert {"natusvincere", "FURIA", "TeamVitality", "FNATIC", "Sentinels", "XiptoEsports"} <= filtered
     assert not any("val" in h.lower() for h in filtered)        # G2VALORANT, SRVAL, the leagues: every tweet
-    # xall lane (14 Dec 2026): all-games news outlets are read for their VALORANT posts the same way.
-    outlets = {r["handle"] for r in rows if r.get("filter") and r["tier"] == "trusted_report"}
+    assert len(filtered) == 45 and all(r["tier"] == "official" for r in rows if r.get("filter") == "valorant")
+    # xall lane (14 Dec 2026): all-games news outlets are read only for posts that name VALORANT.
+    outlets = {r["handle"] for r in rows if r.get("filter") == "valorant_only"}
     assert outlets == {"Sheep_Esports", "SheepEsportsBR", "negitaku", "fistbump_news", "Smurfistcom", "esporincom",
                        "TalkEsport", "E4EQUIP"}
-    assert len(filtered) == 45 + len(outlets)
+    assert {r.get("filter") for r in rows} == {None, "valorant", "valorant_only"}
     assert all(r["lane"] == "x" and r["tier"] in ("official", "trusted_report") and not r.get("speaker")
                for r in rows if r.get("filter"))
 
 
+# Sheep Esports and TalkEsport, 7-14 Dec 2026: their roster moves are mostly League of Legends and BGMI.
+OTHER_GAMES_MOVES = [
+    "[OFFICIAL] Head Coach GrabbZ 🇩🇪 parts ways with Fnatic 🇬🇧 after two years, as announced by the organization",
+    "[OFFICIAL] Ackerman 🇦🇷 joins Team Liquid 🇺🇸 as their Support for the 2027 #LCS season, as announced by the org",
+    "[SOURCES] XnS 🇹🇷 set to renew with Movistar KOI Fénix 🇪🇸 for the 2027 Season. The Turkish jungler extends his "
+    "contract",
+    "Jelly has formed a new BGMI team called Team OK after leaving Team Apex Gaming.",
+]
+
+
 def test_an_all_games_outlet_keeps_its_valorant_posts_only():
-    sheep = [src("Sheep_Esports", tier="trusted_report", filter="valorant")]
+    sheep = [src("Sheep_Esports", tier="trusted_report", filter="valorant_only")]
     rows = [tweet("Sheep_Esports", "1", "[BREAKING] Watch the first trailer for Riot Games' upcoming VALORANT short "
                                         "film"),
             tweet("Sheep_Esports", "2", "FURIA are the PGL Major Singapore 2026 champions!"),            # CS2
             tweet("Sheep_Esports", "3", "Gumayusi opens up about the hardest year of his career"),       # LoL
             tweet("Sheep_Esports", "4", "[BREAKING] #VCTEMEA Kickoff opens with these four matchups")]
+    rows += [tweet("Sheep_Esports", str(10 + i), text) for i, text in enumerate(OTHER_GAMES_MOVES)]
     assert [i["key"] for i in x.normalize_x([{"tweets": rows}], sheep)] == ["x:1", "x:4"]
+
+
+@pytest.mark.parametrize("text", OTHER_GAMES_MOVES, ids=[t[:24] for t in OTHER_GAMES_MOVES])
+def test_a_move_in_another_game_needs_valorant_named_from_an_outlet_not_from_an_org(text):
+    assert not x.passes_filter({"filter": "valorant_only"}, text)
+    assert x.passes_filter({"filter": "valorant"}, text)          # an org account: triage tells the games apart
+    assert x.passes_filter({"filter": "valorant_only"}, text + " #VALORANT")
+    assert x.passes_filter({}, text)

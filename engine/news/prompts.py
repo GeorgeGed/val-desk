@@ -530,6 +530,7 @@ def triage_system(aggregator_news: bool = True) -> str:
     """The triage prompt: with the news-page rules (setting aggregatorNews, default on) or without them."""
     return TRIAGE_SYSTEM if aggregator_news else TRIAGE_SYSTEM_NARROW
 
+
 REGIONS = ["americas", "emea", "pacific", "china"]
 # One more story in the same post (round 2: "make them into different tweets"): it becomes its own card.
 OTHER_STORY_SCHEMA: dict[str, Any] = {

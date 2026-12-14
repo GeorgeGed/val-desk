@@ -5990,11 +5990,11 @@
   "url": "https://x.com/Sheep_Esports",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "Sheep Esports' all-games account (English, 210k): business and org stories (Fnatic's administration and sale), interviews; VALORANT posts only (filter). Sheep_VALORANT is its VALORANT desk. Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "Sheep Esports' all-games account (English, 210k): scoops and interviews; read only for posts that name VALORANT (filter valorant_only), so its League of Legends moves stay out and org business that does not name VALORANT (Fnatic's sale) comes from other accounts. Sheep_VALORANT is its VALORANT desk. Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "fast",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:SheepEsportsBR",
@@ -6003,11 +6003,11 @@
   "url": "https://x.com/SheepEsportsBR",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "Sheep Esports Brasil (Portuguese, 35k): transfer scoops, interviews, news; VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "Sheep Esports Brasil (Portuguese, 35k): transfer scoops, interviews, news; VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:ParlonsValorant",
@@ -6052,11 +6052,11 @@
   "url": "https://x.com/negitaku",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "Negitaku, Japanese esports and FPS news site (15k): VALORANT and VCT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "Negitaku, Japanese esports and FPS news site (15k): VALORANT and VCT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:fistbump_news",
@@ -6065,11 +6065,11 @@
   "url": "https://x.com/fistbump_news",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "FISTBUMP, Japanese VALORANT/LoL/TFT news (20k): interviews with quotes (FNATIC kaajak); VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "FISTBUMP, Japanese VALORANT/LoL/TFT news (20k): interviews with quotes (FNATIC kaajak); VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:Smurfistcom",
@@ -6078,11 +6078,11 @@
   "url": "https://x.com/Smurfistcom",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "Smurfist, Turkish esports outlet (kuulvibes writes for it): Kickoff draws, Turkish scene; VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "Smurfist, Turkish esports outlet (kuulvibes writes for it): Kickoff draws, Turkish scene; VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:esporincom",
@@ -6091,11 +6091,11 @@
   "url": "https://x.com/esporincom",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "Esporin, Turkish esports news (72k): VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "Esporin, Turkish esports news (72k): VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:TalkEsport",
@@ -6104,11 +6104,11 @@
   "url": "https://x.com/TalkEsport",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "TalkEsport, English all-games esports news: VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "TalkEsport, English all-games esports news: VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:E4EQUIP",
@@ -6117,11 +6117,11 @@
   "url": "https://x.com/E4EQUIP",
   "tier": "trusted_report",
   "enabled": true,
-  "notes": "E4EQUIP, Southeast Asian esports news (English): Pacific and CN roster moves (Crazyguy to GAM, Jingg to AG); VALORANT posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
+  "notes": "E4EQUIP, Southeast Asian esports news (English): Pacific and CN roster moves (Crazyguy to GAM, Jingg to AG); VALORANT posts only (filter valorant_only: the post must name VALORANT). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
   "speaker_team": null,
   "priority": "normal",
-  "filter": "valorant"
+  "filter": "valorant_only"
  },
  {
   "id": "x:TMosuraaa",
