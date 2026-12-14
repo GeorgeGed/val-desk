@@ -156,14 +156,16 @@ def test_beta_minimal_shapes(desk):
 
 def test_sources_rows(desk):
     rows = board.get(desk, "/board/sources")["sources"]
-    assert len(rows) == len(desk.sources) >= 504          # round 2: 264 X + 3 RSS became 490 X + 14 others
+    assert len(rows) == len(desk.sources) >= 532          # round 2: 264 X + 3 RSS became 490 X + 14 others; xall +28 X
     assert {r["kind"] for r in rows} == {"x", "rss", "vlrforum", "reddit", "riot", "lptransfers", "birthday"}
+    off = {s["id"] for s in desk.sources if s.get("enabled") is False}
+    assert off == {"x:AriVLRNT", "x:loud_lukxo"}          # xall: the account is gone; the account went private
     for r in rows:
         assert set(r) == {"key", "kind", "handle", "label", "lang", "priority", "extra", "on", "last", "items7d",
                           "used7d", "error"}
         assert r["label"] == r["handle"] and isinstance(r["handle"], str) and r["lang"] == ""
         assert r["priority"] in ("official", "trusted_report", "signal", "discovery", "stats")
-        assert r["on"] is True and r["items7d"] == 0 and r["error"] is None
+        assert r["on"] is (r["key"] not in off) and r["items7d"] == 0 and r["error"] is None
     assert board.post(desk, "/board/sources", {"key": "x:VALORANT", "on": False}) == {"ok": True, "on": False}
     row = [r for r in board.get(desk, "/board/sources")["sources"] if r["key"] == "x:VALORANT"][0]
     assert row["on"] is False
@@ -223,3 +225,15 @@ def test_draft_by_id_and_errors(desk):
     assert board.get(desk, "/board/draft/abc") == {"error": "Draft ids are numbers."}
     assert "error" in board.get(desk, "/board/nowhere")
     assert board.get(desk, "/feed") == {"error": "Paths start with /board/."}
+
+
+def test_the_xall_settings_default_on_and_turn_off(desk):
+    from desk.settings import BOOL_KEYS, DESK_DEFAULTS, desk_config, load
+    assert {"aggregatorNews", "teamDayCheck"} <= BOOL_KEYS
+    assert DESK_DEFAULTS["aggregatorNews"] is True and DESK_DEFAULTS["teamDayCheck"] is True
+    assert desk_config(load(desk.store), 0.0)["aggregator_news"] is True
+    got = board.post(desk, "/board/settings", {"aggregatorNews": "false", "teamDayCheck": False})["settings"]
+    assert got["aggregatorNews"] is False and got["teamDayCheck"] is False
+    saved = load(desk.store)
+    assert saved["aggregatorNews"] is False and saved["teamDayCheck"] is False
+    assert desk_config(saved, 0.0)["aggregator_news"] is False

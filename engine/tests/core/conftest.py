@@ -77,7 +77,8 @@ class FakeNews:
         self.photo_n = 0
         self.no_photos = False
         self.copies: dict[str, dict] = {}     # item key -> fields merged into write_draft's copy
-        self.same: dict[str, int] = {}        # item key -> the card id the same-story check names
+        self.same: dict[str, int | str] = {}  # item key -> the card id the same-story check names, or "first":
+        #                                       the first card it is asked about (a loose match is asked first)
         self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
         self.clip_files: dict[str, bytes] = {}
         self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
@@ -217,6 +218,8 @@ class FakeNews:
         self.calls["same_story"].append({"key": item.get("key"), "cards": [c["id"] for c in cards]})
         self._boom("same_story")
         match = self.same.get(item.get("key") or "")
+        if match == "first":
+            match = cards[0]["id"] if cards else None
         return (match if match in {c["id"] for c in cards} else None), "fake", \
             [{"purpose": "same", "usd": self.usd, "n": 1}], []
 

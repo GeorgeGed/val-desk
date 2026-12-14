@@ -1,6 +1,8 @@
 """prefilter.py: code/prefilter.js cases, plus blocked accounts (NEWS-PORT §3)."""
 from __future__ import annotations
 
+import pytest
+
 from datetime import datetime, timezone
 
 from news.prefilter import prefilter
@@ -70,3 +72,40 @@ def test_rss_title_is_read_with_the_body_and_empty_posts_are_skipped():
           "text": "FNATIC part ways with Boaster\nThe IGL leaves after five years.", "posted_at": "2026-09-13T14:00:00Z"}
     assert prefilter(it, now=NOW, blocked=[], source={"tier": "trusted_report"}) == (True, "")
     assert pf("   ") == (False, "empty post")
+
+
+def test_a_prediction_market_is_not_a_prediction():
+    # THESPIKE, 9 Dec 2026: Riot's new code of conduct was dropped as hype until the X lane round (xall).
+    assert pf("🚨 Riot Games is taking aim at insider trading in esports, explicitly prohibiting players and staff from "
+              "leaking roster moves or confidential team information to help others profit on prediction markets") == (True, "")
+    assert pf("🚨 Riot Games is cracking down on betting and prediction markets ahead of 2027.") == (True, "")
+    assert pf("PREDICTIONS\n\nLEV 2-0 TE\n\nVIT 2-1 AG") == (False, "hype or promo")
+
+
+def test_a_title_debut_record_or_streak_line_then_a_question_is_a_report():
+    # RocketBullets, erafps and nandoshowww, 7-14 Dec 2026: each states news, then asks its followers something.
+    assert pf("aspas 🇧🇷 + Wo0t 🇹🇷 will make their debut at Project Blender\n\nPhase 3 Starts on December 18th\n\n"
+              "Will they be good?") == (True, "")
+    assert pf("FNATIC 🇪🇺 ARE YOUR RBHG WORLD CHAMPIONS! 🏆\n\nHow do you think this team will do during the regular "
+              "season?") == (True, "")
+    assert pf("A LOUD não vencia a 100 Thieves em uma partida desde JULHO de 2024\n\nFim da zika?") == (True, "")
+    # Nothing asserted, or only in the question itself: still a question. "won't" is not "won".
+    assert pf("Did you know this Yoru interaction?\n\nWhen Yoru's TP is destroyed while activating Gatecrash, you "
+              "won't TP anywhere.")[1] == "question without a report"
+    assert pf("Who will be the champions this year?")[1] == "question without a report"
+
+
+# xall lane (14 Dec 2026): League of Legends and PUBG Mobile leagues the other-game rule did not know. Triage called
+# the first one a VALORANT departure (score 80) and the PMGC post a report.
+OTHER_LEAGUES = [
+    "🚨 LEVIATÁN deixa o CBLOL, LOS vira equipe parceira e KaBuM! assume vaga de convidada",
+    "[OFFICIAL] Disguised 🇺🇸 reveal their roster for the 2027 #LCS season, as announced by the organization",
+    "İstanbul'da gerçekleşen PMGC 2026 için yerimizi aldık. Tüm Türk takımlarına tekrardan başarılar dileriz! 🇹🇷",
+    "Jelly has formed a new BGMI team called Team OK after leaving Team Apex Gaming.",
+]
+
+
+@pytest.mark.parametrize("text", OTHER_LEAGUES, ids=[t[:24] for t in OTHER_LEAGUES])
+def test_other_games_leagues_are_other_games_unless_valorant_is_named(text):
+    assert pf(text)[1] == "other game"
+    assert pf(text + " O time de VALORANT segue na VCT Americas.")[1] != "other game"

@@ -103,6 +103,11 @@ def clock_due(now: datetime, last: datetime | None, minutes: float) -> bool:
     return gap >= every - timedelta(minutes=2) and int(now.timestamp()) // slot != int(last.timestamp()) // slot
 
 
+# Story topics too broad to make two posts one story on their own (setting teamDayCheck): any report or statement
+# about one team or person that day. Kinds that name the event (DEPARTURE, SIGNING...) are not in it.
+LOOSE_TOPICS = ("kind:REPORT", "kind:STATEMENT")
+
+
 def run_tick(desk: Desk, now: datetime | None = None, backfill_s: int = 0) -> dict:
     """One tick. backfill_s (up to 24 h) makes this tick a full sweep that reads X back that far."""
     now = now or desk.now()
@@ -142,6 +147,7 @@ class Tick:
         self._uses: list[dict] | None = None
         self._photo_lane: PhotoLane | None = None
         self.used_sources: dict[str, int] = {}
+        self._same_asked: set[int] = set()       # cards the same-story check saw for the post being drafted
         self.summary: dict[str, Any] = {
             "ok": True, "minute": epoch_minute(now), "paused": False, "full": False, "fetched": 0, "fresh": 0,
             "skipped": 0, "triaged": 0, "news": 0, "drafted": 0, "duplicates": 0, "held": 0, "leads": 0,
@@ -988,8 +994,14 @@ class Tick:
         certainty = str(verdict.get("certainty") or "")
         if self._join_roster(doc, verdict, certainty):
             return                              # one team's moves, posted one by one: one card
+        loose_ok = bool(self.settings.get("teamDayCheck", True))
+        self._same_asked = set()
         outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [], certainty,
-                                         item=item)
+                                         item=item, loose_ok=loose_ok)
+        loose = None             # a card that only shares the team and the day: the same-story check decides
+        if outcome == "loose":
+            loose = self._card(story)
+            outcome, story = "new", None
         weak = None              # the story's card, when the version this post makes may replace it
         if outcome == "duplicate":
             weak = self._yields(self._card(story), certainty)
@@ -999,7 +1011,7 @@ class Tick:
             outcome, story = "new", None
         follow = story if outcome == "update" else None
         if outcome == "new" and weak is None:
-            card = self._same_story(item, verdict)                  # one haiku call, only with a candidate
+            card = self._same_story(item, verdict, also=loose)      # one haiku call, only with a candidate
             if card is not None and self._yields(card, certainty):
                 weak = card
             elif card is not None and self._confirms(card, verdict):
@@ -1025,7 +1037,17 @@ class Tick:
         certainty2 = str(copy.get("certainty") or certainty)
         outcome2, story2, key2 = self._dedupe(copy.get("kind") or verdict.get("kind") or "",
                                               copy.get("subjects") or verdict.get("subjects") or [], certainty2,
-                                              copy, item=item)
+                                              copy, item=item, loose_ok=loose_ok)
+        if outcome2 == "loose":
+            card2 = self._card(story2)
+            same = None
+            if card2 is not None and int(card2.get("id") or 0) not in self._same_asked:
+                same = self._same_story(item, verdict, also=card2)  # the copy found a card the check has not seen
+            if same is None:
+                outcome2, story2, key2 = "new", None, ""
+            else:
+                outcome2, story2 = "duplicate", {"draftId": same["id"], "storyId": same.get("storyId"),
+                                                 "title": same.get("title") or same.get("headline") or ""}
         if outcome2 == "duplicate" and not (follow and (story2 or {}).get("storyId") == follow.get("storyId")):
             card2 = self._card(story2)
             if weak is None or (card2 or {}).get("id") != weak.get("id"):
@@ -1066,15 +1088,20 @@ class Tick:
         return [s for s in rows if s.get("kind") == "person"][:1] + [s for s in rows if s.get("kind") == "team"]
 
     def _dedupe(self, kind: str, subjects: list, certainty: str, copy: dict | None = None,
-                exclude: int | None = None, item: dict | None = None) -> tuple[str, dict | None, str]:
-        """(new | update | duplicate, the story it matched, the event key to store, "" = the copy's own).
+                exclude: int | None = None, item: dict | None = None,
+                loose_ok: bool = False) -> tuple[str, dict | None, str]:
+        """(new | update | duplicate | loose, the story it matched, the event key to store, "" = the copy's own).
 
         NEWS-PORT §7: look up every dedupe key, then the port's dedupe_decision (a different club is a
         new story keyed |t:<club>; a confirmation >= 6 h after a report is an update keyed |c). Before
         the draft is written only the verdict is known. Dedupe failing never blocks a draft.
         A team-level story (no person) also matches any live story about the same team that day, whatever
-        kind either post got (newslane.team_day_keys: drafts 181 and 182)."""
-        hit = self._team_day_match(subjects, copy, certainty, exclude=exclude, item=item)
+        kind either post got (newslane.team_day_keys: drafts 181 and 182).
+        loose_ok (setting teamDayCheck): a match only by that team-day key, or only by the topic of a broad kind
+        ("kind:REPORT|fnc|...", LOOSE_TOPICS), says nothing about what happened, so it comes back as "loose" and the
+        same-story check decides (14 Dec: Fnatic's administration and its Red Bull Home Ground title became one
+        card). A kind that names the event (kind:DEPARTURE|veqaj) still matches on its own."""
+        hit = self._team_day_match(subjects, copy, certainty, exclude=exclude, item=item, loose_ok=loose_ok)
         if hit is not None:
             return hit
         if not kind or kind in ("NONE", "RESULT"):
@@ -1109,7 +1136,10 @@ class Tick:
                                      for s in stories], certainty=certainty, now=self.now) or {}
                 outcome = str(got.get("outcome") or "")
                 if outcome == "duplicate":
-                    return "duplicate", by_id.get(got.get("matched_id")) or stories[0], ""
+                    matched = by_id.get(got.get("matched_id")) or stories[0]
+                    if loose_ok and str((parts or {}).get("topic") or "") in LOOSE_TOPICS:
+                        return "loose", matched, ""
+                    return "duplicate", matched, ""
                 if outcome == "update":
                     return "update", by_id.get(got.get("followup_of")) or stories[0], str(got.get("event_key") or "")
                 if outcome == "new":
@@ -1117,8 +1147,9 @@ class Tick:
             except Exception as exc:  # noqa: BLE001 - fall back to the plain rule below
                 self.err("dedupe", exc)
         story = stories[0]
+        kind_only = all(str(k).split("|", 1)[0] in LOOSE_TOPICS for k in keys)
         if any(str(s.get("eventKey") or "").endswith("|c") for s in stories):
-            return "duplicate", story, ""
+            return ("loose" if loose_ok and kind_only else "duplicate"), story, ""
         try:
             follow = news_eventkey.is_follow_up({"certainty": story.get("certainty") or "",
                                                  "created_at": story.get("createdAt") or "",
@@ -1127,11 +1158,15 @@ class Tick:
         except Exception as exc:  # noqa: BLE001
             self.err("dedupe", exc)
             follow = False
-        return ("update", story, "") if follow else ("duplicate", story, "")
+        if follow:
+            return "update", story, ""
+        return ("loose" if loose_ok and kind_only else "duplicate"), story, ""
 
     def _team_day_match(self, subjects: list, copy: dict | None, certainty: str, exclude: int | None = None,
-                        item: dict | None = None) -> tuple[str, dict | None, str] | None:
-        """A live story under the alias keys: the same team that day, or the same region announcement that day."""
+                        item: dict | None = None, loose_ok: bool = False) -> tuple[str, dict | None, str] | None:
+        """A live story under the alias keys: the same team that day, or the same region announcement that day.
+        The same post (src|), the same words (text|) or the same region announcement (compday|) is the same story;
+        a story that only shares the team and the day is "loose" when loose_ok (see _dedupe)."""
         team = str(((copy or {}).get("event") or {}).get("team") or "")
         try:
             keys = newslane.alias_keys((copy or {}).get("kind") or "", subjects, team, item, self.now, idx=self.idx,
@@ -1143,7 +1178,10 @@ class Tick:
             return None
         if not rows:
             return None
-        story = rows[0]
+        strong = [r for r in rows if not str(r.get("eventKey") or "").startswith(newslane.TEAMDAY)]
+        story = (strong or rows)[0]
+        if loose_ok and not strong:
+            return "loose", story, ""
         try:
             follow = news_eventkey.is_follow_up({"certainty": story.get("certainty") or "",
                                                  "created_at": story.get("createdAt") or "",
@@ -1482,9 +1520,11 @@ class Tick:
                                     lane=(doc.get("item") or {}).get("lane") or "x")
         self.summary["held"] += 1
 
-    def _same_story(self, item: dict, verdict: dict) -> dict | None:
+    def _same_story(self, item: dict, verdict: dict, also: dict | None = None) -> dict | None:
         """The card of the last 48 hours that already has this post's story, by one haiku call over the cards that
-        share a person, team or region with it (news/samestory.py); None when no card does or nothing to ask."""
+        share a person, team or region with it (news/samestory.py); None when no card does or nothing to ask.
+        `also`: a card the dedupe keys matched only loosely (the same team that day), asked about even when it is
+        not among those cards."""
         key = self.claude_key()
         if not key:
             return None
@@ -1493,12 +1533,17 @@ class Tick:
                                       focus=item.get("focus"), idx=self.idx)
             cards = newslane.candidates(newslane.recent_cards(self.desk, self.now, self.idx), names,
                                         item_key=str(item.get("key") or ""))
+            if also and also.get("id") and all(int(c.get("id") or 0) != int(also["id"]) for c in cards):
+                cards = [newslane.card_entry(also, names=names)] + cards[:news_samestory.MAX_CARDS - 1]
         except Exception as exc:  # noqa: BLE001 - never blocks a draft
             self.err("dedupe", exc)
             return None
         if not cards:
             return None
         self.check_cap()
+        asked = getattr(self, "_same_asked", None)
+        if isinstance(asked, set):
+            asked.update(int(c.get("id") or 0) for c in cards)
         match, why, spend, errors = news_samestory.same_story(key, item, verdict=verdict, cards=cards, cfg=self.cfg())
         self.absorb(spend, errors)
         self.summary["sameChecks"] = int(self.summary.get("sameChecks") or 0) + 1
