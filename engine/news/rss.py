@@ -31,6 +31,8 @@ HALF_DAY = timedelta(hours=TWELVE_HOUR)
 BODY_MAX = 4000
 USER_AGENT = "Mozilla/5.0 (compatible; val-desk/1.0; +https://polymarket.com)"
 _HOTSPAWN_KEEP = js("valorant|\\bvct\\b", "i")
+_HOTSPAWN_KEEP_RE = re.compile(r"valorant|\bvct\b", re.I)
+KEEP_SNIPPET = 300                 # a filtered feed also looks at the first 300 characters of the body
 _TRAILING_ZONE = js("\\b([A-Z]{3,4})$")
 _ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$", re.I)
 
@@ -164,12 +166,33 @@ def _is_hotspawn(src: SourceRec) -> bool:
     return str(src.get("key") or src.get("id") or "").lower() == "rss:hotspawn" or "hotspawn.com" in str(src.get("url") or "")
 
 
+def _keep(src: SourceRec) -> re.Pattern[str] | None:
+    """An all-game feed's filter: the source's own `keep` regex (sources.json), or Hotspawn's. A source's
+    `drop` regex then leaves out what matches it in the title, link or categories (word-game answers)."""
+    pattern = str(src.get("keep") or "")
+    if pattern:
+        try:
+            return re.compile(pattern, re.I)
+        except re.error:
+            return _HOTSPAWN_KEEP_RE
+    return _HOTSPAWN_KEEP_RE if _is_hotspawn(src) else None
+
+
 def normalize_rss(entry: dict[str, Any], src: SourceRec) -> RawItem | None:
     link = entry.get("link") or entry.get("guid") or ""
     title = entry.get("title") or ""
     body = entry.get("contentSnippet") or entry.get("content") or entry.get("summary") or ""
-    if _is_hotspawn(src) and not _HOTSPAWN_KEEP.search(" ".join([title, link, " ".join(entry.get("categories") or [])])):
+    keep = _keep(src)
+    snippet = str(body)[:KEEP_SNIPPET] if src.get("keep") else ""     # Hotspawn's n8n rule reads no body
+    labels = " ".join([title, link, " ".join(entry.get("categories") or [])])
+    if keep is not None and not keep.search(labels + " " + snippet):
         return None
+    if src.get("drop"):
+        try:
+            if re.search(str(src["drop"]), labels, re.I):
+                return None
+        except re.error:
+            pass
     if not link:
         return None
     d = parse_feed_date(entry.get("pubDate") or "")

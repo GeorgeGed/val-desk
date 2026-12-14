@@ -11,16 +11,22 @@ from typing import Any, TypedDict
 
 
 class SourceRec(TypedDict, total=False):
-    key: str            # "x:RocketBullets" | "rss:VLR.gg"
-    kind: str           # "x" | "rss"
+    key: str            # "x:RocketBullets" | "rss:VLR.gg" | "reddit:ValorantCompetitive" | "riot:playvalorant" ...
+    kind: str           # "x" | "rss" | "vlrforum" | "reddit" | "riot" | "lptransfers" | "birthday"
     handle: str         # X handle without @, or the feed label
-    url: str | None     # feed URL (rss)
-    tier: str           # official | trusted_report | signal | stats
+    url: str | None     # feed URL (rss), page URL (vlrforum, riot, reddit, lptransfers)
+    tier: str           # official | trusted_report | signal | discovery | stats
     lang: str
     priority: str       # "fast" (every tick) | "normal" (full sweeps only)
     on: bool
     speaker: str | None
     speaker_team: str | None
+    keep: str           # optional (rss): a regex; an all-game feed keeps only items whose title, link,
+                        # categories or opening words match it (VALORANT/VCT)
+    drop: str           # optional (rss): a regex; items whose title, link or categories match it are left out
+    filter: str         # optional (x): "valorant" for an org account that posts about every game it plays; a tweet
+                        # is read only when it names VALORANT/VCT or reads like a roster move (news/x.py)
+    route: str          # optional (reddit): "arctic" (Arctic Shift's archive, the default) | "reddit"
 
 
 class RawItem(TypedDict, total=False):
@@ -37,6 +43,8 @@ class RawItem(TypedDict, total=False):
     is_retweet: bool
     lang: str
     title: str          # optional: an RSS item's headline (text then starts with it)
+    echo_of: list[str]  # optional: keys of items this one repeats (a Liquipedia transfer or a Reddit post that
+                        # cites a tweet: ["x:<id>"]); the core skips it when one of them is already read
 
 
 class Subject(TypedDict, total=False):

@@ -51,6 +51,15 @@ DESK_DEFAULTS: dict[str, Any] = {
     "resultsOn": True,          # desk/results.py: map and series cards from vlr.gg (+ Liquipedia when it answers)
     "statsOn": True,            # desk/stats.py: the top two performers of each match day
     "statsCharts": False,       # a trial top-5 chart card as a held draft (George, 30 Sep: no leaderboards)
+    # Intake (round 2 sources lane, docs/lanes/sources.md). X is read every tick (fast accounts) and in full
+    # every xFullMinutes; RSS, the VLR forums and Reddit every 5 min, Riot's sites every 15, Liquipedia's
+    # transfer portal every 30 (through the relay); birthday cards once a day at 09:00 London.
+    "xFullMinutes": 5,
+    "vlrForumOn": True,
+    "redditOn": True,           # through Arctic Shift's archive: Reddit refuses Cloud Run, the relay and the Mac
+    "riotNewsOn": True,
+    "lpTransfersOn": True,
+    "birthdaysOn": True,
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
@@ -67,6 +76,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "draftMinScore": (0, 100),
     "maxDraftsPerTick": (0, 20),
     "xSafetyHours": (0, 24),
+    "xFullMinutes": (2, 30),
 }
 FLOAT_KEYS = {"capUsd"}
 ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"}}

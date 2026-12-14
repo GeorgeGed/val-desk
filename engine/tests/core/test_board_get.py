@@ -156,12 +156,13 @@ def test_beta_minimal_shapes(desk):
 
 def test_sources_rows(desk):
     rows = board.get(desk, "/board/sources")["sources"]
-    assert len(rows) == 267
+    assert len(rows) == len(desk.sources) >= 504          # round 2: 264 X + 3 RSS became 490 X + 14 others
+    assert {r["kind"] for r in rows} == {"x", "rss", "vlrforum", "reddit", "riot", "lptransfers", "birthday"}
     for r in rows:
         assert set(r) == {"key", "kind", "handle", "label", "lang", "priority", "extra", "on", "last", "items7d",
                           "used7d", "error"}
         assert r["label"] == r["handle"] and isinstance(r["handle"], str) and r["lang"] == ""
-        assert r["priority"] in ("official", "trusted_report", "signal", "stats")
+        assert r["priority"] in ("official", "trusted_report", "signal", "discovery", "stats")
         assert r["on"] is True and r["items7d"] == 0 and r["error"] is None
     assert board.post(desk, "/board/sources", {"key": "x:VALORANT", "on": False}) == {"ok": True, "on": False}
     row = [r for r in board.get(desk, "/board/sources")["sources"] if r["key"] == "x:VALORANT"][0]

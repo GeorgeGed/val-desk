@@ -1,7 +1,9 @@
 """One tick, every 2 minutes from Cloud Scheduler (DESIGN "The tick", MODULES.md).
 
-lock -> paused? -> queued board work (compose, redraw, alts, new photo) -> X (+ RSS on full sweeps)
--> store new items -> prefilter -> triage (<=45, batches of 15, under the cap)
+lock -> paused? -> queued board work (compose, redraw, alts, new photo) -> X (fast sweep every tick, full sweep
+every ~5 min) + the other sources on their own clocks (RSS, VLR forums and Reddit ~5 min, Riot 15, Liquipedia
+transfers 30) -> store new items -> prefilter -> triage (<=45, batches of 15, under the cap)
+-> birthday cards once a day at 09:00 London
 -> draft the best (<= maxDraftsPerTick): dedupe, write, dedupe again, photos, store
 -> the Clips lane on its own 10-minute cadence (desk/clips.py)
 -> spend, errors, lanes, tick row -> unlock
@@ -17,13 +19,19 @@ import time
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from news import birthdays as news_birthdays
 from news import draft as news_draft
 from news import eventkey as news_eventkey
+from news import lptransfers as news_lptransfers
 from news import market as news_market
 from news import photos as news_photos
 from news import prefilter as news_prefilter
+from news import reddit as news_reddit
+from news import relay as news_relay
+from news import riotnews as news_riot
 from news import rss as news_rss
 from news import triage as news_triage
+from news import vlrforum as news_vlrforum
 from news import x as news_x
 
 from . import clips as desk_clips
@@ -50,7 +58,13 @@ TRIAGE_BATCH = 15
 PENDING_MAX_AGE = timedelta(hours=6)
 READY_MAX_AGE = timedelta(hours=12)
 MAX_ATTEMPTS = 3
-FULL_EVERY = timedelta(minutes=10)
+FULL_EVERY = timedelta(minutes=5)       # the X full sweep (setting xFullMinutes); the fast sweep runs every tick
+# The other sources, each on its own clock: kind -> (minutes between reads, the settings switch that turns it off).
+CLOCKS: dict[str, tuple[int, str]] = {
+    "rss": (5, ""), "vlrforum": (5, "vlrForumOn"), "reddit": (5, "redditOn"), "riot": (15, "riotNewsOn"),
+    "lptransfers": (30, "lpTransfersOn"),
+}
+SOURCE_MIN_LEFT_S = 60.0                # a due source waits for the next tick when less time than this is left
 PRUNE_EVERY = timedelta(hours=1)
 STATE_DOC = "state"
 CATEGORIES = {"roster", "official", "drama", "update", "other", "market", "quote", "result", "schedule", "stat",
@@ -63,6 +77,20 @@ URL = re.compile(r"https?://\S+", re.I)
 
 class CapReached(Exception):
     pass
+
+
+def clock_due(now: datetime, last: datetime | None, minutes: float) -> bool:
+    """Every `minutes` on a 2-minute tick. Due once that long has passed, or once the clock has entered a new
+    `minutes`-long slot with at most one tick to spare: a 5-minute clock then runs 6 and 4 minutes apart, 5 on
+    average, where "5 minutes have passed" alone would mean every 6."""
+    if last is None:
+        return True
+    gap = now - last
+    every = timedelta(minutes=minutes)
+    if gap >= every:
+        return True
+    slot = max(60, int(minutes * 60))
+    return gap >= every - timedelta(minutes=2) and int(now.timestamp()) // slot != int(last.timestamp()) // slot
 
 
 def run_tick(desk: Desk, now: datetime | None = None, backfill_s: int = 0) -> dict:
@@ -168,6 +196,7 @@ class Tick:
         self.step("results", self.results)
         self.step("stats", self.stats)
         self.step("intake", self.intake)
+        self.step("birthdays", self.birthdays)
         self.step("triage", self.triage)
         self.step("drafts", self.draft_ready)
         self.step("photos", self.retry_photos)
@@ -547,8 +576,8 @@ class Tick:
     def intake(self) -> None:
         state = self.store.get(CURSORS, STATE_DOC) or {}
         last_full = parse_iso(state.get("lastFull"))
-        full = (self.backfill_s > 0 or self.now.minute % 10 == 0 or last_full is None
-                or self.now - last_full >= FULL_EVERY)
+        full_min = int(self.settings.get("xFullMinutes") or FULL_EVERY.total_seconds() // 60)
+        full = self.backfill_s > 0 or clock_due(self.now, last_full, full_min)
         self.summary["full"] = full
         if self.backfill_s:
             self.summary["backfillH"] = round(self.backfill_s / 3600, 1)
@@ -572,14 +601,90 @@ class Tick:
             if safety:
                 self.summary["xSafety"] = True
                 self.lanes[lane] = "24 h safety sweep: " + self.lanes.get(lane, "")
+        changes: dict[str, str] = {}
         if full:
-            got = self._collect("rss", lambda cur: news_rss.collect_rss([r for r in on if r["kind"] == "rss"],
-                                                                        now=self.now, cursors=cur), "rss")
+            changes.update({"lastFull": iso(self.now), **({"lastSafety": iso(self.now)} if safety else {})})
+        for kind, (minutes, switch) in CLOCKS.items():
+            recs = [r for r in on if r["kind"] == kind]
+            if not recs:
+                continue
+            if switch and self.settings.get(switch) is False:
+                self.lanes[kind] = "Off in settings."
+                continue
+            if kind == "lptransfers" and not news_relay.relay_on():
+                self.lanes[kind] = "Waiting for the relay (RELAY_URL, RELAY_KEY): Liquipedia refuses Cloud Run."
+                continue
+            if not (self.backfill_s or clock_due(self.now, parse_iso(state.get(f"last_{kind}")), minutes)):
+                continue
+            if self.time_left() < SOURCE_MIN_LEFT_S:
+                self.lanes[kind] = "Waiting for the next tick: this one is short of time."
+                continue
+            got = self._collect(kind, lambda cur, k=kind, rs=recs: self._read_source(k, rs, cur), kind)
             items += got[0]
             stats += got[1]
-            self.store.set(CURSORS, STATE_DOC, {**state, "lastFull": iso(self.now),
-                                                **({"lastSafety": iso(self.now)} if safety else {})})
+            changes[f"last_{kind}"] = iso(self.now)
+        if changes:
+            self.store.mutate(CURSORS, STATE_DOC, lambda cur: {**(cur or {}), **changes})
         self._store_items(items, stats)
+
+    # ── birthdays (news/birthdays.py) ─────────────────────────────────────
+    def birthdays(self) -> None:
+        """At 09:00 London, one news card per active VCT player born that day (n8n's VAL 31, off since 14 Dec),
+        in n8n's words and with two photos of the player. Made once a day (state "lastBirthdays"); a card is
+        never made twice (ITEMS birthday:<handle>:<year>)."""
+        if not any(r.get("kind") == "birthday" and r.get("on") for r in self.recs):
+            return
+        if self.settings.get("birthdaysOn") is False:
+            self.lanes["birthdays"] = "Off in settings."
+            return
+        state = self.store.get(CURSORS, STATE_DOC) or {}
+        if not news_birthdays.due(self.now, state.get("lastBirthdays")):
+            return
+        day = news_birthdays.london_today(self.now).isoformat()
+        rows = news_birthdays.birthdays_today(self.desk.people, self.desk.teams, self.now)
+        pages = {str(p.get("handle") or "").lower(): str(p.get("liquipedia_page") or "") for p in self.desk.people}
+        made = []
+        for b in rows:
+            if self.store.get(ITEMS, b["key"]):
+                continue
+            page = pages.get(b["handle"].lower()) or ""
+            url = f"https://liquipedia.net/valorant/{page}" if page else ""
+            item = {"key": b["key"], "lane": "birthday", "source_key": "birthday:roster", "author": "Birthdays",
+                    "url": url, "text": b["caption"], "title": b["title"], "quoted": None, "media": [],
+                    "posted_at": iso(self.now), "is_reply": False, "is_retweet": False, "lang": "en"}
+            if not self.store.create(ITEMS, b["key"], {"key": b["key"], "lane": "birthday", "sourceKey": "birthday:roster",
+                                                       "author": "Birthdays", "url": url, "postedAt": iso(self.now),
+                                                       "detectedAt": iso(self.now), "status": "drafted", "reason": "",
+                                                       "attempts": 0, "item": item}):
+                continue
+            person = {"kind": "person", "name": b["handle"], "handle": b["handle"], "team_code": b["team_code"] or None,
+                      "flag": b["flag"] or None, "verified": bool(b["flag"])}
+            copy = {"caption": b["caption"], "title": b["title"], "label": "BIRTHDAY", "category": "other",
+                    "kind": "", "certainty": "confirmed", "score": 60, "subjects": [person],
+                    "photo_subject": b["handle"], "second_subject": ""}
+            draft_id = self._store_draft(item, copy, None, lane="birthday",
+                                         sources=[source_entry("Liquipedia", "birthday", url)], follow=None,
+                                         detected=iso(self.now), dedupe=False)
+            self.store.set(ITEMS, b["key"], {"draftId": draft_id}, merge=True)
+            made.append(b["handle"])
+        self.store.mutate(CURSORS, STATE_DOC, lambda cur: {**(cur or {}), "lastBirthdays": day})
+        self.lanes["birthdays"] = (f"{len(made)} birthday card{'' if len(made) == 1 else 's'} on {day}: {', '.join(made)}."
+                                   if made else f"No birthday card on {day}.")
+
+    def _read_source(self, kind: str, recs: list[dict], cur: dict) -> dict:
+        """One non-X source kind's collector (news/rss.py, vlrforum.py, reddit.py, riotnews.py, lptransfers.py)."""
+        if kind == "rss":
+            return news_rss.collect_rss(recs, now=self.now, cursors=cur)
+        if kind == "vlrforum":
+            return news_vlrforum.collect_vlrforum(recs, now=self.now, cursors=cur)
+        if kind == "reddit":
+            return news_reddit.collect_reddit(recs, now=self.now, cursors=cur)
+        if kind == "riot":
+            return news_riot.collect_riot(recs, now=self.now, cursors=cur)
+        if kind == "lptransfers":
+            return news_lptransfers.collect_lptransfers(recs, now=self.now, cursors=cur, teams=self.desk.teams,
+                                                        people=self.desk.people)
+        raise ValueError(f"no collector for {kind}")
 
     def _collect(self, lane: str, call: Callable[[dict], dict], cursor_doc: str) -> tuple[list[dict], list[dict]]:
         cur = (self.store.get(CURSORS, cursor_doc) or {}).get("cursors") or {}
@@ -603,6 +708,11 @@ class Tick:
             by_key.setdefault(str(it["key"]), it)
         self.summary["fetched"] = len(items)
         existing = self.store.get_many(ITEMS, list(by_key)) if by_key else {}
+        # A Liquipedia move or a Reddit post that cites a post the desk already read (or reads this tick) is
+        # the same news twice: stored as skipped, so the board shows where it went.
+        echoes = sorted({str(e) for k, it in by_key.items() if k not in existing for e in it.get("echo_of") or [] if e})
+        echoes_read = set(self.store.get_many(ITEMS, echoes)) if echoes else set()
+        echoes_read |= {e for e in echoes if e in by_key}
         cfg = self.cfg()
         fresh_by_source: dict[str, list[dict]] = {}
         prefilter_broken = False
@@ -610,7 +720,10 @@ class Tick:
             if key in existing:
                 continue
             keep, reason = True, ""
-            if not prefilter_broken:
+            echo = next((str(e) for e in it.get("echo_of") or [] if str(e) in echoes_read), "")
+            if echo:
+                keep, reason = False, f"already read as {echo}"
+            elif not prefilter_broken:
                 try:
                     keep, reason = news_prefilter.prefilter(it, now=self.now, blocked=cfg["blocked"],
                                                             source=self.by_key.get(it.get("source_key") or ""),
