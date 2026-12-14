@@ -354,5 +354,17 @@ def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch
 
 
 def test_an_empty_list_page_is_reported(rdesk):
-    t, _, _ = tick(rdesk, Pages(override={"results": "<html><body></body></html>"}))
+    t, note, _ = tick(rdesk, Pages(override={"results": "<html><body></body></html>"}))
     assert any("/matches/results read as 0 matches" in e["error"] for e in t.errors)
+    assert note.startswith("Failing: vlr.gg /matches/results read as 0 matches.")     # the page's down state
+
+
+def test_vlr_down_shows_the_lane_as_failing(rdesk):
+    class Down(Pages):
+        def __call__(self, url, **kw):
+            return SimpleNamespace(status_code=503, text="")
+
+    _, note, _ = tick(rdesk, Down())
+    assert note.startswith("Failing: vlr.gg /matches HTTP 503, /matches/results HTTP 503. 0 new cards.")
+    _, note, _ = tick(rdesk)
+    assert not note.startswith("Failing")

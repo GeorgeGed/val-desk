@@ -540,11 +540,15 @@ def _lists(t: Any, st: dict, open_: dict, f: vlr.Fetcher) -> tuple[list[dict], l
     for path, at_key in (("/matches", "schedAt"), ("/matches/results", "resAt")):
         last = parse_iso(st.get(at_key))
         if (hot and path == "/matches") or not last or now - last >= QUIET_POLL:
+            before = len(f.errors)
             page = f.page(path)
             if page is None:
+                if len(f.errors) > before:
+                    t.summary.setdefault("vlrFailed", []).append(f"{path} {f.errors[-1]['error'].split(': ')[-1]}")
                 continue
             got = vlr.parse_list(page)
             if not got:
+                t.summary.setdefault("vlrFailed", []).append(f"{path} read as 0 matches")
                 t.err("results", f"vlr.gg {path} read as 0 matches: has the page changed?")
             rows += got
             st[at_key] = iso(now)
@@ -699,6 +703,9 @@ def run(t: Any, *, fetcher: vlr.Fetcher | None = None, lp: LpClient | None = Non
     elif client.calls:
         parts.append(f"Liquipedia {client.calls} call")
     t.summary["results"] = len(made)
+    failed = t.summary.pop("vlrFailed", [])
+    if failed:                      # the page shows the Results tab as down on a note that starts "Failing"
+        parts.insert(0, f"Failing: vlr.gg {', '.join(failed)}")
     return ". ".join(parts) + "."
 
 
