@@ -283,8 +283,9 @@ def chart_spec(day: list[dict], board: list[dict], label: str) -> dict:
 
 
 # ── the lane ──────────────────────────────────────────────────────────────────
-def _known(t: Any) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
-    """(series the Results lane has read, by event; what the lists say is live or coming, by event)."""
+def _known(t: Any) -> tuple[dict[str, list[dict]], dict[str, list[dict]], datetime | None]:
+    """(series the Results lane has read, by event; what the lists say is live or coming, by event;
+    the oldest start the results list has ever shown, before which a series may exist unseen)."""
     since = iso(t.now - HISTORY)
     docs = t.store.query(RESULTS, [("start", ">", since)], limit=400)
     by_event: dict[str, list[dict]] = {}
@@ -299,7 +300,7 @@ def _known(t: Any) -> tuple[dict[str, list[dict]], dict[str, list[dict]]]:
     for m in (st.get("open") or {}).values():          # a board request can open a series no list showed
         if m.get("event") and m["id"] not in (st.get("listed") or {}):
             listed.setdefault(str(m["event"]), []).append(m)
-    return by_event, listed
+    return by_event, listed, parse_iso(st.get("listFloor"))
 
 
 def _day_done(day: list[dict], listed: list[dict], now: datetime) -> tuple[bool, str]:
@@ -324,7 +325,7 @@ def run(t: Any) -> str:
     s = t.settings
     if not s.get("statsOn", True):
         return "Off in settings (statsOn)."
-    by_event, listed = _known(t)
+    by_event, listed, floor = _known(t)
     made: list[int] = []
     waiting: list[str] = []
     for event, docs in by_event.items():
@@ -336,6 +337,8 @@ def run(t: Any) -> str:
             last = parse_iso(day_rows[-1]["start"])
             if not day or t.now - last > LOOKBACK + DAY_GAP:
                 continue
+            if floor is None or parse_iso(day_rows[0]["start"]) - DAY_GAP < floor:
+                continue                       # the day may have begun before the list reached: never a partial day
             unread = [m for m in day_rows if m["id"] not in known]
             if unread:                         # never a partial leaderboard
                 if any(m.get("status") in ("upcoming", "live") for m in unread):

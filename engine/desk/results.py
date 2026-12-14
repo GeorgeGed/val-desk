@@ -553,6 +553,11 @@ def _lists(t: Any, st: dict, open_: dict, f: vlr.Fetcher) -> tuple[list[dict], l
             rows += got
             st[at_key] = iso(now)
             polled.append(f"{path} {len(got)}")
+            starts = [parse_iso(r.get("start")) for r in got if path == "/matches/results"]
+            starts = [x for x in starts if x]
+            if starts:                  # how far back the desk has ever seen every result (stats.run needs it)
+                floor = parse_iso(st.get("listFloor"))
+                st["listFloor"] = iso(min(starts + ([floor] if floor else [])))
             if path == "/matches":
                 seen_now = {r["id"] for r in got}
                 seen_now.add("__read__")

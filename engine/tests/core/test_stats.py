@@ -225,3 +225,20 @@ def test_each_tab_gets_its_own_drafts(rdesk):
     assert news["drafts"] == []
     assert {d["lane"] for d in board.get(rdesk, "/board/results")["recent"]} == {"results"}
     assert [d["lane"] for d in board.get(rdesk, "/board/stats")["recent"]] == ["stats"]
+
+
+def test_a_day_that_may_have_begun_before_the_list_reached_gets_no_card(rdesk, clock):
+    from desk.util import parse_iso
+
+    oldest = min(parse_iso(r["start"]) for r in vlr.parse_list(page("results")))
+    tick(rdesk)
+    st = rdesk.store.get(CURSORS, results.STATE)
+    assert parse_iso(st["listFloor"]) == oldest
+    st["listFloor"] = "2026-12-12T20:00:00Z"            # as if vlr.gg's first page had stopped there
+    rdesk.store.set(CURSORS, results.STATE, st)
+    tick(rdesk)
+    assert run_stats(rdesk) == "0 new stats cards."      # 22:00 is within 8 h of the list's edge
+    clock.advance(minutes=11)
+    tick(rdesk)                                          # the next read reaches back again: the floor only falls
+    assert parse_iso(rdesk.store.get(CURSORS, results.STATE)["listFloor"]) == oldest
+    assert run_stats(rdesk) == "1 new stats card."

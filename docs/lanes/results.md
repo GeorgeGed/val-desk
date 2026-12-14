@@ -1,7 +1,8 @@
 # Results and Stats lanes (branch lane/results)
 
 Owner: the results lane. This branch covers the Results and Stats tabs and the 5:7 graphics they ship with.
-It was cut from main 5e2c529 (beta 1 as deployed). Nothing here has been deployed.
+It was cut from main 5e2c529 (beta 1 as deployed), and main 0a5227d (the page and news lanes) is merged in.
+Nothing here has been deployed.
 
 ## What it does
 
@@ -55,7 +56,9 @@ marteen 🇨🇿 is a close second after FNATIC 🇬🇧 took down G2 Esports �
 EMEA on top 🇬🇧🇨🇿
 ```
 
-- Cards: STATS / KEIKO / TOP RATING 1.51 and STATS / MARTEEN / SECOND BEST RATING 1.42. Each card is on that player's own Riot photo.
+- Cards: STATS / KEIKO / TOP RATING 1.51 and STATS / MARTEEN / SECOND BEST RATING 1.42.
+- Each card is on that player's own Riot photo. It is never drawn on the arena, a team shot or the other player. If no photo of a player passes the identity rules, that slot stays empty and the draft is held: "no Riot photo of keiko passed the identity rules (New photo or upload one)". New photo on a performer slot also takes only that player's own photos. This follows George's rule of 30 Sep: a stats post is a photo card with the player's name and number on it, or it is held until it can be.
+- A tie at the top has no leader ("X and Y share the top rating of …", JOINT TOP RATING on both cards). If a player is level with the last name the copy has room for, the draft is held ("marteen tied with keiko on 1.39 but the copy names only keiko"), so nobody is dropped the way Derke was.
 - The optional top-5 chart card (`statsCharts`, off) is a separate draft held for George. It never replaces the performer cards (see the questions below).
 
 **Images** (`engine/desk/graphics.py`):
@@ -81,7 +84,7 @@ Draft documents (`drafts`) gain these fields:
 
 | field | meaning |
 |---|---|
-| `lane` | `"results"` or `"stats"`. It was already on every draft; it is not in the board's Draft type (see below). |
+| `lane` | `"results"` or `"stats"`: the desk tab. Main's `board_draft` shows it, so `/board/feed?lane=results` and `?lane=stats` carry these drafts (tested). |
 | `category`, `label`, `format` | `result` / `stats` / `stat`, then `RESULT` / `STATS`, then `"card"` |
 | `cards` | `{"1": spec or null, "2": spec or null}`. A spec is `{kicker, subject, verdict}` or a chart: `{kind:"chart", kicker, title, rows:[{name,value,note}]}`. |
 | `slotSubjects` | `{"1": handle, "2": handle}`: who each slot shows. "New photo" and the picker search for that slot's own person. |
@@ -118,11 +121,12 @@ Board routes:
 
 **For the page lane:**
 
-- Results and stats drafts also appear in `/board/feed`.
-- `board_draft` does not expose `lane`, because the e2e test checks every field against the board's Draft type. To split the feed by tab, either:
-  - add `lane` to `BOARD_KEYS` and to the page's Draft type; or
-  - use `/board/results` and `/board/stats`.
+- The Results and Stats tabs read `/board/feed?lane=results` and `?lane=stats`, as the page already does. The test `test_each_tab_gets_its_own_drafts` covers this.
 - Copy and Add link work as on any draft: the text is in `caption`.
+- Health:
+  - the `results` row starts with `Failing: vlr.gg …` when a list read fails or reads as empty, which is the page's down state;
+  - it says `Off in settings (resultsOn).` when the lane is switched off;
+  - otherwise it reads like "2 new cards. 1 live. vlr.gg 4 calls. …".
 
 Settings (desk keys, booleans):
 
@@ -164,12 +168,12 @@ Flickr:
 cd ~/val-desk-wt/results/engine && ~/val-desk/engine/.venv/bin/python -m pytest -q
 ```
 
-That gives 262 passed and 2 skipped, against 219 passed and 2 skipped on main.
+On the merged tree this gives **366 passed, 2 skipped**. Main 0a5227d gives 315 passed, 1 skipped in ~/val-desk. The second skip here is main's val-board e2e test, which skips when ~/val-board is not beside the checkout, as in a worktree. The lane adds 52 tests.
 
 | file | tests | what they cover |
 |---|---|---|
-| `tests/core/test_results.py` | 27 | parsers, coverage, copy, live → map cards → deciding map, the Liquipedia hold, the board queue and stinker, slot candidates |
-| `tests/core/test_stats.py` | 10 | days, labels, ratings, copy (close second, tie, region, no flag), waiting while live, the chart trial |
+| `tests/core/test_results.py` | 30 | parsers, coverage, copy, live → map cards → deciding map, the Liquipedia hold, the board queue and stinker, slot candidates, a failed write retried, vlr.gg down |
+| `tests/core/test_stats.py` | 16 | days, labels, ratings, copy (close second, exact gap, tie, tie for second, region, no flag), waiting while live, performer photos and New photo, the per-lane feeds, the list's edge |
 | `tests/core/test_graphics.py` | 6 | card size and weight, compose on upload, the clean photo kept, thumb re-upload, redraw on new words |
 
 Notes on the tests:
@@ -241,11 +245,15 @@ All checks were local, on a memory desk. Nothing was written to Firestore, the b
 - **The bundled roster is stale for off-season moves.** `canezerra`, `Xeppaa` and `KEN` are not in it. Their flags come from vlr.gg's own country, and when vlr.gg has none the draft is held.
 - **Liquipedia is off** until the relay key is in Secret Manager.
 - **A series shown live on vlr.gg with no map scores yet** gets no map card until a map is over (13 with a lead of 2). Remaking a map after a technical pause is not special-cased.
-- **Stats need every series of the day read.** A day that started more than 24 h before the desk first ran gets no stats card. That only happens after a long outage or on the first deploy.
+- **Stats need every series of the day read.** A day gets no stats card when:
+  - any of its listed series is unread; or
+  - it began within 8 h of the oldest result the vlr.gg list has ever shown (`listFloor`), since a series before that edge could exist unseen.
+
+  So a day that started more than 24 h before the desk first ran gets no card. That only happens after a long outage or on the first deploy.
 - **Rating aggregation.** Ratings across several series are round-weighted series ratings, which is close to but not exactly vlr.gg's event-page number.
 - **The chart card** (`statsCharts`) is drawn but was not shown to George.
 - **Time.** The Flickr picks can take 20-30 s a tick on a busy results day.
-- **My local renders hit Flickr's API limit (HTTP 429)** at about 00:14 GMT on 14 Dec. The key is shared with production, so I stopped all Flickr calls for an hour.
+- **Flickr rate limit.** My local renders hit Flickr's search limit (HTTP 429) at 00:14 GMT on 14 Dec. The key is shared with production, so I made no Flickr calls after 00:15. The val-desk Cloud Run logs for the two hours to 00:30 show no 429, but I did not read the desk's own error records. On a busy day, results and stats add Flickr searches to the same key (see Cadence).
 
 ## Questions for George
 
