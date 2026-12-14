@@ -29,6 +29,7 @@ import io
 import json
 import math
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -71,12 +72,15 @@ MIN_START_S = 75.0                    # the lane starts only with this much of t
 PER_CLIP_S = 25.0                     # and drafts one more clip only with this much left
 PHOTO_INLINE_S = 15.0                 # below this, image 2 goes to the queue for the next tick
 MAX_PAGES = 3                         # per account search per run
-JUDGE_MAX = 24                        # clips sent to Claude per run
+JUDGE_MAX = 36                        # clips sent to Claude per run (the time left decides first)
 JUDGE_BATCH = 12
 MAX_DRAFTS = 5                        # drafts per run
 MAX_PER_ACCOUNT = 2                   # drafts per credited account per run; the rest wait for the next run
 MAX_ATTEMPTS = 2                      # downloads per clip before it is given up
-MAX_WAITING = 60
+MAX_WAITING = 150                     # posts carried to the next run (a backfill reads 100+)
+NOISY_AFTER = 3                       # an account with this many other-game posts in 48 h and nothing kept
+                                      # is judged after every other account
+X_BACKOFF_S = 1.5                     # twitterapi.io answers 429 over 20 requests/s per account (shared key)
 
 MIN_VIDEO_MS = 3_000
 MAX_VIDEO_MS = 120_000
@@ -139,6 +143,9 @@ _MEDIA_PATH = re.compile(r"/(?:amplify_video|ext_tw_video|tweet_video)/(\d+)/")
 PLAYS = {"ace", "clutch", "multikill", "shot", "round", "win", "moment", "other"}
 
 
+_sleep = time.sleep
+
+
 class ClipError(Exception):
     """A sentence about one clip (download refused, file too big, not an mp4)."""
 
@@ -185,6 +192,10 @@ def fetch(api_key: str, plan: list[tuple[str, str, str, int]]) -> tuple[list[tup
         for _ in range(max(1, pages)):
             status, data, err = search(api_key, query, qtype, cursor)
             calls += 1
+            if status == 429:        # the per-second ceiling, shared with the news intake: back off once
+                _sleep(X_BACKOFF_S)
+                status, data, err = search(api_key, query, qtype, cursor)
+                calls += 1
             if status != 200:
                 errors.append({"source": "clips_x", "error": f"{group} search: {err or status}"})
                 failed.add(group)
@@ -287,17 +298,44 @@ def pre_score(c: dict, now: datetime) -> float:
     return GROUP_WEIGHT.get(c["group"], 1.0) * math.log1p(eng) / (1.0 + age_h / 8.0)
 
 
-def judge_order(cands: list[dict], now: datetime) -> list[dict]:
+def judge_order(cands: list[dict], now: datetime, last: set[str] | frozenset[str] = frozenset()) -> list[dict]:
     """Every account's best clip first, then every account's second best, and so on, each round by
-    pre_score: one club posting twenty clips of another game never fills the judge's batch."""
-    by_account: dict[str, list[dict]] = {}
-    for c in sorted(cands, key=lambda c: pre_score(c, now), reverse=True):
-        by_account.setdefault((c.get("originalAuthor") or c["author"]).lower(), []).append(c)
-    queues = list(by_account.values())             # in order of each account's best clip
-    out: list[dict] = []
-    for depth in range(max((len(q) for q in queues), default=0)):
-        out += [q[depth] for q in queues if len(q) > depth]
+    pre_score: one club posting twenty clips of another game never fills the judge's batch. Posts by
+    the accounts in last (other_game_accounts) come after everyone else's."""
+    def rounds(group: list[dict]) -> list[dict]:
+        by_account: dict[str, list[dict]] = {}
+        for c in sorted(group, key=lambda c: pre_score(c, now), reverse=True):
+            by_account.setdefault((c.get("originalAuthor") or c["author"]).lower(), []).append(c)
+        queues = list(by_account.values())         # in order of each account's best clip
+        out: list[dict] = []
+        for depth in range(max((len(q) for q in queues), default=0)):
+            out += [q[depth] for q in queues if len(q) > depth]
+        return out
+
+    return rounds([c for c in cands if c["author"].lower() not in last]) + \
+        rounds([c for c in cands if c["author"].lower() in last])
+
+
+def load_tally(state: dict, now: datetime) -> dict[str, dict]:
+    """Per account (lowercase), from cursors/clips: o = posts of another game (or of no clear game) and
+    k = clips kept, counted since `since`; a count older than 48 h starts again."""
+    out: dict[str, dict] = {}
+    for account, t in (state.get("tally") or {}).items():
+        since = parse_iso((t or {}).get("since"))
+        if since is not None and now - since < DUP_WINDOW:
+            out[str(account)] = {"o": to_int(t.get("o"), 0), "k": to_int(t.get("k"), 0), "since": t["since"]}
     return out
+
+
+def count(tally: dict[str, dict], author: str, key: str, now: datetime) -> None:
+    t = tally.setdefault(author.lower(), {"o": 0, "k": 0, "since": iso(now)})
+    t[key] = int(t.get(key) or 0) + 1
+
+
+def other_game_accounts(tally: dict[str, dict]) -> set[str]:
+    """Accounts with NOISY_AFTER or more posts of another game in 48 h and nothing kept: a club account on
+    another game's big day. Their posts go to the judge after everyone else's."""
+    return {a for a, t in tally.items() if t.get("o", 0) >= NOISY_AFTER and not t.get("k")}
 
 
 def pick_variant(variants: list[dict], duration_ms: int) -> dict | None:
@@ -777,8 +815,10 @@ def run(tick: Any) -> None:
              and not (c.get("sourceStatusId") and f"t{c['sourceStatusId']}" in seen)]
     fresh = dedupe(fresh, now)
     stats["new"] = len(fresh)
+    tally = load_tally(state, now)
     for c in [c for c in fresh if _OTHER_GAMES.search(c.get("text") or "")]:
-        _mark(store, c, now, "rejected", why="the post names another game")      # no Claude call
+        _mark(store, c, now, "rejected", why="the post names another game", game="other")     # no Claude call
+        count(tally, c["author"], "o", now)
         stats["rejected"] += 1
         fresh.remove(c)
 
@@ -793,7 +833,7 @@ def run(tick: Any) -> None:
             ready.append((c, {**r["verdict"], "attempts": to_int(r.get("attempts"), 0)}))
         else:
             unjudged.append(c)
-    queue = judge_order(unjudged + fresh, now)
+    queue = judge_order(unjudged + fresh, now, other_game_accounts(tally))
     to_judge, overflow = queue[:JUDGE_MAX], queue[JUDGE_MAX:]
     mentions = mention_names(desk.people)
     model = str(settings.get("draftModel") or "claude-sonnet-5-5")
@@ -815,14 +855,16 @@ def run(tick: Any) -> None:
                 ready.append((c, {**v, "attempts": 0}))
             else:
                 stats["rejected"] += 1
-                _mark(store, c, now, "rejected", why=v["why"], score=v["score"])
+                _mark(store, c, now, "rejected", why=v["why"], score=v["score"], game=v.get("game") or "")
+                if (v.get("game") or "").upper() != "VALORANT":
+                    count(tally, c["author"], "o", now)
     for c in overflow[:MAX_WAITING]:
         _mark(store, c, now, "waiting", cand=c)
 
     ready.sort(key=lambda cv: (cv[1].get("score") or 0, GROUP_WEIGHT.get(cv[0]["group"], 1.0), pre_score(cv[0], now)),
                reverse=True)
-    recent = [r for r in store.query(SEEN, [("at", ">=", iso(now - DUP_WINDOW))], limit=1000)
-              if r.get("status") == "drafted"]
+    cutoff = iso(now - DUP_WINDOW)
+    recent = [r for r in store.query(SEEN, [("status", "==", "drafted")], limit=1000) if str(r.get("at") or "") >= cutoff]
     made = 0
     per_account: dict[str, int] = {}
     for c, v in ready:
@@ -831,6 +873,7 @@ def run(tick: Any) -> None:
         if same:
             _mark(store, c, now, "same", sameAs=same, why=f"the same play as draft {same}", score=v.get("score"))
             mutate_draft(desk, same, _also_by(c["author"]))
+            count(tally, c["author"], "k", now)
             stats["same"] += 1
             continue
         if (made >= MAX_DRAFTS or per_account.get(account, 0) >= MAX_PER_ACCOUNT or tick.time_left() < PER_CLIP_S
@@ -855,6 +898,7 @@ def run(tick: Any) -> None:
             continue
         made += 1
         per_account[account] = per_account.get(account, 0) + 1
+        count(tally, c["author"], "k", now)
         stats["drafted"] += 1
         row = _seen_row(c, now, "drafted", draftId=draft_id, player=(v.get("player") or "").lower(),
                         playKey=play_key(v), score=v.get("score"), storedAt=iso(now),
@@ -862,6 +906,7 @@ def run(tick: Any) -> None:
         recent.append(row)
         _mark(store, c, now, "drafted", **{k: row[k] for k in ("draftId", "player", "playKey", "score", "storedAt",
                                                                "videoKey")})
+    _save_state(store, {"tally": tally})
     tick.summary["clips"] = stats["drafted"]
     tick.lanes[LANE] = _note(stats, discover)
 

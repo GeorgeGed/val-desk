@@ -656,3 +656,39 @@ def test_image_two_is_the_team_photo_when_only_the_arena_passed_for_the_player(c
     assert doc["photos"]["2"]["flickrId"] == "1002"                  # the picker's team photo, not the arena
     assert extras["photoNotes"] == ["no Riot photo of marteen passed the identity rules, so image 2 shows FNATIC"]
     assert extras["candidates"][0]["flickr_id"] == "1001"            # the arena is still there to pick
+
+
+def test_a_429_from_x_is_tried_once_more_after_a_pause(clipdesk, fake, monkeypatch):
+    pauses = []
+    monkeypatch.setattr(desk_clips, "_sleep", pauses.append)
+    fake.clip_statuses = [429]
+    run_tick(clipdesk)
+    assert pauses == [desk_clips.X_BACKOFF_S] and len(clip_drafts(clipdesk)) == 1
+    assert not [r for r in clipdesk.store.query(ERRORS) if "429" in r["error"]]
+    fake.clip_statuses = [429, 429]                                 # twice in a row: that group waits
+    clipdesk.store.set(CURSORS, "clips", {**clipdesk.store.get(CURSORS, "clips"), "lastRun": None})
+    before = dict(clipdesk.store.get(CURSORS, "clips")["since"])
+    run_tick(clipdesk)
+    after = clipdesk.store.get(CURSORS, "clips")["since"]
+    assert after["league"] == before["league"]                      # the league search failed: read again
+    assert any("league search: HTTP 429" in r["error"] for r in clipdesk.store.query(ERRORS))
+
+
+def test_an_account_posting_another_game_goes_to_the_back_of_the_judge_queue(clipdesk, fake, judge, clock):
+    cs = [video_tweet(f"21400000000000000{n}", "FURIA", f"CS clip {n}", media=f"21400000000000010{n}",
+                      likes=20_000) for n in range(3)]
+    fake.clip_tweets = cs
+    judge.by_author["@FURIA"] = {"keep": False, "game": "other", "evidence": "Counter-Strike HUD", "score": 0,
+                                 "why": "Counter-Strike, not VALORANT"}
+    run_tick(clipdesk)
+    tally = desk_clips.load_tally(clipdesk.store.get(CURSORS, "clips"), clock())
+    assert tally["furia"]["o"] == 3 and desk_clips.other_game_accounts(tally) == {"furia"}
+    clock.advance(minutes=10)
+    fake.clip_tweets = [video_tweet("2140000000000000009", "FURIA", "another one", media="2140000000000001009",
+                                    likes=30_000, at=clock() - timedelta(minutes=5)), MARTEEN]
+    run_tick(clipdesk)
+    assert [r["author"] for r in judge.calls[-1]] == ["@FNATIC_JP", "@FURIA"]      # 30k likes, still last
+    assert len(clip_drafts(clipdesk)) == 1
+    tally = desk_clips.load_tally(clipdesk.store.get(CURSORS, "clips"), clock())
+    assert tally["fnatic_jp"]["k"] == 1 and tally["furia"]["o"] == 4
+    assert desk_clips.load_tally(clipdesk.store.get(CURSORS, "clips"), clock() + timedelta(hours=49)) == {}
