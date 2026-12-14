@@ -37,12 +37,30 @@
   };
 
   // ── state ───────────────────────────────────────────────────────────────
-  const UI = store.get("vd-ui-v1", {}) || {};
+  // The sort per tab (Clips: Most viewed | Latest, ROUND2 contract 3) and the card width.
+  const SORTS = {
+    clips: [["views", "Most viewed"], ["event", "Latest"]],
+    other: [["event", "Latest"], ["arrived", "Arrived"]],
+  };
+  const sortChoices = (lane) => SORTS[lane] || SORTS.other;
+  const OLD_SIZE = { 300: "narrow", 340: "medium", 460: "wide", 99999: "one" };   // round 1 kept pixels
+  const UI = (() => {
+    const v2 = store.get("vd-ui-v2", null);
+    if (v2 && typeof v2 === "object") return v2;
+    const v1 = store.get("vd-ui-v1", {}) || {};
+    const sorts = {};
+    if (v1.sort === "arrived") for (const k of VD.LANE_KEYS) if (k !== "clips") sorts[k] = "arrived";
+    return { sorts, size: OLD_SIZE[v1.size] || "medium" };
+  })();
   const S = {
     lane: hashLane() || "news",
     show: "todo",
-    sort: UI.sort === "arrived" ? "arrived" : "event",
-    size: [300, 340, 460, 99999].includes(UI.size) ? UI.size : 340,
+    sorts: Object.fromEntries(VD.LANE_KEYS.map((k) => {
+      const ok = sortChoices(k).map((c) => c[0]);
+      const v = UI.sorts && UI.sorts[k];
+      return [k, ok.includes(v) ? v : ok[0]];
+    })),
+    size: VD.DENSITY_KEYS.includes(UI.size) ? UI.size : "medium",
     q: "",
     pages: {},
     gate: "connecting",          // connecting | ready | none
@@ -53,8 +71,8 @@
       { drafts: null, at: 0, err: null, note: "", trimmed: 0, split: false, days: 2 }])),
     drafts: null,                // every tab's drafts in one list (VD.mergeLanes)
     health: null, healthAt: 0, healthErr: "", healthOpen: false,
-    seenAt: Number((store.get("vd-seen-v1", {}) || {}).at) || 0,
-    hiddenAt: 0,
+    seenIds: store.get("vd-seenids-v1", {}) || {},   // tab -> draft ids its polls have shown
+    newAt: loadNew(),                                // draft id -> when a poll brought it (the NEW chip)
     local: loadLocal(),
     linkUI: new Map(),
     editing: new Set(),
@@ -63,7 +81,16 @@
     marksOff: false,
   };
   let mcp = null;
+  const sortOf = (lane) => S.sorts[lane || S.lane];
+  const saveUI = () => store.set("vd-ui-v2", { sorts: S.sorts, size: S.size });
 
+  function loadNew() {
+    const raw = store.get("vd-new-v1", {}) || {};
+    const out = new Map();
+    const cutoff = Date.now() - VD.NEW_MS;
+    for (const [k, v] of Object.entries(raw)) if (Number(v) > cutoff) out.set(Number(k), Number(v));
+    return out;
+  }
   function loadLocal() {
     const raw = store.get("vd-local-v1", {}) || {};
     const out = new Map();
@@ -179,7 +206,9 @@
       return;
     }
     if (p.error) { f.err = { code: "desk_error", msg: "The desk said: " + String(p.error) }; return; }
-    Object.assign(f, VD.laneFeed(p, lane));
+    const got = VD.laneFeed(p, lane);
+    noteArrivals(lane, got.drafts);
+    Object.assign(f, got);
     f.at = (result.cache && result.cache.storedAt) || VD.ts(p.at) || Date.now();
     f.err = null;
     S.drafts = VD.mergeLanes(S.feeds);
@@ -249,18 +278,19 @@
     S.drafts = VD.mergeLanes(S.feeds);
   }
 
-  // ── new marks: what arrived since George last looked ───────────────────
-  const newest = () => (S.drafts || []).reduce((a, d) => Math.max(a, VD.ts(d.createdAt)), 0);
-  function rememberLook() { const at = newest(); if (at) store.set("vd-seen-v1", { at }); }
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") { S.hiddenAt = Date.now(); rememberLook(); return; }
-    // Back after a real break: what he saw before leaving is no longer new.
-    if (S.hiddenAt && Date.now() - S.hiddenAt > 120000) {
-      const s = store.get("vd-seen-v1", {}) || {};
-      if (Number(s.at) > S.seenAt) { S.seenAt = Number(s.at); render(); }
-    }
-  });
-  addEventListener("pagehide", rememberLook);
+  // ── NEW: what arrived since the last poll ──────────────────────────────
+  // A draft a tab's poll shows for the first time, still to post, gets the NEW chip for 10 minutes and
+  // sits on top of the time sorts meanwhile (VD.sortModels). The ids each tab has shown are kept in this
+  // browser, so what came in while the board was closed is new on the next visit.
+  function noteArrivals(lane, drafts) {
+    const prev = Array.isArray(S.seenIds[lane]) ? new Set(S.seenIds[lane]) : null;
+    const now = Date.now();
+    for (const id of VD.arrivals(drafts, prev)) if (!S.newAt.has(id)) S.newAt.set(id, now);
+    S.seenIds[lane] = VD.remember(S.seenIds[lane], drafts);
+    for (const [id, at] of S.newAt) if (now - at > VD.NEW_MS) S.newAt.delete(id);
+    store.set("vd-seenids-v1", S.seenIds);
+    store.set("vd-new-v1", Object.fromEntries(S.newAt));
+  }
 
   // ── photos: thumbs in the grid, full size for the lightbox and saves ───
   const IMG = new Map();       // "id:slot:v:size" -> {state, url, blob, reason, bytes}
@@ -512,6 +542,7 @@
     try { await navigator.clipboard.writeText(text); }
     catch { selectText(m.id); return false; }
     touchLocal(m.id, { copiedAt: new Date().toISOString() });
+    DK.copied = { id: m.id, at: Date.now() };     // he is off to X with it: the deck holds still
     return true;
   }
   // The desk keeps George's marks too (copied, link) so another device sees them. Best effort:
@@ -602,6 +633,7 @@
   async function act(m, action) {
     if (!mcp) return toast("This view cannot reach the desk");
     if (S.busy.has(m.id)) return;
+    if (DK.copied.id === m.id) DK.copied = { id: 0, at: 0 };   // back from X: the copy is done
     S.busy.set(m.id, { act: action });
     render();
     try {
@@ -634,7 +666,7 @@
   }
   const setHTML = (el, html) => { if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; } };
   function models() {
-    const ctx = { seenAt: S.seenAt, local: S.local };
+    const ctx = { now: Date.now(), newAt: S.newAt, local: S.local };
     return (S.drafts || []).map((d) => VD.model(d, ctx));
   }
   function draw() {
@@ -646,7 +678,7 @@
     drawHead(all, counts, now);
     drawHealth(h, now);
     drawNotices(h);
-    drawDeck(all, h);
+    drawDeck(all, h, counts);
   }
   function drawNav(counts) {
     const n = (lane, v) => (feedOf(lane).drafts ? String(v) : "–");
@@ -663,27 +695,39 @@
         + `<b class="tnum">${n(l.key, c.todo)}${c.fresh ? `<span class="newdot" title="${c.fresh} new"></span>` : ""}</b>${l.label}</button>`;
     }).join(""));
   }
+  const freshLane = (lane) => VD.FRESH_LANES.includes(lane || S.lane);
+  // What the deck shows: News To post is the last 24 hours, Older the rest (ROUND2 contract 2).
+  function windowText() {
+    if (freshLane() && S.show === "todo") return "last 24 hours";
+    if (freshLane() && S.show === "older") return "older than 24 hours";
+    return "last " + daysText();
+  }
   function drawHead(all, counts, now) {
     const info = VD.laneInfo(S.lane);
     const c = counts[S.lane];
-    const held = all.filter((m) => m.lane === S.lane && m.status === "held").length;
+    if (S.show === "older" && !freshLane()) S.show = "todo";
+    const held = all.filter((m) => m.lane === S.lane && m.status === "held" && !m.older).length;
     $("#route").textContent = info.label;
     $("#title").textContent = info.label;
-    $("#eyebrow").textContent = `VALORANT · ${VD.londonDay(now)} · last ${daysText()}`;
+    $("#eyebrow").textContent = `VALORANT · ${VD.londonDay(now)} · ${windowText()}`;
     $("#foot").textContent = "London " + VD.hm(now);
     const li = (n, label, cls) => `<li${cls ? ` class="${cls}"` : ""}><b class="tnum">${n}</b> ${label}</li>`;
     setHTML($("#tally"), feedOf().drafts ? [
       li(c.todo, "to post"),
       c.fresh ? li(c.fresh, "new", "fresh") : "",
       held ? li(held, "held") : "",
+      freshLane() && c.older ? li(c.older, "older") : "",
       li(c.postedToday, "posted today"),
       li(c.copiedToday, "copied today"),
     ].join("") : "");
-    for (const k of ["todo", "posted", "skipped"]) {
+    for (const k of ["todo", "older", "posted", "skipped"]) {
       const el = document.querySelector(`[data-n="${k}"]`);
       if (el) el.textContent = feedOf().drafts ? String(c[k]) : "";
     }
-    for (const [bar, val] of [["show", S.show], ["sort", S.sort], ["size", String(S.size)]]) {
+    $('#show [data-v="older"]').hidden = !freshLane();
+    setHTML($("#sort"), sortChoices(S.lane).map(([v, label]) =>
+      `<button class="pt-seg" type="button" data-v="${v}" aria-pressed="${v === sortOf()}">${label}</button>`).join(""));
+    for (const [bar, val] of [["show", S.show], ["size", S.size]]) {
       for (const b of $("#" + bar).querySelectorAll(".pt-seg")) b.setAttribute("aria-pressed", String(b.dataset.v === val));
     }
   }
@@ -804,6 +848,19 @@
       </div>
     </div>`;
   }
+  // A clip's counts (ROUND2 contract 3): "1.2M views · 34K likes", "updated 20 min ago" below; nothing when
+  // the desk sent no view count. The age fills in place (fillAges), so a minute passing never redraws a card.
+  function viewsHtml(m) {
+    const parts = VD.viewParts(m);
+    if (!m.hasVideo || !parts.length) return "";
+    const n = (v) => Number(v).toLocaleString("en-GB");
+    const title = `${n(m.views)} views` + (m.likes != null ? ` · ${n(m.likes)} likes` : "")
+      + (m.reposts != null ? ` · ${n(m.reposts)} reposts` : "")
+      + (m.viewsPerHour ? ` · about ${VD.compact(m.viewsPerHour)} views an hour` : "")
+      + (m.viewsAt ? ` · counted ${VD.londonTime(m.viewsAt)}` : "");
+    return `<div class="vstats" title="${esc(title)}">${parts.map((x) => `<span><b class="tnum">${esc(x.n)}</b> ${esc(x.label)}</span>`)
+      .join('<span class="sep">·</span>')}${m.viewsAt ? `<span class="upd" data-age="${m.viewsAt}" data-pre="updated "></span>` : ""}</div>`;
+  }
   function cardHtml(m) {
     const busy = S.busy.get(m.id);
     const dis = busy ? " disabled" : "";
@@ -817,18 +874,25 @@
     if (m.copiedAt) pills.push(`<span class="pt-pill" data-tone="green">Copied ${esc(VD.londonTime(m.copiedAt))}</span>`);
     if (m.edited) pills.push('<span class="pt-pill" data-tone="blue">Edited</span>');
     const arrived = m.createdAt ? "Reached the desk " + VD.londonTime(m.createdAt) : "";
+    const posted = m.postedKnown ? `Posted ${VD.londonTime(m.freshAt)} London time` : arrived;
     const primary = busy && busy.label ? esc(busy.label) : m.hasVideo ? "Copy + video" : "Copy + images";
-    const later = m.status === "posted" || m.status === "skipped"
+    // News the desk set aside for its age is still his to post: Posted, never "Back to post" (the desk
+    // would set it aside again).
+    const later = m.ageSkipped
+      ? `<button class="pt-btn pt-btn-ghost" type="button" data-act="posted" data-id="${m.id}"${dis}>Posted</button>`
+      : m.status === "posted" || m.status === "skipped"
       ? `<button class="pt-btn pt-btn-ghost" type="button" data-act="restore" data-id="${m.id}"${dis}>Back to post</button>`
       : `<button class="pt-btn pt-btn-ghost" type="button" data-act="posted" data-id="${m.id}"${dis}>Posted</button>`
         + `<button class="pt-btn pt-btn-ghost" type="button" data-act="skip" data-id="${m.id}"${dis}>Skip</button>`;
     return `<article data-id="${m.id}" data-held="${m.status === "held"}" data-new="${m.isNew}">
     <div class="meta">
       <span class="lane">${esc(m.laneLabel)}</span><span class="sep">·</span>
+      ${m.freshAt ? `<span class="age tnum" data-age="${m.freshAt}" title="${esc(posted)}"></span><span class="sep">·</span>` : ""}
       <span class="tnum" title="${esc(arrived)}">${esc(VD.londonTime(m.eventAt) || "Time unknown")}</span>
       ${m.sources.length ? `<span class="sep">·</span>${sourceHtml(m)}` : ""}
       <span class="idx tnum">#${m.id}</span>
     </div>
+    ${viewsHtml(m)}
     <div class="body">
       ${shotsHtml(m)}
       <p class="quote" data-q="${m.id}">${esc(m.text)}</p>
@@ -848,35 +912,307 @@
   </article>`;
   }
 
-  const CARDS = new Map();     // id -> {html, el}
+  // ── the deck: a masonry of cards ───────────────────────────────────────
+  // Each card goes into the shortest column, newest first (VD.masonry), placed with `translate`, so the
+  // DOM keeps the reading order. The deck lays out again when the window is resized, a photo loads, or
+  // the tab, filter, sort, search or width changes.
+  // Nothing moves under George's hand: what a poll changes (a card in, out, reordered or rewritten)
+  // waits while he works on the board (the pointer or the page moving, the pointer resting on a card he
+  // reads, a button under the pointer, text selected, an edit, a link box, a save, the two minutes after
+  // a copy) or while he is scrolled into the deck. An "N new posts" button says what waits, and brings it in at once. A card that left meanwhile
+  // stays in place, faded under a label, until the deck settles. The card he works on still changes in
+  // place, and when it grows only the cards below it in its own column make room. Whatever he leaves
+  // open (an edit, a selection, the pointer resting on a button) holds the deck for a minute at most, so
+  // nothing waits unseen while he is away.
+  const GAP = 12;
+  const IDLE_MS = 2500;          // the pointer and the page still for this long: George is reading
+  const COPY_HOLD_MS = 120000;   // after a copy he is posting on X: the board waits for him this long
+  const OPEN_HOLD_MS = 60000;    // the pointer resting on a card, or an edit, link box, selection or focus left open
+  const REST_HOLD_MS = 10000;    // the pointer resting on a button, or pressed, holds this long
+  const TOP_SLACK = 120;         // scrolled less than this into the deck counts as the top
+  const DK = {
+    ids: [],                     // the cards laid out, in order (a card that left while held stays, faded)
+    recs: new Map(),             // id -> {html, next, el, h, col, placed, enter}
+    key: "",                     // tab | show | sort | width | search | page of the last layout
+    cols: { n: 1, cw: 0, x0: 0 },
+    width: 0,
+    held: false,                 // a poll's change waits
+    waiting: 0,                  // cards a poll brought, not on the deck yet
+    relayout: false,             // a card changed height since the last full layout
+    force: false,                // George asked for what waits ("N new posts")
+    timer: 0,
+    pointerAt: 0, scrollAt: 0, keyAt: 0, downAt: 0, overControl: false, down: false, hoverId: 0,
+    acted: new Map(),            // id -> when George last pressed a button on that card
+    copied: { id: 0, at: 0 },
+  };
+  const hasRO = "ResizeObserver" in window;
+  const cardRO = hasRO ? new ResizeObserver((entries) => {
+    let grew = false;
+    for (const en of entries) {
+      const rec = DK.recs.get(Number(en.target.dataset.id));
+      if (!rec || rec.el !== en.target || !rec.placed) continue;
+      const h = en.target.offsetHeight;
+      if (h !== rec.h) { rec.h = h; grew = true; }
+    }
+    if (grew) restackDeck();
+  }) : null;
+  const gridRO = hasRO ? new ResizeObserver(() => onDeckWidth()) : null;
+  function onDeckWidth() {
+    const g = $("#grid");
+    if (g && g.clientWidth !== DK.width && DK.ids.length) layoutDeck("instant");
+  }
+  addEventListener("resize", () => requestAnimationFrame(onDeckWidth));
+
   function htmlEl(html) {
     const t = document.createElement("template");
     t.innerHTML = html.trim();
     return t.content.firstElementChild;
   }
+  // Ages ("12 min ago", "updated 20 min ago") are written in place, never part of a card's html.
+  function fillAges(root, now) {
+    for (const el of root.querySelectorAll("[data-age]")) {
+      const t = (el.dataset.pre || "") + VD.age(Number(el.dataset.age), now);
+      if (el.textContent !== t) el.textContent = t;
+    }
+  }
+  function makeCard(html) {
+    const el = htmlEl(html);
+    fillAges(el, Date.now());
+    return el;
+  }
+  function observe(el) {
+    if (cardRO) cardRO.observe(el);
+    hydrate(el);
+  }
+  function swapCard(rec, html) {
+    rec.next = "";
+    const el = makeCard(html);
+    if (rec.placed) { el.style.translate = rec.el.style.translate; el.dataset.placed = "1"; }
+    const leaving = rec.el.getAttribute("data-leaving");
+    if (leaving) el.setAttribute("data-leaving", leaving);
+    if (rec.el.isConnected) {
+      if (cardRO) cardRO.unobserve(rec.el);
+      rec.el.replaceWith(el);
+      observe(el);
+    }
+    rec.el = el;
+    rec.html = html;
+  }
   function ensureDeck() {
     if ($("#grid")) return;
-    $("#deck").innerHTML = '<div class="pmb-col"><div class="grid" id="grid"></div>'
+    $("#deck").innerHTML = '<div class="pmb-col"><div class="grid" id="grid" data-anim="off"></div>'
       + '<div class="empty" id="empty" hidden></div><div class="more" id="more" hidden>'
       + '<button class="pt-btn pt-btn-outline" type="button" data-more="1">Show more</button></div></div>';
-    for (const rec of CARDS.values()) rec.el.remove();
-    CARDS.clear();
+    resetDeck();
+    const grid = $("#grid");
+    if (gridRO) gridRO.observe(grid);
+    // A photo that loads may change a card's height: lay out again when George is not at work.
+    grid.addEventListener("load", (e) => { if (e.target.tagName === "IMG") { DK.relayout = true; nudge(); } }, true);
+  }
+  function resetDeck() {
+    for (const rec of DK.recs.values()) { if (cardRO) cardRO.unobserve(rec.el); rec.el.remove(); }
+    DK.recs.clear();
+    DK.ids = []; DK.key = ""; DK.held = false; DK.waiting = 0; DK.relayout = false;
     S.editing.clear();
   }
-  function emptyText(h, laneCount) {
+
+  // Is George working on the board right now? Then the deck holds still.
+  function atWork() {
+    const now = Date.now();
+    if (S.busy.size) return true;                                        // a save or a copy running
+    if (now - Math.max(DK.pointerAt, DK.scrollAt) < IDLE_MS) return true;
+    if (DK.hoverId && now - DK.pointerAt < OPEN_HOLD_MS) return true;       // reading the card under the pointer
+    if (DK.copied.id && now - DK.copied.at < COPY_HOLD_MS) return true;
+    if ((DK.down && now - DK.downAt < REST_HOLD_MS) || (DK.overControl && now - DK.pointerAt < REST_HOLD_MS)) return true;
+    if (now - Math.max(DK.pointerAt, DK.keyAt, DK.downAt, DK.scrollAt) >= OPEN_HOLD_MS) return false;
+    if (S.editing.size || !$("#lb").hidden) return true;
+    for (const ui of S.linkUI.values()) if (ui && ui.status !== "closed") return true;
+    const deck = $("#deck");
+    const sel = window.getSelection ? getSelection() : null;
+    if (sel && !sel.isCollapsed && sel.anchorNode && deck.contains(sel.anchorNode)) return true;
+    const a = document.activeElement;
+    if (a && a !== document.body && deck.contains(a)) {
+      try { if (a.matches(":focus-visible")) return true; } catch { /* an engine without :focus-visible */ }
+    }
+    return false;
+  }
+  // Scrolled no further than the top of the deck: a change there is in plain sight, nothing jumps away.
+  function atTop() {
+    const g = $("#grid");
+    return !g || g.getBoundingClientRect().top > -TOP_SLACK;
+  }
+  // The card George is on: under the pointer, pressed in the last 30 s, saving, linking or focused.
+  function mine(id) {
+    if (id === DK.hoverId || S.busy.has(id) || S.editing.has(id)) return true;
+    const ui = S.linkUI.get(id);
+    if (ui && ui.status !== "closed") return true;
+    if (Date.now() - (DK.acted.get(id) || 0) < 30000) return true;
+    const a = document.activeElement;
+    return !!(a && a.closest && a.closest(`article[data-id="${id}"]`));
+  }
+  // Looks again soon. Scrolled into the deck nothing can settle, so the next scroll looks instead.
+  function nudge() {
+    if (DK.timer) return;
+    DK.timer = setTimeout(() => { DK.timer = 0; if (DK.force || atTop()) render(); }, 900);
+  }
+  function leftLabel(m) {
+    if (!m) return "Gone from the desk";
+    if (m.status === "posted") return "Moved to Posted";
+    if (m.ageSkipped || (m.older && m.status !== "skipped")) return "Moved to Older";
+    if (m.status === "skipped") return m.dupe ? "Marked duplicate" : "Skipped";
+    if (m.lane !== S.lane) return "Moved to " + VD.laneInfo(m.lane).label;
+    return "Left this view";
+  }
+
+  // Puts `list` (models, in order) on the deck. key changes when George changes the view, and then the
+  // deck lays out at once; a poll's change waits for a calm moment.
+  function place(list, key, byId) {
+    const user = key !== DK.key;
+    const calm = user || DK.force || (!atWork() && atTop());
+    let stale = false;
+    for (const m of list) {
+      const rec = DK.recs.get(m.id);
+      if (rec && S.editing.has(m.id)) continue;
+      const html = cardHtml(m);
+      if (!rec) DK.recs.set(m.id, { html, next: "", el: makeCard(html), h: 0, col: 0, placed: false, enter: false });
+      else if (rec.html === html) rec.next = "";
+      else if (calm || !rec.placed || mine(m.id)) swapCard(rec, html);
+      else { rec.next = html; stale = true; }        // shown when the deck settles, or when he points at it
+    }
+    const ids = list.map((m) => m.id);
+    const same = ids.length === DK.ids.length && ids.every((id, i) => id === DK.ids[i]);
+    if (user || DK.force || ((!same || DK.relayout) && calm)) settleDeck(ids, key, user);
+    else if (!same) holdDeck(ids, byId);
+    else if (DK.held) unholdDeck();
+    if (DK.held || DK.relayout || stale) nudge();
+    fillAges($("#grid"), Date.now());
+    updatePill();
+  }
+  function settleDeck(ids, key, user) {
+    const grid = $("#grid");
+    const keep = new Set(ids);
+    const before = new Set(DK.ids);
+    for (const [id, rec] of DK.recs) {
+      if (keep.has(id)) continue;
+      if (cardRO) cardRO.unobserve(rec.el);
+      rec.el.remove();
+      DK.recs.delete(id);
+      S.editing.delete(id);
+    }
+    let prev = null;
+    for (const id of ids) {
+      const rec = DK.recs.get(id);
+      rec.el.removeAttribute("data-leaving");
+      const want = prev ? prev.nextElementSibling : grid.firstElementChild;
+      if (rec.el !== want) grid.insertBefore(rec.el, want);
+      prev = rec.el;
+      if (!rec.placed) {
+        observe(rec.el);
+        rec.enter = !user && before.size > 0 && !before.has(id);     // a poll brought it: it slides in
+      }
+    }
+    DK.ids = ids;
+    DK.key = key;
+    DK.held = false;
+    DK.waiting = 0;
+    DK.force = false;
+    layoutDeck(user ? "instant" : "glide");
+  }
+  // The poll undid what waited (a card left and came back): the deck is as laid out.
+  function unholdDeck() {
+    for (const [id, rec] of DK.recs) {
+      if (!rec.placed) DK.recs.delete(id);
+      else rec.el.removeAttribute("data-leaving");
+    }
+    DK.held = false;
+    DK.waiting = 0;
+  }
+  function holdDeck(ids, byId) {
+    const want = new Set(ids);
+    for (const id of DK.ids) {
+      const rec = DK.recs.get(id);
+      if (!rec) continue;
+      if (want.has(id)) rec.el.removeAttribute("data-leaving");
+      else if (!rec.el.hasAttribute("data-leaving")) rec.el.setAttribute("data-leaving", leftLabel(byId.get(id)));
+    }
+    DK.held = true;
+    DK.waiting = ids.filter((id) => { const r = DK.recs.get(id); return !r || !r.placed; }).length;
+    nudge();
+  }
+  function layoutDeck(mode) {
+    const grid = $("#grid");
+    if (!grid) return;
+    DK.width = grid.clientWidth;
+    DK.cols = VD.columns(DK.width, S.size, GAP, matchMedia("(max-width: 640px)").matches);
+    grid.style.setProperty("--cw", DK.cols.cw + "px");
+    const recs = DK.ids.map((id) => DK.recs.get(id)).filter(Boolean);
+    for (const r of recs) r.h = r.el.offsetHeight;
+    const { pos, height } = VD.masonry(recs.map((r) => r.h), DK.cols.n, DK.cols.cw, GAP, DK.cols.x0);
+    paint(recs, pos, height, mode);
+    DK.relayout = false;
+  }
+  function restackDeck() {
+    const recs = DK.ids.map((id) => DK.recs.get(id)).filter(Boolean);
+    const { pos, height } = VD.restack(recs.map((r) => r.h), recs.map((r) => r.col), DK.cols.n, DK.cols.cw, GAP, DK.cols.x0);
+    paint(recs, pos, height, "glide");
+    DK.relayout = true;
+    nudge();
+  }
+  function paint(recs, pos, height, mode) {
+    const grid = $("#grid");
+    grid.dataset.anim = mode === "glide" ? "on" : "off";
+    const fresh = [];
+    recs.forEach((r, i) => {
+      r.col = pos[i].col;
+      const t = `${Math.round(pos[i].x)}px ${Math.round(pos[i].y)}px`;
+      if (r.el.style.translate !== t) r.el.style.translate = t;
+      if (!r.placed) fresh.push(r);
+    });
+    grid.style.height = Math.ceil(height) + "px";
+    if (!fresh.length) return;
+    void grid.offsetHeight;       // new cards take their place before a transition can apply to them
+    for (const r of fresh) {
+      r.placed = true;
+      r.el.dataset.placed = "1";
+      if (r.enter) {
+        const el = r.el;
+        el.dataset.enter = "1";
+        const done = (e) => { if (e.target === el) { el.removeAttribute("data-enter"); el.removeEventListener("animationend", done); } };
+        el.addEventListener("animationend", done);
+        setTimeout(() => el.removeAttribute("data-enter"), 900);
+      }
+      r.enter = false;
+    }
+  }
+  function updatePill() {
+    const pill = $("#newpill");
+    const show = DK.waiting > 0 && S.gate === "ready";
+    pill.hidden = !show;
+    if (!show) return;
+    const t = `${atTop() ? "" : "↑ "}${DK.waiting} new post${DK.waiting === 1 ? "" : "s"}`;
+    if (pill.textContent !== t) pill.textContent = t;
+    pill.title = "Show them now";
+  }
+
+  function emptyText(h, laneCount, c) {
     const name = VD.laneInfo(S.lane).label;
     if (S.q.trim()) return `Nothing in ${name} matches “${S.q.trim()}”.`;
     if (S.show === "posted") return `Nothing in ${name} marked posted in the last ${daysText()}.`;
     if (S.show === "skipped") return `Nothing in ${name} skipped.`;
+    if (S.show === "older") return `Nothing in ${name} older than 24 hours is waiting.`;
     if (!laneReported(h)) return `Nothing in ${name} yet. The ${name.toLowerCase()} lane has not reported to the desk.`;
-    return laneCount ? `${name} is clear. Everything here is posted or skipped.` : `No ${name.toLowerCase()} in the last ${daysText()}.`;
+    if (freshLane() && c && c.older) {
+      return `No ${name.toLowerCase()} in the last 24 hours. ${c.older} older post${c.older === 1 ? " waits" : "s wait"} under Older.`;
+    }
+    if (laneCount) return `${name} is clear. Everything here is posted or skipped.`;
+    return `No ${name.toLowerCase()} in the last ${freshLane() ? "24 hours" : daysText()}.`;
   }
-  function drawDeck(all, h) {
+  function drawDeck(all, h, counts) {
     const deck = $("#deck");
     const f = feedOf();
     $("#bars").hidden = S.gate !== "ready" || !f.drafts;
     if (S.gate !== "ready" || !f.drafts) {
-      CARDS.clear(); S.editing.clear();
+      if ($("#grid")) resetDeck();
       let html;
       if (S.gate === "none") {
         html = `<div class="gate"><h2>VAL Board</h2><p>${esc(S.gateMsg || "This board reads the VAL Desk connector, which this view cannot reach.")}</p>`
@@ -888,45 +1224,20 @@
       }
       if (deck.__html !== html) { deck.innerHTML = html; deck.__html = html; }
       $("#count").textContent = "";
+      updatePill();
       return;
     }
     deck.__html = "";
     ensureDeck();
-    deck.style.setProperty("--col", S.size + "px");
     const lane = all.filter((m) => m.lane === S.lane);
     const q = S.q.trim().toLowerCase();
-    const shown = VD.sortModels(lane.filter((m) => VD.SHOW[S.show](m) && (!q || m.search.includes(q))), S.sort);
+    const shown = VD.sortModels(lane.filter((m) => VD.SHOW[S.show](m) && (!q || m.search.includes(q))), sortOf());
     const limit = PAGE * (S.pages[S.lane] || 1);
     const list = shown.slice(0, limit);
-    const grid = $("#grid");
-    const keep = new Set();
-    let prev = null;
-    for (const m of list) {
-      keep.add(m.id);
-      let rec = CARDS.get(m.id);
-      if (!rec || !S.editing.has(m.id)) {
-        const html = cardHtml(m);
-        if (!rec || rec.html !== html) {
-          const el = htmlEl(html);
-          if (rec && rec.el.parentNode) rec.el.replaceWith(el);
-          rec = { html, el };
-          CARDS.set(m.id, rec);
-          hydrate(el);
-        }
-      }
-      const want = prev ? prev.nextElementSibling : grid.firstElementChild;
-      if (rec.el !== want) grid.insertBefore(rec.el, want);
-      prev = rec.el;
-    }
-    for (const [id, rec] of CARDS) {
-      if (keep.has(id)) continue;
-      rec.el.remove();
-      CARDS.delete(id);
-      S.editing.delete(id);
-    }
+    place(list, [S.lane, S.show, sortOf(), S.size, q, limit].join("|"), new Map(all.map((m) => [m.id, m])));
     const empty = $("#empty");
-    empty.hidden = list.length > 0;
-    if (!list.length) empty.textContent = emptyText(h, lane.length);
+    empty.hidden = DK.ids.length > 0;
+    if (!DK.ids.length) empty.textContent = emptyText(h, lane.length, counts[S.lane]);
     $("#more").hidden = shown.length <= limit;
     $("#count").textContent = shown.length > list.length ? `${list.length} of ${shown.length}` : `${shown.length} card${shown.length === 1 ? "" : "s"}`;
   }
@@ -992,7 +1303,7 @@
   // ── events ──────────────────────────────────────────────────────────────
   const modelById = (id) => {
     const d = (S.drafts || []).find((x) => Number(x.id) === Number(id));
-    return d ? VD.model(d, { seenAt: S.seenAt, local: S.local }) : null;
+    return d ? VD.model(d, { now: Date.now(), newAt: S.newAt, local: S.local }) : null;
   };
   function setLane(lane) {
     if (!VD.LANE_KEYS.includes(lane)) return;
@@ -1047,7 +1358,7 @@
       if (m.link && !lines.length) mark(m.id, { action: "link", line: "", url: "" });
       toast("Edit saved in this browser");
     }
-    const rec = CARDS.get(m.id);
+    const rec = DK.recs.get(m.id);
     if (rec) rec.html = "";
     render();
   }
@@ -1066,12 +1377,19 @@
     if (seg) {
       const bar = seg.parentElement.id;
       if (bar === "show") S.show = seg.dataset.v;
-      else if (bar === "sort") S.sort = seg.dataset.v;
-      else if (bar === "size") S.size = Number(seg.dataset.v);
-      if (bar !== "show") store.set("vd-ui-v1", { sort: S.sort, size: S.size });
+      else if (bar === "sort") S.sorts[S.lane] = seg.dataset.v;
+      else if (bar === "size") S.size = seg.dataset.v;
+      if (bar !== "show") saveUI();
       return render();
     }
     if (t.closest("#health")) { S.healthOpen = !S.healthOpen; return render(); }
+    if (t.closest("#newpill")) {
+      // Brings in what waits, at the top of the deck.
+      const g = $("#grid");
+      if (g && !atTop()) window.scrollTo({ top: Math.max(0, g.getBoundingClientRect().top + scrollY - 160), behavior: "smooth" });
+      DK.force = true;
+      return render();
+    }
     if (t.closest("[data-more]")) { S.pages[S.lane] = (S.pages[S.lane] || 1) + 1; return render(); }
     const allow = t.closest("[data-allow]");
     if (allow) return allowDesk(allow);
@@ -1095,6 +1413,7 @@
       || b.dataset.unlink || b.dataset.id || b.dataset.unedit);
     const m = modelById(id);
     if (!m) return toast("That post has left the desk");
+    DK.acted.set(m.id, Date.now());
     if (b.dataset.grab) return grab(m);
     if (b.dataset.copy) {
       const ok = await copyText(m);
@@ -1121,6 +1440,42 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeLb();
   });
+  // Where George's hand is, for the deck's hold (atWork).
+  const deckEl = $("#deck");
+  deckEl.addEventListener("pointermove", (e) => {
+    DK.pointerAt = Date.now();
+    const t = e.target && e.target.closest ? e.target : null;
+    DK.overControl = !!(t && t.closest("button, a, input, textarea, label, video, [contenteditable], .linkbox"));
+    const art = t && t.closest("article[data-id]");
+    const id = art ? Number(art.dataset.id) : 0;
+    if (id !== DK.hoverId) {
+      DK.hoverId = id;
+      // The card he points at shows what the desk sent since, before he reads or copies it.
+      const rec = id && DK.recs.get(id);
+      if (rec && rec.next && rec.placed && !S.editing.has(id)) swapCard(rec, rec.next);
+    }
+  }, { passive: true });
+  deckEl.addEventListener("pointerdown", () => { DK.down = true; DK.pointerAt = DK.downAt = Date.now(); }, { passive: true });
+  deckEl.addEventListener("keydown", () => { DK.keyAt = Date.now(); }, { passive: true });
+  addEventListener("pointerup", () => { if (DK.down) { DK.down = false; DK.pointerAt = Date.now(); } }, { passive: true, capture: true });
+  addEventListener("pointercancel", () => { DK.down = false; }, { passive: true, capture: true });
+  deckEl.addEventListener("pointerleave", (e) => {
+    DK.overControl = false;
+    DK.hoverId = 0;
+    if (e.pointerType === "mouse") DK.pointerAt = 0;     // a finger lifts off a tap: that still counts as work
+    if (DK.held || DK.relayout) nudge();
+  }, { passive: true });
+  // Off to another tab (X, most often): his hand is not on the board. A copy still holds it.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    Object.assign(DK, { pointerAt: 0, scrollAt: 0, hoverId: 0, overControl: false, down: false });
+    if (DK.held || DK.relayout) nudge();
+  });
+  addEventListener("scroll", () => {
+    DK.scrollAt = Date.now();
+    if (DK.held || DK.relayout || DK.force) nudge();
+    updatePill();
+  }, { passive: true });
   let qT = 0;
   $("#q").addEventListener("input", (e) => {
     clearTimeout(qT);
@@ -1128,7 +1483,7 @@
   });
   setInterval(render, 30000);
   // Dev harness only (build.py sets the flag in dist/dev.html): a window onto the page's state.
-  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, CARDS, unFeeds, get active() { return active; } };
+  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, unFeeds, atWork, atTop, get active() { return active; } };
 
   boot();
 })();

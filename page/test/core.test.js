@@ -87,8 +87,9 @@ test("split feeds keep every tab's count and new mark", () => {
     drafts: VD.laneFeed({ drafts: FEED.drafts.map((d) => ({ ...d, lane: VD.laneOf(d) })), lane: k }, k).drafts, at: 1 }]));
   const all = VD.mergeLanes(feeds);
   assert.equal(all.length, FEED.drafts.length);
-  const one = VD.laneCounts(FEED.drafts.map((d) => VD.model(d, { seenAt: Date.parse("2026-12-13T20:00:00Z") })), NOW);
-  const split = VD.laneCounts(all.map((d) => VD.model(d, { seenAt: Date.parse("2026-12-13T20:00:00Z") })), NOW);
+  const newAt = new Map([[179, NOW - 60000], [182, NOW - 60000]]);
+  const one = VD.laneCounts(FEED.drafts.map((d) => VD.model(d, { now: NOW, newAt })), NOW);
+  const split = VD.laneCounts(all.map((d) => VD.model(d, { now: NOW, newAt })), NOW);
   assert.deepEqual(split, one);
   assert.ok(split.quotes.fresh > 0 && split.quotes.todo > 0);
 });
@@ -147,20 +148,19 @@ test("paste text: caption, George's edit, the saved link line", () => {
 });
 
 // ── models ────────────────────────────────────────────────────────────────
-test("model: lane, event time, sources, new mark", () => {
-  const seenAt = Date.parse("2026-12-13T22:50:00.000Z");
-  const m = VD.model(byId(182), { now: NOW, seenAt, local: new Map() });
+test("model: lane, event time, sources, NEW for ten minutes after a poll brought it", () => {
+  const m = VD.model(byId(182), { now: NOW, local: new Map() });
   assert.equal(m.lane, "news");
   assert.equal(m.laneLabel, "News");
   assert.equal(m.eventAt, Date.parse("2026-12-13T10:16:09.000Z"));
   assert.deepEqual(m.sources, [{ who: "VALO2ASIA", lane: "x", url: "https://x.com/VALO2ASIA/status/2132056978042307052" }]);
-  assert.equal(m.isNew, false);                         // drafted 22:45, before George last looked
-  const fresh = VD.model({ ...byId(182), createdAt: "2026-12-13T23:00:00.000Z" }, { seenAt });
-  assert.equal(fresh.isNew, true);
-  const skipped = VD.model({ ...byId(185), createdAt: "2026-12-13T23:20:00.000Z" }, { seenAt });
-  assert.equal(skipped.isNew, false);                   // a skipped lead is never "new"
-  assert.equal(VD.model(byId(182), {}).isNew, false);   // first visit: nothing is new
-  const copied = VD.model({ ...byId(182), createdAt: "2026-12-13T23:00:00.000Z", copiedAt: "2026-12-13T23:01:00.000Z" }, { seenAt });
+  assert.equal(m.isNew, false);                         // no poll brought it: nothing is new
+  const newAt = new Map([[182, NOW - 9 * 60000], [181, NOW - 11 * 60000], [185, NOW - 60000]]);
+  assert.equal(VD.model(byId(182), { now: NOW, newAt }).isNew, true);
+  assert.equal(VD.model(byId(182), { now: NOW, newAt }).newAt, NOW - 9 * 60000);
+  assert.equal(VD.model(byId(181), { now: NOW, newAt }).isNew, false);   // the ten minutes are up
+  assert.equal(VD.model(byId(185), { now: NOW, newAt }).isNew, false);   // a skipped lead is never new
+  const copied = VD.model({ ...byId(182), copiedAt: "2026-12-13T23:25:00.000Z" }, { now: NOW, newAt });
   assert.equal(copied.isNew, false);                    // copied means seen
   assert.equal(m.v, "2.1");
 });
@@ -181,21 +181,203 @@ test("model: copied mark from the desk or from this browser", () => {
 });
 
 test("sort: newest event first, held last; arrived sorts by drafting time", () => {
-  const ms = [182, 181, 180].map((id) => VD.model(byId(id), {}));
+  const ms = [182, 181, 180].map((id) => VD.model(byId(id), { now: NOW }));
   assert.deepEqual(VD.sortModels(ms, "event").map((m) => m.id), [181, 182, 180]);
-  const a = VD.model({ ...byId(182), createdAt: "2026-12-13T23:10:00.000Z" }, {});
+  const a = VD.model({ ...byId(182), createdAt: "2026-12-13T23:10:00.000Z" }, { now: NOW });
   assert.deepEqual(VD.sortModels([ms[1], a], "arrived").map((m) => m.id), [182, 181]);
 });
 
+test("sort: a NEW card sits on top of the time sorts; a held one stays last", () => {
+  const newAt = new Map([[182, NOW - 60000], [180, NOW - 60000]]);
+  const ms = [182, 181, 180].map((id) => VD.model(byId(id), { now: NOW, newAt }));
+  assert.deepEqual(VD.sortModels(ms, "event").map((m) => m.id), [182, 181, 180]);
+  assert.deepEqual(VD.sortModels(ms, "arrived").map((m) => m.id), [182, 181, 180]);
+});
+
+// Clips: ROUND2 contract 3 (views, likes, reposts, viewsAt, viewsPerHour at top level).
+const clip = (id, views, at, extra) => ({ id, lane: "clips", caption: "clip " + id, column: "unsorted",
+  views, sourcePostedAt: at, createdAt: at, ...extra });
+const CLIPS = [
+  clip(1, 1200, "2026-12-13T20:00:00Z"),
+  clip(2, 205235, "2026-12-13T10:00:00Z"),
+  clip(3, undefined, "2026-12-13T23:00:00Z"),
+  clip(4, 900000, "2026-12-13T09:00:00Z", { column: "held", holdReason: "held: no source" }),
+  clip(5, 1200, "2026-12-13T21:00:00Z"),
+  clip(6, "abc", "2026-12-13T22:00:00Z"),
+];
+
+test("sort: Most viewed first, clips without a count after them newest first, held last", () => {
+  const ms = CLIPS.map((d) => VD.model(d, { now: NOW }));
+  assert.deepEqual(VD.sortModels(ms, "views").map((m) => m.id), [2, 5, 1, 3, 6, 4]);
+  assert.deepEqual(VD.sortModels(ms, "event").map((m) => m.id), [3, 6, 5, 1, 2, 4]);
+  // A NEW clip goes on top of Latest, but Most viewed keeps the order of the counts.
+  const newAt = new Map([[1, NOW - 60000]]);
+  const fresh = CLIPS.map((d) => VD.model(d, { now: NOW, newAt }));
+  assert.deepEqual(VD.sortModels(fresh, "views").map((m) => m.id), [2, 5, 1, 3, 6, 4]);
+  assert.deepEqual(VD.sortModels(fresh, "event").map((m) => m.id), [1, 3, 6, 5, 2, 4]);
+});
+
+test("clip counts: views and likes, hidden when the desk sent none", () => {
+  const m = VD.model(clip(1, 1234567, "2026-12-13T20:00:00Z", { likes: 34000, reposts: 12,
+    viewsAt: "2026-12-13T23:10:00Z", viewsPerHour: 5000.5 }), { now: NOW });
+  assert.deepEqual(VD.viewParts(m), [{ n: "1.2M", label: "views" }, { n: "34K", label: "likes" }]);
+  assert.equal(VD.viewText(m), "1.2M views · 34K likes");
+  assert.equal(m.reposts, 12);
+  assert.equal(m.viewsAt, Date.parse("2026-12-13T23:10:00Z"));
+  assert.equal(m.viewsPerHour, 5000.5);
+  assert.equal(VD.viewText(VD.model(clip(2, 1, null, { likes: 1 }), {})), "1 view · 1 like");
+  assert.equal(VD.viewText(VD.model(clip(3, 50, null), {})), "50 views");
+  assert.equal(VD.viewText(VD.model(clip(3, 0, null, { likes: 0 }), {})), "0 views · 0 likes");
+  for (const v of [undefined, null, "", -3, "abc", true]) {
+    const none = VD.model(clip(4, v, null, { likes: 10 }), {});
+    assert.equal(none.views, null);
+    assert.deepEqual(VD.viewParts(none), []);
+  }
+  assert.equal(VD.model(clip(5, 10, null), {}).viewsAt, 0);
+});
+
 test("counts per lane", () => {
-  const seenAt = Date.parse("2026-12-13T22:44:00.000Z");
-  const ms = FEED.drafts.map((d) => VD.model(d, { seenAt }));
+  const newAt = new Map([[179, NOW - 60000]]);
+  const ms = FEED.drafts.map((d) => VD.model(d, { now: NOW, newAt }));
   const c = VD.laneCounts(ms, NOW);
   assert.equal(c.news.todo, 3);                         // 181, 182 ready; 180 held
+  assert.equal(c.news.older, 0);
   assert.equal(c.news.skipped, 3);                      // 183 duplicate, 184 and 185 skipped
   assert.equal(c.quotes.todo, 179);
   assert.equal(c.results.todo, 0);
-  assert.ok(c.quotes.fresh > 0);
+  assert.equal(c.quotes.fresh, 1);
+});
+
+test("fresh first: News whose original post is over 24 h old waits under Older", () => {
+  const later = Date.parse("2026-12-14T13:30:00.000Z");
+  const m = VD.model(byId(182), { now: later });        // posted 13 Dec 10:16 UTC, 27 h before
+  assert.equal(m.freshAt, Date.parse("2026-12-13T10:16:09.000Z"));
+  assert.equal(m.postedKnown, true);
+  assert.equal(m.older, true);
+  assert.equal(VD.SHOW.todo(m), false);
+  assert.equal(VD.SHOW.older(m), true);
+  assert.equal(VD.model(byId(181), { now: later }).older, false);   // 15:24 UTC, 22 h before
+  // No original post time: the drafting time counts.
+  const noSrc = { ...byId(182), sourcePostedAt: null, createdAt: "2026-12-13T12:00:00.000Z" };
+  assert.equal(VD.model(noSrc, { now: later }).freshAt, Date.parse("2026-12-13T12:00:00.000Z"));
+  assert.equal(VD.model(noSrc, { now: later }).postedKnown, false);
+  assert.equal(VD.model(noSrc, { now: later }).older, true);
+  // News only: an old quote or clip stays under To post.
+  const q = VD.model({ ...byId(179), createdAt: "2026-12-12T00:00:00.000Z" }, { now: later });
+  assert.equal(q.older, false);
+  assert.equal(VD.SHOW.todo(q), true);
+  assert.equal(VD.model(clip(9, 5, "2026-12-11T00:00:00Z"), { now: later }).older, false);
+  // Skipped or posted is never under Older.
+  assert.equal(VD.SHOW.older(VD.model(byId(183), { now: later })), false);
+  const c = VD.laneCounts(FEED.drafts.map((d) => VD.model(d, { now: later })), later);
+  assert.equal(c.news.todo, 2);                         // 181 ready, 180 held
+  assert.equal(c.news.older, 1);                        // 182
+});
+
+test("fresh first: news the desk set aside for its age sits under Older, not Skipped", () => {
+  const later = Date.parse("2026-12-14T13:30:00.000Z");
+  const aged = { ...byId(182), column: "skipped", skipReason: "Older than 24 h: posted 13 Dec 10:16" };
+  const m = VD.model(aged, { now: later });
+  assert.equal(m.ageSkipped, true);
+  assert.equal(VD.SHOW.older(m), true);
+  assert.equal(VD.SHOW.skipped(m), false);
+  assert.equal(VD.SHOW.todo(m), false);
+  assert.equal(m.isNew, false);
+  // George's own skip, a duplicate, or a quote with the same reason stay where they were.
+  assert.equal(VD.model({ ...aged, skipReason: "" }, { now: later }).ageSkipped, false);
+  assert.equal(VD.model({ ...aged, column: "duplicate", skipReason: "" }, { now: later }).ageSkipped, false);
+  assert.equal(VD.model({ ...byId(179), column: "skipped", skipReason: "Older than 24 h" }, { now: later }).ageSkipped, false);
+  const drafts = FEED.drafts.map((d) => (d.id === 182 ? aged : d));
+  const c = VD.laneCounts(drafts.map((d) => VD.model(d, { now: later })), later);
+  assert.equal(c.news.older, 1);                        // 182, set aside by the desk
+  assert.equal(c.news.skipped, 3);                      // 183 duplicate, 184 and 185 skipped
+  assert.equal(c.news.todo, 2);
+});
+
+test("arrivals: what a tab's poll shows for the first time, still to post", () => {
+  const drafts = [182, 181, 180, 183, 185].map(byId);
+  assert.deepEqual(VD.arrivals(drafts, null), []);       // the tab's first poll: nothing is new
+  const seen = new Set(VD.remember(null, [byId(182)]));
+  assert.deepEqual(VD.arrivals(drafts, seen), [181, 180]);   // 183 duplicate and 185 skipped never count
+  assert.deepEqual(VD.arrivals(drafts, new Set(VD.remember([...seen], drafts))), []);
+  assert.deepEqual(VD.remember([5, 3], [{ id: 4 }, { id: "9" }], 3), [9, 5, 4]);   // the newest ids stay
+});
+
+test("numbers and ages read short", () => {
+  assert.deepEqual([0, 999, 1000, 1234, 9999, 34000, 999999, 1000000, 1100000, 12345678, 1234567890].map(VD.compact),
+    ["0", "999", "1K", "1.2K", "10K", "34K", "1M", "1M", "1.1M", "12M", "1.2B"]);
+  assert.equal(VD.age(NOW - 20000, NOW), "just now");
+  assert.equal(VD.age(NOW - 12 * 60000, NOW), "12 min ago");
+  assert.equal(VD.age(NOW - 59 * 60000 - 59000, NOW), "59 min ago");
+  assert.equal(VD.age(NOW - 3 * 3600000, NOW), "3 h ago");
+  assert.equal(VD.age(NOW - 47 * 3600000, NOW), "47 h ago");
+  assert.equal(VD.age(NOW - 50 * 3600000, NOW), "2 d ago");
+  assert.equal(VD.age(NOW + 60000, NOW), "just now");    // a clock a little ahead
+  assert.equal(VD.age(0, NOW), "");
+});
+
+// ── the deck: columns and masonry ─────────────────────────────────────────
+// The deck's width on a screen: minus the sidebar (232), the page's padding (2 x 40) and the well (22).
+const deckAt = (screen) => screen - 232 - 80 - 22;
+
+test("columns: 5 at Medium on a 2000 px screen; Narrow, Wide and One each mean something", () => {
+  const at = (w, d) => VD.columns(w, d, 12, false);
+  assert.deepEqual(VD.DENSITY_KEYS, ["narrow", "medium", "wide", "one"]);
+  assert.deepEqual(at(deckAt(2000), "medium"), { n: 5, cw: 323, x0: 0 });
+  assert.equal(at(deckAt(2000) - 15, "medium").n, 5);    // with a scrollbar
+  assert.equal(at(deckAt(2000), "narrow").n, 7);
+  assert.equal(at(deckAt(2000), "wide").n, 4);
+  assert.deepEqual(at(deckAt(2000), "one"), { n: 1, cw: 720, x0: 473 });
+  assert.equal(at(deckAt(2560), "medium").n, 7);
+  assert.deepEqual([at(deckAt(1440), "narrow").n, at(deckAt(1440), "medium").n, at(deckAt(1440), "wide").n], [4, 3, 2]);
+  assert.deepEqual(VD.columns(390 - 32 - 22, "wide", 12, true), { n: 1, cw: 336, x0: 0 });   // a phone: one column
+  assert.deepEqual(at(500, "one"), { n: 1, cw: 500, x0: 0 });
+  assert.deepEqual(at(200, "medium"), { n: 1, cw: 200, x0: 0 });
+  assert.deepEqual(at(1000, "nonsense"), at(1000, "medium"));
+  // Every width: the columns fill the deck (less than a pixel a column left over), none under its minimum.
+  for (const d of ["narrow", "medium", "wide"]) {
+    for (let w = 240; w <= 3200; w += 7) {
+      const { n, cw } = at(w, d);
+      const used = n * cw + (n - 1) * 12;
+      assert.ok(used <= w && w - used < n, `${d} ${w}`);
+      if (n > 1) assert.ok(cw >= VD.DENSITY[d].min, `${d} ${w}`);
+    }
+  }
+});
+
+test("masonry: each card into the shortest column, a tie goes left, no holes", () => {
+  const { pos, height } = VD.masonry([100, 300, 200, 50, 80, 120], 3, 300, 12, 0);
+  assert.deepEqual(pos.map((p) => p.col), [0, 1, 2, 0, 0, 2]);
+  assert.deepEqual(pos.map((p) => p.y), [0, 0, 0, 112, 174, 212]);
+  assert.deepEqual(pos.map((p) => p.x), [0, 312, 624, 0, 0, 624]);
+  assert.equal(height, 332);
+  assert.deepEqual(VD.masonry([10, 20], 1, 720, 12, 473), { pos: [{ col: 0, x: 473, y: 0 }, { col: 0, x: 473, y: 22 }], height: 42 });
+  assert.deepEqual(VD.masonry([], 4, 300, 12, 0), { pos: [], height: 0 });
+  // Random decks: in every column the cards stack one gap apart from the top, and the first cards of
+  // the deck fill the top row left to right.
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 50; k++) {
+    const n = 1 + Math.floor(rnd() * 6);
+    const hs = Array.from({ length: Math.floor(rnd() * 30) }, () => 120 + Math.floor(rnd() * 600));
+    const out = VD.masonry(hs, n, 300, 12, 0);
+    const tops = new Array(n).fill(0);
+    out.pos.forEach((p, i) => { assert.equal(p.y, tops[p.col]); tops[p.col] += hs[i] + 12; });
+    out.pos.slice(0, n).forEach((p, i) => assert.equal(p.col, i));
+    assert.equal(out.height, hs.length ? Math.max(...tops) - 12 : 0);
+  }
+});
+
+test("restack: a card that grows keeps its column; only the cards below it in that column move", () => {
+  const first = VD.masonry([100, 300, 200, 50, 80, 120], 3, 300, 12, 0);
+  const cols = first.pos.map((p) => p.col);
+  const grew = VD.restack([140, 300, 200, 50, 80, 120], cols, 3, 300, 12, 0);
+  assert.deepEqual(grew.pos.map((p) => p.col), cols);
+  assert.deepEqual(grew.pos.map((p) => p.y), [0, 0, 0, 152, 214, 212]);
+  assert.equal(grew.height, 332);
+  assert.equal(VD.restack([100, 400, 200, 50, 80, 120], cols, 3, 300, 12, 0).height, 400);
+  // Fewer columns than before (never in practice: a width change lays out afresh): the last column takes them.
+  assert.deepEqual(VD.restack([10, 10], [0, 4], 2, 300, 12, 0).pos.map((p) => p.col), [0, 1]);
 });
 
 // ── times ─────────────────────────────────────────────────────────────────
