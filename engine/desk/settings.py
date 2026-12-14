@@ -46,6 +46,9 @@ DESK_DEFAULTS: dict[str, Any] = {
     "draftModel": "claude-sonnet-5-5",
     "blockedAccounts": [],
     "accountHandle": "PolymarketVAL",
+    "resultsOn": True,          # desk/results.py: map and series cards from vlr.gg (+ Liquipedia when it answers)
+    "statsOn": True,            # desk/stats.py: the top two performers of each match day
+    "statsCharts": False,       # a trial top-5 chart card as a held draft (George, 30 Sep: no leaderboards)
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
