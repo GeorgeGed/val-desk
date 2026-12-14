@@ -46,6 +46,7 @@ DESK_DEFAULTS: dict[str, Any] = {
     "draftModel": "claude-sonnet-5-5",
     "blockedAccounts": [],
     "accountHandle": "PolymarketVAL",
+    "xSafetyHours": 6,          # news lane: re-read the last 24 h of every X source this often (0 = off)
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
@@ -61,6 +62,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "capUsd": (0, 500),
     "draftMinScore": (0, 100),
     "maxDraftsPerTick": (0, 20),
+    "xSafetyHours": (0, 24),
 }
 FLOAT_KEYS = {"capUsd"}
 ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"}}

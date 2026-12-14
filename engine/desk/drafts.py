@@ -2,7 +2,9 @@
 
 Stored draft (collection drafts, id = str(int id)): every board field, camelCase, except that
 `score100` (0-100) replaces `score` and `imgV` is an int; plus the desk's own fields:
-    lane          x | rss | manual | quote | lead
+    lane          the board tab: news | quote (news drafts were x | rss | manual | lead in beta 1)
+    via           news drafts: how they came in, x | rss | manual | lead
+    photoPeople   news drafts: background people the photo job may use (newslane.photo_plan)
     itemKey, sourceKey, eventKind, certainty, subjects, eventKey, duplicateOf, followupOf
     edited, moved George changed the text / the column (quote ingest never overwrites those)
     cardId, cardHash, quoteFull       quote drafts

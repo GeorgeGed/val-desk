@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 import requests
@@ -18,10 +18,24 @@ LAST_TWEETS_URL = API + "/twitter/user/last_tweets"
 
 USD_PER_UNIT = 0.00015          # 15 credits ($1 = 100,000 credits): every call, and every tweet returned
 MAX_QUERY_CHARS = 500           # the API refuses over 512
-MAX_PAGES = 5                   # per query per tick
+MAX_PAGES = 5                   # per query per tick, for the normal window of up to 30 min
 OVERLAP_S = 180                 # search-index lag
-LOOKBACK_S = 30 * 60            # never further back than now - 30 min
+LOOKBACK_S = 30 * 60            # the normal window: a sweep every 10 min reads ~13 min
+CATCHUP_MAX_S = 24 * 3600       # after any gap a handle reads back to its last good read, up to 24 h
+CATCHUP_PAGES = 20              # pages per query once the window is longer than the normal 30 min
+SAFETY_LOOKBACK_S = 24 * 3600   # the periodic safety sweep re-reads the last 24 h of every handle
+HOLE_TRIES = 3                  # a page-capped stretch that makes no progress 3 times is given up, loudly
+HOLES_PER_SWEEP = 4             # page-capped stretches re-read per full sweep, oldest first
+UNTIL_CHARS = 22                # " until_time:" + 10 digits, for the hole queries
 RETRY_WAITS = (5, 10)           # a 503 is not charged; retry twice, then leave the watermark alone
+# twitterapi.io allows 20 requests a second per account, every client of the key together, and sends no
+# rate headers; over it, a 429 that clears within seconds (twitterapi.io/qps-limits). The 00:00 UTC full
+# sweep of 14 Dec met one on 1 of its 10 queries (27 handles). The desk now spaces its own requests and
+# retries a 429 after 1, 2 and 4 s (or the Retry-After it sends, up to 10 s); a query that still fails
+# leaves its handles' watermarks alone, so the next sweep reads the gap.
+RATE_WAITS = (1, 2, 4)
+RETRY_AFTER_MAX_S = 10.0
+MIN_GAP_S = 0.25                # at most 4 requests a second from the desk
 
 # The Riot and league accounts plus every trusted_report account (NEWS-PORT §1, priority='fast').
 FAST_HANDLES = (
@@ -31,13 +45,20 @@ FAST_HANDLES = (
 ).split()
 
 _sleep = time.sleep
+_pace_sleep = time.sleep
 _clock = time.monotonic
 _wall = time.time
+_last_request = {"at": float("-inf")}
 
 _MEDIA_HOST = re.compile(r"^https://pbs\.twimg\.com/")
 _LARGE = re.compile(r"^https://pbs\.twimg\.com/media/[^?]+$")
 _RT = re.compile(r"^RT @[A-Za-z0-9_]+")
 _STATUS = re.compile(r"(?:x|twitter)\.com/(?:#!/)?(?:[A-Za-z0-9_]{1,15}|i(?:/web)?)/status(?:es)?/(\d{5,25})", re.I)
+
+
+def _hole_key(handle: str) -> str:
+    """A stretch a page-capped read did not reach: "since:until:tries" (unix seconds)."""
+    return "xhole:" + str(handle).lstrip("@").lower()
 
 
 def _cursor_key(handle: str) -> str:
@@ -67,8 +88,9 @@ def fast_sources(sources: list[SourceRec]) -> list[SourceRec]:
     return [s for s in xs if str(s["handle"]).lower() in fast]
 
 
-def build_query(handles: list[str], since: int) -> str:
-    return "(" + " OR ".join("from:" + h for h in handles) + ") since_time:" + str(int(since))
+def build_query(handles: list[str], since: int, until: int | None = None) -> str:
+    q = "(" + " OR ".join("from:" + h for h in handles) + ") since_time:" + str(int(since))
+    return q + (" until_time:" + str(int(until)) if until else "")
 
 
 def pack_handles(handles: list[str], limit: int = MAX_QUERY_CHARS) -> list[list[str]]:
@@ -92,11 +114,15 @@ def pack_handles(handles: list[str], limit: int = MAX_QUERY_CHARS) -> list[list[
 
 
 def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_s: int = LOOKBACK_S) -> int:
-    """min(lastOk) - 180 s, never earlier than now - lookback (30 min unless a backfill asks for more);
-    a handle with no watermark means now - lookback."""
-    floor = now_s - max(LOOKBACK_S, int(lookback_s or 0))
+    """Where one packed query starts reading.
+
+    A backfill or the safety sweep (lookback_s above 30 min) reads its whole window. Otherwise the query
+    starts at min(last good read) - 180 s, so after a gap (downtime, a failed or skipped query, a sweep cut
+    short) it reaches back as far as the gap, up to 24 h. A handle with no watermark yet (a new source, the
+    first run) reads the last 24 h. Beta 1 floored this at now - 30 min, so any gap over 30 min was lost."""
     if lookback_s and lookback_s > LOOKBACK_S:
-        return floor                 # a backfill reads the whole window whatever the watermarks say
+        return now_s - int(lookback_s)
+    floor = now_s - CATCHUP_MAX_S
     marks: list[int] = []
     for h in handles:
         raw = cursors.get(_cursor_key(h))
@@ -107,6 +133,62 @@ def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_
     if not marks:
         return floor
     return max(floor, min(marks) - OVERLAP_S)
+
+
+def pages_for(since: int, now_s: int, until: int | None = None) -> int:
+    """5 pages for the normal window; 20 when catching up, so a 24 h read of ~26 handles is not cut short."""
+    return MAX_PAGES if (until or now_s) - since <= LOOKBACK_S + OVERLAP_S else CATCHUP_PAGES
+
+
+def _read(api_key: str, query: str, max_pages: int, timeout: float) -> dict[str, Any]:
+    """One search, newest first, up to max_pages pages of 20.
+    {pages, calls, tweets, failed, stop (402), capped, oldest (unix s of the oldest post read)}."""
+    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "status": None, "stop": "",
+                           "capped": False, "oldest": None}
+    cursor = ""
+    for page_no in range(max_pages):
+        status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout)
+        if status == 402:
+            out["stop"] = out["failed"] = "402 Credits is not enough — X lane off"
+            break
+        if status != 200 or not isinstance(data, dict):
+            out["failed"] = err or f"HTTP {status}"
+            out["status"] = status
+            break
+        out["calls"] += 1
+        got = _tweets_of(data)
+        out["tweets"] += len(got)
+        out["pages"].append({"tweets": got})
+        for t in got:
+            when = parse_when(t.get("createdAt"))
+            if when is not None and (out["oldest"] is None or int(when.timestamp()) < out["oldest"]):
+                out["oldest"] = int(when.timestamp())
+        nxt = str(data.get("next_cursor") or "")
+        if not data.get("has_next_page") or not nxt:
+            break
+        cursor = nxt
+        if page_no == max_pages - 1:
+            out["capped"] = True
+    return out
+
+
+def _parse_hole(raw: Any) -> tuple[int, int, int] | None:
+    try:
+        parts = [int(float(p)) for p in str(raw).split(":")]
+    except (TypeError, ValueError):
+        return None
+    if len(parts) < 2:
+        return None
+    return parts[0], parts[1], (parts[2] if len(parts) > 2 else 0)
+
+
+def _add_hole(cursors: dict[str, str], handle: str, since: int, until: int) -> None:
+    """Remember a stretch [since, until) a capped read did not reach; two stretches merge into one."""
+    old = _parse_hole(cursors.get(_hole_key(handle)))
+    if old:
+        since, until = min(since, old[0]), max(until, old[1])
+    if until > since:
+        cursors[_hole_key(handle)] = f"{since}:{until}:{old[2] if old else 0}"   # tries survive a merge
 
 
 def _media_list(x: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -194,10 +276,29 @@ def normalize_x(pages: list[dict[str, Any]], sources: list[SourceRec]) -> list[R
     return rows
 
 
+def _pace() -> None:
+    """Space requests at least MIN_GAP_S apart."""
+    wait = MIN_GAP_S - (_clock() - _last_request["at"])
+    if wait > 0:
+        _pace_sleep(wait)
+    _last_request["at"] = _clock()
+
+
+def _retry_after(r: Any, default: float) -> float:
+    raw = (getattr(r, "headers", None) or {}).get("Retry-After")
+    try:
+        return max(0.0, min(float(raw), RETRY_AFTER_MAX_S))
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def _get(url: str, api_key: str, params: dict[str, Any], timeout: float) -> tuple[int | None, Any, str]:
-    """(status, json, error). Retries a 503 after 5 s, then 10 s. Never retries a 402."""
+    """(status, json, error). Retries a 429 (too many requests a second) after 1, 2 and 4 s or its
+    Retry-After, and a 503 after 5 s, then 10 s. Never retries a 402."""
     waits = list(RETRY_WAITS)
+    rate_waits = list(RATE_WAITS)
     while True:
+        _pace()
         try:
             r = requests.get(url, headers={"X-API-Key": api_key}, params=params, timeout=timeout)
         except requests.RequestException as e:
@@ -208,6 +309,9 @@ def _get(url: str, api_key: str, params: dict[str, Any], timeout: float) -> tupl
             except ValueError:
                 return 200, None, "response was not JSON"
         err = scrub(f"HTTP {r.status_code} {r.text[:160]}", api_key)
+        if r.status_code == 429 and rate_waits:
+            _sleep(_retry_after(r, rate_waits.pop(0)))
+            continue
         if r.status_code == 503 and waits:
             _sleep(waits.pop(0))
             continue
@@ -241,8 +345,11 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
               cursors: dict[str, str], timeout: float = 20.0, budget_s: float = 100.0,
               settle_s: float = 12.0, lookback_s: int = LOOKBACK_S) -> CollectResult:
     """Fast sweep (priority "fast" sources) when full is False; every enabled X source when True.
-    cursors holds one watermark per handle ("x:<handle lower>" -> unix seconds of the last good read).
-    lookback_s above 30 min is a one-off backfill: every query reads back that far."""
+    cursors holds one watermark per handle ("x:<handle lower>" -> unix seconds of the last good read)
+    and, for a read the page cap cut short, the stretch it did not reach ("xhole:<handle lower>").
+    lookback_s above 30 min is a backfill or the safety sweep: every query reads back that far.
+    Each query reads from its handles' watermarks (up to 24 h back after a gap), with 20 pages instead
+    of 5 when the window is longer than 30 min; full sweeps then re-read the capped stretches."""
     chosen = _x_sources(sources) if full else fast_sources(sources)
     out_cursors = dict(cursors or {})
     result: CollectResult = {"items": [], "stats": [], "spend": [], "errors": [], "cursors": out_cursors}
@@ -269,40 +376,36 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
             result["errors"].append({"source": "x", "error": stop_reason})
             break
         since = since_for(handles, out_cursors, now_s, lookback_s)
-        query = build_query(handles, since)
-        cursor = ""
-        pages: list[dict[str, Any]] = []
-        failed = ""
-        capped = False
-        for page_no in range(MAX_PAGES):
-            status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout)
-            if status == 402:
-                stop_reason = "402 Credits is not enough — X lane off"
-                failed = stop_reason
-                result["errors"].append({"source": "x", "error": stop_reason})
-                break
-            if status != 200 or not isinstance(data, dict):
-                failed = err or f"HTTP {status}"
-                result["errors"].append({"source": f"x:query{bi + 1}", "error": failed})
-                break
-            calls += 1
-            got = _tweets_of(data)
-            tweets += len(got)
-            pages.append({"tweets": got})
-            nxt = str(data.get("next_cursor") or "")
-            if not data.get("has_next_page") or not nxt:
-                break
-            cursor = nxt
-            if page_no == MAX_PAGES - 1:
-                capped = True
-        if capped:
+        max_pages = pages_for(since, now_s)
+        got = _read(api_key, build_query(handles, since), max_pages, timeout)
+        calls += got["calls"]
+        tweets += got["tweets"]
+        failed = got["failed"]
+        if got["stop"]:
+            stop_reason = got["stop"]
+            result["errors"].append({"source": "x", "error": stop_reason})
+        elif failed:
             result["errors"].append({"source": f"x:query{bi + 1}",
-                                     "error": f"page cap hit: {MAX_PAGES} pages of 20; older posts in the window were not read"})
-        pages_all.extend(pages)
+                                     "error": f"{failed} ({len(handles)} handles keep their watermarks; the next "
+                                              f"sweep reads the gap)"})
+        if got["capped"]:
+            result["errors"].append({"source": f"x:query{bi + 1}",
+                                     "error": f"page cap hit: {max_pages} pages of 20; the older posts in the window "
+                                              f"are queued and read on the next full sweeps"})
+        pages_all.extend(got["pages"])
         for h in handles:
             status_of[h.lower()] = (not failed, failed or None)
             if not failed:
                 out_cursors[_cursor_key(h)] = str(now_s)
+                if got["capped"]:
+                    _add_hole(out_cursors, h, since, got["oldest"] or now_s)
+    if full and not stop_reason:
+        waiting = [s["handle"] for s in chosen if _hole_key(s["handle"]) in (cursors or {})]   # from earlier sweeps
+        hole = _fill_holes(api_key, waiting, out_cursors, now_s, timeout, budget_s - (_clock() - started))
+        calls += hole["calls"]
+        tweets += hole["tweets"]
+        pages_all.extend(hole["pages"])
+        result["errors"].extend(hole["errors"])
     items = normalize_x(pages_all, chosen)
     per_source: dict[str, int] = {}
     for it in items:
@@ -316,6 +419,58 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     if calls:
         result["spend"].append({"purpose": "x", "usd": round((calls + tweets) * USD_PER_UNIT, 6), "n": calls})
     return result
+
+
+def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s: int, timeout: float,
+                budget_s: float) -> dict[str, Any]:
+    """Re-read the stretches a page-capped read did not reach, with until_time, oldest first.
+    A stretch older than 24 h, or one that makes no progress in 3 tries, is dropped and reported."""
+    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "errors": []}
+    groups: dict[tuple[int, int, int], list[str]] = {}
+    for h in handles:
+        key = _hole_key(h)
+        if key not in cursors:
+            continue
+        hole = _parse_hole(cursors.get(key))
+        if hole is None or hole[1] <= max(hole[0], now_s - CATCHUP_MAX_S):
+            cursors.pop(key, None)
+            continue
+        if hole[2] >= HOLE_TRIES:
+            cursors.pop(key, None)
+            out["errors"].append({"source": f"x:{h}", "error": f"gave up re-reading {iso_s(hole[0])} to {iso_s(hole[1])} "
+                                                               f"after {HOLE_TRIES} tries; posts in it may be missing"})
+            continue
+        since = max(hole[0], now_s - CATCHUP_MAX_S)
+        groups.setdefault((since, hole[1], hole[2]), []).append(h)
+    started = _clock()
+    for (since, until, tries), group in sorted(groups.items())[:HOLES_PER_SWEEP]:
+        for pack in pack_handles(group, MAX_QUERY_CHARS - UNTIL_CHARS):
+            if _clock() - started > budget_s:
+                return out
+            got = _read(api_key, build_query(pack, since, until + 1), CATCHUP_PAGES, timeout)
+            out["calls"] += got["calls"]
+            out["tweets"] += got["tweets"]
+            out["pages"].extend(got["pages"])
+            if got["stop"]:
+                out["errors"].append({"source": "x", "error": got["stop"]})
+                return out
+            for h in pack:
+                key = _hole_key(h)
+                if got["failed"]:
+                    cursors[key] = f"{since}:{until}:{tries + (0 if got['status'] == 429 else 1)}"
+                elif not got["capped"]:
+                    cursors.pop(key, None)
+                elif got["oldest"] is not None and since < got["oldest"] < until:
+                    cursors[key] = f"{since}:{got['oldest']}:{tries}"
+                else:
+                    cursors[key] = f"{since}:{until}:{tries + 1}"
+            if got["failed"]:
+                out["errors"].append({"source": "x:hole", "error": got["failed"]})
+    return out
+
+
+def iso_s(ts: int) -> str:
+    return datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%d %b %H:%M UTC")
 
 
 def tweet_id(id_or_url: str) -> str | None:
