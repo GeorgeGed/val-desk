@@ -46,6 +46,7 @@ DESK_DEFAULTS: dict[str, Any] = {
     "draftModel": "claude-sonnet-5-5",
     "blockedAccounts": [],
     "accountHandle": "PolymarketVAL",
+    "xSafetyHours": 6,          # news lane: re-read the last 24 h of every X source this often (0 = off)
     "resultsOn": True,          # desk/results.py: map and series cards from vlr.gg (+ Liquipedia when it answers)
     "statsOn": True,            # desk/stats.py: the top two performers of each match day
     "statsCharts": False,       # a trial top-5 chart card as a held draft (George, 30 Sep: no leaderboards)
@@ -64,6 +65,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "capUsd": (0, 500),
     "draftMinScore": (0, 100),
     "maxDraftsPerTick": (0, 20),
+    "xSafetyHours": (0, 24),
 }
 FLOAT_KEYS = {"capUsd"}
 ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"}}
