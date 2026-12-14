@@ -52,7 +52,7 @@ DESK_DEFAULTS: dict[str, Any] = {
     "statsOn": True,            # desk/stats.py: the top two performers of each match day
     "statsCharts": False,       # a trial top-5 chart card as a held draft (George, 30 Sep: no leaderboards)
     # desk/clips.py, George 14 Dec 2026: post the clips with the most views. A kept clip is drafted once its views
-    # (plus three hours of its climb while it is under 6 h old) reach clipMinViews, or once it is among the
+    # (plus an hour of its climb while it is under 6 h old) reach clipMinViews, or once it is among the
     # clipTopN most-viewed kept plays of the last 24 h. Posts under a fifth of clipMinViews are not judged.
     "clipMinViews": 30000,
     "clipTopN": 5,

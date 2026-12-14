@@ -117,7 +117,9 @@ HISTORY_MAX = 12                      # viewsHistory snapshots kept: about 4 h a
 RATE_MIN_GAP = timedelta(minutes=10)  # viewsPerHour needs two snapshots at least this far apart,
 RATE_SPAN = timedelta(minutes=70)     # read over at most about this long
 FRESH = timedelta(hours=6)            # a younger clip is ranked on its views plus LOOKAHEAD_H hours of its climb
-LOOKAHEAD_H = 3.0
+LOOKAHEAD_H = 1.0                     # 14 Dec 2026, 37 posts under 6 h old read twice, 66 min apart: their view rate
+                                      # halved in about 55 min (median decay time 1.3 h). viewsPerHour averages the
+                                      # last hour, a bit above the current rate, so about an hour of it was to come
 JUDGE_SHARE = 0.2                     # under this share of clipMinViews (rankViews) a post waits unjudged
 QUIET_AFTER = timedelta(hours=12)     # ... and is dropped once it is this old and still under it
 SLOW_AFTER = timedelta(hours=3)       # a waiting post older than this has its views read about hourly
@@ -182,9 +184,11 @@ ACCOUNT_LABEL = {"league": "official league account", "team": "official team acc
 _URL = re.compile(r"https?://\S+", re.I)
 _AT = re.compile(r"(?<![\w@])@(\w{1,15})")
 _MENTION = re.compile(r"(?<![\w@])@(\w{1,15})")
-# Words in a post that say it is VALORANT (unproven_moment).
+# Words in a post that say it is VALORANT (unproven_moment): the game, its events and the agent names that
+# are not everyday words.
 _VAL_TEXT = re.compile(r"valorant|\bvct|kickoff|champions|masters|home ?ground|rbhg|challengers|game changers|"
-                       r"ascension", re.I)
+                       r"ascension|\b(jett|raze|sova|reyna|killjoy|kay/?o|yoru|skye|gekko|cypher|brimstone|neon|"
+                       r"tejo|vyse|waylay)\b", re.I)
 _DASH = re.compile(r"\s*[–—]\s*")
 _BRACES = re.compile(r"\{\{\s*([^{}\n]{1,48}?)\s*\}\}")
 _POSSESSIVE = re.compile(r"^['’]s\b")
@@ -1050,13 +1054,15 @@ def _wait(store: Any, c: dict, now: datetime, verdict: dict | None = None, attem
 
 
 def same_clip(a: tuple[dict, dict], b: tuple[dict, dict]) -> bool:
-    """Two kept posts show the same play: the same play_key, or the same player in a video of the same length."""
+    """Two kept posts show the same play: the same play_key, or the same player in a video of the same length
+    posted by two accounts (see same_play)."""
     (c1, v1), (c2, v2) = a, b
     key = play_key(v1)
     if key and key == play_key(v2):
         return True
     p1, p2 = (v1.get("player") or "").strip().lower(), (v2.get("player") or "").strip().lower()
-    return bool(p1) and p1 == p2 and abs(_num(c1.get("durationMs")) - _num(c2.get("durationMs"))) <= DUP_MS
+    return bool(p1) and p1 == p2 and c1["author"].lower() != c2["author"].lower() and \
+        abs(_num(c1.get("durationMs")) - _num(c2.get("durationMs"))) <= DUP_MS
 
 
 def play_groups(ready: list[tuple[dict, dict]]) -> list[list[tuple[dict, dict]]]:
@@ -1332,14 +1338,15 @@ def play_key(v: dict) -> str:
 
 def same_play(c: dict, v: dict, recent: list[dict]) -> int | None:
     """The draft this clip repeats: the same play (play_key), or the same player in a video of the same
-    length (another account's upload of the same cut). Different uploads have different media ids, so the
-    media-id dedupe never sees these."""
+    length from another account (its upload of the same cut). Different uploads have different media ids, so
+    the media-id dedupe never sees these. One account's own posts of a player are different plays: on 14 Dec
+    2026 three new FNATIC Minny clips were held back as a day-old Minny round of the same length."""
     key, player = play_key(v), (v.get("player") or "").strip().lower()
     for r in recent:
         if key and r.get("playKey") == key:
             return to_int(r.get("draftId"), 0) or None
-        if player and r.get("player") == player and \
-                abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
+        if player and r.get("player") == player and str(r.get("author") or "").lower() != c["author"].lower() \
+                and abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
             return to_int(r.get("draftId"), 0) or None
     return None
 
@@ -1356,7 +1363,7 @@ def others_of(c: dict, others: list[dict]) -> list[dict]:
 
 def _listed(doc: dict, refs: list[dict]) -> dict:
     """The draft with these other posts of its play listed: clip.others (with their views), clip.alsoBy (handles)
-    and, while there is room (MAX_SOURCES), its source links."""
+    and, while there is room (MAX_SOURCES), its source links, one per account."""
     clip = dict(doc.get("clip") or {})
     have = {str(r.get("tweetId")): r for r in clip.get("others") or [] if isinstance(r, dict)}
     for ref in refs:
@@ -1365,13 +1372,13 @@ def _listed(doc: dict, refs: list[dict]) -> dict:
     clip["others"] = sorted(have.values(), key=lambda r: -_num(r.get("views")))[:MAX_OTHERS]
     clip["alsoBy"] = sorted(set(clip.get("alsoBy") or []) | {r["author"] for r in refs if r.get("author")})[:12]
     sources = [s for s in doc.get("sources") or [] if isinstance(s, dict)]
-    linked = {str(s.get("url") or "") for s in sources}
+    linked = {str(s.get("who") or "").lower() for s in sources}       # one link per account
     for ref in clip["others"]:
         if len(sources) >= MAX_SOURCES:
             break
-        if ref.get("url") and ref["url"] not in linked:
+        if ref.get("url") and ref["author"].lower() not in linked:
             sources.append(source_entry(ref["author"], "x", ref["url"], aggregator=True))
-            linked.add(ref["url"])
+            linked.add(ref["author"].lower())
     return {**doc, "clip": clip, "sources": sources}
 
 

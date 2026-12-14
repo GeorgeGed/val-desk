@@ -919,7 +919,7 @@ def test_the_day_s_top_plays_are_drafted_under_the_bar(clipdesk, fake, judge, cl
 
 
 def test_posts_with_few_views_wait_unjudged_then_are_judged_or_dropped(clipdesk, fake, judge, clock):
-    """The default bar is 30,000 views: a post under 6,000 (views plus three hours of its climb) is not judged."""
+    """The default bar is 30,000 views: a post under 6,000 (views plus an hour of its climb) is not judged."""
     climber = video_tweet("2131970000000000011", "Team1", "climber", media="2131970000000000012", ms=21000,
                           at=T0 - timedelta(hours=1), views=800)
     quiet = video_tweet("2131970000000000021", "Team2", "quiet", media="2131970000000000022", ms=22000,
@@ -929,7 +929,7 @@ def test_posts_with_few_views_wait_unjudged_then_are_judged_or_dropped(clipdesk,
     run_tick(clipdesk)
     assert judge.calls == [] and clip_drafts(clipdesk) == []
     assert lanes(clipdesk)["clips"].endswith("0 drafted, 2 too few views.")
-    assert clipdesk.store.get(desk_clips.SEEN, f"t{climber['id']}")["cand"]["rankViews"] == 800 + 800 * 3
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{climber['id']}")["cand"]["rankViews"] == 800 + 800  # + 1 h
 
     fake.clip_tweets = []
     fake.clip_views[climber["id"]] = {"views": 9000, "likes": 400, "reposts": 30}
@@ -1063,7 +1063,7 @@ def test_views_per_hour_and_the_rank_of_a_fresh_clip():
     assert desk_clips.per_hour(hist, posted) == 6000                           # (10,000 - 4,000) in an hour
     assert desk_clips.per_hour(hist[:1] + hist[-1:], posted) == 6000           # only one, 90 min back
     assert desk_clips.per_hour([], posted) is None
-    assert desk_clips.projected(10000, 6000.0, posted, t) == 28000             # three hours of the climb
+    assert desk_clips.projected(10000, 6000.0, posted, t) == 16000             # an hour of the climb
     assert desk_clips.projected(10000, 6000.0, t - timedelta(hours=6), t) == 10000
     # track: a reading minutes after the last replaces it; views never go down; 12 readings at most.
     prev = desk_clips.track(None, {"views": 5000, "likes": 50, "reposts": 5}, posted, t)
@@ -1120,6 +1120,7 @@ def test_a_kept_moment_that_never_says_valorant_is_held_for_george():
     assert desk_clips.unproven_moment(trio, moment, mentions).startswith("Check it is VALORANT")
     assert desk_clips.unproven_moment({**trio, "text": "We are unstoppable ! @FNATIC"}, moment, mentions)
     for ok in ({**trio, "text": "Champions run starts here #VCT"}, {**trio, "group": "league"},
+               {**trio, "text": "they're calling it the slowest neon peek of all time"},
                {**trio, "author": "G2VALORANT"}, {**trio, "text": "@imthemarteen walks out"}):
         assert desk_clips.unproven_moment(ok, moment, mentions) == ""
     assert desk_clips.unproven_moment(trio, {"play": "ace"}, mentions) == ""          # a play shows the HUD
@@ -1140,3 +1141,36 @@ def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypa
     run_tick(clipdesk)
     [d] = clip_drafts(clipdesk)
     assert d["column"] == "held" and d["holdReason"].startswith("Check it is VALORANT")
+
+
+def test_other_posts_are_listed_with_one_source_link_per_account():
+    doc = {"clip": {"tweetId": "1", "author": "FNATIC", "alsoBy": []},
+           "sources": [{"who": "FNATIC", "lane": "x", "url": "https://x.com/FNATIC/status/1", "aggregator": False}]}
+    refs = [{"author": "FNATIC", "tweetId": "2", "url": "https://x.com/FNATIC/status/2", "views": 5321},
+            {"author": "redbullgaming", "tweetId": "3", "url": "https://x.com/redbullgaming/status/3", "views": 11677},
+            {"author": "FNATIC", "tweetId": "1", "url": "https://x.com/FNATIC/status/1", "views": 49900}]
+    out = desk_clips._listed(doc, refs)                                     # noqa: SLF001
+    assert [(o["author"], o["views"]) for o in out["clip"]["others"]] == [("redbullgaming", 11677), ("FNATIC", 5321)]
+    assert [s["who"] for s in out["sources"]] == ["FNATIC", "redbullgaming"]
+    assert out["clip"]["alsoBy"] == ["FNATIC", "redbullgaming"]
+
+
+def test_one_account_s_clips_of_a_player_are_different_plays_unless_the_play_matches():
+    """14 Dec 2026: three new FNATIC Minny clips were held back as a day-old Minny round of the same length."""
+    def post(author, ms):
+        return {"author": author, "durationMs": ms}
+    round_ = {"player": "Minny", "play": "round", "opponent": "LOUD"}
+    recent = [{"draftId": 12, "author": "FNATIC", "player": "minny", "playKey": "", "durationMs": 21000}]
+    assert desk_clips.same_play(post("FNATIC", 21200), round_, recent) is None
+    assert desk_clips.same_play(post("FNATIC_JP", 21200), round_, recent) == 12         # a re-upload of the cut
+    ace = {"player": "Minny", "play": "ace", "opponent": "LOUD"}
+    keyed = [{**recent[0], "playKey": desk_clips.play_key(ace)}]
+    assert desk_clips.same_play(post("FNATIC", 30000), ace, keyed) == 12               # the same ace again
+    assert not desk_clips.same_clip((post("FNATIC", 21000), round_), (post("FNATIC", 21200), round_))
+    assert desk_clips.same_clip((post("FNATIC", 21000), round_), (post("Esports_stories", 21200), round_))
+
+
+def test_the_judge_is_told_only_official_events_count_and_fan_accounts_re_post():
+    prompt = " ".join(desk_clips.JUDGE_SYSTEM.split())
+    assert "only official events count" in prompt
+    assert "Fan clip accounts re-post other accounts' clips" in prompt
