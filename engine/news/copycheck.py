@@ -1,9 +1,9 @@
 """validate-copy's checks in order (NEWS-PORT §5). OWNER: news builder.
 
-Automatic fixes (safe, noted): bullets become their own lines (withoutBullets), and a flag that no
+Automatic fixes (safe, noted): bullets become their own lines (withoutBullets), a flag that no
 roster row, no background name and no flag written in the post gave is stripped (the live "copy flies
-<flag>" rule; George: strip it, never drop the story). Everything else is a hard problem that the one
-rewrite must fix. Unlike n8n, every failing check is listed (in check order), so the rewrite sees all.
+<flag>" rule; George: strip it, never drop the story), and a retired opener ("SOURCES 🚨:" and the like)
+becomes "NEW 🚨:" (round 2). Everything else is a hard problem that the one rewrite must fix. Unlike n8n, every failing check is listed (in check order), so the rewrite sees all.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from ._jsre import js, js_escape, js_len
-from ._resolve import attribution_for, opener_for
+from ._resolve import RETIRED_OPENER, attribution_for, opener_for, with_opener
 from ._text import ANY_FLAG, norm_copy
 from .types import RosterIndex, Subject
 
@@ -35,6 +35,12 @@ EXEC_ROLES = js("\\b(ceo|owner|co-owner|general manager|gm|director|president|ch
 _DASH = re.compile("[–—]")
 _LINK = js("https?:\\/\\/", "i")
 _WRAPPER = js("@\\w+\\s+(reports?|posted|says|writes)\\s*:", "i")
+_HEDGED = js("\\b(reportedly|according to reports|reports say|sources say|rumou?red|allegedly)\\b", "i")
+
+
+def hedged(text: str) -> bool:
+    """The copy words its claim as a report ("reportedly", "according to reports", ...)."""
+    return bool(_HEDGED.search(str(text or "")))
 _REPORTED_WORDS = js("\\b(reportedly|set to|according to reports|reports say|are expected to|is expected to|leak|leaks|leaked|datamined|could|may|might|appears to|seems to|according to the vct database|database shows)\\b", "i")
 _IF = js("\\bif\\b", "i")
 _MAYBE = js("\\b(could|might|may)\\b", "i")
@@ -150,6 +156,10 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     fixed, removed = strip_stray_flags(fixed, allowed)
     if removed:
         notes.append("stripped " + " ".join(removed) + ": no roster row or post gave that flag")
+    retired = RETIRED_OPENER.match(fixed.lstrip())
+    if retired and opener == "NEW 🚨:":
+        fixed = with_opener(fixed.lstrip(), opener)
+        notes.append(f'opener "{retired.group(0).strip()}" replaced by "{opener}"')
     tweet = fixed.strip()
 
     _ = idx  # names come in resolved; the index is kept in the signature for callers without them
@@ -180,6 +190,9 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     game_announcement = kind == "GAME_UPDATE" and not is_leak
     if certainty == "reported" and not game_announcement and not _REPORTED_WORDS.search(tweet):
         problems.append("reported story is worded as confirmed")
+    if certainty == "confirmed" and _HEDGED.search(tweet):
+        # Draft 180 (14 Dec 2026): RRQ's own announcement went out "reportedly" (round 2: confirmed is fact).
+        problems.append("confirmed story is worded as reported")
     evidence = " ".join([str(ev.get("evidence_quote") or ""), str(ev.get("action") or "")])
     conditional = bool(_IF.search(evidence) or _MAYBE.search(evidence) or _SPECULATIVE.search(evidence))
     if conditional and _FIRM_MOVE.search(tweet):

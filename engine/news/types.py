@@ -59,6 +59,8 @@ class Verdict(TypedDict, total=False):
     score: int          # 0-100 internally; the board shows round(score/10)
     subjects: list[Subject]
     reason: str
+    region: str | None  # americas | emea | pacific | china, for news about one VCT region
+    others: list[dict]  # the post's other stories (news/splits.py): kind, person, team, region, action, subjects
 
 
 class DraftCopy(TypedDict, total=False):
@@ -158,10 +160,13 @@ class DeskConfig(TypedDict, total=False):
     draft_model: str            # "claude-sonnet-5-5"
     cap_usd: float
     spent_today: float
-    draft_min_score: int        # 0-100, default 55
+    draft_min_score: int        # 0-100, default 40 (round 2; 55 before)
     max_drafts_per_tick: int    # default 5
+    news_max_age_hours: float   # default 12: no news card from an older post (round 2)
     blocked: list[str]          # lower-case handles, no @
     account_handle: str         # "PolymarketVAL"
+    official_accounts: dict[str, dict]  # lower-case handle -> {kind: league|team|person, team, person, names}:
+                                        # a quoted post of theirs is that team's or person's own announcement
 
 
 class CollectResult(TypedDict):
@@ -193,3 +198,4 @@ class RosterIndex(TypedDict, total=False):
     person_squash: dict[str, int]   # squash(handle | alias) -> index in people
     team_exact: dict[str, int]      # norm(name | code | alias) -> index in teams
     team_squash: dict[str, int]     # squash(name | code | alias) -> index in teams
+    person_same: dict[str, list[int]]   # norm(handle | alias) -> every person by that name (built on first use)

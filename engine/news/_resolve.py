@@ -23,10 +23,38 @@ def _sq(x: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", norm_flags(x))
 
 
+OPENERS = ("NEW 🚨:", "LEAK 🚨:")
+# Openers the desk no longer uses (George, 14 Dec 2026: "Remove sources from your vocabulary."). A tweet that
+# still starts with one is given the right opener instead (copycheck's automatic fix, the admin openers route).
+RETIRED_OPENER = re.compile(r"^\s*(?:SOURCES|REPORT|BREAKING|OFFICIAL|RUMOU?R|UPDATE)\s*🚨\s*:\s*", re.I)
+
+
 def opener_for(kind: str, certainty: str, is_leak: bool) -> str:
-    if kind == "GAME_UPDATE":
-        return "LEAK 🚨:" if is_leak else "NEW 🚨:"
-    return "NEW 🚨:" if certainty == "confirmed" else "SOURCES 🚨:"
+    """Every card opens "NEW 🚨:"; only a datamined game leak opens "LEAK 🚨:" (round 2, contract 1).
+
+    A reported story still reads as reported: "reportedly" in the body and the [@source] credit at the end.
+    The opener no longer carries that, so `certainty` no longer changes it."""
+    del certainty
+    return "LEAK 🚨:" if kind == "GAME_UPDATE" and is_leak else "NEW 🚨:"
+
+
+def opener_of(caption: str) -> str:
+    """The opener a caption uses now: "LEAK 🚨:" or "NEW 🚨:" (a retired opener counts as NEW), else ""."""
+    text = str(caption or "").lstrip()
+    if text.startswith("LEAK 🚨:"):
+        return "LEAK 🚨:"
+    if text.startswith("NEW 🚨:") or RETIRED_OPENER.match(text):
+        return "NEW 🚨:"
+    return ""
+
+
+def with_opener(caption: str, opener: str = "NEW 🚨:") -> str:
+    """The caption with a retired opener ("SOURCES 🚨:" and the like) replaced by `opener`; else unchanged."""
+    text = str(caption or "")
+    m = RETIRED_OPENER.match(text)
+    if not m:
+        return text
+    return opener + " " + text[m.end():]
 
 
 def attribution_for(*, certainty: str, tier: str | None, credited: list[str], lane: str | None,
@@ -127,11 +155,11 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
 
     if ev.get("person"):
         person_name = ev["person"]
-        p = find_person(person_name, idx)
+        p = find_person(person_name, idx, body)
         tagged = split_team_tag(person_name, idx) if not p else None
         if tagged:
             person_name = tagged["handle"]
-            p = find_person(person_name, idx)
+            p = find_person(person_name, idx, body)
             t = tagged["team"]
             cur = resolved["team"]
             same_team = bool(cur) and ((cur.get("code") == t.get("code")) if t.get("code")
@@ -169,7 +197,7 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
     extras: list[str] = []
     for name in background_names or []:
         t = find_team(name, idx)
-        p = find_person(name, idx)
+        p = find_person(name, idx, body)
         flag = (t and t.get("flag")) or (p and p.get("flag_verified") and p.get("flag")) or written_flag(name, body)
         label = t.get("name") if t else (p.get("handle") if p else name)
         if flag and norm_flags(label) not in already and norm_flags(name) not in already:
@@ -178,7 +206,7 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
 
     people: list[dict[str, Any]] = []
     for name in background_names or []:
-        p = find_person(name, idx)
+        p = find_person(name, idx, body)
         if not p or not p.get("flag") or not p.get("flag_verified"):
             continue
         if any(norm_flags(x["handle"]) == norm_flags(p.get("handle")) for x in people):

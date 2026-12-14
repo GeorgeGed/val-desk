@@ -207,7 +207,8 @@ def test_settings_shape(desk):
     for key in LIST_KEYS:
         assert isinstance(out["settings"][key], list)
     assert out["settings"]["blockedAccounts"] == ["desatualizadovl"]
-    assert out["settings"]["capUsd"] == 10.0 and out["settings"]["draftMinScore"] == 55
+    assert out["settings"]["capUsd"] == 10.0 and out["settings"]["draftMinScore"] == 40
+    assert out["settings"]["newsMaxAgeHours"] == 12
     assert out["settings"]["maxDraftsPerTick"] == 5 and out["settings"]["paused"] is False
     assert out["settings"]["triageModel"] == "claude-haiku-5-5" and out["settings"]["draftModel"] == "claude-sonnet-5-5"
     assert set(out["defaults"]) == set(out["settings"])

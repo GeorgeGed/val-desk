@@ -19,16 +19,19 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from news import splits
 from news._text import norm_event
 from news.eventkey import bare_club
 from news.roster import find_person, find_team
 
 from .context import Desk
-from .store import STORIES
+from .drafts import desk_lane
+from .store import CACHE, DRAFTS, STORIES
 from .util import iso, parse_iso
 
 LANE = "news"
-STALE_HOURS = 24.0          # an RSS article or post older than this is skipped as stale (n8n used 6 h)
+STALE_HOURS = 24.0          # the old intake cutoff; round 2 reads newsMaxAgeHours (default 12) instead
+OLD_HOURS = 24.0            # contract 2: an unsorted news draft whose post is older moves to skipped
 SAFETY_HOURS = 6.0          # default gap between 24 h safety sweeps (setting xSafetyHours, 0 = off)
 DATA = Path(__file__).resolve().parent.parent / "data"
 TEAMDAY = "teamday|"
@@ -57,6 +60,38 @@ def safety_due(state: dict[str, Any] | None, settings: dict[str, Any] | None, no
     return last is None or now - last >= timedelta(hours=hours)
 
 
+# ── freshness (round 2: "some of these are yesterday") ────────────────────────
+def max_age_hours(cfg: dict[str, Any] | None) -> float:
+    try:
+        return max(1.0, float((cfg or {}).get("news_max_age_hours") or 12.0))
+    except (TypeError, ValueError):
+        return 12.0
+
+
+def posted_time(doc: dict[str, Any] | None) -> datetime | None:
+    """When the original post went out: an item's postedAt / item.posted_at, a draft's sourcePostedAt."""
+    d = doc or {}
+    for raw in (d.get("postedAt"), (d.get("item") or {}).get("posted_at") if isinstance(d.get("item"), dict) else None,
+                d.get("sourcePostedAt"), d.get("posted_at")):
+        when = parse_iso(raw) if raw else None
+        if when is not None:
+            return when
+    return None
+
+
+def when_text(when: datetime) -> str:
+    return f"{when.day} {when.strftime('%b %H:%M')} UTC"
+
+
+def too_old(posted: datetime | None, now: datetime, hours: float) -> bool:
+    return posted is not None and now - posted > timedelta(hours=hours)
+
+
+def older_reason(posted: datetime, hours: float = OLD_HOURS) -> str:
+    """skipReason / holdReason for a story whose post is too old (contract 2 starts it "Older than 24 h")."""
+    return f"Older than {hours:g} h: the post is from {when_text(posted)}."
+
+
 # ── sources the desk knows ────────────────────────────────────────────────────
 def team_accounts() -> list[dict]:
     """Teams' and staff members' own X accounts. They sit disabled in the n8n sources table (never polled);
@@ -82,6 +117,48 @@ def known_handles(recs: list[dict], idx: Any = None) -> list[str]:
         if isinstance(p, dict) and p.get("twitter"):
             out.append(str(p["twitter"]))
     return list(dict.fromkeys(h.lstrip("@") for h in out if h))
+
+
+def official_accounts(recs: list[dict], idx: Any = None) -> dict[str, dict]:
+    """Accounts whose own post is an announcement, by lower-case handle: {"kind": "league" | "team" | "person",
+    "team": team code, "person": name, "names": the team's or person's other names}. Official-tier X sources
+    (leagues and Riot, or a player when the source names a speaker), every team and staff account from the n8n
+    table, every roster person's own handle. A post that quotes the account for its claim carries that team's
+    or person's own announcement: confirmed news (draft 180, 13-14 Dec 2026)."""
+    teams: dict[str, list[str]] = {}
+    for t in (idx or {}).get("teams") or []:
+        if isinstance(t, dict) and t.get("code"):
+            teams[str(t["code"]).upper()] = list(dict.fromkeys(
+                str(n) for n in [t.get("code"), t.get("name"), *(t.get("aliases") or [])] if n))
+    out: dict[str, dict] = {}
+
+    def add(handle: Any, kind: str, team: Any = None, person: Any = None, names: list[str] | None = None) -> None:
+        h = str(handle or "").lstrip("@").strip().lower()
+        if not h or h in out:
+            return
+        code = str(team or "").upper()
+        if kind == "team":
+            names = teams.get(code) or ([str(team)] if team else [])
+        out[h] = {"kind": kind, "team": code or None, "person": str(person) if person else None, "names": names or []}
+
+    for r in recs:
+        if r.get("kind") == "x" and r.get("tier") == "official" and r.get("handle"):
+            if r.get("speaker"):
+                add(r["handle"], "person", r.get("speaker_team"), r["speaker"])
+            elif r.get("speaker_team"):
+                add(r["handle"], "team", r["speaker_team"])
+            else:
+                add(r["handle"], "league")
+    for a in team_accounts():
+        if a.get("kind") == "team":
+            add(a["handle"], "team", a.get("team_code"))
+        else:
+            add(a["handle"], "person", a.get("team_code"), a.get("person"))
+    for p in (idx or {}).get("people") or []:
+        if isinstance(p, dict) and p.get("twitter") and p.get("handle"):
+            add(p["twitter"], "person", p.get("team_code"), p["handle"],
+                [str(n) for n in [p.get("real_name"), *(p.get("aliases") or [])] if n])
+    return out
 
 
 # ── one story per team per day ────────────────────────────────────────────────
@@ -180,26 +257,31 @@ _TYPES = (("bracket", re.compile(r"\b(brackets?|draw|seed(s|ed|ing)?|groups?|mat
 
 
 def comp_day_keys(text: str, author: str, subjects: list | None, now: datetime, *, lookup: bool = True,
-                  idx: Any = None, team: str = "") -> list[str]:
+                  idx: Any = None, team: str = "", region: str = "", scope: str = "") -> list[str]:
     """compday|<region>|<lcq or main>|<bracket|field|schedule|venue>|<UTC day> for an announcement about one
     VCT region (its bracket or draw, the teams in it, its dates, its venue) that is not about one team or a
     person. The 13 Dec Kickoff bracket reveals came from Riot, the leagues and three reporters and made eleven
-    cards in the replay. A post naming two or more regions (a round-up) gets no key."""
+    cards in the replay. A post naming two or more regions (a round-up) gets no key, unless the card is about one
+    of them (`region`: one card per region, news/splits.py); then `scope`, the words about that region's story,
+    decides what was announced and whether it is the LCQ (14 Dec replay: THESPIKE's article on every region's
+    draw named the Pacific LCQ, which made its EMEA card an "lcq" story that vct_emea's bracket post missed)."""
     rows = [s for s in subjects or [] if isinstance(s, dict)]
     if any(s.get("kind") == "person" for s in rows) or _clubs(rows, team, idx):
         return []
     body = str(text or "")
-    kind = next((name for name, rx in _TYPES if rx.search(body)), "")
+    words = str(scope or "") or body
+    kind = next((name for name, rx in _TYPES if rx.search(words)), "") or \
+        next((name for name, rx in _TYPES if rx.search(body)), "")
     if not kind:
         return []
-    regions = {name for name, rx in _REGIONS if rx.search(body)}
+    regions = {region} if region else {name for name, rx in _REGIONS if rx.search(body)}
     if not regions:
         handle = str(author or "").lstrip("@").lower()
         regions = {_REGION_HANDLES[handle]} if handle in _REGION_HANDLES else set()
     if len(regions) != 1:
         return []
     region = next(iter(regions))
-    part = "lcq" if _LCQ.search(body) else "main"
+    part = "lcq" if _LCQ.search(words) else "main"
     day = int(now.timestamp() // 86400)
     days = (day, day - 1) if lookup else (day,)
     return [f"{COMPDAY}{region}|{part}|{kind}|{d}" for d in days]
@@ -212,26 +294,75 @@ _URL = re.compile(r"https?://\S+")
 def text_keys(item: dict | None) -> list[str]:
     """text|<hash> of the post's own words: the same text posted twice (RocketBullets deleted and reposted its
     Rob Moore post 51 s apart on 13 Dec) or copied word for word by another account is one story, whatever
-    subjects each draft got."""
+    subjects each draft got. A post split into one card per story keys each card by its story as well."""
     own = _QUOTING.split(str((item or {}).get("text") or ""), maxsplit=1)[0]
     words = re.sub(r"[^0-9a-z]+", " ", _URL.sub(" ", own.lower())).strip()
     if len(words) < 40:
         return []
-    return ["text|" + hashlib.sha1(words.encode()).hexdigest()[:16]]
+    focus = splits.focus_id(item)
+    return ["text|" + hashlib.sha1(words.encode()).hexdigest()[:16] + (f"|{focus}" if focus else "")]
+
+
+def focus_region(item: dict | None) -> str:
+    f = (item or {}).get("focus")
+    return str(f.get("region") or "") if isinstance(f, dict) and not f.get("person") and not f.get("team") else ""
+
+
+def focus_scope(item: dict | None) -> str:
+    """The words about the one region story a split card is about: its action, else the post's first line."""
+    it = item or {}
+    if not focus_region(it):
+        return ""
+    action = str((it.get("focus") or {}).get("action") or "").strip()
+    return action or str(it.get("text") or "").strip().split("\n", 1)[0]
+
+
+_STATUS = re.compile(r"^https?://(?:www\.)?(?:x|twitter)\.com/\w{1,15}/status/(\d+)", re.I)
+_NOT_WORDS = re.compile(r"https?://\S+|[@#]\w+|[^A-Za-z\u00c0-\u024f]+")
+THIN_WORDS = 30          # a quote tweet whose own words are shorter than this adds nothing of its own
+
+
+def thin_quote(item: dict | None) -> bool:
+    """A quote tweet that only reacts ("HUGE 🚨", "W", "let's go @RRQ"): its story is the quoted post's."""
+    it = item or {}
+    if not isinstance(it.get("quoted"), dict):
+        return False
+    own = _QUOTING.split(str(it.get("text") or ""), maxsplit=1)[0]
+    return len(_NOT_WORDS.sub("", own)) < THIN_WORDS
+
+
+def post_keys(item: dict | None, copy: dict | None = None) -> list[str]:
+    """src|<status id> of the X posts a story comes from: the post itself, and the post it quotes when the claim
+    is that quoted post's (copy.source_url) or, before the draft is written, when the quote adds almost nothing.
+    The same tweet never makes two cards: a post and a quote of it, two accounts quoting one post, or a post copied
+    by several accounts (text_keys) are one story. A post split into several cards keys each by its story."""
+    it = item or {}
+    ids: list[str] = []
+    for url in (it.get("url"), (copy or {}).get("source_url") if copy is not None else None):
+        m = _STATUS.match(str(url or ""))
+        if m:
+            ids.append(m.group(1))
+    if copy is None and thin_quote(it):
+        m = _STATUS.match(str((it.get("quoted") or {}).get("url") or ""))
+        if m:
+            ids.append(m.group(1))
+    focus = splits.focus_id(it)
+    return [f"src|{i}" + (f"|{focus}" if focus else "") for i in dict.fromkeys(ids)]
 
 
 def alias_keys(kind: str, subjects: list | None, team: str, item: dict | None, now: datetime, *,
-               lookup: bool = True, idx: Any = None) -> list[str]:
-    """Every alias key of a story: the team-day keys, else the region-day keys, and the post's text key.
-    None for cards that are not news or are a match result (they would pull later real stories into them)."""
+               lookup: bool = True, idx: Any = None, copy: dict | None = None) -> list[str]:
+    """Every alias key of a story: the team-day keys, else the region-day keys, the post's text key and the
+    keys of the X posts it comes from. None for cards that are not news or are a match result (they would pull
+    later real stories into them)."""
     if lookup is False and str(kind or "") in NO_ALIAS_KINDS:
         return []
     keys = team_day_keys(subjects, team, now, lookup=lookup, idx=idx)
     if not keys:
         it = item or {}
         keys = comp_day_keys(str(it.get("text") or ""), str(it.get("author") or ""), subjects, now, lookup=lookup,
-                             idx=idx, team=team)
-    return keys + text_keys(item)
+                             idx=idx, team=team, region=focus_region(it), scope=focus_scope(it))
+    return keys + text_keys(item) + post_keys(item, copy)
 
 
 def put_aliases(desk: Desk, *, story_id: int, draft_id: int, keys: list[str], certainty: str, title: str,
@@ -305,3 +436,101 @@ def photo_plan(copy: dict | None, fields: dict, idx: Any) -> dict:
     used = {norm_event(main), norm_event(second)}
     background = [p for p in people if norm_event(p) not in used][:6]
     return {"photoSubject": main, "secondSubject": second, "photoPeople": background}
+
+
+# ── the same story in other words (news/samestory.py) ─────────────────────────
+RECENT_DOC = "newsrecent"
+RECENT_HOURS = 48
+RECENT_MAX = 400
+LIVE_COLUMNS = ("unsorted", "scheduled", "posted", "held", "skipped")
+
+
+def _person_id(name: Any) -> str:
+    flat = re.sub(r"[^0-9a-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", "",
+                  norm_event(name or ""))
+    return "p:" + flat if len(flat) >= 2 else ""
+
+
+def names_of(subjects: list | None, *, team: str = "", region: str = "", focus: dict | None = None,
+             idx: Any = None) -> list[str]:
+    """What a story is about, one spelling each: a club id per team, a person id per person, the region."""
+    out: list[str] = []
+    rows = [s for s in subjects or [] if isinstance(s, dict) and s.get("name")]
+    f = focus if isinstance(focus, dict) else {}
+    for name in [s["name"] for s in rows if s.get("kind") == "person"] + [f.get("person")]:
+        if name:
+            out.append(_person_id(name))
+    for name in [s["name"] for s in rows if s.get("kind") != "person"] + [team, f.get("team")]:
+        if name and str(name).strip():
+            out.append(_club_id(str(name), idx))
+    for r in (region, f.get("region")):
+        if r:
+            out.append("reg:" + str(r).lower())
+    return list(dict.fromkeys(n for n in out if n and len(n) > 3))
+
+
+def _one_region(text: str) -> str:
+    found = [name for name, rx in _REGIONS if rx.search(text or "")]
+    return found[0] if len(found) == 1 else ""
+
+
+def card_entry(doc: dict, *, names: list[str]) -> dict:
+    caption = str(doc.get("caption") or "")
+    text = re.sub(r"^\s*(?:NEW|LEAK|SOURCES)\s*🚨\s*:\s*", "", caption).strip()
+    return {"id": int(doc["id"]), "title": str(doc.get("title") or doc.get("headline") or "")[:140],
+            "text": text.split("\n\n")[0][:240], "names": names, "at": doc.get("createdAt") or "",
+            "post": doc.get("sourcePostedAt") or "", "src": splits.parent_key(str(doc.get("itemKey") or ""))}
+
+
+def _fresh(entries: list[dict], now: datetime) -> list[dict]:
+    cutoff = iso(now - timedelta(hours=RECENT_HOURS))
+    keep = [e for e in entries if isinstance(e, dict) and str(e.get("at") or "") >= cutoff]
+    return sorted(keep, key=lambda e: str(e.get("at") or ""))[-RECENT_MAX:]
+
+
+def remember_card(desk: Desk, doc: dict, *, names: list[str], now: datetime, idx: Any = None) -> None:
+    """Add a news card the desk just made to the last 48 hours' list (one cache doc). The first card after a
+    deploy builds the list from the drafts first, so the cards made before it are in it too."""
+    entry = card_entry(doc, names=names)
+    if desk.store.get(CACHE, RECENT_DOC) is None:
+        recent_cards(desk, now, idx)
+
+    def fn(cur: dict | None) -> dict:
+        entries = [e for e in (cur or {}).get("cards") or [] if int(e.get("id") or 0) != entry["id"]]
+        return {"cards": _fresh(entries + [entry], now), "at": iso(now)}
+
+    desk.store.mutate(CACHE, RECENT_DOC, fn)
+
+
+def recent_cards(desk: Desk, now: datetime, idx: Any = None) -> list[dict]:
+    """The news cards of the last 48 hours. The first call after a deploy builds the list from the drafts."""
+    doc = desk.store.get(CACHE, RECENT_DOC)
+    if doc is not None:
+        return _fresh(list(doc.get("cards") or []), now)
+    entries = []
+    since = iso(now - timedelta(hours=RECENT_HOURS))
+    for d in desk.store.query(DRAFTS, [("createdAt", ">=", since)]):
+        if (desk_lane(d) != LANE or d.get("via") == "lead" or d.get("lane") == "lead"
+                or d.get("column") not in LIVE_COLUMNS or not d.get("id")):
+            continue
+        text = " ".join(str(d.get(k) or "") for k in ("title", "headline", "caption"))
+        entries.append(card_entry(d, names=names_of(d.get("subjects"), region=_one_region(text), idx=idx)))
+    entries = _fresh(entries, now)
+    desk.store.set(CACHE, RECENT_DOC, {"cards": entries, "at": iso(now)})
+    return entries
+
+
+def candidates(entries: list[dict], names: list[str], *, limit: int = 25, item_key: str = "") -> list[dict]:
+    """The recent cards that share a person, a team or a region with a story, newest first. A story about no one
+    in particular is compared with the cards about no person or team (a round-up meets the region cards; a region
+    card never meets a round-up, so a round-up made first never swallows the cards per region). The other cards
+    of the same post are left out: a post split into one card per story never folds one of them into another."""
+    src = splits.parent_key(item_key)
+    if src:
+        entries = [e for e in entries if e.get("src") != src]
+    want = set(names)
+    if want:
+        hits = [e for e in entries if want & set(e.get("names") or [])]
+    else:                   # a round-up ("the brackets are set in every region") meets the region cards too
+        hits = [e for e in entries if all(str(n).startswith("reg:") for n in e.get("names") or [])]
+    return sorted(hits, key=lambda e: str(e.get("at") or ""), reverse=True)[:limit]

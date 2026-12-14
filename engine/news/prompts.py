@@ -1,8 +1,10 @@
 """System prompts and tool schemas for triage and drafting (NEWS-PORT §4, §5, §9). OWNER: news builder.
 
 George's rules are carried verbatim from valbot-n8n/prompts/extract-event.md and write-copy.md
-(EXTRACT_EVENT_MD and WRITE_COPY_MD below are byte-for-byte copies). Only the delivery changed:
-ChatGPT's strict JSON mode became a forced Claude tool call, so the one line
+(N8N_EXTRACT_EVENT_MD and N8N_WRITE_COPY_MD below are byte-for-byte copies). The desk's own changes to
+them are the short list DESK_EDITS (round 2, 14 Dec 2026: "NEW 🚨:" is the only opener besides "LEAK 🚨:"),
+applied once each to give EXTRACT_EVENT_MD and WRITE_COPY_MD, the texts the calls use. Only the delivery
+changed otherwise: ChatGPT's strict JSON mode became a forced Claude tool call, so the one line
 "Return only the JSON object described by the schema. Never add fields." now names the tool.
 The event schema is extract-event.schema.json as a tool input_schema, plus the fields the board
 needs (score, category, headline, title, label, photo subjects, credits).
@@ -13,7 +15,7 @@ import copy
 import json
 from typing import Any
 
-EXTRACT_EVENT_MD = """You read ONE post from a VALORANT esports source and decide whether it reports a concrete event the @PolymarketVAL news desk should publish.
+N8N_EXTRACT_EVENT_MD = """You read ONE post from a VALORANT esports source and decide whether it reports a concrete event the @PolymarketVAL news desk should publish.
 
 Return only the JSON object described by the schema. Never add fields.
 
@@ -91,7 +93,7 @@ If is_news is false: set kind to NONE, person, team, destination_team, result_sc
 Do not use outside knowledge to fill any field. If the post does not say it, it is null.
 """
 
-WRITE_COPY_MD = """You write one tweet and one news card for the @PolymarketVAL VALORANT news desk from a VERIFIED event object.
+N8N_WRITE_COPY_MD = """You write one tweet and one news card for the @PolymarketVAL VALORANT news desk from a VERIFIED event object.
 
 Use only the facts in the input. Never add history, stats, reasons, dates, or opinions that are not in the input.
 
@@ -142,6 +144,37 @@ Use only the facts in the input. Never add history, stats, reasons, dates, or op
 - First sentence: what is new in VALORANT. Then up to five short details from `source_text` (prices, stats, dates, patch numbers), each on its own line, with a blank line between them. Never start a line with a bullet, a dash or a number: each detail is a sentence, not an item on a list. Leave out anything the post does not say.
 - Set card_kicker, card_subject and card_verdict to "": game news is sent with its own image, not a card.
 """
+
+# The desk's changes to George's n8n rules (round 2, 14 Dec 2026). Each old text occurs exactly once.
+# George: "Remove sources from your vocabulary." The desk opens every card "NEW 🚨:", a datamined game leak
+# "LEAK 🚨:". A reported story still reads as reported: "reportedly" in the tweet and the [@source] line.
+DESK_EDITS: dict[str, list[tuple[str, str]]] = {
+    "extract-event.md": [
+        ('A post labelled [SOURCES], SOURCES:, [REPORT] or [LEAK], or one that says "Report by @someone", is an '
+         'asserted report even when it says "could", "may" or "expected to".',
+         'A post its author labels [SOURCES], SOURCES:, [REPORT] or [LEAK], or one that says "Report by @someone", '
+         'is an asserted report even when it says "could", "may" or "expected to". Those labels belong to the '
+         'source post: the desk\'s own tweet never uses them.'),
+    ],
+    "write-copy.md": [
+        ('- Start with the exact opener given in the input `opener` field, for example "NEW 🚨:" or "SOURCES 🚨:".',
+         '- Start with the exact opener given in the input `opener` field: "NEW 🚨:" for every story, '
+         '"LEAK 🚨:" only for a datamined game leak. Never open with SOURCES, REPORT, BREAKING, OFFICIAL or '
+         'any other word, whatever the source post opens with.'),
+    ],
+}
+
+
+def _desk_edit(text: str, edits: list[tuple[str, str]]) -> str:
+    for old, new in edits:
+        if text.count(old) != 1:
+            raise ValueError(f"desk edit does not match the n8n text exactly once: {old[:60]!r}")
+        text = text.replace(old, new)
+    return text
+
+
+EXTRACT_EVENT_MD = _desk_edit(N8N_EXTRACT_EVENT_MD, DESK_EDITS["extract-event.md"])
+WRITE_COPY_MD = _desk_edit(N8N_WRITE_COPY_MD, DESK_EDITS["write-copy.md"])
 
 # prompts/extract-event.schema.json ("valorant_event"), properties and required, verbatim.
 _EVENT_SCHEMA_JSON = '''{
@@ -449,25 +482,50 @@ For each verdict:
 - person: the player or staff member's in-game handle exactly as written but without any flag or emoji, or null when the event is about a team only. When a full name carries the handle in quotes, like ROBERTO "mazino" RIVAS, person is just the handle: mazino.
 - team: the team the event happens at, as written, without any flag or emoji. For SIGNING this is the team signing them. Null when the post names no team.
 - category: roster for SIGNING, DEPARTURE, BENCH, INACTIVE, LFT, NEGOTIATION, COACH_CHANGE, TRYOUT, STANDIN, EXTENSION and CONTRACT; official for a STATEMENT or another concrete announcement by a team, Riot or a league; drama for a REPORT (failures at an event, a disqualification, a fine, a ban, a leak of a team's internal material, players complaining about the competition); update for GAME_UPDATE; market for a post about prediction markets or odds; other for anything else.
-- score: 0 to 100, how much the desk should post it now. 85 to 100: a confirmed or well-sourced roster move, or game news, about a VCT partner team or a star player. 60 to 84: a solid report or a concrete event about a known team or player. 40 to 59: real but minor, or about a lesser-known team. Below 40: weak or unclear. A post that is not news scores below 20.
+- region: for news about one VCT region (a bracket, schedule, qualifier or field for Americas, EMEA, Pacific or China), that region in lower case: americas, emea, pacific or china. Null otherwise.
+- score: 0 to 100, how much the desk should post it now. This desk wants as much real news as it can get, so any real news scores 40 or more. 85 to 100: a confirmed or well-sourced roster move, or game news, about a VCT partner team or a star player. 60 to 84: a solid report or a concrete event about a known team or player, a VCT bracket, draw or schedule, a Challengers roster move. 40 to 59: real but minor news: a lesser-known team or player, a Game Changers or Ascension move, a smaller event. 20 to 39: too thin to post, for example a vague hint with no event. A post that is not news scores below 20.
+- other_stories: when the post announces more than one separate piece of news, the main fields describe the one it leads with and other_stories lists each other one, at most 5, each with its own kind, person, team, region, a short English action, and new. Separate pieces of news are each person in a list of signings, departures or other roster moves ("RRQ welcome autumn, xavi8k and Faded" is three stories, one per person, team RRQ), and the same announcement for several VCT regions when the post gives each region's own details (one entry per region, person and team null). new is true when the post presents that change as news now, and false when it only lists a change made earlier as context. When a post lists earlier changes around one new announcement, the main fields describe that announcement: "All 4 RRQ changes: autumn (from GE), xavi8k (from GE), Faded (from EG), pho (from EG)" quoting RRQ's post welcoming pho is the pho story, and autumn, xavi8k and Faded are other_stories with new false. Never separate stories: the players of a team's current or full roster, background facts, the teams inside one bracket or one list of qualified teams, or a round-up that gives no detail per region. [] when the post carries one story, and always [] when is_news is false.
 - reason: one short plain sentence in English saying why.
 """ + """
 ## This desk also counts these as news
 
-The rules above are strict. On this desk the following are news too: they are never match_chatter, hype_or_promo, vague_no_event or question_or_speculation.
+The rules above are strict. On this desk the following are news too: they are never match_chatter, hype_or_promo, vague_no_event, interview_without_event, throwback_or_old or question_or_speculation.
 
+- Roster moves anywhere in VALORANT esports, at VCT partner teams, Challengers, Ascension and Game Changers teams alike, for players, coaches, analysts, managers and other staff: signings, departures, benchings, inactive moves, trials, free agency and LFT, contract news, and rumours from known reporters. A team's own post announcing its signing is confirmed. Score 70 to 100 for VCT partner teams and stars, 55 to 80 for Challengers and Ascension, 45 to 70 for Game Changers.
 - Qualifying and going out: a named team qualifies for, or is knocked out of, a VCT event (Kickoff, Masters, Champions, a Last Chance Qualifier, Ascension), a qualifier or Challengers final decides who goes through, or a team wins a tournament title. kind REPORT, team = that team, category official. A league's or team's own post is confirmed; a reporter stating it is reported. Score 60 to 80, higher for partner teams, famous teams and home-soil or underdog stories. A trusted reporter's post such as "Xipto Esports are heading to VCT Pacific Kickoff after taking down Sharper 3-0" is a REPORT scored 60 or more.
-- Tournament announcements: a bracket, a draw, groups, seeding or first-round matchups, a schedule with dates, a format, a venue, the teams taking part, invited teams or a Last Chance Qualifier field, for a VCT event or a notable event (Red Bull Home Ground, Sen City Classic, Esports World Cup, Radiant Invitational and the like). kind GAME_UPDATE when Riot or a VCT league account posts it, else REPORT with team null. Score 60 to 75 for VCT events, 45 to 60 for other events. A post that lists the teams or matchups is news even when it ends with "Predictions?", "Who wins?" or "Who else do you want to see?".
+- Tournament and league announcements: a bracket, a draw, groups, seeding or first-round matchups, a schedule with dates, a format, a venue, a qualifier, the teams taking part, invited teams or a Last Chance Qualifier field, a league partnership, for a VCT event or a notable event (Red Bull Home Ground, Sen City Classic, Esports World Cup, Radiant Invitational and the like). kind GAME_UPDATE when Riot or a VCT league account posts it, else REPORT with team null. Score 60 to 80 for VCT events, 45 to 65 for other events. A post that lists the teams or matchups is news even when it ends with "Predictions?", "Who wins?" or "Who else do you want to see?".
+- Game news: a patch, an agent, a map, a mode, a ranked or progression change, an esports-relevant change to the game, a notable bundle, skin line or VCT capsule the post names. kind GAME_UPDATE. Score 60 to 90.
+- Drama: players, coaches or teams complaining about the competition, its organisers, the servers, the stage or the schedule, public disputes between teams, players and organisations, fines, bans and disqualifications. kind REPORT, person = the speaker when one person speaks. Score 55 to 85.
+- Records, milestones and awards: a player or team sets a record or a first, reaches a career milestone, or wins a season award (IGL of the Year, Rookie of the Year, MVP of the season, a hall of fame). kind REPORT, person or team = who it is about. Score 45 to 70. One match's stat line, a map MVP or a leaderboard is still match_chatter.
+- Organisation business: a sponsor or partner deal, an investment, a sale, a rebrand, an organisation entering or leaving VALORANT or closing its team. kind STATEMENT when the organisation itself states the decision, else REPORT; team = the organisation. Score 50 to 80.
 - Statements: a player, coach, owner or executive says something concrete about money, salaries, buyouts, contracts, their roster, their future or retirement, another team, or how the competition is run. For example a CEO saying what the roster cost, or a player saying he will not retire. A player's own post counts in any language and even when it starts from someone else's news: "FalleN ganhou o 3er major dele com 35 anos, eu não vou aposentar agora não" (Portuguese: FalleN won his third major at 35, I am not retiring now) is the poster stating his future. kind STATEMENT, person = the speaker when one person speaks (the poster for his own post), team = their team. Score 55 to 75 by how known the speaker is and how sharp the claim is.
 - A player or coach saying they are LFT or a free agent, even in two words ("LFT c0m"), is LFT news.
 
 Still not news on this desk, because other lanes post them: single map or series scores and live score updates, a team beating or sweeping another, reaching or losing a playoff, semifinal or grand final inside an event (at any event, Red Bull Home Ground and other off-season events included), clutches, aces, multikills, highlights, map or match MVPs, player-of-the-match graphics, stat leaderboards and player rankings. Use match_chatter. Only qualifying for or going out of a whole VCT event, or winning a title, is news. Post-match feelings ("we played badly, we will learn") are match_chatter too.
+
+Never news: questions and polls with nothing new in them, memes and jokes, fan art and fan edits, giveaways, merch and other ads, watch parties, "tune in" and countdown posts, and match-day hype with no news in it.
 """
 
 TRIAGE_SYSTEM = NEWS_HALF.replace(
     JSON_LINE,
     f"Answer only by calling the {TRIAGE_TOOL_NAME} tool, with one verdict for every post in the input. Never add fields.",
 ).rstrip() + "\n\n" + TRIAGE_RULES
+
+REGIONS = ["americas", "emea", "pacific", "china"]
+# One more story in the same post (round 2: "make them into different tweets"): it becomes its own card.
+OTHER_STORY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "kind": {"type": "string", "enum": [k for k in EVENT_PROPERTIES["kind"]["enum"] if k not in ("NONE", "RESULT")]},
+        "person": {"type": ["string", "null"]},
+        "team": {"type": ["string", "null"]},
+        "region": {"type": ["string", "null"], "enum": REGIONS + [None]},
+        "action": {"type": "string"},
+        "new": {"type": "boolean"},
+    },
+    "required": ["kind", "person", "team", "region", "action", "new"],
+}
 
 TRIAGE_VERDICT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -481,11 +539,13 @@ TRIAGE_VERDICT_SCHEMA: dict[str, Any] = {
         "person": {"type": ["string", "null"]},
         "team": {"type": ["string", "null"]},
         "category": {"type": "string", "enum": NEWS_CATEGORIES},
+        "region": {"type": ["string", "null"], "enum": REGIONS + [None]},
         "score": {"type": "integer", "minimum": 0, "maximum": 100},
+        "other_stories": {"type": "array", "maxItems": 5, "items": OTHER_STORY_SCHEMA},
         "reason": {"type": "string"},
     },
-    "required": ["key", "is_news", "reject_reason", "kind", "certainty", "person", "team", "category", "score",
-                 "reason"],
+    "required": ["key", "is_news", "reject_reason", "kind", "certainty", "person", "team", "category", "region",
+                 "score", "other_stories", "reason"],
 }
 
 TRIAGE_TOOL: dict[str, Any] = {
@@ -508,9 +568,10 @@ ALTS_TOOL_NAME = "alternative_captions"
 DRAFT_BRIDGE = """# How the two parts fit together in this call
 
 - You do both jobs in one answer: Part 1 reads the post into the event fields, Part 2 writes the tweet and the card from that event.
-- The input gives the source post (`post`, `title`, `source`, `source_tier`, `speaker`, `speaker_team`, `published_at`) and the copy inputs the desk worked out from its roster before the call: `opener`, `names_with_flags`, `attribution_line`, `extra_names_with_flags`, `speaker_role`, `self_post`, `banned_phrases`. It may also give `triage` (an earlier quick read of the post), `editor_note` (what the editor wants changed) and `previous` (the draft being redone).
+- The input gives the source post (`post`, `title`, `source`, `source_tier`, `speaker`, `speaker_team`, `published_at`) and the copy inputs the desk worked out from its roster before the call: `opener`, `names_with_flags`, `attribution_line`, `extra_names_with_flags`, `speaker_role`, `self_post`, `banned_phrases`. It may also give `triage` (an earlier quick read of the post), `focus` (the one story to write when the post carries several), `editor_note` (what the editor wants changed) and `previous` (the draft being redone).
 - Part 2's VERIFIED event object is your own Part 1 answer, its `background` is your own background field, and its `source_text` is the post.
-- The desk's triage also counts these as news, so Part 1 must not reject them: a team qualifying for or knocked out of a VCT event, or winning a tournament title, is a REPORT about that team (never RESULT or match_chatter); a bracket, draw, schedule, format, venue, list of teams or Last Chance Qualifier field is a GAME_UPDATE when Riot or a VCT league posts it, else a REPORT about the event with team null; a concrete statement by a player, coach, owner or executive about money, contracts, buyouts, their roster, their future or retirement is a STATEMENT with person = the speaker. A match result inside an event (a win, a sweep, reaching or losing a semifinal or final, at any event) is a RESULT.
+- The desk's triage also counts these as news, so Part 1 must not reject them: a team qualifying for or knocked out of a VCT event, or winning a tournament title, is a REPORT about that team (never RESULT or match_chatter); a bracket, draw, schedule, format, venue, list of teams or Last Chance Qualifier field is a GAME_UPDATE when Riot or a VCT league posts it, else a REPORT about the event with team null; a concrete statement by a player, coach, owner or executive about money, contracts, buyouts, their roster, their future or retirement is a STATEMENT with person = the speaker. A roster move at a Challengers, Ascension or Game Changers team is as much news as one at a partner team. A notable bundle, skin line or VCT capsule is a GAME_UPDATE with game_subject = its name. A record, a milestone or a season award (IGL of the Year, Rookie of the Year) is a REPORT about the player or team. A sponsor deal, an investment, a sale, a rebrand, or an organisation entering or leaving VALORANT is a STATEMENT when the organisation states it, else a REPORT about it. A match result inside an event (a win, a sweep, reaching or losing a semifinal or final, at any event) is a RESULT.
+- `focus`, when given: the post carries more than one story and the desk makes one card per story. This call writes only the story in `focus` (its kind, person, team or region, and what happened). Part 1's main fields describe that story, more_events is [], and the tweet, the card, the title and the headline are about that story alone. Never mention the post's other stories: they get cards of their own.
 - Use the given `opener` and `attribution_line` exactly. When your event names someone missing from `names_with_flags`, write that name exactly as the post writes it, with the flag only if the post writes one beside it; the desk adds flags from its roster and never guesses one.
 - `editor_note`, when given, is the editor's instruction for this draft: follow it within the rules above. `previous` is the earlier draft; do not repeat what the note asks to change.
 

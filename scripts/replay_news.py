@@ -203,16 +203,27 @@ def report(res: dict, live: bool) -> dict:
     rows = []
     for d in drafts:
         d = get_draft(desk, d["id"]) or d
-        rows.append({k: d.get(k) for k in ("id", "column", "lane", "via", "eventKind", "certainty", "score100",
-                                           "caption", "holdReason", "duplicateOf", "photoSubject", "secondSubject",
-                                           "photoPeople", "itemKey", "sourcePostedAt")})
+        row = {k: d.get(k) for k in ("id", "column", "lane", "via", "eventKind", "certainty", "score100",
+                                     "caption", "holdReason", "duplicateOf", "photoSubject", "secondSubject",
+                                     "photoPeople", "itemKey", "sourcePostedAt")}
+        row["sources"] = [str(x.get("who") or "") for x in d.get("sources") or [] if isinstance(x, dict)]
+        rows.append(row)
+    # Round 2: the same story again makes no card; the item joins the card (its sources) and says which.
+    folded = [{"key": r.get("key"), "author": (r.get("item") or {}).get("author"), "card": r.get("draftId"),
+               "reason": r.get("reason"), "text": str((r.get("item") or {}).get("text") or "")[:160],
+               "caption": r.get("foldedCaption") or "", "hold": r.get("foldedHold") or ""}
+              for r in items if r.get("status") == "duplicate"]
+    split = [r.get("key") for r in items if r.get("parent")]
     by_purpose: Counter = Counter()
+    calls: Counter = Counter()
     for doc in desk.store.query(SPEND, []):
         for k, v in (doc.get("by") or {}).items():
             by_purpose[k] += float(v.get("usd") or 0)
+            calls[k] += int(v.get("n") or 0)
     return {"window": [iso(res["start"]), iso(res["end"])], "items": len(items), "status": dict(status),
-            "reasons": dict(reasons.most_common(25)), "drafts": rows, "capped": res["capped"],
-            "spend": {k: round(v, 4) for k, v in by_purpose.items()}, "spendTotal": total_spend(desk)}
+            "reasons": dict(reasons.most_common(25)), "drafts": rows, "folded": folded, "split": split,
+            "capped": res["capped"], "spend": {k: round(v, 4) for k, v in by_purpose.items()},
+            "calls": dict(calls), "spendTotal": total_spend(desk)}
 
 
 def show(out: dict) -> None:
@@ -232,7 +243,17 @@ def show(out: dict) -> None:
         print(f"#{d['id']} [{d['column']}{extra}] {d['eventKind']} {d['certainty']} {d['score100']} via {d['via']}{hold}")
         print(f"    {cap}")
         print(f"    photos: {d['photoSubject'] or '-'} | {d['secondSubject'] or '-'} | people: {', '.join(d.get('photoPeople') or []) or '-'}")
-    print("Spend:", out.get("spend"), "total", out.get("spendTotal"))
+        if len(d.get("sources") or []) > 1:
+            print(f"    sources: {', '.join(d['sources'])}")
+    if out.get("split"):
+        print(f"Split into a card per story: {', '.join(out['split'])}")
+    if out.get("folded"):
+        print(f"Joined a card already made ({len(out['folded'])}):")
+        for f in out["folded"]:
+            written = f" (written, then held: {f['hold'][:80]})" if f.get("hold") else \
+                (" (written first)" if f.get("caption") else "")
+            print(f"  {f['key']} @{f['author']} -> #{f['card']}: {str(f['reason'] or '')[:110]}{written}")
+    print("Spend:", out.get("spend"), "calls", out.get("calls"), "total", out.get("spendTotal"))
 
 
 def main() -> None:

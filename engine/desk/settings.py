@@ -41,8 +41,13 @@ BOARD_DEFAULTS: dict[str, Any] = {
 DESK_DEFAULTS: dict[str, Any] = {
     "paused": False,
     "capUsd": 10.0,
-    "draftMinScore": 55,
+    # Round 2 (George, 14 Dec 2026: "as much news as possible"): every story triage calls real news (40+ of 100,
+    # 4/10 on the board) is written. 55 left the official Kickoff bracket posts (drafts 184, 185) as leads.
+    "draftMinScore": 40,
     "maxDraftsPerTick": 5,
+    # Round 2 ("some of these are yesterday"): no news card from a post older than this. Older posts are
+    # skipped before triage; a story judged in time but not written by then becomes a lead.
+    "newsMaxAgeHours": 12,
     "triageModel": "claude-haiku-5-5",
     "draftModel": "claude-sonnet-5-5",
     "blockedAccounts": [],
@@ -66,6 +71,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "capUsd": (0, 500),
     "draftMinScore": (0, 100),
     "maxDraftsPerTick": (0, 20),
+    "newsMaxAgeHours": (1, 48),
     "xSafetyHours": (0, 24),
 }
 FLOAT_KEYS = {"capUsd"}
@@ -174,8 +180,11 @@ def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
         "draft_model": settings.get("draftModel") or DESK_DEFAULTS["draftModel"],
         "cap_usd": float(settings.get("capUsd") if settings.get("capUsd") is not None else DESK_DEFAULTS["capUsd"]),
         "spent_today": float(spent_today or 0.0),
-        "draft_min_score": int(settings.get("draftMinScore") if settings.get("draftMinScore") is not None else 55),
+        "draft_min_score": int(settings.get("draftMinScore") if settings.get("draftMinScore") is not None
+                               else DESK_DEFAULTS["draftMinScore"]),
         "max_drafts_per_tick": int(settings.get("maxDraftsPerTick") if settings.get("maxDraftsPerTick") is not None else 5),
+        "news_max_age_hours": float(settings.get("newsMaxAgeHours") if settings.get("newsMaxAgeHours") is not None
+                                    else DESK_DEFAULTS["newsMaxAgeHours"]),
         "blocked": [str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []],
         "account_handle": settings.get("accountHandle") or "PolymarketVAL",
     }
