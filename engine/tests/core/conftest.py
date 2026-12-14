@@ -173,7 +173,8 @@ class FakeNews:
     # eventkey
     @staticmethod
     def _parts(kind, subjects):
-        subj = ((subjects or [{}])[0].get("handle") or (subjects or [{}])[0].get("name") or "none").lower()
+        # like news.eventkey: no subject at all gives an empty subject field
+        subj = ((subjects or [{}])[0].get("handle") or (subjects or [{}])[0].get("name") or ("none" if subjects else "")).lower()
         topic = {"SIGNING": "roster_in", "DEPARTURE": "roster_out"}.get(kind, f"kind:{kind}")
         return topic, subj
 

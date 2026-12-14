@@ -402,17 +402,21 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
     "imgMsg": (False, _str), "expected": (False, lambda v: v is None or isinstance(v, dict)),
     "typicalViews": (False, lambda v: v is None or _int(v)), "auto": (False, lambda v: v is None or isinstance(v, dict)),
     "tier2": (False, _opt_str),
-    # beta 2 fields Alex's board never had: the lane that made the draft, and a clip's video size and shape
-    "lane": (False, _str),
+}
+# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, the copied/link marks, and
+# a clip's video size and shape (docs/lanes/clips.md).
+PAGE_TYPE: dict[str, tuple[bool, Any]] = {
+    "lane": (True, lambda v: v in ("news", "results", "stats", "clips", "quotes")),
+    "copiedAt": (False, _str), "linkLine": (False, _str), "linkAt": (False, _str),
     "video": (False, lambda v: isinstance(v, dict) and {"bytes", "parts", "partBytes", "durationMs", "w", "h"} <= set(v)),
 }
-DESK_ONLY = {"lane", "video"}
 
 
 def assert_board_draft(d: dict) -> None:
-    extra = set(d) - set(DRAFT_TYPE)
+    allowed = {**DRAFT_TYPE, **PAGE_TYPE}
+    extra = set(d) - set(allowed)
     assert not extra, f"fields the board's Draft type does not have: {sorted(extra)}"
-    for name, (required, ok) in DRAFT_TYPE.items():
+    for name, (required, ok) in allowed.items():
         if name not in d:
             assert not required, f"draft {d.get('id')} lacks {name}"
             continue
@@ -524,7 +528,9 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert [c.get("flickr_id") or c.get("key") for c in extras["candidates"]][0] == PHOTO_C["id"]
     assert extras["copy"]["event"]["kind"] == "DEPARTURE" and extras["verdict"]["score"] == 82
     stories = rows(desk, STORIES)
-    assert [(s["draftId"], s["eventKey"], s["team"]) for s in stories.values()] == [(draft_id, doc["eventKey"], "FNATIC")]
+    main = [s for s in stories.values() if not s.get("alias")]
+    assert [(s["draftId"], s["eventKey"], s["team"]) for s in main] == [(draft_id, doc["eventKey"], "FNATIC")]
+    assert {s["draftId"] for s in stories.values()} == {draft_id}, "alias rows (news lane) point at the same draft"
     # Rotation history: both photos, under the person's handle.
     uses = sorted((u["lane"], u["photo_key"], u["subject"]) for u in rows(desk, PHOTO_USES).values())
     assert uses == [("story", PHOTO_A["id"], "veqaj"), ("story second", PHOTO_B["id"], "veqaj")]
@@ -565,7 +571,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert asked_handles(net, since=x_before) == fast and len(fast) == 23
     assert net.count("rss") == 3 and len(net.claude) == claude_before and net.count("flickr") == flickr_before
     assert rows(desk, DRAFTS).keys() == drafts_before.keys()
-    assert len(rows(desk, PHOTO_USES)) == 2 and len(rows(desk, STORIES)) == 1
+    assert len(rows(desk, PHOTO_USES)) == 2 and len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1
 
     # Ticks, spend and no errors.
     ticks = rows(desk, TICKS)
@@ -588,8 +594,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
 def test_the_board_draft_type_matches_api_ts():
     if not BOARD_API_TS.is_file():
         pytest.skip("val-board is not beside val-desk")
-    assert api_ts_draft_fields() == {name: required for name, (required, _) in DRAFT_TYPE.items()
-                                     if name not in DESK_ONLY}
+    assert api_ts_draft_fields() == {name: required for name, (required, _) in DRAFT_TYPE.items()}
 
 
 # ── the Mac helper, with its own client ──────────────────────────────────────
@@ -752,7 +757,7 @@ def test_same_story_from_another_desk_is_a_duplicate(net, desk, action, tools):
     assert dup["holdReason"].startswith(f"Same story as #{draft_id}")
     assert dup["storyId"] != get_draft(desk, draft_id)["storyId"] and not dup["needsPhotos"]
     assert [d["id"] for d in get("/board/feed")["drafts"] if d["column"] == "unsorted"] == [draft_id]
-    assert len(rows(desk, STORIES)) == 1
+    assert len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1
 
 
 # ── the HTTP surface ─────────────────────────────────────────────────────────

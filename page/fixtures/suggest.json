@@ -1,0 +1,70 @@
+{
+ "_note": "Real suggest_market answers captured 13 Dec 2026 for drafts 179, 180 and 182 of the live feed. mint_link was never called.",
+ "180": {
+  "choices": [
+   {
+    "kind": "roster",
+    "cta": "Predict roster moves:",
+    "destination": "https://polymarket.com/esports/valorant/props",
+    "label": "Roster moves (VALORANT props page)"
+   },
+   {
+    "kind": "general",
+    "cta": "Trade on everything VALORANT:",
+    "destination": "https://polymarket.com/esports/valorant",
+    "label": "Everything VALORANT (VALORANT page)"
+   }
+  ],
+  "pick": 0,
+  "why": "There is no market on RRQ, pho, or coaching changes, and none of the open markets clearly connect to this roster news."
+ },
+ "179": {
+  "choices": [
+   {
+    "kind": "general",
+    "cta": "Trade on everything VALORANT:",
+    "destination": "https://polymarket.com/esports/valorant",
+    "label": "Everything VALORANT (VALORANT page)"
+   },
+   {
+    "kind": "roster",
+    "cta": "Predict roster moves:",
+    "destination": "https://polymarket.com/esports/valorant/props",
+    "label": "Roster moves (VALORANT props page)"
+   }
+  ],
+  "pick": 0,
+  "why": "The quote is about keeping 100 Thieves' winning core together, so the most relevant link is a 100 Thieves roster-stability market."
+ },
+ "182": {
+  "choices": [
+   {
+    "kind": "market",
+    "cta": "63% chance Pacific wins an international in 2027:",
+    "destination": "https://polymarket.com/event/valorant-region-to-win-an-international-in-2027-1793727243657",
+    "label": "Valorant Region to Win an International in 2027",
+    "volume": 3,
+    "leading": [
+     "Pacific 63%",
+     "Americas 62%",
+     "EMEA 53%"
+    ],
+    "tie": "VCT Pacific Kickoff 2027"
+   },
+   {
+    "kind": "general",
+    "cta": "Trade on everything VALORANT:",
+    "destination": "https://polymarket.com/esports/valorant",
+    "label": "Everything VALORANT (VALORANT page)"
+   },
+   {
+    "kind": "roster",
+    "cta": "Predict roster moves:",
+    "destination": "https://polymarket.com/esports/valorant/props",
+    "label": "Roster moves (VALORANT props page)"
+   }
+  ],
+  "pick": 0,
+  "why": "The quote is about a Pacific team reportedly making Kickoff 2027, so the only relevant linkable angle in the listed markets is Pacific's broader 2027 outlook."
+ }
+}

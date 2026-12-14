@@ -5,6 +5,7 @@ answer: the board shows the sentence in a toast. Beta behaviour per DESIGN.md "B
 """
 from __future__ import annotations
 
+import base64
 from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -118,6 +119,8 @@ def _get(desk: Desk, segs: list[str], q: dict) -> dict:
         return {"draft": board_draft(doc, desk.settings())}
     if route == "video" and len(segs) == 3:
         return desk_clips.video_part(desk, _draft_id(segs[2]), q)
+    if route == "img64" and len(segs) == 4:
+        return image_json(desk, segs, q)
     raise BoardError(f"Unknown path: /{'/'.join(segs)}.")
 
 
@@ -289,6 +292,8 @@ def act(desk: Desk, draft_id: int, body: Any) -> dict:
         return _edit(desk, draft_id, body)
     if action == "post_now":
         return {"error": POST_OFF}
+    if action in PAGE_MARKS:
+        return page_mark(desk, draft_id, action, body)
     if action in ("posted", "skip", "restore", "unschedule", "inwork", "unwork"):
         stamp = iso(now)
 
@@ -517,3 +522,66 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
         if kind == "plate":
             return None, "Event plates are off in this beta."
     return None, f"Unknown image path: /{'/'.join(segs)}."
+
+
+# ── the desk page (docs/lanes/page.md) ────────────────────────────────────────
+# George copies each post and pastes it into X by hand, so the page needs two marks besides
+# posted/skip/restore: "copied" (when he last copied it, on every device) and "link" (the
+# polymarket.com/r/ line he minted through the Quote Desk Links connector, kept so a reload or
+# his phone shows the same link instead of minting another).
+PAGE_MARKS = ("copied", "link")
+LINK_LINE_MAX = 300
+
+
+def page_mark(desk: Desk, draft_id: int, action: str, body: dict) -> dict:
+    stamp = iso(desk.now())
+    if action == "copied":
+        def copied(d: dict) -> dict:
+            d["copiedAt"] = stamp
+            d["copies"] = int(d.get("copies") or 0) + 1
+            return d
+
+        return _result(desk, mutate_draft(desk, draft_id, copied))
+    line, url = body.get("line"), body.get("url", "")
+    if not isinstance(line, str) or not isinstance(url, str):
+        raise BoardError("Send {line, url}: the link line and its polymarket.com/r/ link.")
+    line, url = line.strip(), url.strip()
+    if "\n" in line or len(line) > LINK_LINE_MAX:
+        raise BoardError("The link line is one line of at most 300 characters.")
+    if line and ("polymarket.com/r/" not in line or "polymarket.com/r/" not in url):
+        raise BoardError("The link line must carry its polymarket.com/r/ link.")
+    destination = body.get("destination") if isinstance(body.get("destination"), str) else ""
+
+    def linked(d: dict) -> dict:
+        if line:
+            links = [x for x in (d.get("links") or []) if isinstance(x, dict)][-9:]
+            links.append({"line": line, "url": url, "destination": destination[:500], "at": stamp})
+            d["links"] = links
+        d["linkLine"] = line
+        d["linkAt"] = stamp if line else ""
+        return d
+
+    return _result(desk, mutate_draft(desk, draft_id, linked))
+
+
+IMG64_PART = 300_000            # base64 characters per answer (a multiple of 4, so every part decodes alone)
+
+
+def image_json(desk: Desk, segs: list[str], q: dict) -> dict:
+    """GET /board/img64/<id>/<slot>[?s=thumb][&part=N]: one photo as JSON through board_get.
+
+    {mime, bytes, parts, part, data}: `data` is base64, cut into parts of IMG64_PART characters
+    (part counts from 0). A thumb is always one part, a full photo at most two. The page reads
+    this instead of board_image, whose MCP image content it cannot count on receiving."""
+    query = {"s": "thumb"} if q.get("s") == "thumb" else {}
+    got, reason = image(desk, f"/board/img/{segs[2]}/{segs[3]}", query)
+    if not got:
+        return {"missing": True, "reason": reason or "No image."}
+    data, mime = got
+    text = base64.b64encode(data).decode("ascii")
+    parts = max(1, -(-len(text) // IMG64_PART))
+    part = to_int(q.get("part"), 0)
+    if part < 0 or part >= parts:
+        raise BoardError(f"This photo has {parts} part{'s' if parts != 1 else ''}, counted from 0.")
+    return {"mime": mime, "bytes": len(data), "parts": parts, "part": part,
+            "data": text[part * IMG64_PART:(part + 1) * IMG64_PART]}

@@ -444,7 +444,7 @@ def test_news_drafts_have_no_video(desk):
     d = make_draft(desk)
     assert board.get(desk, f"/board/video/{d['id']}?part=0") == {"error": "No video"}
     view = board.get(desk, f"/board/draft/{d['id']}")["draft"]
-    assert view["hasVideo"] is False and "video" not in view and view["lane"] == "x"
+    assert view["hasVideo"] is False and "video" not in view and view["lane"] == "news"
 
 
 def test_board_refuses_redraw_and_alts_for_clips(clipdesk):
@@ -717,3 +717,16 @@ def test_a_cut_off_judge_answer_is_paid_for_and_split_in_two(clipdesk, fake, jud
     spent = {r["purpose"]: r for r in spend_rows_today(clipdesk)}
     assert spent["clips"]["usd"] == pytest.approx(0.03 + 0.02 + 0.02)
     assert any("max_tokens" in r["error"] for r in clipdesk.store.query(ERRORS))
+
+
+def test_the_clips_tab_feed_serves_clip_drafts_only(clipdesk):
+    from tests.core.conftest import make_draft
+    news = make_draft(clipdesk)
+    run_tick(clipdesk)
+    [clip] = clip_drafts(clipdesk)
+    doc = get_draft(clipdesk, clip["id"])
+    assert doc["lane"] == "clips" and doc["via"] == "x" and doc["hasVideo"] is True
+    tab = board.get(clipdesk, "/board/feed", {"lane": "clips"})["drafts"]
+    assert [d["id"] for d in tab] == [clip["id"]] and tab[0]["hasVideo"] is True and tab[0]["video"]["parts"] == 3
+    assert clip["id"] not in [d["id"] for d in board.get(clipdesk, "/board/feed", {"lane": "news"})["drafts"]]
+    assert news["id"] in [d["id"] for d in board.get(clipdesk, "/board/feed", {"lane": "news"})["drafts"]]

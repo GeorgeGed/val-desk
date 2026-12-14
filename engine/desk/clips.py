@@ -1016,7 +1016,8 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
                                        "followers", "sourceStatusId", "originalAuthor", "alsoBy")}
     clip_meta.update({k: v.get(k) for k in ("event", "player", "team", "opponent", "play", "why")})
     doc = new_draft(
-        draft_id=draft_id, story_id=story_id, now=now, lane=LANE, column=column, category="clip", format="clip",
+        draft_id=draft_id, story_id=story_id, now=now, lane=LANE, via="x", column=column, category="clip",
+        format="clip",
         title=first_line(body, 120), caption=caption, sourceReply=f"[@{credit}]",
         marketLine=GENERIC_MARKET[0], marketUrl=GENERIC_MARKET[1], marketTitle=market_title(GENERIC_MARKET[0]),
         score100=int(v.get("score") or 0), holdReason=hold[:400],
