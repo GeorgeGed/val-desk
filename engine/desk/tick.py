@@ -29,7 +29,8 @@ from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
                      new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
-from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use
+from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use, same_shoot
+from .photopick import PhotoLane
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, TICKS, acquire_lock, release_lock
 from .util import epoch_minute, first_line, iso, london_day, parse_iso
@@ -92,6 +93,7 @@ class Tick:
         self.by_key = {r["key"]: r for r in self.recs}
         self.idx: Any = None
         self._uses: list[dict] | None = None
+        self._photo_lane: PhotoLane | None = None
         self.used_sources: dict[str, int] = {}
         self.summary: dict[str, Any] = {
             "ok": True, "minute": epoch_minute(now), "paused": False, "full": False, "fetched": 0, "fresh": 0,
@@ -124,6 +126,12 @@ class Tick:
         if self._uses is None:
             self._uses = recent_uses(self.desk, self.now)
         return self._uses
+
+    def photo_lane(self) -> PhotoLane:
+        """The photos lane's per-tick state: the visible desk and Liquipedia (desk/photopick.py)."""
+        if self._photo_lane is None:
+            self._photo_lane = PhotoLane(self.desk, self.now, self.uses())
+        return self._photo_lane
 
     def claude_key(self) -> str:
         return self.desk.key("ANTHROPIC_API_KEY")
@@ -359,14 +367,20 @@ class Tick:
         api_key = self.desk.key("FLICKR_KEY")
         if not api_key:
             raise RuntimeError("FLICKR_KEY is not set.")
+        lane = self.photo_lane()
+        extras = get_extras(self.desk, doc["id"]) or {}
         pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
                                                       primary=doc.get("photoSubject") or "",
                                                       second=doc.get("secondSubject") or "", uses=self.uses(),
-                                                      now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "")
+                                                      now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "",
+                                                      **lane.kwargs(news_photos.pick_photos, doc, extras.get("copy"),
+                                                                    extras.get("item")))
         self.absorb(spend, errors)
+        self.absorb([], lane.errors())
         pick = pick or {}
         order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
         skip = excluded_ids(doc)
+        other = (doc.get("photos") or {}).get("1" if slot == "2" else "2")
         pool, seen = [], set()
         for c in order + list(pick.get("candidates") or []):
             if not isinstance(c, dict):
@@ -376,11 +390,14 @@ class Tick:
                 continue
             seen.add(cid)
             pool.append(c)
+        # Never the other image's subject from the same shoot while anything else is left.
+        pool.sort(key=lambda c: same_shoot(c, other))
         if pool:
             assign(self.desk, doc["id"], slot, pool[0])
             set_extras(self.desk, doc["id"], {"candidates": [lean_choice(c) for c in pool[1:41]]})
-            record_use(self.desk, pool[0], "story second" if slot == "2" else "story", doc.get("subjects") or [],
-                       self.now)
+            lane.shown(pool[0])
+            lane.note_use(record_use(self.desk, pool[0], "story second" if slot == "2" else "story",
+                                     doc.get("subjects") or [], self.now, draft=doc["id"]))
         else:
             assign(self.desk, doc["id"], slot, None, msg=f"No unused photos of {who or 'this subject'} left.")
 
@@ -792,24 +809,27 @@ class Tick:
             put_story(self.desk, story_id=story_id, draft_id=draft_id, event_key=ek, certainty=fields["certainty"],
                       live=True, title=doc["title"] or doc["headline"], news_kind=fields["eventKind"], now=self.now,
                       team=str((copy.get("event") or {}).get("team") or ""))
-        self._photos_for(doc, copy)
+        self._photos_for(doc, copy, item)
         self.summary["drafted"] += 1
         if column == "held":
             self.summary["held"] += 1
         return draft_id
 
-    def _photos_for(self, doc: dict, copy: dict) -> None:
+    def _photos_for(self, doc: dict, copy: dict, item: dict | None = None) -> None:
         api_key = self.desk.key("FLICKR_KEY")
         if not api_key:
             mutate_draft(self.desk, doc["id"], lambda d: {**d, "imgMsg": "No photo: FLICKR_KEY is not set."})
             return
+        lane = self.photo_lane()
         try:
             pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
                                                           primary=doc.get("photoSubject") or "",
                                                           second=doc.get("secondSubject") or "", uses=self.uses(),
                                                           now=self.now, idx=self.idx,
-                                                          item_key=doc.get("itemKey") or "")
+                                                          item_key=doc.get("itemKey") or "",
+                                                          **lane.kwargs(news_photos.pick_photos, doc, copy, item))
             self.absorb(spend, errors)
+            self.absorb([], lane.errors())
         except Exception as exc:  # noqa: BLE001 - the draft stays, without photos; New photo can try again
             text = self.err("photos", exc)
             mutate_draft(self.desk, doc["id"], lambda d: {**d, "imgMsg": f"No photo yet: {text}"[:200]})
@@ -837,10 +857,16 @@ class Tick:
             return d
 
         mutate_draft(self.desk, doc["id"], fn)
-        set_extras(self.desk, doc["id"], {"candidates": cands, "photoNotes": notes})
+        extra = {"candidates": cands, "photoNotes": notes}
+        if isinstance(pick.get("why"), dict):
+            extra["photoWhy"] = {k: str(v)[:200] for k, v in pick["why"].items()}
+        set_extras(self.desk, doc["id"], extra)
         subjects = doc.get("subjects") or []
-        record_use(self.desk, s1 if isinstance(s1, dict) else None, "story", subjects, self.now)
-        record_use(self.desk, s2 if isinstance(s2, dict) else None, "story second", subjects, self.now)
+        lane.shown(s1 if isinstance(s1, dict) else None, s2 if isinstance(s2, dict) else None)
+        lane.note_use(record_use(self.desk, s1 if isinstance(s1, dict) else None, "story", subjects, self.now,
+                                 draft=doc["id"]))
+        lane.note_use(record_use(self.desk, s2 if isinstance(s2, dict) else None, "story second", subjects, self.now,
+                                 draft=doc["id"]))
 
     def _lean(self, doc: dict, verdict: dict, *, column: str, hold: str, lane: str, extra: dict | None = None) -> int:
         item = doc.get("item") or {}

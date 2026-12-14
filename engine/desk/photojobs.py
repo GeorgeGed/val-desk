@@ -123,23 +123,36 @@ def excluded_ids(doc: dict) -> set[str]:
     return out
 
 
-def next_candidate(desk: Desk, doc: dict) -> dict | None:
-    """The best stored candidate not yet shown, used or refused for this draft; it leaves the list."""
+def same_shoot(c: dict, slot: dict | None) -> bool:
+    """The same subject from the same shoot as the other image: not a second picture (photos lane)."""
+    if not slot or str(c.get("card_type") or "") == "stage" or str(slot.get("cardType") or "") == "stage":
+        return False
+    shoot, subject = str(c.get("shoot") or ""), str(c.get("subject") or "").strip().lower()
+    return bool(shoot) and shoot == str(slot.get("shoot") or "") and \
+        subject == str(slot.get("subject") or "").strip().lower()
+
+
+def next_candidate(desk: Desk, doc: dict, slot: str | None = None) -> dict | None:
+    """The best stored candidate not yet shown, used or refused for this draft; it leaves the list.
+    With `slot`, never the other image's subject from the same shoot (those stay for later)."""
     extras = get_extras(desk, doc["id"])
     cands = [c for c in (extras.get("candidates") or []) if isinstance(c, dict)]
     skip = excluded_ids(doc)
+    other = ((doc.get("photos") or {}).get("2" if str(slot) == "1" else "1") or None) if slot in ("1", "2") else None
     for i, c in enumerate(cands):
-        if choice_id(c) and choice_id(c) not in skip:
-            set_extras(desk, doc["id"], {"candidates": cands[i + 1:]})
+        if choice_id(c) and choice_id(c) not in skip and not same_shoot(c, other):
+            left = [k for j, k in enumerate(cands) if j != i and choice_id(k) and choice_id(k) not in skip]
+            set_extras(desk, doc["id"], {"candidates": left})
             return c
-    if cands:
-        set_extras(desk, doc["id"], {"candidates": []})
+    left = [k for k in cands if choice_id(k) and choice_id(k) not in skip]
+    if len(left) != len(cands):
+        set_extras(desk, doc["id"], {"candidates": left})
     return None
 
 
 def lean_choice(c: dict) -> dict:
     keep = ("src", "url", "thumb", "flickr_id", "owner", "shoot", "title", "event", "taken_at", "w", "h",
-            "portrait", "frontal", "subject", "lenient", "key", "label", "category", "card_type", "tier")
+            "portrait", "frontal", "subject", "lenient", "key", "label", "category", "card_type", "tier", "why")
     return {k: c[k] for k in keep if k in c and c[k] is not None}
 
 
@@ -159,16 +172,41 @@ def use_subject(choice: dict, subjects: list[dict]) -> str:
     return low
 
 
-def record_use(desk: Desk, choice: dict | None, lane: str, subjects: list[dict], now: datetime) -> None:
-    if not choice or str(choice.get("src") or "flickr") != "flickr":
-        return
-    key = str(choice.get("flickr_id") or choice.get("url") or "")
+USE_SRCS = ("flickr", "liquipedia", "stock")    # a user's own upload never rotates
+
+
+def record_use(desk: Desk, choice: dict | None, lane: str, subjects: list[dict], now: datetime,
+               draft: int | str | None = None) -> dict | None:
+    """One photo_uses row (rotation history and the visible desk). Returns it, with its id as "_id".
+    `draft` lets a photo the Mac helper refused give its reservation back (release_uses)."""
+    if not choice or str(choice.get("src") or "flickr") not in USE_SRCS:
+        return None
+    key = str(choice.get("flickr_id") or choice.get("url") or choice.get("key") or "")
     if not key:
-        return
+        return None
     subject = use_subject(choice, subjects)
     shoot = str(choice.get("shoot") or f"photo:{key}")
-    desk.store.set(PHOTO_USES, new_id("u"), {"subject": subject, "photo_key": key, "shoot": shoot, "lane": lane,
-                                             "used_at": iso(now)})
+    row = {"subject": subject, "photo_key": key, "shoot": shoot, "lane": lane, "used_at": iso(now)}
+    if draft not in (None, ""):
+        row["draft"] = str(draft)
+    use_id = new_id("u")
+    desk.store.set(PHOTO_USES, use_id, row)
+    return {**row, "_id": use_id}
+
+
+def release_uses(desk: Desk, photo_key: str, draft: int | str) -> int:
+    """A reservation is not a use (Quote Desk rule): the rows this draft wrote for a photo it never showed."""
+    if not photo_key:
+        return 0
+    gone = 0
+    try:
+        for r in desk.store.query(PHOTO_USES, [("photo_key", "==", str(photo_key))]):
+            if str(r.get("draft") or "") == str(draft) and r.get("_id"):
+                desk.store.delete(PHOTO_USES, r["_id"])
+                gone += 1
+    except Exception:  # noqa: BLE001 - rotation history is advisory
+        return gone
+    return gone
 
 
 def recent_uses(desk: Desk, now: datetime, days: int = 365) -> list[dict]:
@@ -389,10 +427,14 @@ def reject(desk: Desk, job_id: str, slot: str, v: str | None, reason: str) -> tu
         return d
 
     doc = mutate_draft(desk, draft_id, fn_draft) or doc
-    nxt = next_candidate(desk, doc)
+    release_uses(desk, gone, draft_id)
+    nxt = next_candidate(desk, doc, slot)
     who = cur.get("subject") or doc.get("photoSubject") or "this subject"
     msg = "" if nxt else f"No usable photo of {who} left: the Mac helper turned down {len(doc.get('rejected') or [])}."
     new = assign(desk, draft_id, slot, nxt, msg=msg)
+    if nxt:
+        record_use(desk, nxt, "story second" if slot == "2" else "story", doc.get("subjects") or [], desk.now(),
+                   draft=draft_id)
     nslot = ((new or {}).get("photos") or {}).get(slot) or {}
     return 200, {"ok": True, "next": ({"url": nslot.get("url"), "v": nslot.get("v")} if nxt else None)}
 

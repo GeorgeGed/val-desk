@@ -19,7 +19,7 @@ from .context import SOURCES_STATE, Desk
 from .drafts import board_draft, get_draft, include_for, mutate_draft, slot_wants, served_key
 from .ops import (add_spend, key_lane_notes, lanes, new_id, record_errors, recent_errors, spend_rows_today,
                   spent_today)
-from .photojobs import assign, next_candidate, stock_keys
+from .photojobs import assign, next_candidate, record_use, stock_keys
 from .store import CACHE, QUEUE, SETTINGS, SOURCES, TICKS
 from .util import iso, london_day, parse_iso, safe_id, to_int
 
@@ -426,9 +426,11 @@ def upload_photo(desk: Desk, draft_id: int, slot: str, body: Any) -> dict:
 
 def new_photo(desk: Desk, draft_id: int, slot: str) -> dict:
     doc = _need(desk, draft_id)
-    nxt = next_candidate(desk, doc)
+    nxt = next_candidate(desk, doc, slot)
     if nxt:
         new = assign(desk, draft_id, slot, nxt)
+        record_use(desk, nxt, "story second" if slot == "2" else "story", doc.get("subjects") or [], desk.now(),
+                   draft=draft_id)
         waiting = bool(slot_wants(((new or {}).get("photos") or {}).get(slot)))
         return {"ok": True, "pending": waiting}
     who = (doc.get("secondSubject") if slot == "2" else "") or doc.get("photoSubject") or ""

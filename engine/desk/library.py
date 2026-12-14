@@ -226,6 +226,7 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
                     choice["gcs_key"] = p["fullKey"]
                     choice["gcs_thumb"] = p.get("thumbKey") or p["fullKey"]
                 assign(desk, doc["id"], slot_no, choice)
+                _used(desk, doc, choice)
                 return {"ok": True}
         api_key = desk.key("FLICKR_KEY")
         if not api_key:
@@ -240,6 +241,7 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
         if not got:
             return {"error": "That photo is gone. Pick another."}
         assign(desk, doc["id"], slot_no, {**got, "subject": got.get("subject") or name})
+        _used(desk, doc, got)
         return {"ok": True}
     # "Next photo of <name>": the best search result this draft has not shown yet
     if not lib.get("photos"):
@@ -252,8 +254,16 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
         if p.get("rejected") or safe_id(p.get("flickr_id")) in skip:
             continue
         assign(desk, doc["id"], slot_no, {**p, "subject": p.get("subject") or name})
+        _used(desk, doc, {**p, "subject": p.get("subject") or name})
         return {"ok": True}
     return {"error": f"No more photos of {name}. Try Find more photos or add your own."}
+
+
+def _used(desk: Desk, doc: dict, choice: dict) -> None:
+    """A picked Riot photo counts for rotation like a drafted one (photos lane): src flickr only."""
+    from .photojobs import record_use
+    record_use(desk, {**choice, "src": "flickr"} if choice.get("flickr_id") else None, "manual",
+               doc.get("subjects") or [], desk.now(), draft=doc.get("id"))
 
 
 def player_tile_bytes(desk: Desk, name: str, photo_id: str) -> tuple[tuple[bytes, str] | None, str]:
