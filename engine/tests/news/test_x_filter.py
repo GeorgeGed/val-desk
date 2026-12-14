@@ -85,7 +85,22 @@ def test_a_reply_from_an_org_account_needs_the_words_too():
 def test_the_filter_rows_in_sources_json():
     rows = json.loads((FIXTURES.parent.parent.parent / "data" / "sources.json").read_text())
     filtered = {r["handle"] for r in rows if r.get("filter") == "valorant"}
-    assert {"natusvincere", "FURIA", "TeamVitality", "FNATIC", "Sentinels"} <= filtered and len(filtered) == 44
+    assert {"natusvincere", "FURIA", "TeamVitality", "FNATIC", "Sentinels", "XiptoEsports"} <= filtered
     assert not any("val" in h.lower() for h in filtered)        # G2VALORANT, SRVAL, the leagues: every tweet
-    assert all(r["lane"] == "x" and r["tier"] == "official" and not r.get("speaker")
+    # xall lane (14 Dec 2026): all-games news outlets are read for their VALORANT posts the same way.
+    outlets = {r["handle"] for r in rows if r.get("filter") and r["tier"] == "trusted_report"}
+    assert outlets == {"Sheep_Esports", "SheepEsportsBR", "negitaku", "fistbump_news", "Smurfistcom", "esporincom",
+                       "TalkEsport", "E4EQUIP"}
+    assert len(filtered) == 45 + len(outlets)
+    assert all(r["lane"] == "x" and r["tier"] in ("official", "trusted_report") and not r.get("speaker")
                for r in rows if r.get("filter"))
+
+
+def test_an_all_games_outlet_keeps_its_valorant_posts_only():
+    sheep = [src("Sheep_Esports", tier="trusted_report", filter="valorant")]
+    rows = [tweet("Sheep_Esports", "1", "[BREAKING] Watch the first trailer for Riot Games' upcoming VALORANT short "
+                                        "film"),
+            tweet("Sheep_Esports", "2", "FURIA are the PGL Major Singapore 2026 champions!"),            # CS2
+            tweet("Sheep_Esports", "3", "Gumayusi opens up about the hardest year of his career"),       # LoL
+            tweet("Sheep_Esports", "4", "[BREAKING] #VCTEMEA Kickoff opens with these four matchups")]
+    assert [i["key"] for i in x.normalize_x([{"tweets": rows}], sheep)] == ["x:1", "x:4"]

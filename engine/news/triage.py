@@ -22,7 +22,7 @@ from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFIC
                         clean_name, handle_of)
 from .claude import ClaudeError, call_tool
 from .prefilter import split_title
-from .prompts import NEWS_CATEGORIES, TRIAGE_SYSTEM, TRIAGE_TOOL
+from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
 from .roster import resolve_subjects
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
@@ -81,6 +81,21 @@ _QUALIFY = re.compile(
     re.I)
 
 
+# xall lane (14 Dec 2026), with aggregatorNews on: standings, seeding and firsts the news pages post are news even when
+# the model calls them a match result ("SENTINELS SECURE 1ST SEED AT RED BULL", "T1 AND TENZ HAVE WON A GAME" with
+# "their first win together"). A plain win, loss or knock-out has none of these words and stays the results lane's.
+_NOTABLE = re.compile(
+    r"\b(?:\d(?:st|nd|rd|th)|first|second|third|fourth|top|#\d)\s+seed\b|\bfinal\s+(?:group\s+)?standings\b"
+    r"|\b(?:won|wins|tops?|topped)\s+(?:the\s+|their\s+)?group\b|\bfinish(?:es|ed)?\s+(?:top|first|1st)\s+(?:of|in)\b"
+    r"|\bbye\s+(?:in|into|to)\b"
+    r"|\bfirst\s+(?:win|victory|loss|defeat|game|match|series|map|title|trophy)\s+(?:together|with|for|as|since|of|ever)\b"
+    r"|\bfor\s+the\s+first\s+time\b|\bfirst\s+time\s+(?:in|since)\b|\bdebut\w*|\b(?:win(?:ning)?|unbeaten)\s+(?:streak|run)\b"
+    r"|\bunbeaten\b|\bundefeated\b|\brecord\b|\bha(?:ve|s)\s+(?:finally\s+)?won\s+(?:a|their\s+first)\s+(?:game|map|match|series)\b"
+    r"|\bestrei\w*|\bestren\w*|\bprimeir[ao]\s+vit[oó]ria\b|\bprimera\s+victoria\b|\bpela\s+primeira\s+vez\b"
+    r"|\bpor\s+primera\s+vez\b|\binvict\w*|\brecorde\b|\br[eé]cord\b",
+    re.I)
+
+
 def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
                        official_accounts: dict[str, dict] | None) -> str:
     """The handle when the post quotes the story's own team, person or league account and the quoted post names
@@ -98,7 +113,8 @@ def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
 
 
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
-                   min_score: int, official_accounts: dict[str, dict] | None = None) -> Verdict:
+                   min_score: int, official_accounts: dict[str, dict] | None = None,
+                   aggregator_news: bool = True) -> Verdict:
     """The model's verdict plus the deterministic rules."""
     title, body = split_title(item)
     text = "\n".join([title or "", body])
@@ -119,6 +135,9 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if is_news and kind == "RESULT" and _QUALIFY.search(text):
         kind = "REPORT"            # going through to (or out of) a VCT event, or a title: news (docs/lanes/news.md)
         notes.append("qualification or title: a report, not a plain result")
+    if is_news and kind == "RESULT" and aggregator_news and _NOTABLE.search(text):
+        kind = "REPORT"            # standings, seeding or a first (setting aggregatorNews)
+        notes.append("standings, seeding or a first: a report, not a plain result")
     if is_news and kind == "RESULT":
         is_news, reject = False, "match_chatter"
         notes.append("match results are the results lane's")
@@ -192,6 +211,8 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
     if not items:
         return verdicts, spend, errors
     model = cfg.get("triage_model") or "claude-haiku-5-5"
+    wide = bool(cfg.get("aggregator_news", True))
+    system = triage_system(wide)
     min_score = int(cfg.get("draft_min_score") if cfg.get("draft_min_score") is not None else 40)
     cap = float(cfg.get("cap_usd") or 0)
     spent = float(cfg.get("spent_today") or 0)
@@ -205,7 +226,7 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
         posts = [post_payload(it, sources.get(str(it.get("source_key") or ""))) for it in batch]
         user = json.dumps({"posts": posts}, ensure_ascii=False)
         try:
-            out, meta = call_tool(api_key, model=model, system=TRIAGE_SYSTEM, user=user, tool=TRIAGE_TOOL,
+            out, meta = call_tool(api_key, model=model, system=system, user=user, tool=TRIAGE_TOOL,
                                   max_tokens=MAX_TOKENS)
         except ClaudeError as e:
             meta = getattr(e, "meta", None)
@@ -226,5 +247,5 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
                 errors.append({"source": "claude", "error": f"triage gave no verdict for {it.get('key')}"})
                 continue
             verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score,
-                                           cfg.get("official_accounts") or None))
+                                           cfg.get("official_accounts") or None, aggregator_news=wide))
     return verdicts, spend, errors

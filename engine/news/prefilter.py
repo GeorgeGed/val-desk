@@ -28,6 +28,17 @@ REPORT_CUE = js("\\b(sources?|reportedly|per |according to|understands|confirm\\
 QUOTED = js("\"[^\"\\n]{0,500}\"|“[^”\\n]{0,500}”|«[^»\\n]{0,500}»", "g")
 TRAILER = js("\\n\\s*(leia mais|leia também|saiba mais|veja também|lea m[aá]s|lee m[aá]s|read more|related|more on this)\\b[\\s\\S]*$", "i")
 VALORANT_NAMED = js("\\b(valorant|vct)\\b", "i")
+# X lane (xall, 14 Dec 2026). A prediction market is not a prediction: THESPIKE's two posts of 9 Dec on Riot's new
+# code of conduct (players and staff may not leak roster moves or trade on prediction markets) were dropped as hype.
+PREDICTION_MARKET = js("\\bprediction\\s+markets?\\b", "gi")
+# A line that states a title, a debut, a record, a first, a streak or a seed is a report even when the post then asks
+# its followers something: RocketBullets' "aspas + Wo0t will make their debut at Project Blender ... Will they be
+# good?" and nandoshowww's "A LOUD não vencia a 100 Thieves em uma partida desde JULHO de 2024 ... Fim da zika?" (7-14
+# Dec) were dropped as questions without a report. The question itself is still not news; triage reads the rest.
+NOTABLE_CUE = js("\\b(champions?|crowned|won(?!['’]t)|wins|title|trophy|debut\\w*|records?|first[- ]ever|for the first time|"
+                 "first (win|title|trophy|map|series|time)|streak|undefeated|unbeaten|standings|top seed|"
+                 "\\d(st|nd|rd|th) seed|campe[aã]o|campe[oõ]es|campeones|t[ií]tulo|estreia|estreno|debuta\\w*|"
+                 "recorde|r[eé]cord|invict\\w*|(since|desde|depuis|seit) (\\w+ ){0,3}(19|20)\\d\\d)\\b", "i")
 _RT = js("^RT @\\w+")
 _SENTENCES = js("(?<=[.!?])\\s+|\\n+")
 _ENDS_WITH_Q = js("\\?\\s*$")
@@ -92,7 +103,7 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
         return False, "advertisement or promotion"
     if THROWBACK.search(text):
         return False, "throwback or old content"
-    if HYPE.search(text) and not REPORT_CUE.search(text) and not TOURNAMENT_CUE.search(text):
+    if HYPE.search(PREDICTION_MARKET.sub(" ", text)) and not REPORT_CUE.search(text) and not TOURNAMENT_CUE.search(text):
         return False, "hype or promo"
     # The poster's own words only: a question inside the post it quotes is not the poster's question
     # (RocketBullets' Rob Moore post of 13 Dec quoted its own "Q: Is Sentinels 2027 expensive?").
@@ -100,8 +111,8 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
     own_words = QUOTED.sub(" ", TRAILER.sub("", mine, count=1))
     if "?" in own_words:
         sentences = [x.strip() for x in _SENTENCES.split(own_words) if x and x.strip()]
-        asserted = own_grievance or any((REPORT_CUE.search(x) or TOURNAMENT_CUE.search(x)) and not _ENDS_WITH_Q.search(x)
-                                        for x in sentences)
+        asserted = own_grievance or any((REPORT_CUE.search(x) or TOURNAMENT_CUE.search(x) or NOTABLE_CUE.search(x))
+                                        and not _ENDS_WITH_Q.search(x) for x in sentences)
         if not asserted and not (_quotes_someone(mine) or _list_then_question(own_words)):
             return False, "question without a report"
     return True, ""

@@ -73,6 +73,15 @@ DESK_DEFAULTS: dict[str, Any] = {
     # George 14 Dec 2026, "keep it to plays": walkouts, celebrations and reactions are not drafted. True brings
     # them back (the ones that never say VALORANT then wait in Held, as before).
     "clipMoments": False,
+    # xall lane, 14 Dec 2026 ("we need twitter accounts like rocketbullets"). aggregatorNews: triage also takes the
+    # posts news pages are made of: interview, podcast and stream quotes they relay (Rob Moore on G2's roster cost),
+    # standings and seeding ("SENTINELS SECURE 1ST SEED AT RED BULL") and firsts and streaks ("T1 AND TENZ HAVE WON
+    # A GAME"). Off: the round 2 rules alone.
+    "aggregatorNews": True,
+    # teamDayCheck: two stories about one team on one day are compared by the same-story check instead of being
+    # folded into one card by the team-day key (Fnatic's administration and its Red Bull Home Ground title became
+    # one card, 14 Dec). Off: they fold as before.
+    "teamDayCheck": True,
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
@@ -207,4 +216,5 @@ def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
                                     else DESK_DEFAULTS["newsMaxAgeHours"]),
         "blocked": [str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []],
         "account_handle": settings.get("accountHandle") or "PolymarketVAL",
+        "aggregator_news": bool(settings.get("aggregatorNews", DESK_DEFAULTS["aggregatorNews"])),
     }

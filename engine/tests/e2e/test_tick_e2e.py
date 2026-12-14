@@ -580,7 +580,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert (s2["fresh"], s2["triaged"], s2["drafted"], s2["duplicates"]) == (0, 0, 0, 0), s2
     fast = {r["handle"].lower() for r in desk.source_recs() if r["kind"] == "x" and r["on"]
             and r.get("priority") == "fast"}
-    assert asked_handles(net, since=x_before) == fast and len(fast) == 40          # 23 before round 2
+    assert asked_handles(net, since=x_before) == fast and len(fast) == 41  # 23 before round 2; xall: +2, AriVLRNT off
     assert net.count("rss") == len(net.feeds) and len(net.claude) == claude_before and net.count("flickr") == flickr_before
     assert rows(desk, DRAFTS).keys() == drafts_before.keys()
     assert len(rows(desk, PHOTO_USES)) == 2 and len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1

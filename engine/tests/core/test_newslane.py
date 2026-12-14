@@ -76,6 +76,7 @@ def test_one_team_level_story_per_team_per_day(desk, fake):
                     fake.item(2, "XIPTO ESPORTS ARE BACK IN VCT PACIFIC", author="RocketBullets")]
     fake.verdicts = {"x:1": {"kind": "STATEMENT", "category": "official", "subjects": XIPTO, "score": 60},
                      "x:2": {"kind": "SIGNING", "subjects": XIPTO_LOWER, "score": 60}}
+    fake.same = {"x:1": "first", "x:2": "first"}      # the same-story check (haiku) says it is the same story
     run_tick(desk)
     [card] = stored(desk).values()
     assert card["column"] == "unsorted"
@@ -90,6 +91,69 @@ def test_two_teams_the_same_day_are_two_stories(desk, fake):
                      "x:2": {"kind": "REPORT", "subjects": [{"kind": "team", "name": "QT DIG∞"}]}}
     run_tick(desk)
     assert sorted(d["column"] for d in feed(desk)) == ["unsorted", "unsorted"]
+
+
+FNATIC = [{"kind": "team", "name": "FNATIC"}]
+
+
+def test_two_stories_about_one_team_on_one_day_stay_two_cards(desk, fake, clock):
+    """14 Dec (xall): Fnatic's administration (kuulvibes) and its Red Bull Home Ground title (erafps) only shared the
+    team and the day, and the title post folded into the administration card. A team-day match is now a candidate
+    the same-story check is asked about, and it says these are two stories."""
+    fake.x_items = [fake.item(1, "FNATIC could face court-appointed administration over £46.6M of losses",
+                              author="kuulvibes")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": FNATIC, "score": 70}}
+    run_tick(desk)
+    [first] = feed(desk)
+    fake.x_items.append(fake.item(2, "FNATIC beat G2 3-0 to win Red Bull Home Ground", author="erafps"))
+    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": FNATIC, "score": 70}
+    run_tick(desk, clock() + timedelta(minutes=2))
+    assert sorted(d["column"] for d in feed(desk)) == ["unsorted", "unsorted"]
+    asked = [c for c in fake.calls["same_story"] if c["key"] == "x:2"]
+    assert asked and asked[0]["cards"][0] == first["id"]            # the team-day card was asked about first
+    assert item_rows(desk)["x:2"]["status"] == "drafted"
+
+
+def test_the_same_story_about_one_team_still_folds_when_the_check_says_so(desk, fake, clock):
+    fake.x_items = [fake.item(1, "FNATIC beat G2 3-0 to win Red Bull Home Ground", author="erafps")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": FNATIC, "score": 70}}
+    run_tick(desk)
+    [card] = feed(desk)
+    fake.x_items.append(fake.item(2, "FNATIC ARE YOUR RED BULL HOME GROUND WORLD CHAMPIONS", author="RocketBullets"))
+    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": FNATIC, "score": 70}
+    fake.same = {"x:2": card["id"]}
+    calls = len(fake.calls["write_draft"])
+    run_tick(desk, clock() + timedelta(minutes=2))
+    assert [d["id"] for d in feed(desk)] == [card["id"]]
+    assert folded_into(desk, "x:2") == card["id"] and len(fake.calls["write_draft"]) == calls   # no drafting call
+
+
+def test_team_day_check_off_folds_one_team_day_as_before(desk, fake, clock):
+    board.post(desk, "/board/settings", {"teamDayCheck": False})
+    fake.x_items = [fake.item(1, "FNATIC could face court-appointed administration", author="kuulvibes")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": FNATIC, "score": 70}}
+    run_tick(desk)
+    [first] = feed(desk)
+    fake.x_items.append(fake.item(2, "FNATIC beat G2 3-0 to win Red Bull Home Ground", author="erafps"))
+    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": FNATIC, "score": 70}
+    run_tick(desk, clock() + timedelta(minutes=2))
+    assert [d["id"] for d in feed(desk)] == [first["id"]] and folded_into(desk, "x:2") == first["id"]
+    assert not [c for c in fake.calls["same_story"] if c["key"] == "x:2"]
+
+
+def test_two_statements_by_one_person_on_one_day_are_asked_about(desk, fake, clock):
+    """A relayed quote is a STATEMENT keyed kind:STATEMENT|<speaker>: two different quotes by Rob Moore that day
+    share it, so the same-story check decides; a kind that names the event (DEPARTURE) still matches alone."""
+    rob = [{"kind": "person", "name": "Rob Moore"}]
+    fake.x_items = [fake.item(1, "Rob Moore: Sentinels' roster costs substantially less than G2's",
+                              author="RocketBullets")]
+    fake.verdicts = {"x:1": {"kind": "STATEMENT", "subjects": rob, "score": 60}}
+    run_tick(desk)
+    fake.x_items.append(fake.item(2, "Rob Moore on Kyu: we tried to sign him twice", author="RocketBullets"))
+    fake.verdicts["x:2"] = {"kind": "STATEMENT", "subjects": rob, "score": 60}
+    run_tick(desk, clock() + timedelta(minutes=2))
+    assert sorted(d["column"] for d in feed(desk)) == ["unsorted", "unsorted"]
+    assert [c for c in fake.calls["same_story"] if c["key"] == "x:2"]
 
 
 def test_a_redraw_that_turns_into_a_story_on_the_board_moves_to_duplicate(desk, fake):
@@ -254,6 +318,7 @@ def test_a_held_card_gives_way_to_a_version_that_can_be_posted(desk, fake, clock
     assert held["column"] == "held"
     fake.x_items.append(fake.item(2, "Xipto Esports are heading to VCT Pacific Kickoff", author="Sheep_VALORANT"))
     fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": XIPTO_LOWER, "score": 68}
+    fake.same = {"x:2": "first", "x:3": "first"}      # the same-story check says each repeats the Xipto card
     run_tick(desk, clock() + timedelta(minutes=2))
     fake.x_items.append(fake.item(3, "XIPTO ESPORTS ARE BACK IN VCT PACIFIC", author="RocketBullets"))
     fake.verdicts["x:3"] = {"kind": "SIGNING", "subjects": XIPTO, "score": 65}
@@ -273,6 +338,7 @@ def test_a_card_george_edited_is_kept_even_when_held(desk, fake, clock):
     board.post(desk, f"/board/draft/{held['id']}", {"action": "edit", "caption": "NEW 🚨: Xipto Esports qualify for Kickoff"})
     fake.x_items.append(fake.item(2, "Xipto Esports are heading to Kickoff", author="Sheep_VALORANT"))
     fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": XIPTO_LOWER}
+    fake.same = {"x:2": "first"}
     run_tick(desk, clock() + timedelta(minutes=2))
     by_item = {d["itemKey"]: d for d in stored(desk).values()}
     assert by_item["x:1"]["column"] == "held"
@@ -298,6 +364,7 @@ def test_at_the_same_score_the_confirmed_post_makes_the_card(desk, fake):
                               posted_at="2026-12-13T10:16:00.000Z")]
     fake.verdicts = {"x:1": {"kind": "REPORT", "certainty": "confirmed", "subjects": XIPTO, "score": 75},
                      "x:2": {"kind": "REPORT", "certainty": "reported", "subjects": XIPTO_LOWER, "score": 75}}
+    fake.same = {"x:2": "first"}
     run_tick(desk)
     cards = {d["itemKey"]: d for d in stored(desk).values()}
     assert list(cards) == ["x:1"] and cards["x:1"]["column"] == "unsorted"

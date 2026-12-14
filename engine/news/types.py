@@ -175,6 +175,7 @@ class DeskConfig(TypedDict, total=False):
     account_handle: str         # "PolymarketVAL"
     official_accounts: dict[str, dict]  # lower-case handle -> {kind: league|team|person, team, person, names}:
                                         # a quoted post of theirs is that team's or person's own announcement
+    aggregator_news: bool       # default True (xall): relayed quotes, standings and seeding, firsts are news
 
 
 class CollectResult(TypedDict):

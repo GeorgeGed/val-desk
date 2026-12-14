@@ -70,3 +70,24 @@ def test_rss_title_is_read_with_the_body_and_empty_posts_are_skipped():
           "text": "FNATIC part ways with Boaster\nThe IGL leaves after five years.", "posted_at": "2026-09-13T14:00:00Z"}
     assert prefilter(it, now=NOW, blocked=[], source={"tier": "trusted_report"}) == (True, "")
     assert pf("   ") == (False, "empty post")
+
+
+def test_a_prediction_market_is_not_a_prediction():
+    # THESPIKE, 9 Dec 2026: Riot's new code of conduct was dropped as hype until the X lane round (xall).
+    assert pf("🚨 Riot Games is taking aim at insider trading in esports, explicitly prohibiting players and staff from "
+              "leaking roster moves or confidential team information to help others profit on prediction markets") == (True, "")
+    assert pf("🚨 Riot Games is cracking down on betting and prediction markets ahead of 2027.") == (True, "")
+    assert pf("PREDICTIONS\n\nLEV 2-0 TE\n\nVIT 2-1 AG") == (False, "hype or promo")
+
+
+def test_a_title_debut_record_or_streak_line_then_a_question_is_a_report():
+    # RocketBullets, erafps and nandoshowww, 7-14 Dec 2026: each states news, then asks its followers something.
+    assert pf("aspas 🇧🇷 + Wo0t 🇹🇷 will make their debut at Project Blender\n\nPhase 3 Starts on December 18th\n\n"
+              "Will they be good?") == (True, "")
+    assert pf("FNATIC 🇪🇺 ARE YOUR RBHG WORLD CHAMPIONS! 🏆\n\nHow do you think this team will do during the regular "
+              "season?") == (True, "")
+    assert pf("A LOUD não vencia a 100 Thieves em uma partida desde JULHO de 2024\n\nFim da zika?") == (True, "")
+    # Nothing asserted, or only in the question itself: still a question. "won't" is not "won".
+    assert pf("Did you know this Yoru interaction?\n\nWhen Yoru's TP is destroyed while activating Gatecrash, you "
+              "won't TP anywhere.")[1] == "question without a report"
+    assert pf("Who will be the champions this year?")[1] == "question without a report"

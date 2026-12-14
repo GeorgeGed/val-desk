@@ -76,3 +76,63 @@ def test_the_prompts_carry_the_calibration():
         assert needle in TRIAGE_SYSTEM
     assert "must not reject them" in DRAFT_SYSTEM and "is a RESULT" in DRAFT_SYSTEM
     assert "Red Bull Home Ground and other off-season events included" in TRIAGE_SYSTEM
+
+
+# ── xall lane (14 Dec 2026): what news pages like RocketBullets post ─────────────────────────────────────────────────
+# A 7-day replay of the news pages' posts (7-13 Dec) through the round 2 triage dropped these as match_chatter.
+NOTABLE = [
+    "SENTINELS SECURE 1ST SEED AT RED BULL\n\n✅2-0 LOUD 🇧🇷\n❌0-2 ZETA 🇯🇵\n✅2-0 100T 🇺🇸\n✅2-0 SRB 🇺🇸\n\n"
+    "They will receive a BYE in Playoffs alongside FNATIC 🇬🇧",
+    "Final Group Standings of Red Bull Home Ground\n\nDid any team surprise you?",
+    "T1 🇰🇷 AND TENZ 🇨🇦 HAVE WON A GAME",
+    "🇧🇷 LOUD have secured the second seed in Group Sage at Red Bull Home Ground 2026, finishing 3-1",
+    "Depois de mais de DOIS ANOS, a LOUD enfim volta a vencer a 100 Thieves pela primeira vez desde 2024!",
+    "🧑🏻‍🦲❌ Sacy estreia com DERROTA como novo TREINADOR da T1",
+]
+
+
+@pytest.mark.parametrize("text", NOTABLE, ids=[t[:30] for t in NOTABLE])
+def test_standings_seeding_and_firsts_called_a_result_are_reports(text, seed_idx):
+    src = {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report"}
+    raw = verdict("x:1", kind="RESULT", category="other", score=55, team="Sentinels")
+    v = triage.finish_verdict(raw, item("x:1", "x:RocketBullets", text), src, seed_idx, 40)
+    assert v["is_news"] and v["kind"] == "REPORT" and v["score"] == 55
+    off = triage.finish_verdict(raw, item("x:1", "x:RocketBullets", text), src, seed_idx, 40, aggregator_news=False)
+    assert not off["is_news"] and off["reject_reason"] == "match_chatter"
+
+
+def test_the_news_page_rules_are_in_the_triage_prompt_only_when_on():
+    from news.prompts import AGGREGATOR_RULES, TRIAGE_SYSTEM_NARROW, triage_system
+    for needle in ("Relayed quotes:", "person = the person quoted (never the news page)", "Standings and seeding:",
+                   "SENTINELS SECURE 1ST SEED AT RED BULL", "Firsts and streaks:", "T1 AND TENZ HAVE WON A GAME",
+                   "We sat down with T1, full interview below",
+                   "does not present as one of these is still match_chatter"):
+        assert needle in AGGREGATOR_RULES and needle in TRIAGE_SYSTEM and needle not in TRIAGE_SYSTEM_NARROW
+    assert triage_system(True) == TRIAGE_SYSTEM and triage_system(False) == TRIAGE_SYSTEM_NARROW
+    assert TRIAGE_SYSTEM.startswith(TRIAGE_SYSTEM_NARROW.rstrip())         # the round 2 rules come first, unchanged
+    assert "Red Bull Home Ground and other off-season events included" in TRIAGE_SYSTEM_NARROW
+    # the drafting call must not reject what triage now passes, nor call it a RESULT
+    assert "Posts from news pages count too" in DRAFT_SYSTEM and "These are never RESULT" in DRAFT_SYSTEM
+
+
+def test_triage_sends_the_prompt_the_setting_asks_for(monkeypatch, seed_idx):
+    import requests
+    from news.prompts import TRIAGE_SYSTEM_NARROW
+    from tests.news.conftest import FakeClaude
+    from tests.news.test_triage import CFG, SOURCES
+    for on, want in ((True, TRIAGE_SYSTEM), (False, TRIAGE_SYSTEM_NARROW)):
+        fake = FakeClaude(triage_posts=[{"verdicts": [verdict("x:1", kind="RESULT", category="other", score=55)]}])
+        monkeypatch.setattr(requests, "post", fake)
+        out, _, _ = triage.triage_items("k", [item("x:1", "x:RocketBullets", "T1 🇰🇷 AND TENZ 🇨🇦 HAVE WON A GAME")],
+                                        idx=seed_idx, cfg={**CFG, "aggregator_news": on}, sources=SOURCES)
+        assert fake.calls[0]["body"]["system"][0]["text"] == want
+        assert out[0]["is_news"] is on
+
+
+def test_a_knock_out_inside_an_off_season_event_stays_chatter_with_the_news_page_rules(seed_idx):
+    src = {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report"}
+    for text in ("T1 🇰🇷 can no longer qualify for Playoffs of Red Bull Home Ground\n\n❌1-2 G2\n❌0-2 NV\n❌0-2 FNC",
+                 "SENTINELS 🇺🇸 DEFEAT LOUD 🇧🇷\n\n✅13-11 Summit\n✅19-17 Corrode\n\nNot even close 😅"):
+        v = triage.finish_verdict(verdict("x:1", kind="RESULT", category="other"), item("x:1", "x:RocketBullets", text),
+                                  src, seed_idx, 40)
+        assert not v["is_news"] and v["reject_reason"] == "match_chatter"
