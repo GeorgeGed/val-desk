@@ -23,6 +23,8 @@ from news import market as news_market
 from news import photos as news_photos
 from news import prefilter as news_prefilter
 from news import rss as news_rss
+from news import samestory as news_samestory
+from news import splits as news_splits
 from news import triage as news_triage
 from news import x as news_x
 
@@ -53,6 +55,7 @@ MAX_ATTEMPTS = 3
 FULL_EVERY = timedelta(minutes=10)
 PRUNE_EVERY = timedelta(hours=1)
 OLD_SWEEP_EVERY = timedelta(minutes=30)
+MAX_SOURCES = 8             # a card lists at most this many sources, the first post first
 STATE_DOC = "state"
 CATEGORIES = {"roster", "official", "drama", "update", "other", "market", "quote", "result", "schedule", "stat",
               "stats", "meme", "clip"}
@@ -744,7 +747,7 @@ class Tick:
                 score = int(v.get("score") or 0)
                 if v.get("is_news") and score >= int(self.cfg()["draft_min_score"]):
                     doc["status"] = "ready"
-                    news += 1
+                    news += 1 + self._split(doc, v)
                 elif v.get("is_news"):
                     doc["status"] = "lead"
                     news += 1
@@ -757,6 +760,30 @@ class Tick:
         self.summary["triaged"] += judged
         self.summary["news"] += news
         self.lanes["triage"] = f"{judged} judged, {news} news, {len(live) - len(todo)} still waiting."
+
+    def _split(self, doc: dict, verdict: dict) -> int:
+        """A post that carries several stories becomes one item per story (news/splits.py): "<key>#<n>" with
+        the story in `focus`, and the post's own item gets its main story's focus. Returns the items made."""
+        others = [o for o in verdict.get("others") or [] if isinstance(o, dict) and o.get("kind")]
+        others = others[:news_splits.MAX_SPLIT]
+        key = str(doc.get("key") or "")
+        if not others or news_splits.SEP in key:
+            return 0
+        item = doc.get("item") or {}
+        doc["item"] = {**item, "focus": news_splits.focus_of(verdict)}
+        made = 0
+        for n, other in enumerate(others, 1):
+            child = news_splits.child_item(item, other, n)
+            row = {"key": child["key"], "lane": doc.get("lane"), "sourceKey": doc.get("sourceKey"),
+                   "author": doc.get("author") or "", "url": doc.get("url") or "", "postedAt": doc.get("postedAt") or "",
+                   "detectedAt": doc.get("detectedAt") or iso(self.now), "status": "ready", "reason": "",
+                   "attempts": 0, "item": child, "verdict": news_splits.child_verdict(verdict, other, child["key"]),
+                   "parent": key}
+            if self.store.create(ITEMS, child["key"], row):
+                made += 1
+        if made:
+            self.summary["split"] = int(self.summary.get("split") or 0) + made
+        return made
 
     # ── drafting ──────────────────────────────────────────────────────────
     def draft_ready(self) -> None:
@@ -811,11 +838,21 @@ class Tick:
         outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [],
                                          verdict.get("certainty") or "", item=item)
         if outcome == "duplicate" and not self._weak(self._card(story)):
-            self._duplicate(doc, self._as_match(story), None)      # costs no drafting call
+            self._fold(doc, self._as_match(story))                  # costs no drafting call
             return
         if outcome == "duplicate":
             outcome, story = "new", None     # the story's card is held: this post may make a postable one
         follow = story if outcome == "update" else None
+        same_held = None
+        if outcome == "new":
+            card = self._same_story(item, verdict)                  # one haiku call, only with a candidate
+            if card is not None and self._weak(card):
+                same_held = card             # held and untouched: a version that can be posted replaces it
+            elif card is not None and self._confirms(card, verdict):
+                follow = {"draftId": card["id"], "storyId": card.get("storyId"), "title": card.get("title") or ""}
+            elif card is not None:
+                self._fold(doc, {"draftId": card["id"], "title": card.get("title") or card.get("headline") or ""})
+                return
         try:
             copy, spend, errors = self.write(key, item, verdict=verdict, source=source)
             self.absorb(spend, errors)
@@ -839,9 +876,14 @@ class Tick:
         if outcome2 == "duplicate" and not (follow and (story2 or {}).get("storyId") == follow.get("storyId")):
             held = self._weak(self._card(story2))
             if not held or copy.get("hold_reason"):
-                self._duplicate(doc, self._as_match(story2), copy)
+                self._fold(doc, self._as_match(story2), copy)
                 return
             replaces, outcome2, story2, key2 = held, "new", None, ""
+        if replaces is None and same_held is not None:
+            if copy.get("hold_reason"):
+                self._fold(doc, {"draftId": same_held["id"], "title": same_held.get("title") or ""}, copy)
+                return
+            replaces = same_held
         follow = story2 if outcome2 == "update" else follow
         draft_id = self._store_draft(item, copy, verdict, lane=item.get("lane") or "x",
                                      sources=self._sources(item, copy, source), follow=follow,
@@ -938,7 +980,8 @@ class Tick:
         """A live story under the alias keys: the same team that day, or the same region announcement that day."""
         team = str(((copy or {}).get("event") or {}).get("team") or "")
         try:
-            keys = newslane.alias_keys((copy or {}).get("kind") or "", subjects, team, item, self.now, idx=self.idx)
+            keys = newslane.alias_keys((copy or {}).get("kind") or "", subjects, team, item, self.now, idx=self.idx,
+                                       copy=copy)
             rows = [r for r in find_stories(self.desk, keys) if int(r.get("draftId") or 0) != (exclude or -1)] \
                 if keys else []
         except Exception as exc:  # noqa: BLE001
@@ -1071,9 +1114,16 @@ class Tick:
         if dedupe:
             newslane.put_aliases(self.desk, story_id=story_id, draft_id=draft_id,
                                  keys=newslane.alias_keys(fields["eventKind"], fields["subjects"], team, item,
-                                                          self.now, lookup=False, idx=self.idx),
+                                                          self.now, lookup=False, idx=self.idx, copy=copy),
                                  certainty=fields["certainty"], title=doc["title"] or doc["headline"],
                                  news_kind=fields["eventKind"], now=self.now, team=team)
+            if fields["eventKind"] not in newslane.NO_ALIAS_KINDS:
+                try:
+                    newslane.remember_card(self.desk, doc, now=self.now, names=newslane.names_of(
+                        fields["subjects"], team=team, region=str(verdict.get("region") or ""),
+                        focus=item.get("focus"), idx=self.idx))
+                except Exception as exc:  # noqa: BLE001 - the card stands; only the same-story list misses it
+                    self.err("dedupe", exc)
         self._photos_for(doc, copy, item)
         self.summary["drafted"] += 1
         if column == "held":
@@ -1234,25 +1284,68 @@ class Tick:
                                     lane=(doc.get("item") or {}).get("lane") or "x")
         self.summary["held"] += 1
 
-    def _duplicate(self, doc: dict, match: dict, copy: dict | None) -> None:
-        why = f"Same story as #{match.get('draftId')}: {match.get('title') or match.get('eventKey')}"
+    def _same_story(self, item: dict, verdict: dict) -> dict | None:
+        """The card of the last 48 hours that already has this post's story, by one haiku call over the cards that
+        share a person, team or region with it (news/samestory.py); None when no card does or nothing to ask."""
+        key = self.claude_key()
+        if not key:
+            return None
+        try:
+            names = newslane.names_of(verdict.get("subjects") or [], region=str(verdict.get("region") or ""),
+                                      focus=item.get("focus"), idx=self.idx)
+            cards = newslane.candidates(newslane.recent_cards(self.desk, self.now, self.idx), names,
+                                        item_key=str(item.get("key") or ""))
+        except Exception as exc:  # noqa: BLE001 - never blocks a draft
+            self.err("dedupe", exc)
+            return None
+        if not cards:
+            return None
+        self.check_cap()
+        match, why, spend, errors = news_samestory.same_story(key, item, verdict=verdict, cards=cards, cfg=self.cfg())
+        self.absorb(spend, errors)
+        self.summary["sameChecks"] = int(self.summary.get("sameChecks") or 0) + 1
+        if match is None:
+            return None
+        card = self._card({"draftId": match})
+        if card is not None:
+            self.summary["sameMatches"] = int(self.summary.get("sameMatches") or 0) + 1
+            card = {**card, "sameWhy": why}
+        return card
+
+    def _confirms(self, card: dict, verdict: dict) -> bool:
+        """This post confirms a report the card made at least 6 hours ago: a follow-up card, not a copy."""
+        try:
+            return bool(news_eventkey.is_follow_up({"certainty": card.get("certainty") or "",
+                                                     "created_at": card.get("createdAt") or "",
+                                                     "event_key": card.get("eventKey") or ""},
+                                                    certainty=str(verdict.get("certainty") or ""), now=self.now))
+        except Exception as exc:  # noqa: BLE001
+            self.err("dedupe", exc)
+            return False
+
+    def _fold(self, doc: dict, match: dict, copy: dict | None = None) -> None:
+        """The same story as a card the desk already has: this post joins that card's sources and no new card is
+        made (round 2: "sometimes you're posting the same tweet twice"). The item records which card it joined."""
         item = doc.get("item") or {}
-        if copy:
-            fields = self._copy_fields(copy, doc.get("verdict") or {}, item)
-            fields["holdReason"] = why[:400]
-            draft_id, story_id = new_ids(self.desk)
-            new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE,
-                            via=item.get("lane") or "x", column="duplicate", sources=self._sources(item, copy, self.by_key.get(
-                                item.get("source_key") or "")), sourcePostedAt=item.get("posted_at") or None,
-                            detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",
-                            sourceKey=item.get("source_key") or "", duplicateOf=match.get("draftId"), **fields)
-            if not new["title"] and not new["headline"]:
-                new["title"] = first_line(item.get("text") or "", 120)
-            put_draft(self.desk, new, {"copy": copy, "item": item, "verdict": doc.get("verdict"), "candidates": []})
-        else:
-            draft_id = self._lean(doc, doc.get("verdict") or {}, column="duplicate", hold=why,
-                                  lane=item.get("lane") or "x", extra={"duplicateOf": match.get("draftId")})
-        doc.update(status="duplicate", draftId=draft_id)
+        card_id = match.get("draftId")
+        why = f"Same story as #{card_id}: {match.get('title') or match.get('eventKey') or ''}".strip()
+        add = self._sources(item, copy, self.by_key.get(item.get("source_key") or ""))
+
+        def fn(d: dict) -> dict | None:
+            have = [s for s in d.get("sources") or [] if isinstance(s, dict)]
+            seen = {str(s.get("url") or "").lower() for s in have if s.get("url")} | \
+                   {str(s.get("who") or "").lower() for s in have if s.get("who")}
+            new = [s for s in add if str(s.get("url") or "").lower() not in seen
+                   and str(s.get("who") or "").lower() not in seen]
+            if not new:
+                return None
+            return {**d, "sources": (have + new)[:MAX_SOURCES]}
+
+        if card_id:
+            mutate_draft(self.desk, card_id, fn)
+        doc.update(status="duplicate", draftId=card_id, reason=why[:400])
+        if copy and copy.get("caption"):
+            doc["foldedCaption"] = str(copy["caption"])[:600]
         self.store.set(ITEMS, doc["key"], doc)
         self.summary["duplicates"] += 1
 
@@ -1278,8 +1371,9 @@ class Tick:
                     return None
                 return {**cur, "column": "skipped", "skipReason": why}
 
-            if mutate_draft(self.desk, d["_id"], fn):
-                moved += 1
+            after = mutate_draft(self.desk, d["_id"], fn)
+            if (after or {}).get("column") == "skipped" and (after or {}).get("skipReason") == why:
+                moved += 1          # mutate_draft returns the doc even when fn left it alone
         latest = self.store.get(CURSORS, STATE_DOC) or {}
         self.store.set(CURSORS, STATE_DOC, {**latest, "lastOldSweep": iso(self.now)})
         if moved:

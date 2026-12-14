@@ -59,6 +59,8 @@ class Verdict(TypedDict, total=False):
     score: int          # 0-100 internally; the board shows round(score/10)
     subjects: list[Subject]
     reason: str
+    region: str | None  # americas | emea | pacific | china, for news about one VCT region
+    others: list[dict]  # the post's other stories (news/splits.py): kind, person, team, region, action, subjects
 
 
 class DraftCopy(TypedDict, total=False):

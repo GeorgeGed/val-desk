@@ -207,6 +207,7 @@ class Net:
                       "https://www.hotspawn.com/feed": EMPTY_RSS}
         self.photos = [PHOTO_A, PHOTO_B, PHOTO_C]
         self.action = "parting ways"
+        self.same = 0                   # the card id the same-story check names (0: none)
 
     def count(self, service: str, what: str = "") -> int:
         return sum(1 for s, w in self.log if s == service and what in w)
@@ -278,6 +279,10 @@ class Net:
             return claude_answer(tool, {"verdicts": [verdict_for(p) for p in user["posts"]]}, model=body["model"])
         if tool == "draft_story":
             return claude_answer(tool, draft_for(user, self.action), model=body["model"])
+        if tool == "same_story":            # news/samestory.py: no card is the same story unless a test says so
+            ids = [c["id"] for c in user["cards"]]
+            match = self.same if self.same in ids else 0
+            return claude_answer(tool, {"match": match, "reason": "test answer"}, model=body["model"])
         raise AssertionError(f"unexpected Claude tool {tool}")
 
 
@@ -733,18 +738,23 @@ def test_board_actions_round_trip(net, desk):
     assert "error" in post(path, {"action": "schedule", "at": iso(T1 - timedelta(hours=1))})
 
 
-@pytest.mark.parametrize("action, tools", [
+@pytest.mark.parametrize("action, same, tools", [
     # The story's key is kind:DEPARTURE|veqaj|<day>, which the verdict alone also gives: caught before drafting.
-    ("parting ways", [["triage_posts"]]),
-    # The story's key is roster_out|veqaj|<fortnight>. Before the draft only the verdict is known, so today its
-    # key is kind:DEPARTURE and misses; the draft's own dedupe_keys catch it, one drafting call later.
-    ("parted ways", [["triage_posts"], ["triage_posts", "draft_story"]]),
+    ("parting ways", False, ["triage_posts"]),
+    # The story's key is roster_out|veqaj|<fortnight>. Before the draft only the verdict is known, so its key is
+    # kind:DEPARTURE and misses. The same-story check (haiku, the cards that share Veqaj or FNATIC) catches it
+    # before drafting...
+    ("parted ways", True, ["triage_posts", "same_story"]),
+    # ...and when it does not, the draft's own dedupe_keys do, one drafting call later.
+    ("parted ways", False, ["triage_posts", "same_story", "draft_story"]),
 ])
-def test_same_story_from_another_desk_is_a_duplicate(net, desk, action, tools):
+def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, tools):
+    """Round 2: the same story from another source makes no second card. Its post joins the card's sources."""
     net.action = action
     draft_id = first_tick(desk)
     key = get_draft(desk, draft_id)["eventKey"]
     assert key.startswith("roster_out|veqaj|" if action == "parted ways" else "kind:DEPARTURE|veqaj|"), key
+    net.same = draft_id if same else 0
     lion = next(t for t in fixture("x_search_page.json")["tweets"] if t["author"]["userName"] == "LionEsportsGG")
     net.clock.advance(minutes=2)
     net.tweets.append(tweet(lion, "2098063333333333333", "[SOURCES] FNATIC are set to part ways with Veqaj",
@@ -752,13 +762,21 @@ def test_same_story_from_another_desk_is_a_duplicate(net, desk, action, tools):
     calls = len(net.claude)
     s2 = run_tick(desk)
     assert (s2["fresh"], s2["drafted"], s2["duplicates"]) == (1, 0, 1), s2
-    assert [tool for tool, _ in net.claude[calls:]] in tools
-    dup_id = rows(desk, ITEMS)["x:2098063333333333333"]["draftId"]
-    dup = get_draft(desk, dup_id)
-    assert dup["column"] == "duplicate" and dup["duplicateOf"] == draft_id
-    assert dup["holdReason"].startswith(f"Same story as #{draft_id}")
-    assert dup["storyId"] != get_draft(desk, draft_id)["storyId"] and not dup["needsPhotos"]
-    assert [d["id"] for d in get("/board/feed")["drafts"] if d["column"] == "unsorted"] == [draft_id]
+    assert [tool for tool, _ in net.claude[calls:]] == tools
+    if "same_story" in tools:
+        asked = next(user for tool, user in net.claude[calls:] if tool == "same_story")
+        assert [c["id"] for c in asked["cards"]] == [draft_id]
+        assert asked["post"]["post"] == "[SOURCES] FNATIC are set to part ways with Veqaj"
+    item = rows(desk, ITEMS)["x:2098063333333333333"]
+    assert item["status"] == "duplicate" and item["draftId"] == draft_id
+    assert item["reason"].startswith(f"Same story as #{draft_id}")
+    card = get_draft(desk, draft_id)
+    assert [(s["who"], s["url"]) for s in card["sources"]] == [
+        ("valohabercisi", f"https://x.com/valohabercisi/status/{LEAK_ID}"),
+        ("LionEsportsGG", "https://x.com/LionEsportsGG/status/2098063333333333333")]
+    feed = get("/board/feed")["drafts"]
+    assert [d["id"] for d in feed if d["column"] == "unsorted"] == [draft_id]
+    assert not [d for d in feed if d["column"] == "duplicate"]
     assert len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1
 
 

@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from desk import board, newslane
 from desk.drafts import get_draft
-from desk.store import CURSORS, STORIES
+from desk.store import CURSORS, ITEMS, STORIES
 from desk.tick import run_tick
 
 XIPTO = [{"kind": "team", "name": "XIPTO ESPORTS"}]
@@ -19,6 +19,18 @@ def feed(desk):
 
 def stored(desk):
     return {d["id"]: get_draft(desk, d["id"]) for d in feed(desk)}
+
+
+def item_rows(desk):
+    return {r["_id"]: r for r in desk.store.query(ITEMS, [])}
+
+
+def folded_into(desk, key):
+    """Round 2: the same story again makes no card. The item joins the card (its sources) and says which."""
+    row = item_rows(desk)[key]
+    assert row["status"] == "duplicate", row
+    assert row["reason"].startswith(f"Same story as #{row['draftId']}")
+    return row["draftId"]
 
 
 def test_news_drafts_carry_lane_news_and_how_they_came_in(desk, fake):
@@ -65,10 +77,11 @@ def test_one_team_level_story_per_team_per_day(desk, fake):
     fake.verdicts = {"x:1": {"kind": "STATEMENT", "category": "official", "subjects": XIPTO, "score": 60},
                      "x:2": {"kind": "SIGNING", "subjects": XIPTO_LOWER, "score": 60}}
     run_tick(desk)
-    cols = sorted((d["column"], d["id"]) for d in feed(desk))
-    assert [c for c, _ in cols] == ["duplicate", "unsorted"]
-    dup = next(d for d in stored(desk).values() if d["column"] == "duplicate")
-    assert dup["holdReason"].startswith("Same story as #")
+    [card] = stored(desk).values()
+    assert card["column"] == "unsorted"
+    other = "x:2" if card["itemKey"] == "x:1" else "x:1"
+    assert folded_into(desk, other) == card["id"]
+    assert {s["who"] for s in card["sources"]} == {"VALO2ASIA", "RocketBullets"}
 
 
 def test_two_teams_the_same_day_are_two_stories(desk, fake):
@@ -178,8 +191,9 @@ def test_the_same_text_twice_is_one_story(desk, fake):
     fake.verdicts = {"x:1": {"kind": "STATEMENT", "subjects": [{"kind": "person", "name": "brawk"}], "score": 70},
                      "x:2": {"kind": "STATEMENT", "subjects": [{"kind": "person", "name": "Rob Moore"}], "score": 60}}
     run_tick(desk)
-    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
-    assert cols == {"x:1": "unsorted", "x:2": "duplicate"}
+    cards = {d["itemKey"]: d for d in stored(desk).values()}
+    assert list(cards) == ["x:1"] and cards["x:1"]["column"] == "unsorted"
+    assert folded_into(desk, "x:2") == cards["x:1"]["id"]
 
 
 def test_story_keys_without_a_subject_are_dropped():
@@ -225,8 +239,9 @@ def test_one_card_per_region_announcement_a_day(desk, fake):
     fake.verdicts = {f"x:{n}": {"kind": "REPORT", "subjects": [], "score": 90 - n} for n in range(1, 5)}
     fake.copies = {f"x:{n}": {"kind": "REPORT", "subjects": []} for n in range(1, 5)}
     run_tick(desk)
-    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
-    assert cols == {"x:1": "unsorted", "x:2": "duplicate", "x:3": "unsorted", "x:4": "unsorted"}
+    cards = {d["itemKey"]: d for d in stored(desk).values()}
+    assert {k: d["column"] for k, d in cards.items()} == {"x:1": "unsorted", "x:3": "unsorted", "x:4": "unsorted"}
+    assert folded_into(desk, "x:2") == cards["x:1"]["id"]
 
 
 def test_a_held_card_gives_way_to_a_version_that_can_be_posted(desk, fake, clock):
@@ -247,7 +262,7 @@ def test_a_held_card_gives_way_to_a_version_that_can_be_posted(desk, fake, clock
     good = by_item["x:2"]
     assert good["column"] == "unsorted"
     assert by_item["x:1"]["column"] == "duplicate" and by_item["x:1"]["duplicateOf"] == good["id"]
-    assert by_item["x:3"]["column"] == "duplicate" and by_item["x:3"]["duplicateOf"] == good["id"]
+    assert "x:3" not in by_item and folded_into(desk, "x:3") == good["id"]
 
 
 def test_a_card_george_edited_is_kept_even_when_held(desk, fake, clock):
@@ -261,7 +276,7 @@ def test_a_card_george_edited_is_kept_even_when_held(desk, fake, clock):
     run_tick(desk, clock() + timedelta(minutes=2))
     by_item = {d["itemKey"]: d for d in stored(desk).values()}
     assert by_item["x:1"]["column"] == "held"
-    assert by_item["x:2"]["column"] == "duplicate" and by_item["x:2"]["duplicateOf"] == held["id"]
+    assert "x:2" not in by_item and folded_into(desk, "x:2") == held["id"]
 
 
 def test_a_match_result_goes_to_the_side_not_to_held(desk, fake):
@@ -284,5 +299,6 @@ def test_at_the_same_score_the_confirmed_post_makes_the_card(desk, fake):
     fake.verdicts = {"x:1": {"kind": "REPORT", "certainty": "confirmed", "subjects": XIPTO, "score": 75},
                      "x:2": {"kind": "REPORT", "certainty": "reported", "subjects": XIPTO_LOWER, "score": 75}}
     run_tick(desk)
-    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
-    assert cols == {"x:1": "unsorted", "x:2": "duplicate"}
+    cards = {d["itemKey"]: d for d in stored(desk).values()}
+    assert list(cards) == ["x:1"] and cards["x:1"]["column"] == "unsorted"
+    assert folded_into(desk, "x:2") == cards["x:1"]["id"]

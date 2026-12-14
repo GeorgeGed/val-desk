@@ -18,6 +18,7 @@ import news.photos
 import news.prefilter
 import news.roster
 import news.rss
+import news.samestory
 import news.triage
 import news.x
 from desk import clips as desk_clips
@@ -71,6 +72,7 @@ class FakeNews:
         self.photo_n = 0
         self.no_photos = False
         self.copies: dict[str, dict] = {}     # item key -> fields merged into write_draft's copy
+        self.same: dict[str, int] = {}        # item key -> the card id the same-story check names
         self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
         self.clip_files: dict[str, bytes] = {}
         self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
@@ -149,7 +151,8 @@ class FakeNews:
     def write_draft(self, api_key, item, *, verdict, idx, cfg, source, note="", previous=None, related=None,
                     known_handles=None, now=None):
         self.calls["write_draft"].append({"key": item.get("key"), "note": note, "previous": previous,
-                                          "known_handles": known_handles, "now": now})
+                                          "known_handles": known_handles, "now": now, "focus": item.get("focus"),
+                                          "official": cfg.get("official_accounts")})
         self._boom("write_draft")
         verdict = verdict or {}
         subjects = verdict.get("subjects") or [{"kind": "person", "name": "Boaster", "handle": "Boaster"}]
@@ -164,6 +167,14 @@ class FakeNews:
                 "hold_reason": "No flag for this player" if "HOLD" in text else ""}
         copy.update(self.copies.get(item.get("key") or "", {}))
         return copy, [{"purpose": "draft", "usd": self.usd, "n": 1}], []
+
+    # same story (news/samestory.py): no match unless a test names one
+    def same_story(self, api_key, item, *, verdict, cards, cfg):
+        self.calls["same_story"].append({"key": item.get("key"), "cards": [c["id"] for c in cards]})
+        self._boom("same_story")
+        match = self.same.get(item.get("key") or "")
+        return (match if match in {c["id"] for c in cards} else None), "fake", \
+            [{"purpose": "same", "usd": self.usd, "n": 1}], []
 
     def write_alts(self, api_key, copy, item, *, idx, cfg):
         self.calls["write_alts"].append(copy.get("caption"))
@@ -252,7 +263,7 @@ def fake(monkeypatch) -> FakeNews:
     f = FakeNews()
     for mod, names in ((news.x, ("collect_x", "fetch_tweet", "account_posts")), (news.rss, ("collect_rss",)),
                        (news.prefilter, ("prefilter",)), (news.triage, ("triage_items",)),
-                       (news.draft, ("write_draft", "write_alts")),
+                       (news.draft, ("write_draft", "write_alts")), (news.samestory, ("same_story",)),
                        (news.eventkey, ("dedupe_keys", "event_key", "is_follow_up", "dedupe_parts",
                                         "dedupe_decision")),
                        (news.photos, ("pick_photos", "search_player_photos", "photo_by_id")),

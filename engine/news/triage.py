@@ -23,6 +23,7 @@ from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFIC
 from .claude import ClaudeError, call_tool
 from .prefilter import split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_SYSTEM, TRIAGE_TOOL
+from . import splits
 from .roster import resolve_subjects
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
@@ -162,13 +163,20 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if team:
         wanted.append({"kind": "team", "name": str(team)})
     subjects = resolve_subjects(wanted, idx, post_text=text) if wanted else []
+    region = splits.region_of(raw.get("region"), text)
+    others = splits.clean_others(raw.get("other_stories"), text=text, person=person, team=team,
+                                 region=region) if is_news else []
+    for o in others:
+        asked: list[Subject] = ([{"kind": "person", "name": str(o["person"])}] if o.get("person") else []) + \
+                               ([{"kind": "team", "name": str(o["team"])}] if o.get("team") else [])
+        o["subjects"] = resolve_subjects(asked, idx, post_text=text) if asked else []
     if notes:
         reason = (reason + " " if reason else "") + "(" + "; ".join(notes) + ")"
     return {
         "key": str(item.get("key")), "is_news": is_news, "reject_reason": reject,
         "category": category_for(kind, str(raw.get("category") or "")) if is_news else "other",
         "kind": kind, "certainty": certainty, "rumor": rumor, "score": score, "subjects": subjects,
-        "reason": reason,
+        "region": region, "others": others, "reason": reason,
     }
 
 

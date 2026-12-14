@@ -59,7 +59,7 @@ def test_triage_verdict_fields():
     ok = {"verdicts": [{"key": "x:1", "is_news": True, "reject_reason": "none", "kind": "SIGNING", "certainty": "confirmed",
                         "person": "pho", "team": "RRQ", "category": "roster", "region": None, "score": 88,
                         "other_stories": [{"kind": "SIGNING", "person": "autumn", "team": "RRQ", "region": None,
-                                           "action": "joins from Global Esports"}],
+                                           "action": "joins from Global Esports", "new": False}],
                         "reason": "signing"}]}
     jsonschema.validate(ok, prompts.TRIAGE_TOOL["input_schema"])
     with pytest.raises(jsonschema.ValidationError):
