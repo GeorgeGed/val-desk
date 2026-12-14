@@ -25,7 +25,7 @@ from typing import Any
 
 import requests
 
-from . import web
+from . import relay, web
 from ._util import iso, scrub
 from .lpphotos import flag_of
 from .types import CollectResult, RawItem, SourceRec, SourceStat
@@ -243,7 +243,9 @@ def collect_lptransfers(sources: list[SourceRec], *, now: datetime, cursors: dic
                     headers={"Accept": "application/json"})
         if r.status_code in (403, 429):
             result["cursors"]["lptransfers:pause_until"] = iso(now + timedelta(minutes=PAUSE_MIN))
-            raise ValueError(f"HTTP {r.status_code}; resting {PAUSE_MIN} min")
+            who = relay.relay_error(r)              # the relay's own refusal, or Liquipedia's answer passed on
+            raise ValueError(f"HTTP {r.status_code} from " + (f"the relay ({who})" if who else "Liquipedia")
+                             + f"; resting {PAUSE_MIN} min")
         if r.status_code != 200:
             raise ValueError(f"HTTP {r.status_code}")
         body = r.json()

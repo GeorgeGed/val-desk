@@ -71,8 +71,10 @@ def n8n_idx():
 
 
 class FakeResponse:
-    def __init__(self, status: int = 200, body: Any = None, text: str | None = None, content: bytes | None = None):
+    def __init__(self, status: int = 200, body: Any = None, text: str | None = None, content: bytes | None = None,
+                 headers: dict[str, str] | None = None):
         self.status_code = status
+        self.headers = dict(headers or {})
         self._body = body
         self.text = text if text is not None else (json.dumps(body) if body is not None else "")
         self.content = content if content is not None else self.text.encode("utf-8")

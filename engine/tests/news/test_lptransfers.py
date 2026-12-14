@@ -118,13 +118,15 @@ def test_one_parse_request_per_30_seconds(monkeypatch, _relay, seed_teams, seed_
     assert len(net.calls) == 2
 
 
-@pytest.mark.parametrize("status", [429, 403])
-def test_a_refusal_rests_half_an_hour(monkeypatch, _relay, status, seed_teams, seed_people):
-    net = Recorder(lambda c: FakeResponse(status, {"error": "slow down"}))
+@pytest.mark.parametrize("status,headers,who", [(429, {"x-relay-upstream": "liquipedia.net"}, "Liquipedia"),
+                                                (403, {}, "Liquipedia"),
+                                                (429, {"x-relay-error": "rate limited"}, "the relay (rate limited)")])
+def test_a_refusal_rests_half_an_hour(monkeypatch, _relay, status, headers, who, seed_teams, seed_people):
+    net = Recorder(lambda c: FakeResponse(status, {"error": "slow down"}, headers=headers))
     monkeypatch.setattr(requests, "get", net)
     out = lptransfers.collect_lptransfers([SRC], now=NOW, cursors={}, teams=seed_teams, people=seed_people)
     assert out["cursors"]["lptransfers:pause_until"] == "2026-12-14T02:10:00.000Z"
-    assert out["errors"][0]["error"] == f"ValueError: HTTP {status}; resting 30 min"
+    assert out["errors"][0]["error"] == f"ValueError: HTTP {status} from {who}; resting 30 min"
     _relay["t"] += 60
     rested = lptransfers.collect_lptransfers([SRC], now=NOW, cursors=out["cursors"], teams=seed_teams, people=seed_people)
     assert len(net.calls) == 1 and rested["errors"] == []
