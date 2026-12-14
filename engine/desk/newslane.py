@@ -257,17 +257,21 @@ _TYPES = (("bracket", re.compile(r"\b(brackets?|draw|seed(s|ed|ing)?|groups?|mat
 
 
 def comp_day_keys(text: str, author: str, subjects: list | None, now: datetime, *, lookup: bool = True,
-                  idx: Any = None, team: str = "", region: str = "") -> list[str]:
+                  idx: Any = None, team: str = "", region: str = "", scope: str = "") -> list[str]:
     """compday|<region>|<lcq or main>|<bracket|field|schedule|venue>|<UTC day> for an announcement about one
     VCT region (its bracket or draw, the teams in it, its dates, its venue) that is not about one team or a
     person. The 13 Dec Kickoff bracket reveals came from Riot, the leagues and three reporters and made eleven
     cards in the replay. A post naming two or more regions (a round-up) gets no key, unless the card is about one
-    of them (`region`: one card per region, news/splits.py)."""
+    of them (`region`: one card per region, news/splits.py); then `scope`, the words about that region's story,
+    decides what was announced and whether it is the LCQ (14 Dec replay: THESPIKE's article on every region's
+    draw named the Pacific LCQ, which made its EMEA card an "lcq" story that vct_emea's bracket post missed)."""
     rows = [s for s in subjects or [] if isinstance(s, dict)]
     if any(s.get("kind") == "person" for s in rows) or _clubs(rows, team, idx):
         return []
     body = str(text or "")
-    kind = next((name for name, rx in _TYPES if rx.search(body)), "")
+    words = str(scope or "") or body
+    kind = next((name for name, rx in _TYPES if rx.search(words)), "") or \
+        next((name for name, rx in _TYPES if rx.search(body)), "")
     if not kind:
         return []
     regions = {region} if region else {name for name, rx in _REGIONS if rx.search(body)}
@@ -277,7 +281,7 @@ def comp_day_keys(text: str, author: str, subjects: list | None, now: datetime, 
     if len(regions) != 1:
         return []
     region = next(iter(regions))
-    part = "lcq" if _LCQ.search(body) else "main"
+    part = "lcq" if _LCQ.search(words) else "main"
     day = int(now.timestamp() // 86400)
     days = (day, day - 1) if lookup else (day,)
     return [f"{COMPDAY}{region}|{part}|{kind}|{d}" for d in days]
@@ -302,6 +306,15 @@ def text_keys(item: dict | None) -> list[str]:
 def focus_region(item: dict | None) -> str:
     f = (item or {}).get("focus")
     return str(f.get("region") or "") if isinstance(f, dict) and not f.get("person") and not f.get("team") else ""
+
+
+def focus_scope(item: dict | None) -> str:
+    """The words about the one region story a split card is about: its action, else the post's first line."""
+    it = item or {}
+    if not focus_region(it):
+        return ""
+    action = str((it.get("focus") or {}).get("action") or "").strip()
+    return action or str(it.get("text") or "").strip().split("\n", 1)[0]
 
 
 _STATUS = re.compile(r"^https?://(?:www\.)?(?:x|twitter)\.com/\w{1,15}/status/(\d+)", re.I)
@@ -348,7 +361,7 @@ def alias_keys(kind: str, subjects: list | None, team: str, item: dict | None, n
     if not keys:
         it = item or {}
         keys = comp_day_keys(str(it.get("text") or ""), str(it.get("author") or ""), subjects, now, lookup=lookup,
-                             idx=idx, team=team, region=focus_region(it))
+                             idx=idx, team=team, region=focus_region(it), scope=focus_scope(it))
     return keys + text_keys(item) + post_keys(item, copy)
 
 
@@ -509,14 +522,15 @@ def recent_cards(desk: Desk, now: datetime, idx: Any = None) -> list[dict]:
 
 def candidates(entries: list[dict], names: list[str], *, limit: int = 25, item_key: str = "") -> list[dict]:
     """The recent cards that share a person, a team or a region with a story, newest first. A story about no one
-    in particular is compared with the cards that are about no one in particular. The other cards of the same
-    post are left out: a post split into one card per story never folds one of them into another."""
+    in particular is compared with the cards about no person or team (a round-up meets the region cards; a region
+    card never meets a round-up, so a round-up made first never swallows the cards per region). The other cards
+    of the same post are left out: a post split into one card per story never folds one of them into another."""
     src = splits.parent_key(item_key)
     if src:
         entries = [e for e in entries if e.get("src") != src]
     want = set(names)
     if want:
         hits = [e for e in entries if want & set(e.get("names") or [])]
-    else:
-        hits = [e for e in entries if not e.get("names")]
+    else:                   # a round-up ("the brackets are set in every region") meets the region cards too
+        hits = [e for e in entries if all(str(n).startswith("reg:") for n in e.get("names") or [])]
     return sorted(hits, key=lambda e: str(e.get("at") or ""), reverse=True)[:limit]

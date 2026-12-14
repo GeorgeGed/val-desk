@@ -395,3 +395,45 @@ def test_the_recent_cards_list_starts_from_the_drafts_after_a_deploy(desk, fake,
     assert [c["id"] for c in cards] == [before["id"], new["id"]]
     assert cards[0]["names"] == ["b:xipto", "reg:pacific"] and cards[0]["src"] == "x:181"
     assert cards[0]["text"] == "Xipto Esports 🇹🇭 are reportedly back in VCT Pacific."
+
+
+def test_who_a_story_is_compared_with():
+    from desk import newslane
+    cards = [{"id": 1, "names": ["b:xipto", "reg:pacific"], "at": "1", "src": "x:1"},
+             {"id": 2, "names": ["reg:emea"], "at": "2", "src": "x:2"},
+             {"id": 3, "names": [], "at": "3", "src": "x:3"},
+             {"id": 4, "names": ["p:pho", "r:rex regum qeon"], "at": "4", "src": "x:4"},
+             {"id": 5, "names": ["reg:emea"], "at": "5", "src": "rss:a"}]
+    ids = lambda names, key="": [c["id"] for c in newslane.candidates(cards, names, item_key=key)]  # noqa: E731
+    assert ids(["b:xipto"]) == [1]
+    assert ids(["reg:emea"]) == [5, 2]                     # newest first; never the round-up card 3
+    assert ids([]) == [5, 3, 2]                            # a round-up meets the region cards and the other round-ups
+    assert ids(["p:pho"]) == [4]
+    assert ids(["reg:emea"], "rss:a#2") == [2]             # the post's own cards are left out
+    assert newslane.names_of([{"kind": "person", "name": "pho"}, {"kind": "team", "name": "Xipto Esports"}],
+                             region="pacific") == ["p:pho", "b:xipto", "reg:pacific"]
+
+
+SPIKE = ("VCT 2027 Kickoff: Regional matchups revealed\nRiot Games hosted a draw show to reveal the VCT 2027 Kickoff "
+         "matchups across all regions.\nVCT 2027 Americas Kickoff matchups\nLEVIATÁN vs MIBR\n"
+         "VCT 2027 EMEA Kickoff matchups\nFnatic vs BBL Esports\nVCT 2027 Pacific Kickoff matchups\n"
+         "The Pacific LCQ runs December 17-20.")
+
+
+def test_a_region_card_from_a_round_up_article_meets_the_league_s_own_post(clock):
+    """14 Dec replay: THESPIKE's all-regions article named the Pacific LCQ, so its EMEA card was keyed as an LCQ
+    story and vct_emea's "THE BERLIN KICKOFF UPPER BRACKET IS SET" became a second EMEA bracket card."""
+    from desk import newslane
+    now = clock()
+    day = int(now.timestamp() // 86400)
+    spike = {"key": "rss:a", "text": SPIKE, "author": "THESPIKE.GG"}
+    emea = {**spike, "key": "rss:a#1", "focus": {"kind": "GAME_UPDATE", "region": "emea",
+                                                  "action": "VCT EMEA Kickoff Berlin matchups and format revealed"}}
+    americas = {**spike, "focus": {"kind": "GAME_UPDATE", "region": "americas"}}     # the main story: no action
+    league = {"key": "x:9", "text": "THE BERLIN KICKOFF UPPER BRACKET IS SET. https://t.co/x", "author": "vct_emea"}
+    keys = lambda it: [k for k in newslane.alias_keys("GAME_UPDATE", [], "", it, now, lookup=False)  # noqa: E731
+                       if k.startswith("compday")]
+    assert keys(emea) == keys(league) == [f"compday|emea|main|bracket|{day}"]
+    assert keys(americas) == [f"compday|americas|main|bracket|{day}"]
+    assert newslane.focus_scope(americas) == "VCT 2027 Kickoff: Regional matchups revealed"
+    assert keys(spike) == []                     # the article itself is a round-up: no region key
