@@ -226,11 +226,52 @@ def board_draft(doc: dict, settings: dict | None = None, lean: bool = False) -> 
     d["hasVideo"] = False
     d["imgV"] = str(int(doc.get("imgV") or 1))
     d["imgMsg"] = img_msg(doc)
+    d.update(page_fields(doc))
     if lean:
         for key, default in LEAN_DROP.items():
             if d.get(key) == default:
                 d.pop(key, None)
     return d
+
+
+# ── the desk page's tabs and marks (docs/lanes/page.md) ───────────────────────
+DESK_LANES = ("news", "results", "stats", "clips", "quotes")
+_LANE_ALIASES = {"quote": "quotes", "result": "results", "stat": "stats", "clip": "clips"}
+
+
+def lane_name(value: Any) -> str:
+    """One of DESK_LANES from a stored or asked-for lane (quote, result, stat, clip allowed), else ""."""
+    raw = str(value or "").strip().lower()
+    return raw if raw in DESK_LANES else _LANE_ALIASES.get(raw, "")
+
+
+def desk_lane(doc: dict) -> str:
+    """The page tab a draft belongs in: news | results | stats | clips | quotes.
+
+    The data lanes write it into the stored `lane`. Older drafts keep their source lane there
+    (x | rss | manual | lead | quote), so they are read from `category`, video and format instead."""
+    named = lane_name(doc.get("lane"))
+    if named:
+        return named
+    category = str(doc.get("category") or "").strip().lower()
+    if doc.get("hasVideo") or category in ("clip", "clips"):
+        return "clips"
+    if category in ("result", "results", "schedule") or doc.get("format") == "result":
+        return "results"
+    if category in ("stat", "stats", "meme"):
+        return "stats"
+    if category == "quote":
+        return "quotes"
+    return "news"
+
+
+def page_fields(doc: dict) -> dict:
+    """`lane` on every draft, plus the page's marks while they are set (copied, link)."""
+    out: dict[str, Any] = {"lane": desk_lane(doc)}
+    for key in ("copiedAt", "linkLine", "linkAt"):
+        if doc.get(key):
+            out[key] = str(doc[key])
+    return out
 
 
 # ── storage ───────────────────────────────────────────────────────────────────

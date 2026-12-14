@@ -392,12 +392,18 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
     "typicalViews": (False, lambda v: v is None or _int(v)), "auto": (False, lambda v: v is None or isinstance(v, dict)),
     "tier2": (False, _opt_str),
 }
+# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, and the copied/link marks.
+PAGE_TYPE: dict[str, tuple[bool, Any]] = {
+    "lane": (True, lambda v: v in ("news", "results", "stats", "clips", "quotes")),
+    "copiedAt": (False, _str), "linkLine": (False, _str), "linkAt": (False, _str),
+}
 
 
 def assert_board_draft(d: dict) -> None:
-    extra = set(d) - set(DRAFT_TYPE)
+    allowed = {**DRAFT_TYPE, **PAGE_TYPE}
+    extra = set(d) - set(allowed)
     assert not extra, f"fields the board's Draft type does not have: {sorted(extra)}"
-    for name, (required, ok) in DRAFT_TYPE.items():
+    for name, (required, ok) in allowed.items():
         if name not in d:
             assert not required, f"draft {d.get('id')} lacks {name}"
             continue
