@@ -26,7 +26,7 @@
   --shadow-3:0 6px 18px -8px rgba(15,20,34,.18),0 0 0 1px var(--paper-edge);
   --font-display:"Anybody","Druk Wide",system-ui,sans-serif;
   --font-ui:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --sidebar:232px; --col:340px;
+  --sidebar:232px;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -60,7 +60,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box;border-color:var(--paper-edge)}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:72px;scrollbar-gutter:stable}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);
   font-weight:500;font-size:13.5px;font-variant-numeric:tabular-nums;overflow-x:clip;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
@@ -128,7 +128,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .sync{margin-left:auto;flex:none;font-size:10.5px;font-weight:600;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
 .sync[data-stale="true"]{color:var(--warn-ink)}
-.pt-app-content{padding-block:32px 48px;max-width:1600px;
+/* No max width: a wide screen gets more columns (ROUND2: "add another column"). */
+.pt-app-content{padding-block:32px 48px;
   padding-left:max(40px,env(safe-area-inset-left,0px));
   padding-right:max(40px,env(safe-area-inset-right,0px))}
 
@@ -186,6 +187,7 @@ h1{font-family:var(--font-display);font-style:italic;font-weight:900;
   border-radius:6px;background:var(--paper);color:var(--ink);min-width:min(260px,100%);min-height:36px}
 .pt-input:focus{outline:none;border-color:var(--pm-blue);box-shadow:0 0 0 3px rgba(22,82,240,.12)}
 .pt-input::placeholder{color:var(--ink-4)}
+#q{width:clamp(260px,17vw,320px)}     /* the placeholder fits on a wide screen */
 .count{margin-left:auto;font-size:10.5px;font-weight:600;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink-3)}
 
@@ -204,8 +206,26 @@ h1{font-family:var(--font-display);font-style:italic;font-weight:900;
 
 /* ── the sunken well the cards sit in ── */
 .pmb-col{background:var(--surface-sunken);border:1px solid var(--paper-edge);border-radius:8px;padding:10px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--col)),1fr));
-  gap:10px;align-items:start}
+/* A masonry (app.js layoutDeck): every card is placed with translate into the shortest column. */
+.grid{position:relative;min-height:1px}
+.grid>article{position:absolute;top:0;left:0;width:var(--cw,320px);container-type:inline-size}
+.grid>article:not([data-placed]){visibility:hidden}
+.grid[data-anim="on"]>article[data-placed]{transition:translate 320ms var(--ease-out),opacity 220ms var(--ease-out),
+  border-color 140ms var(--ease-out),box-shadow 140ms var(--ease-out)}
+/* A card a poll brought slides in at the top. */
+.grid>article[data-enter]{animation:card-in 480ms var(--ease-out) both}
+@keyframes card-in{from{opacity:0;transform:translateY(-22px) scale(.985)}to{opacity:1;transform:none}}
+/* A card that left while George worked keeps its place, faded under a label, until the deck settles. */
+.grid>article[data-leaving]{pointer-events:none;border-style:dashed}
+.grid>article[data-leaving]>*{opacity:.28}
+.grid>article[data-leaving]::after{content:attr(data-leaving);position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);white-space:nowrap;padding:6px 12px;border-radius:999px;background:var(--ink);
+  color:var(--paper);font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.newpill{position:fixed;z-index:25;top:72px;left:calc(var(--sidebar) + (100% - var(--sidebar)) / 2);
+  transform:translateX(-50%);border:0;border-radius:999px;padding:10px 16px;min-height:38px;cursor:pointer;
+  background:var(--pm-blue);color:#fff;font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;box-shadow:0 8px 22px -10px rgba(22,82,240,.7)}
+.newpill:hover{background:var(--pm-blue-700)}
 
 /* ── the review card ── */
 article{display:flex;flex-direction:column;gap:11px;padding:16px;border:1px solid var(--paper-edge);
@@ -222,6 +242,15 @@ article[data-new="true"]{border-color:var(--status-active)}
 .meta a{color:var(--pm-blue-text);text-decoration:none;overflow-wrap:anywhere}
 .meta a:hover{text-decoration:underline;text-underline-offset:2px}
 .meta .idx{color:var(--ink-4)}
+/* The original post's age, filled in place; room kept for "59 min ago" so a minute never rewraps the row. */
+.meta .age{color:var(--ink-2);display:inline-block;min-width:7.5em;white-space:nowrap}
+article[data-new="true"] .meta .age{color:var(--status-active)}
+/* A clip's counts (ROUND2 contract 3). */
+.vstats{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;font-size:12px;color:var(--ink-3);line-height:1.35}
+.vstats b{font-family:var(--font-display);font-weight:800;font-variation-settings:"wdth" 100,"wght" 800;font-size:16px;
+  color:var(--ink);letter-spacing:-.01em}
+.vstats .sep{opacity:.5}
+.vstats .upd{flex-basis:100%;white-space:nowrap}
 .body{display:flex;gap:12px;min-width:0}
 .shots{display:flex;flex-direction:column;gap:4px;flex:none}
 .shot{position:relative;display:block;width:124px;aspect-ratio:5/7;border-radius:5px;background:var(--paper-3);
@@ -240,6 +269,14 @@ article[data-new="true"]{border-color:var(--status-active)}
 .shot .tag{position:absolute;left:6px;bottom:6px;font-size:9px;font-weight:700;letter-spacing:.12em;
   text-transform:uppercase;color:#fff;background:rgba(10,14,24,.62);padding:3px 6px;border-radius:3px}
 @media (max-width:420px){.shot{width:96px}}
+/* A Narrow card (under 300 px; the query reads the card's inside, 34 px less) puts its two photos side by
+   side on top; a card of 464 px or more gets bigger photos. Medium keeps the Quote Desk's photos-left card. */
+@container (max-width:265px){
+  .body{flex-direction:column}
+  .shots{flex-direction:row}
+  .shots .shot{width:auto;flex:0 1 calc(50% - 2px)}
+}
+@container (min-width:430px){.shot{width:150px}}
 .quote{flex:1;min-width:0;font-size:13.5px;line-height:1.6;color:var(--ink-2);white-space:pre-wrap;
   overflow-wrap:anywhere;margin:0}
 .quote[contenteditable]{outline:1px dashed var(--pm-blue);outline-offset:4px;border-radius:3px;
@@ -275,6 +312,7 @@ article[data-new="true"]{border-color:var(--status-active)}
 .pt-btn-ghost{background:transparent;color:var(--ink-2)}
 .pt-btn-ghost:hover:not(:disabled){background:var(--paper-2)}
 .acts .later{margin-left:auto;display:flex;gap:2px}
+.acts [data-grab]{min-width:132px;justify-content:center}     /* "Saving 1 of 2" never moves the row */
 .empty{padding:48px 12px;text-align:center;color:var(--ink-3);font-size:11px;font-weight:600;
   letter-spacing:.14em;text-transform:uppercase;line-height:1.6}
 .more{display:flex;justify-content:center;padding:14px 0 4px}
@@ -307,6 +345,7 @@ article[data-new="true"]{border-color:var(--status-active)}
   text-transform:uppercase;padding:11px 18px;border-radius:999px;box-shadow:var(--shadow-3);text-align:center;line-height:1.4}
 
 @media (max-width:1024px){
+  .newpill{left:50%}
   .pt-sidebar{position:relative;width:auto;height:auto;flex-direction:row;align-items:center;
     gap:10px;border-right:0;border-bottom:1px solid rgba(255,255,255,.12);flex-wrap:wrap;
     padding:12px max(16px,env(safe-area-inset-left,0px))}
@@ -323,7 +362,6 @@ article[data-new="true"]{border-color:var(--status-active)}
   .lanetabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 14px}
 }
 @media (max-width:640px){
-  :root{--col:100%}
   .route,.sync .lbl{display:none}
   .pt-btn{min-height:44px}
   .pt-seg{padding:10px 12px;min-height:44px}

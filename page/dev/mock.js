@@ -1,7 +1,13 @@
 // Dev harness only (page/dist/dev.html): a stand-in for claude.ai's window.claude with the
 // "VAL Desk" and "Quote Desk Links" connectors and the downloads capability, answering from the
-// fixtures captured from the live desk on 13 Dec 2026 (page/fixtures). Nothing here reaches a
-// network: mint_link answers a made-up polymarket.com/r/MOCK link.
+// fixtures captured from the live desk (page/fixtures): News, Results and Clips as they were on
+// 14 Dec 2026 at 01:47 UTC (fixtures/live, with the clips' view counts), Quotes from 13 Dec, Stats and
+// two edge-case clips from mocks. Every time reads as if the 14 Dec capture was 30 s ago. Nothing here
+// reaches a network: mint_link answers a made-up polymarket.com/r/MOCK link.
+//
+// NEW arrivals: on load the newest news post, the two newest clips and quotes count as arrived since
+// the last poll (the page's remembered ids are seeded without them). Draft 210 waits outside the feed:
+// window.__mockArrive() brings it in on the next poll, so it slides in at the top with its NEW chip.
 //
 // Flags: dev.html?mock=flag,flag, or at run time window.__mockFlags.add("down") and then
 // window.__mockRefresh() (the Browser pane opens files as data: URLs, which drop the query).
@@ -19,7 +25,7 @@
   "use strict";
   const FIX = window.__FIX;
   const flags = new Set(((new URLSearchParams(location.search)).get("mock") || "").split(",").filter(Boolean));
-  const FEED_AT = Date.parse(FIX.feed.at);
+  const FEED_AT = Date.parse(FIX.live ? FIX.live.at : FIX.feed.at);
   const SHIFT = Date.now() - FEED_AT - 30000;     // fixtures read as if captured 30 s ago
   const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
   const shift = (v) => {
@@ -28,10 +34,29 @@
     if (typeof v === "string" && ISO.test(v)) return new Date(Date.parse(v) + SHIFT).toISOString();
     return v;
   };
-  const drafts = flags.has("empty") ? [] : shift([...FIX.mocks.drafts, ...FIX.feed.drafts]);
+  const LANES = ["news", "results", "stats", "clips", "quotes"];
+  const laneOf = (d) => {
+    const l = String(d.lane || "").toLowerCase();
+    if (LANES.includes(l)) return l;
+    if (d.category === "quote") return "quotes";
+    if (d.hasVideo || d.category === "clip") return "clips";
+    if (["result", "schedule"].includes(d.category)) return "results";
+    if (["stats", "stat", "meme"].includes(d.category)) return "stats";
+    return "news";
+  };
+  // The live capture wins a draft both captures hold; mocks only fill a tab the live desk left empty,
+  // plus the two edge-case clips (904 plays the test video, 905 has no poster and no view count).
+  const live = FIX.live ? Object.values(FIX.live.lanes).flatMap((f) => f.drafts) : [];
+  const liveIds = new Set(live.map((d) => d.id));
+  const liveLanes = new Set(live.map(laneOf));
+  const mocks = FIX.mocks.drafts.filter((d) => d.lane === "clips" || !liveLanes.has(laneOf(d)));
+  const drafts = flags.has("empty") ? [] : shift([...live, ...mocks, ...FIX.feed.drafts.filter((d) => !liveIds.has(d.id))]);
   window.__mockFlags = flags;
-  const health = shift(FIX.health);
-  health.lastTick = { ...health.lastTick, minute: FIX.health.lastTick.minute + Math.round(SHIFT / 60000) };
+  const baseHealth = FIX.liveHealth || FIX.health;
+  const health = shift(baseHealth);
+  health.lastTick = { ...health.lastTick, minute: baseHealth.lastTick.minute + Math.round(SHIFT / 60000) };
+  // A post that has not reached the desk yet: __mockArrive() lets it in.
+  const waiting = new Set(drafts.some((d) => d.id === 210) ? [210] : []);
   function healthNow() {
     if (!flags.has("down")) return health;
     return { ...health, lastTick: { ...health.lastTick, minute: health.lastTick.minute - 25 },
@@ -54,8 +79,21 @@
     Object.defineProperty(navigator, "clipboard", { configurable: true,
       value: { writeText: async (t) => { window.__copied.push(String(t)); } } });
   } catch { /* the real clipboard */ }
-  // A few cards arrived "since George last looked".
-  try { localStorage.setItem("vd-seen-v1", JSON.stringify({ at: Date.parse("2026-12-13T23:05:00Z") + SHIFT })); } catch { /* fine */ }
+  // The page remembers which ids each tab's polls have shown; seeded without the newest few, so those
+  // count as arrived since the last poll and carry the NEW chip on load.
+  try {
+    const NEWEST = { news: 1, clips: 2, quotes: 2 };
+    const seen = {};
+    for (const lane of LANES) {
+      const mine = drafts.filter((d) => laneOf(d) === lane && !waiting.has(d.id));
+      const todo = mine.filter((d) => !["posted", "skipped", "duplicate"].includes(d.column))
+        .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
+      const fresh = new Set(todo.slice(0, NEWEST[lane] || 0).map((d) => d.id));
+      seen[lane] = mine.map((d) => d.id).filter((id) => !fresh.has(id));
+    }
+    localStorage.setItem("vd-seenids-v1", JSON.stringify(seen));
+    localStorage.removeItem("vd-new-v1");
+  } catch { /* fine */ }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const lag = () => sleep((flags.has("slow") ? 700 : 0) + 60 + Math.random() * 120);
@@ -71,7 +109,7 @@
   };
   function feed(q) {
     const lane = flags.has("nolanefilter") ? "" : String(q.lane || "");
-    const rows = drafts.map(asSent).filter((d) => !lane || d.lane === lane)
+    const rows = drafts.filter((d) => !waiting.has(d.id)).map(asSent).filter((d) => !lane || d.lane === lane)
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
     const counts = {};
     for (const d of rows) counts[d.column] = (counts[d.column] || 0) + 1;
@@ -215,6 +253,17 @@
   });
 
   window.__mockRefresh = () => { for (const w of watches) setTimeout(() => deliver(w), 30); };
+  // A post reaches the desk: it was drafted just now from a post made 4 minutes ago.
+  window.__mockArrive = (id) => {
+    const want = id == null ? [...waiting][0] : Number(id);
+    const d = drafts.find((x) => x.id === want);
+    if (!d || !waiting.delete(want)) return `nothing waiting${id == null ? "" : " with id " + id}`;
+    const now = Date.now();
+    Object.assign(d, { createdAt: new Date(now).toISOString(), detectedAt: new Date(now).toISOString(),
+      sourcePostedAt: new Date(now - 4 * 60000).toISOString() });
+    window.__mockRefresh();
+    return `draft ${want} arrives with the next poll`;
+  };
 
   // ── downloads ──
   window.__saved = [];
