@@ -622,7 +622,7 @@ def test_mac_helper_uploads_then_the_board_shows_them(net, desk, client):
     def view() -> dict:
         return feed_draft(draft_id)
 
-    assert image(f"/board/img/{draft_id}/1") == {"missing": True, "reason": "Photo on its way from the Mac helper."}
+    assert image(f"/board/img/{draft_id}/1") == {"missing": True, "reason": "Photo on its way."}
     v0 = int(view()["imgV"])
     # Thumb first, then the full, as the helper sends them.
     assert engine.upload(mine["1"], "thumb", THUMB_JPEG) == "ok"
@@ -668,7 +668,7 @@ def test_mac_helper_uploads_then_the_board_shows_them(net, desk, client):
     assert lib["name"] == "Veqaj" and [p["id"] for p in lib["photos"]] == [PHOTO_A["id"], PHOTO_B["id"]]
     assert all(set(p) == {"g", "id", "event", "frontal"} for p in lib["photos"])
     tile = f"/board/lib/player/Veqaj/{PHOTO_A['id']}"
-    assert image(tile) == {"missing": True, "reason": "Thumbnail on its way from the Mac helper."}
+    assert image(tile) == {"missing": True, "reason": "Thumbnail on its way."}
     lib_job = next(j for j in engine.jobs()[0] if j.draft.startswith("lib-") and j.slot == PHOTO_A["id"])
     # The helper sends every job a thumb then a full; a library tile only waits for the thumb.
     assert engine.upload(lib_job, "thumb", THUMB_JPEG) == "ok" and engine.upload(lib_job, "full", FULL_JPEG) == "ok"

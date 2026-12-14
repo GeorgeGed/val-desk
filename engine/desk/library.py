@@ -282,6 +282,6 @@ def player_tile_bytes(desk: Desk, name: str, photo_id: str) -> tuple[tuple[bytes
                     got = desk.images.get(k)
                     if got:
                         return got, ""
-            return None, "Thumbnail on its way from the Mac helper."
+            return None, "Thumbnail on its way."
     got = desk.images.get(img.lib_key(pid, "thumb"))
     return got, "" if got else "Photo not found."

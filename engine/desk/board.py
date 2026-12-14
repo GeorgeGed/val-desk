@@ -598,7 +598,7 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
                 return shrink.serve(key, got[0], got[1], thumb=thumb), ""
             return None, "The photo file is missing from storage."
         if s and s.get("url"):
-            return None, "Photo on its way from the Mac helper."
+            return None, "Photo on its way."
         return None, doc.get("imgMsg") or f"No image {slot} for this draft."
     if route == "video":
         return None, "No video."
@@ -615,7 +615,7 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
                 got = desk.images.get(cached.get("thumb") or cached["full"]) or desk.images.get(cached["full"])
                 if got:
                     return shrink.serve(f"stock/{segs[3]}", got[0], got[1]), ""
-            return None, "Stock image on its way from the Mac helper."
+            return None, "Stock image on its way."
         if kind == "logo":
             return None, "Team logos are off in this beta."
         if kind == "plate":

@@ -113,7 +113,7 @@ def test_mcp_board_round_trip(client, fake):
     err = payload(call(client, "board_post", {"path": f"/board/draft/{d['id']}", "body": {"action": "post_now"}}))
     assert err == {"error": board.POST_OFF}
     missing = payload(call(client, "board_image", {"path": f"/board/img/{d['id']}/1"}))
-    assert missing == {"missing": True, "reason": "Photo on its way from the Mac helper."}
+    assert missing == {"missing": True, "reason": "Photo on its way."}
     jobs = client.get("/photos/jobs", headers=AUTH).json()["jobs"]
     client.post([j for j in jobs if j["kind"] == "draft"][0]["upload"]["full"], headers=AUTH, content=JPEG)
     img = call(client, "board_image", {"path": f"/board/img/{d['id']}/1", "query": {"s": "thumb"}})

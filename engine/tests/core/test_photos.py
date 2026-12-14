@@ -178,7 +178,7 @@ def test_player_tile_thumbnails_come_from_the_mac(desk, fake):
     assert {j["slot"] for j in lib_jobs} == {"2001", "2002"} and lib_jobs[0]["want"] == ["thumb"]
     job = lib_jobs[0]
     got, reason = board.image(desk, f"/board/lib/player/aspas/{job['slot']}")
-    assert got is None and reason == "Thumbnail on its way from the Mac helper."
+    assert got is None and reason == "Thumbnail on its way."
     assert photojobs.upload(desk, job["id"], job["slot"], "thumb", None, JPEG)[0] == 200
     assert board.image(desk, f"/board/lib/player/aspas/{job['slot']}")[0] == (JPEG, "image/jpeg")
     other = [j for j in lib_jobs if j["slot"] != job["slot"]][0]

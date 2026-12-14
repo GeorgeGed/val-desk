@@ -34,7 +34,7 @@ from .videos import video_meta
 
 DRAFTX = "draftx"
 COLUMNS = ("unsorted", "scheduled", "posted", "held", "duplicate", "skipped")
-PHOTO_WAIT = "Photo on its way from the Mac helper"
+PHOTO_WAIT = "Photo on its way"
 GENERIC_MARKET = ("Trade on everything VALORANT: polymarket.com/esports/valorant", "https://polymarket.com/esports/valorant")
 
 BOARD_KEYS = ("id", "storyId", "rev", "kind", "status", "column", "inWorkSince", "category", "rumor", "score",
