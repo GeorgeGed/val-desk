@@ -16,13 +16,14 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ._resolve import opener_for, opener_of, resolve
-from ._text import norm_event
+from ._text import has_word, norm_event, norm_flags
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
-from .copycheck import check_card, check_copy
+from .copycheck import _name_of, check_card, check_copy
 from .eventkey import dedupe_keys, event_key
 from .market import market_line
 from .prefilter import split_title
+from .roster import find_person, written_flag
 from .prompts import (ALTS_INSTRUCTIONS, ALTS_TOOL, DRAFT_SYSTEM, DRAFT_TOOL, EVENT_PROPERTIES, LABELS,
                       REWRITE_INSTRUCTIONS, REWRITE_TOOL)
 from .triage import category_for
@@ -153,6 +154,41 @@ def _pre_inputs(verdict: Verdict | None, *, text: str, idx: RosterIndex, tier: s
     return {"opener": pre["opener"], "names_with_flags": names, "attribution_line": pre["attribution_line"]}
 
 
+PEOPLE_NOTE = ("This card is one team's moves for every person in `people` (players, a coach or staff), and the desk "
+               "makes no other card for them. Write the tweet about the team and name every one of them, each exactly "
+               "as `people` writes it (with the flag given, and none when none is given), with their role when the "
+               "post gives one (for example head coach). Part 1's person is the first of them; the rest may go in "
+               "background_names.")
+
+
+def card_people(item: RawItem) -> list[str]:
+    """The people one card covers when it is one team's moves for several of them (desk/tick.py sets item.people
+    for one team's roster post and for a card that later posts joined; a split card's focus.people)."""
+    focus = item.get("focus") if isinstance(item.get("focus"), dict) else {}
+    names = item.get("people") or focus.get("people") or []
+    out: list[str] = []
+    for n in names if isinstance(names, list) else []:
+        n = str(n or "").strip()
+        if n and all(norm_flags(n) != norm_flags(x) for x in out):
+            out.append(n)
+    return out if len(out) > 1 else []
+
+
+def _people_with_flags(people: list[str], *, text: str, idx: RosterIndex) -> tuple[list[str], list[str]]:
+    """(every person as the card writes them, "name flag" or the bare name; the names with no flag the desk can
+    verify). The flag is the roster's verified one, else the one the post writes beside the name; never a guess."""
+    out: list[str] = []
+    bare: list[str] = []
+    for name in people:
+        p = find_person(name, idx, text)
+        flag = (p.get("flag") if p and p.get("flag_verified") else None) or written_flag(name, text)
+        label = str(p.get("handle") or name) if p else name
+        out.append(f"{label} {flag}" if flag else label)
+        if not flag:
+            bare.append(label)
+    return out, bare
+
+
 def _empty_copy(item: RawItem, verdict: Verdict | None, reason: str) -> DraftCopy:
     kind = (verdict or {}).get("kind") or "NONE"
     category = (verdict or {}).get("category") or category_for(kind)
@@ -260,6 +296,12 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     }
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
+    people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
+    if people:
+        payload["people"] = people
+        payload["people_note"] = PEOPLE_NOTE
+        have = {norm_flags(_name_of(n)) for n in pre["names_with_flags"]}
+        payload["extra_names_with_flags"] = [n for n in people if n not in bare and norm_flags(_name_of(n)) not in have]
     focus = item.get("focus")
     if isinstance(focus, dict) and focus:
         payload["focus"] = {k: focus.get(k) for k in ("kind", "person", "people", "team", "region", "action")
@@ -285,6 +327,10 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     certainty, kind, credited = ctx["certainty"], ctx["kind"], ctx["credited"]
     opener, names, attribution, extras = ctx["opener"], ctx["names_with_flags"], ctx["attribution_line"], ctx["extras"]
     subjects, rsv, copy_kwargs = ctx["subjects"], ctx["resolved"], ctx["copy_kwargs"]
+    if people:              # one team's several moves: every flagged name is checked for its flag like the rest
+        named = {norm_flags(_name_of(n)) for n in names + extras}
+        extras = extras + [n for n in payload["extra_names_with_flags"] if norm_flags(_name_of(n)) not in named]
+        copy_kwargs = {**copy_kwargs, "extra_names_with_flags": extras}
     tweet = str(ans.get("tweet") or "")
     card = {k: str(ans.get(k) or "") for k in ("card_kicker", "card_subject", "card_verdict")}
     headline, head_title = ans.get("headline"), ans.get("title")
@@ -309,6 +355,8 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
             "background": chk.get("background"), "extra_names_with_flags": extras,
             "source_text": text.strip(), "banned_phrases": banned, "previous_tweet": fixed, "problems": problems,
         }
+        if people:
+            rewrite_payload.update(people=people, people_note=PEOPLE_NOTE)
         re_ans = _call(api_key, budget, spend, errors, purpose, model=model, system=DRAFT_SYSTEM,
                        user=json.dumps(rewrite_payload, ensure_ascii=False), tool=REWRITE_TOOL,
                        max_tokens=REWRITE_MAX_TOKENS)
@@ -325,6 +373,13 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
                 "copy fails its checks and the rewrite call failed: " + "; ".join(problems)
     elif problems:
         checks.append("copy problems: " + "; ".join(problems))
+    if people:
+        left_out = [_name_of(n) for n in people if not has_word(fixed, _name_of(n))]
+        if left_out:
+            checks.append("people left out: " + ", ".join(left_out))
+        unflagged = [n for n in bare if has_word(fixed, n)]
+        if unflagged and not hold:
+            hold = f"{unflagged[0]} has no verified flag in roster_people and the post writes none"
     expected_subject = (subjects[0]["name"] if subjects else "")
     for n in check_card(card["card_kicker"], card["card_subject"], card["card_verdict"], certainty=certainty, kind=kind,
                         expected_subject=expected_subject,

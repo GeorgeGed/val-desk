@@ -912,12 +912,15 @@ class Tick:
         others, members = news_splits.group(others, kind=verdict.get("kind"), person=person, team=team,
                                             same=lambda a, b: newslane.same_org(a, b, self.idx))
         others = others[:news_splits.MAX_SPLIT]
+        item = doc.get("item") or {}
         if members:
             self.summary["joined"] = int(self.summary.get("joined") or 0) + len(members)
+            # The writer names everyone (news/draft.py card_people); `people` is no focus, so the post's own keys
+            # stay those of one story.
+            doc["item"] = {**item, "people": list(dict.fromkeys(([person] if person else []) + members))}
         if not others:
             return 0                       # one team's moves: one card, written from the whole post
-        item = doc.get("item") or {}
-        doc["item"] = {**item, "focus": news_splits.focus_of(verdict, people=members)}
+        doc["item"] = {**doc["item"], "focus": news_splits.focus_of(verdict, people=members)}
         made = 0
         for n, other in enumerate(others, 1):
             child = news_splits.child_item(item, other, n)
@@ -1605,16 +1608,20 @@ class Tick:
             return False
         item = doc.get("item") or {}
         focus = item.get("focus") if isinstance(item.get("focus"), dict) else {}
-        people = news_splits.post_people(item, doc.get("verdict") or {})
+        verdict = extras.get("verdict") or {}
+        mentioned = news_splits.post_people(item, doc.get("verdict") or {})
         later = [p for p in extras.get("rosterPosts") or [] if isinstance(p, dict)]
         later.append({"author": str(item.get("author") or ""), "text": str(item.get("text") or "")[:1500],
                       "url": str(item.get("url") or ""), "posted_at": str(item.get("posted_at") or ""),
+                      "people": news_splits.post_people(item, doc.get("verdict") or {}, flagged=False),
                       # a round-up's part about this team: the rest of that post is other teams' news
                       "about": f"only its part about {focus['team']}'s moves counts here" if focus.get("team") else ""})
         merged = {**base, "text": str(base.get("text") or "") + "".join(
             f"\n\nLater post by @{p['author']}" + (f" ({p['about']})" if p.get("about") else "") + f": {p['text']}"
             for p in later)}
-        verdict = extras.get("verdict") or {}
+        everyone = _union(news_draft.card_people(base) or news_splits.post_people(base, verdict, flagged=False),
+                          *[p.get("people") or [] for p in later])
+        merged["people"] = everyone
         self.check_cap()
         copy, spend, errors = self.write(key, merged, verdict=verdict,
                                          source=self.by_key.get(base.get("source_key") or ""))
@@ -1642,8 +1649,7 @@ class Tick:
         after = mutate_draft(self.desk, card["id"], fn) or {}
         if not applied["yes"]:
             return False
-        names = [str(n) for n in extras.get("rosterNames") or []]
-        names += [n for n in people if n.lower() not in {x.lower() for x in names}]
+        names = _union(extras.get("rosterNames") or [], everyone, mentioned)
         set_extras(self.desk, card["id"], {"copy": copy, "item": merged, "rosterBase": base, "rosterPosts": later,
                                            "rosterNames": names[:40],
                                            "rosterRefreshes": int(extras.get("rosterRefreshes") or 0) + 1})
@@ -1741,6 +1747,17 @@ class Tick:
         self.store.set(CURSORS, STATE_DOC, {**latest, "lastPrune": iso(self.now)})
         if n:
             self.lanes["prune"] = f"Removed {n} old rows."
+
+
+def _union(*lists: Any) -> list[str]:
+    """The names of several lists, each once (case aside), in order."""
+    out: list[str] = []
+    for names in lists:
+        for n in names or []:
+            n = str(n or "").strip()
+            if n and n.lower() not in {x.lower() for x in out}:
+                out.append(n)
+    return out
 
 
 def _strip(row: dict) -> dict:

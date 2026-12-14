@@ -165,6 +165,13 @@ def test_the_post_decides_between_two_people_with_one_name(seed_idx):
     assert find_person("Autumn", seed_idx, RRQ_CHANGES)["flag"] == "🇦🇺"      # the flag the post writes
     assert find_person("autumn", seed_idx, "EDG part ways with head coach Autumn")["flag"] == "🇰🇷"   # the team named
     assert find_person("xavi8k", seed_idx, RRQ_CHANGES)["team_code"] == "GE"   # one person by the name: unchanged
+    # RRQ's own welcome post writes neither flag nor team beside the name, but his full name and his account.
+    welcome = ("From former opponent to fellow mate. 🇦🇺 Kale \"Autumn\" Dunne officially joins RRQ VALORANT for our "
+               "next chapter. Welcome to the Kingdom, mate! @autumnfps")
+    assert find_person("Autumn", seed_idx, welcome)["flag"] == "🇦🇺"
+    assert find_person("Autumn", seed_idx, "Welcome @autumnfps")["flag"] == "🇦🇺"
+    assert find_person("Autumn", seed_idx, "Kale Dunne joins RRQ")["flag"] == "🇦🇺"
+    assert find_person("Autumn", seed_idx, "Yoon Eu-teum stays at EDG")["flag"] == "🇰🇷"
 
 
 def test_background_names_take_the_flag_of_the_right_person(seed_idx):

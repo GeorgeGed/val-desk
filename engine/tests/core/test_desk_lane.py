@@ -192,7 +192,8 @@ def test_one_team_s_roster_post_is_one_card_listing_everyone(desk, fake):
     s = run_tick(desk)
     assert (s["drafted"], s.get("split", 0), s["joined"]) == (1, 0, 5)
     [call] = fake.calls["write_draft"]
-    assert call["focus"] is None and call["text"] == FIRE_FLUX          # the writer sees the whole post
+    assert call["focus"] is None and call["text"] == FIRE_FLUX          # the writer sees the whole post...
+    assert call["people"] == FIRE_FLUX_SIX                              # ...and is told to name all six
     [card] = board.get(desk, "/board/feed")["drafts"]
     assert all(name in card["caption"] for name in FIRE_FLUX_SIX)
     assert not [k for k in _items(desk) if "#" in k]
@@ -276,6 +277,7 @@ def test_one_team_s_signings_posted_one_by_one_make_one_card_that_lists_everyone
     first, again = fake.calls["write_draft"]
     assert again["key"] == "x:1" and again["text"] == ("Welcome baha 🇹🇷 to Fire Flux!\n\nLater post by @FireFluxGG: "
                                                        "Welcome deminatiX 🇹🇷 to Fire Flux!")
+    assert first["people"] is None and again["people"] == ["baha", "deminatiX"]
     now = get_draft(desk, card["id"])
     assert now["caption"] == "NEW 🚨: Fire Flux 🇹🇷 have signed baha 🇹🇷 and deminatiX 🇹🇷." and now["rev"] == 2
     assert [x["who"] for x in now["sources"]] == ["FireFluxGG"]       # one account: one source
@@ -395,6 +397,7 @@ def test_a_round_up_s_part_joins_a_team_s_card_with_only_that_team_s_part(desk, 
     again = next(c for c in fake.calls["write_draft"] if c["key"] == "x:1" and c["text"] != "Welcome baha 🇹🇷 to Fire Flux!")
     assert again["text"].endswith("Later post by @RocketBullets (only its part about Fire Flux's moves counts here): "
                                   + text)
+    assert again["people"] == ["baha", "dRKY", "Nyanist"]                # never Leo: BBL's story
     assert _items(desk)["x:2#1"]["draftId"] == card["id"]
 
 

@@ -195,7 +195,7 @@ class FakeNews:
                     known_handles=None, now=None):
         self.calls["write_draft"].append({"key": item.get("key"), "note": note, "previous": previous,
                                           "known_handles": known_handles, "now": now, "focus": item.get("focus"),
-                                          "text": item.get("text"),
+                                          "text": item.get("text"), "people": item.get("people"),
                                           "official": cfg.get("official_accounts")})
         self._boom("write_draft")
         verdict = verdict or {}
