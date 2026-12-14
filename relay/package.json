@@ -1,0 +1,14 @@
+{
+  "name": "val-desk-relay",
+  "private": true,
+  "version": "1.0.0",
+  "description": "val-desk-relay: a keyed GET-only fetch hop on Cloudflare for the VAL Desk engine (Flickr's CDN refuses Google Cloud)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.0"
+  }
+}

@@ -1,0 +1,14 @@
+// val-desk-relay (ROUND2 contract 4). Deploy: npx --no-install wrangler deploy (from this folder).
+// The key is a Worker secret, never in this file: printf %s "$KEY" | npx --no-install wrangler secret put RELAY_KEY
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "val-desk-relay",
+  "main": "src/index.js",
+  "account_id": "ce1ca49b375b691e87000e3dc2d6aee3",
+  "compatibility_date": "2026-11-27",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nothing is logged: no Workers Logs, no Logpush, no tail consumers (the query string names the target).
+  "observability": { "enabled": false },
+  "logpush": false
+}

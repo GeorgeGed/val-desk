@@ -1,4 +1,8 @@
-"""Photo bytes come from George's Mac (Flickr's CDN refuses Google Cloud).
+"""Photo bytes: the engine's own downloads through the relay (desk/photofetch.py), George's Mac as the fallback.
+
+Flickr's CDN refuses Google Cloud. Since round 2 the engine fetches through the val-desk-relay Worker and crops
+with the same face rails each tick; the Mac helper (mac/photo_helper.py) still reads this queue, but while the
+engine is fetching it only gets what the engine could not do (MAC_GRACE, ENGINE_TRIES).
 
 GET  /photos/jobs                         slots with a URL and no bytes, player-picker thumbnails, stage photos
 POST /photos/upload/<id>/<slot>?kind=full|thumb&v=<v>   raw JPEG (or PNG) body
@@ -6,31 +10,43 @@ POST /photos/reject/<id>/<slot>?v=<v>     {reason}: the slot moves on to the nex
 
 <id> is a draft id, "lib-<name slug>" (slot = photo id) or "stock" (slot = stage photo key).
 Every job carries its own upload and reject paths, so the helper never builds one.
+
+Every news, results, stats and clip card ends with two photos (George, 14 Dec 2026): a slot left with nothing
+gets an event frame (event_fallback, fill_gaps), and a card that still has one image is logged in health.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from news import photos as news_photos
 
 from . import images as img
 from .context import Desk
-from .drafts import (choice_id, get_draft, get_extras, mutate_draft, photo_ids, replace_slot, served_key,
+from .drafts import (choice_id, desk_lane, get_draft, get_extras, mutate_draft, photo_ids, replace_slot, served_key,
                      set_extras, slot_from_choice, slot_wants, slot_with_bytes)
-from .ops import new_id, set_lanes
+from .ops import new_id, record_errors, set_lanes
 from .store import CACHE, DRAFTS, LIB, PHOTO_USES
-from .util import iso, safe_id, to_int
+from .util import iso, parse_iso, safe_id, to_int
 
 MAX_BYTES = 12 * 1024 * 1024
 STOCK_DOC = "stock"
 JOB_LIMIT = 60
+FETCH_DOC = "photofetch"        # cache/photofetch: the engine's own downloads (desk/photofetch.py)
+MAC_GRACE = timedelta(minutes=6)    # a slot the engine has had this long without bytes goes to the Mac too
+ENGINE_TRIES = 2                # ...and so does one the engine failed this many times
+ENGINE_STALE = timedelta(minutes=10)    # no engine run this recent: the Mac gets everything, as before
+GAP_LANES = ("news", "results", "stats", "clips")   # George: every news, results, stats and clip card
+GAP_DAYS = 3                    # the board's window (desk/feed.py)
+GAP_COLUMNS_SKIPPED = ("posted", "duplicate", "skipped")
 
 
 # ── stage photos ──────────────────────────────────────────────────────────────
 def stage_photos() -> list[dict]:
+    """Every stock frame the desk caches once: the Masters London arena and the event frames (news/photos.py)."""
     try:
-        return [p for p in (news_photos.STAGE_PHOTOS or []) if isinstance(p, dict) and p.get("key")]
+        rows = list(news_photos.STAGE_PHOTOS or []) + list(getattr(news_photos, "EVENT_PHOTOS", None) or [])
+        return [p for p in rows if isinstance(p, dict) and p.get("key")]
     except Exception:  # noqa: BLE001
         return []
 
@@ -84,6 +100,8 @@ def ready_slot(desk: Desk, choice: dict, v: int, src: str | None = None) -> dict
         if cached:
             slot["has"] = {"full": True, "thumb": True}
             slot["keys"] = {"full": cached["full"], "thumb": cached.get("thumb") or cached["full"]}
+    if slot_wants(slot):
+        slot["at"] = iso(desk.now())        # when it started waiting: the Mac's grace runs from here
     return slot
 
 
@@ -252,7 +270,38 @@ def _mode(card_type: str, src: str) -> dict:
     return {"card_type": card_type, "stage": False, "group": card_type == "group"}
 
 
-def jobs(desk: Desk) -> dict:
+def job_key(job: dict) -> str:
+    """One job's name in cache/photofetch: id/slot/v."""
+    return f"{job.get('id')}/{job.get('slot')}/{job.get('v')}"
+
+
+def fetch_state(desk: Desk) -> dict:
+    try:
+        return desk.store.get(CACHE, FETCH_DOC) or {}
+    except Exception:  # noqa: BLE001 - no state: the Mac gets every job, as before round 2
+        return {}
+
+
+def engine_fetching(state: dict, now: datetime) -> bool:
+    """The engine downloaded through the relay in the last ENGINE_STALE (and its face rails are there)."""
+    ran = parse_iso(state.get("ranAt"))
+    return bool(state.get("ok")) and ran is not None and now - ran <= ENGINE_STALE
+
+
+def mac_may(job: dict, state: dict, now: datetime) -> bool:
+    """While the engine fetches, the Mac takes a job only when the engine failed it ENGINE_TRIES times or a
+    draft slot has waited MAC_GRACE (a slot from before round 2 has no "at": the Mac may take it)."""
+    fail = (state.get("fails") or {}).get(job_key(job)) or {}
+    if int(fail.get("n") or 0) >= ENGINE_TRIES:
+        return True
+    if job.get("kind") != "draft":
+        return False
+    at = parse_iso(job.get("at"))
+    return at is None or now - at >= MAC_GRACE
+
+
+def pending(desk: Desk) -> list[dict]:
+    """Every photo job: draft slots newest first, picker tiles, stock frames."""
     out: list[dict] = []
     # Newest drafts first: Firestore would hand them back in document-id string order.
     waiting = desk.store.query(DRAFTS, [("needsPhotos", "==", True)], limit=400)
@@ -267,7 +316,7 @@ def jobs(desk: Desk) -> dict:
             out.append({"id": str(doc["id"]), "slot": s, "v": v, "kind": "draft", "want": want,
                         "url": slot.get("url") or "", "thumb": slot.get("thumb") or "",
                         "flickrId": slot.get("flickrId") or "", "subject": slot.get("subject") or "",
-                        "src": slot.get("src") or "", "crop": "5:7",
+                        "src": slot.get("src") or "", "crop": "5:7", "at": slot.get("at") or "",
                         **_mode(slot.get("cardType") or "", slot.get("src") or ""), **_paths(str(doc["id"]), s, v)})
     for doc in desk.store.query(LIB, [("needsThumbs", "==", True)], limit=20):
         slug = doc.get("_id") or ""
@@ -294,8 +343,23 @@ def jobs(desk: Desk) -> dict:
                     "url": p.get("url") or "", "thumb": p.get("thumb") or "", "flickrId": str(p.get("flickr_id") or ""),
                     "subject": str(p.get("label") or ""), "src": "stock", "crop": "5:7", **_mode("stage", "stock"),
                     **_paths("stock", k, LIB_V)})
-    set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out)} waiting."})
-    return {"jobs": out, "at": iso(desk.now())}
+    return out
+
+
+def jobs(desk: Desk) -> dict:
+    """GET /photos/jobs, the Mac helper's queue: everything, unless the engine is fetching through the relay,
+    when only what the engine could not do (mac_may)."""
+    out = pending(desk)
+    now = desk.now()
+    state = fetch_state(desk)
+    if engine_fetching(state, now):
+        every = len(out)
+        out = [j for j in out if mac_may(j, state, now)]
+        set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out)} for the Mac, {every - len(out)} left to the "
+                                       f"engine's relay downloads."})
+    else:
+        set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out)} waiting."})
+    return {"jobs": out, "at": iso(now)}
 
 
 def _check_image(data: bytes) -> tuple[str | None, str | None]:
@@ -447,10 +511,12 @@ def reject(desk: Desk, job_id: str, slot: str, v: str | None, reason: str) -> tu
 
     doc = mutate_draft(desk, draft_id, fn_draft) or doc
     release_uses(desk, gone, draft_id)
-    nxt = next_candidate(desk, doc, slot)
+    nxt = next_candidate(desk, doc, slot) or event_fallback(desk, doc, slot)
     who = cur.get("subject") or doc.get("photoSubject") or "this subject"
-    msg = "" if nxt else f"No usable photo of {who} left: the Mac helper turned down {len(doc.get('rejected') or [])}."
+    msg = "" if nxt else f"No usable photo of {who} left: the photo rails turned down {len(doc.get('rejected') or [])}."
     new = assign(desk, draft_id, slot, nxt, msg=msg)
+    if not nxt:
+        log_gap(desk, draft_id, slot, msg)
     if nxt:
         record_use(desk, nxt, "story second" if slot == "2" else "story", doc.get("subjects") or [], desk.now(),
                    draft=draft_id)
@@ -474,3 +540,100 @@ def any_bytes(desk: Desk, keys: list[Any]) -> tuple[bytes, str] | None:
         if got:
             return got
     return None
+
+
+# ── two photos on every card (photos lane, round 2) ──────────────────────────
+def card_region(doc: dict, idx: Any = None) -> str:
+    """The VCT league a draft's event frames come from: its team's (news.photos.fallback_region), else the one
+    league its words name ("Xipto Esports back in VCT Pacific"), else "" (recent VCT events)."""
+    try:
+        region = news_photos.fallback_region(doc.get("subjects") or [], idx, str(doc.get("photoSubject") or ""))
+    except Exception:  # noqa: BLE001 - the words may still name the league
+        region = ""
+    return region or news_photos.region_in_text(doc.get("title"), doc.get("headline"), doc.get("caption"))
+
+
+def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:
+    """An event frame for an empty slot: never one this card shows, refused or already showed, another shoot
+    than the other image while one is left; its league's arena first, then recent VCT events."""
+    photos = doc.get("photos") or {}
+    other = photos.get("2" if str(slot_no) == "1" else "1") or None
+    if idx is None:
+        try:
+            idx = desk.roster_index()[0]        # built once per process: the teams' own leagues
+        except Exception:  # noqa: BLE001 - the flags still name a league
+            idx = None
+    skip = excluded_ids(doc)
+    for k in ("flickrId", "url", "key"):
+        if isinstance(other, dict) and other.get(k):
+            skip.add(str(other[k]))
+    refused = set((stock_cache(desk).get("rejected") or {}).keys())
+    rows = news_photos.event_rows(card_region(doc, idx), str(doc.get("itemKey") or doc.get("id") or ""),
+                                  str((other or {}).get("subject") or doc.get("photoSubject") or ""))
+    free = [r for r in rows if str(r.get("key")) not in refused and
+            not ({str(r.get("flickr_id")), str(r.get("url")), str(r.get("key"))} & skip)]
+    other_shoot = str((other or {}).get("shoot") or "")
+    best = next((r for r in free if str(r.get("shoot") or "") != other_shoot), None) or (free[0] if free else None)
+    if best is None:
+        return None
+    return {**best, "why": f"{best.get('label') or 'an event photo'}: nothing of the card's own was left"}
+
+
+def log_gap(desk: Desk, draft_id: Any, slot_no: str, why: str) -> None:
+    """A card left with one image: in health, so it never goes unnoticed (George, 14 Dec 2026)."""
+    record_errors(desk, [{"source": "photos", "error": f"Draft {draft_id} has no image {slot_no}: "
+                                                         f"{why or 'no photo of any kind was left'}"}])
+
+
+def _empty(slot: Any) -> bool:
+    return not isinstance(slot, dict) or not (slot.get("url") or slot.get("flickrId") or served_key(slot))
+
+
+def fill_gaps(desk: Desk, now: datetime, idx: Any = None, limit: int = 12) -> tuple[int, list[str]]:
+    """Every news, results, stats and clip draft on the board with an empty slot gets an event frame there
+    (a clip's image 1 is its video frame). Returns (slots filled, notes for the slots nothing could fill).
+    A slot waiting on a queued New photo is left to it, and a stats performer card's slot too: it shows the
+    player's own photo or the draft stays held (desk/stats.py)."""
+    cutoff = iso(now - timedelta(days=GAP_DAYS)) or ""
+    try:
+        rows = desk.store.query(DRAFTS, [("createdAt", ">=", cutoff)],
+                                fields=("id", "photos", "lane", "column", "pending", "createdAt", "cards",
+                                        "category", "hasVideo", "format"))
+    except Exception:  # noqa: BLE001 - the next tick sweeps again
+        return 0, []
+    filled, missed = 0, []
+    for row in sorted(rows, key=lambda r: to_int(r.get("id"), 0), reverse=True):
+        if filled >= limit:
+            break
+        lane = desk_lane(row)       # older drafts keep their source lane (x, rss, manual): read as the page does
+        if lane not in GAP_LANES or str(row.get("column") or "") in GAP_COLUMNS_SKIPPED:
+            continue
+        photos = row.get("photos") or {}
+        waiting = set((row.get("pending") or {}).get("newphoto") or [])
+        slots = [s for s in ("1", "2") if _empty(photos.get(s)) and s not in waiting]
+        if lane == "clips":
+            slots = [s for s in slots if s == "2"]
+        if lane == "stats":     # a performer card is the player's own photo or it stays held (George, 30 Sep)
+            cards = row.get("cards") or {}
+            slots = [s for s in slots if not (cards.get(s) and (cards.get(s) or {}).get("kind") != "chart")]
+        if not slots:
+            continue
+        doc = get_draft(desk, to_int(row.get("id"), 0))
+        if not doc:
+            continue
+        for s in slots:
+            choice = event_fallback(desk, doc, s, idx)
+            if choice is None:
+                missed.append(f"#{doc['id']} image {s}")
+                if s not in (doc.get("photoGap") or []):      # logged once, not every tick
+                    log_gap(desk, doc["id"], s, "every event frame is refused or already on this card")
+                    mutate_draft(desk, doc["id"], lambda d, s=s: {**d, "photoGap": sorted({*(d.get("photoGap") or []), s})})
+                continue
+            doc = assign(desk, doc["id"], s, choice) or doc
+            record_use(desk, choice, "story second" if s == "2" else "story", doc.get("subjects") or [], now,
+                       draft=doc["id"])
+            if (doc.get("cards") or {}).get(s) and served_key((doc.get("photos") or {}).get(s)):
+                from .graphics import compose_slot          # results/stats: the card on a stock frame already cached
+                compose_slot(desk, doc["id"], s)
+            filled += 1
+    return filled, missed

@@ -76,6 +76,40 @@ STAGE_PHOTOS: list[StockPhoto] = [
     for pid, url in _STAGE
 ]
 
+# Event frames (photos lane, round 2, 14 Dec 2026). George: "make sure we're always posting with 2 images."
+# When nothing of a story's own passes, its images come from the event or league its subject is tied to, then
+# from recent VCT events, two different shoots while another is left. Each frame was looked at as a 5:7 centre
+# crop: wide arena shots, nobody identifiable, no team's branding filling the frame. Riot's vctpacific uploads
+# carry no captions, so those frames are labelled by the account's league and the day they were taken.
+# (flickr id, league, label, shoot, url_k, url_c, w, h, owner, global): `global` frames serve every league.
+_EVENTS = [
+    ("55592675451", "china", "VALORANT Champions Shanghai arena", "valorantesports:2026-10-16", "https://live.staticflickr.com/65535/55592675451_2fa2e025a6_k.jpg", "https://live.staticflickr.com/65535/55592675451_d0186ab7f1_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55592835919", "china", "VALORANT Champions Shanghai arena", "valorantesports:2026-10-16", "https://live.staticflickr.com/65535/55592835919_e146897e66_k.jpg", "https://live.staticflickr.com/65535/55592835919_54f3b32f24_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55593151830", "china", "VALORANT Champions Shanghai arena", "valorantesports:2026-10-16", "https://live.staticflickr.com/65535/55593151830_fde8fa5557_k.jpg", "https://live.staticflickr.com/65535/55593151830_05d3868f46_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55593151750", "china", "VALORANT Champions Shanghai arena", "valorantesports:2026-10-16", "https://live.staticflickr.com/65535/55593151750_ed439897d2_k.jpg", "https://live.staticflickr.com/65535/55593151750_68729e94ea_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55550972667", "china", "VALORANT Champions Shanghai arena", "valorantesports:2026-09-26", "https://live.staticflickr.com/65535/55550972667_aefdba14d4_k.jpg", "https://live.staticflickr.com/65535/55550972667_3fc9a1f0bb_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55527493221", "pacific", "VCT Pacific arena", "vctpacific:2026-09-06", "https://live.staticflickr.com/65535/55527493221_575109f48e_k.jpg", "https://live.staticflickr.com/65535/55527493221_3275f5090b_c.jpg", 2048, 1365, "197987658@N08", False),
+    ("55527493211", "pacific", "VCT Pacific arena", "vctpacific:2026-09-06", "https://live.staticflickr.com/65535/55527493211_173aab28d2_k.jpg", "https://live.staticflickr.com/65535/55527493211_6e4fdf8887_c.jpg", 2048, 1365, "197987658@N08", False),
+    ("55527644654", "pacific", "VCT Pacific arena", "vctpacific:2026-09-06", "https://live.staticflickr.com/65535/55527644654_7a3088509b_k.jpg", "https://live.staticflickr.com/65535/55527644654_1cd4e62094_c.jpg", 2048, 1365, "197987658@N08", False),
+    ("55527594118", "pacific", "VCT Pacific arena", "vctpacific:2026-09-06", "https://live.staticflickr.com/65535/55527594118_7feae042ed_k.jpg", "https://live.staticflickr.com/65535/55527594118_a4bdb20e90_c.jpg", 2048, 1365, "197987658@N08", False),
+    ("55480940753", "emea", "VCT EMEA arena, Berlin", "vctemea:2026-08-22", "https://live.staticflickr.com/65535/55480940753_96260ec23e_k.jpg", "https://live.staticflickr.com/65535/55480940753_7a5ff7c00e_c.jpg", 2048, 1365, "191223371@N05", False),
+    ("55478874818", "emea", "VCT EMEA arena, Berlin", "vctemea:2026-08-21", "https://live.staticflickr.com/65535/55478874818_9f477808b5_k.jpg", "https://live.staticflickr.com/65535/55478874818_3f070a9eda_c.jpg", 2048, 1365, "191223371@N05", False),
+    ("55477379100", "emea", "VCT EMEA arena, Berlin", "vctemea:2026-08-20", "https://live.staticflickr.com/65535/55477379100_de9c8c0ad2_k.jpg", "https://live.staticflickr.com/65535/55477379100_6a7bece833_c.jpg", 2048, 1365, "191223371@N05", False),
+    ("55339047479", "", "VALORANT Masters London arena", "valorantesports:2026-06-16", "https://live.staticflickr.com/65535/55339047479_5bcf266a01_k.jpg", "https://live.staticflickr.com/65535/55339047479_2a14a06ef2_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55336929193", "", "VALORANT Masters London arena", "valorantesports:2026-06-15", "https://live.staticflickr.com/65535/55336929193_e04fbf64c7_k.jpg", "https://live.staticflickr.com/65535/55336929193_e2cd48a82e_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55332197641", "", "VALORANT Masters London arena", "valorantesports:2026-06-13", "https://live.staticflickr.com/65535/55332197641_1b90242d69_k.jpg", "https://live.staticflickr.com/65535/55332197641_94377673ed_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55135578507", "", "VALORANT Masters Santiago arena", "valorantesports:2026-03-08", "https://live.staticflickr.com/65535/55135578507_bbcbd63536_k.jpg", "https://live.staticflickr.com/65535/55135578507_f0a1af60ea_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55134919275", "", "VALORANT Masters Santiago arena", "valorantesports:2026-03-07", "https://live.staticflickr.com/65535/55134919275_68af8c4f4c_k.jpg", "https://live.staticflickr.com/65535/55134919275_11dc91abee_c.jpg", 2048, 1366, "192820496@N05", True),
+    ("55134914855", "", "VALORANT Masters Santiago arena", "valorantesports:2026-03-07", "https://live.staticflickr.com/65535/55134914855_4386640d13_k.jpg", "https://live.staticflickr.com/65535/55134914855_5ee1d6a879_c.jpg", 2048, 1366, "192820496@N05", True),
+]
+EVENT_PHOTOS: list[StockPhoto] = [
+    {"key": f"event-{pid}", "label": label, "category": "event", "src": "stock", "url": url, "thumb": thumb,
+     "flickr_id": pid, "owner": owner, "shoot": shoot, "title": label, "event": label,
+     "taken_at": f"{shoot.rsplit(':', 1)[1]}T00:00:00.000Z", "w": w, "h": h, "portrait": False, "frontal": False,
+     "subject": "", "lenient": False, "card_type": "stage", "region": region, "global": everywhere}
+    for pid, region, label, shoot, url, thumb, w, h, owner, everywhere in _EVENTS
+]
+
 CROWD = js("\\b(fans?|booths?|crowds?|audience|cosplay\\w*|merch\\w*|attendees?|fan ?fest|viewing party|watch party)\\b", "i")
 EVENT_TAG = js("^(vct|valorant|riotgames|masters|champions|gamechangers|esports?|lockin|kickoff|americas|emea|pacific|china|week\\d|day\\d|stage\\d|group|play|regular|knockout|final|semi|upper|lower|grand|opening|show|\\d+$|(january|february|march|april|may|june|july|august|september|october|november|december)\\d)")
 COLOUR_TAG = js("^(czerwony|niebieski|zielony|żółty|pomarańczowy|fioletowy|różowy|biały|czarny|szary|red|blue|green|yellow|orange|purple|pink)$")
@@ -1357,6 +1391,25 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             out += rotate_photos(got, history, lambda c, s=p["handle"].lower(): s, now)
         return out
 
+    def roster_people(team: dict[str, Any] | None, staff: bool) -> list[dict[str, Any]]:
+        """The team's players (staff=False) or its coaches and other staff (staff=True), from the roster,
+        never the story's own person or the people it names: image 2's next steps (George, 14 Dec 2026)."""
+        code = str((team or {}).get("code") or "").upper()
+        if not code:
+            return []
+        taken = {str(p.get("handle") or "").lower() for p in [story.person, *named_people, *story.background] if p}
+        out: list[dict[str, Any]] = []
+        for row in idx.get("people") or []:
+            handle = str(row.get("handle") or "")
+            role = str(row.get("role") or "").strip().lower()
+            if str(row.get("team_code") or "").upper() != code or not handle or handle.lower() in taken:
+                continue
+            player = role in PLAYER_ROLES
+            if player == staff or (staff and not re.search(r"coach|manager|analyst|owner|staff|ceo|founder", role)):
+                continue
+            out.append(_person_of(handle, None, idx))
+        return out[:8]
+
     def moments(team: dict[str, Any] | None = None) -> list[PhotoChoice]:
         """A team's own trophy lifts; for a story with no one in it, the iconic moments it fits."""
         team = team or story.team
@@ -1379,12 +1432,16 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         named = people_shots(named_people) if not free_group else []
         lp = liquipedia(named_people) if not free_group and len([c for c in named if not avoided(c)]) < 2 else []
         lifts = moments() if not [c for c in free_group + named + lp if not avoided(c)] else []
-        pool = group + named + lp + lifts
+        # Nothing of the team itself: its players, then its coaches and staff, before any arena.
+        crew = (people_shots(roster_people(story.team, staff=False) + roster_people(story.team, staff=True))
+                if not [c for c in free_group + named + lp + lifts if not avoided(c)] else [])
+        pool = group + named + lp + lifts + crew
     ranked = rotate_photos(pool, history, lambda c: c.get("subject") or story.subject, now)
     rotated = [c for c in ranked if not avoided(c)]
-    stage_all = rotate_photos(stage_rows(item_key, story.subject), history, lambda c: "stage", now)
-    # Four arena frames serve every story that has nothing else: the ones off the desk first, and when all
-    # four are on it, still two different ones.
+    # Event frames serve every story that has nothing else (event_rows): its own league's arena first, then
+    # recent VCT events; the ones off the desk first, and when all are on it, still two different ones.
+    league = region or fallback_region(subjects, idx, primary)
+    stage_all = rotate_photos(event_rows(league, item_key, story.subject), history, lambda c: "stage", now)
     stage_free = [c for c in stage_all if not avoided(c)] + [c for c in stage_all if avoided(c)]
     if rotated:
         slot1 = rotated[0]
@@ -1430,6 +1487,8 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             yield people_shots(story.background)
         else:
             yield people_shots([p for p in named_people if p["handle"].lower() != story.subject])
+        yield people_shots(roster_people(story.team, staff=False))        # teammates (George's step 2)
+        yield people_shots(roster_people(story.team, staff=True))         # coaches and org people (step 3)
         people = ([story.person] if story.person else []) + ([other.person] if other and other.person else []) + \
             (story.background if had_person else named_people)
         yield liquipedia(people)
@@ -1438,6 +1497,8 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         elif other is not None and other.team:
             # A person story shows a trophy lift only when the copy chose the team as its second image.
             yield moments(other.team)
+        # The league's event, then recent VCT events (steps 4 and 5): another shoot than image 1 first.
+        yield [c for c in stage_free if shoot_key(c) != shoot_key(slot1)]
         yield stage_free
 
     slot2 = None
@@ -1449,13 +1510,14 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
 
     for n, c in (("1", slot1), ("2", slot2)):
         if c:
-            why[n] = str(c.get("why") or ("the arena: nothing else passed" if c.get("card_type") == "stage" else ""))
+            why[n] = str(c.get("why") or (f"the arena ({c.get('label') or STAGE_LABEL}): nothing else passed"
+                                          if c.get("card_type") == "stage" else ""))
     if slot1 is not None and slot1.get("card_type") == "stage":
         notes.append(f"no Riot photo of {primary or story.subject or 'the subject'} passed the identity rules, "
-                     f"so image 1 is the arena")
+                     f"so image 1 is the arena ({slot1.get('label') or STAGE_LABEL})")
     used = {_key_of(c) for c in (slot1, slot2) if c}
     rest, seen = [], set(used)
-    for c in rotated + stage + stage_free[:2]:
+    for c in rotated + (stage_free[:2] or stage):
         k = _key_of(c)
         if k and k not in seen:
             seen.add(k)
@@ -1472,6 +1534,75 @@ def stage_rows(item_key: str, subject: str = "") -> list[PhotoChoice]:
     first = stage_photo(item_key, subject)
     rest = [dict(p, subject=subject) for p in STAGE_PHOTOS if p.get("flickr_id") != first.get("flickr_id")]
     return [first] + rest  # type: ignore[list-item]
+
+
+def _turn(rows: list[dict[str, Any]], item_key: str) -> list[dict[str, Any]]:
+    """The same frames, starting at this story's own (the stage_photo hash), so two stories differ."""
+    if len(rows) < 2:
+        return list(rows)
+    n = 0
+    for ch in str(item_key or ""):
+        n = (n + ord(ch)) % 9973
+    k = n % len(rows)
+    return rows[k:] + rows[:k]
+
+
+def event_rows(region: str, item_key: str = "", subject: str = "") -> list[PhotoChoice]:
+    """Every stock event frame, best first for a story with nothing else (photos lane, round 2): the league
+    its subject is tied to (`region`), then recent VCT events newest first (Champions Shanghai, Masters London
+    and its arena, Masters Santiago), then the other leagues' arenas. One shoot's frames stay together, this
+    story's own frame first, so image 1 and image 2 come from two shoots whenever two exist."""
+    region = str(region or "").lower()
+    every = [dict(p) for p in EVENT_PHOTOS] + [dict(p, region="", **{"global": True}) for p in STAGE_PHOTOS]
+    own = [p for p in every if region and p.get("region") == region]
+    wide = [p for p in every if p not in own and p.get("global")]
+    rest = [p for p in every if p not in own and p not in wide]
+    out: list[dict[str, Any]] = []
+    for band in (own, wide, rest):
+        shoots: dict[str, list[dict[str, Any]]] = {}
+        for p in band:
+            shoots.setdefault(shoot_key(p), []).append(p)
+        for shoot in sorted(shoots, key=lambda s: -max(_taken_ts_choice(p) for p in shoots[s])):
+            out += _turn(shoots[shoot], item_key)
+    return [dict(p, subject=subject) for p in out]  # type: ignore[misc]
+
+
+def _taken_ts_choice(c: dict[str, Any]) -> float:
+    at = parse_when(c.get("taken_at"))
+    return at.timestamp() if at else 0.0
+
+
+def fallback_region(subjects: list[Subject] | None, idx: RosterIndex | None = None, primary: str = "") -> str:
+    """The VCT league a card's event frames come from: its team's (roster region, else the team's flag), else
+    the league of the team a person subject plays for. A person's own flag is a nationality, not a league."""
+    idx = _ensure(idx or {})
+    subs = [s for s in subjects or [] if isinstance(s, dict) and s.get("name")]
+    teams = [s for s in subs if s.get("kind") == "team"]
+    people = [s for s in subs if s.get("kind") == "person"]
+    if primary:
+        teams.sort(key=lambda s: 0 if _same(s.get("name"), primary) or _same(s.get("team_code"), primary) else 1)
+        people.sort(key=lambda s: 0 if _same(s.get("name"), primary) or _same(s.get("handle"), primary) else 1)
+    for s in teams:
+        region = _team_of(str(s["name"]), s, idx).get("region")
+        if region:
+            return str(region)
+    for s in people:
+        code = s.get("team_code") or (find_person(str(s.get("handle") or s["name"]), idx) or {}).get("team_code")
+        row = find_team(code, idx) if code else None
+        if row and row.get("region"):
+            return str(row["region"])
+    return ""
+
+
+_LEAGUE_WORDS = {"pacific": r"pacific", "emea": r"emea", "americas": r"americas", "china": r"china|vct\s*cn"}
+
+
+def region_in_text(*texts: Any) -> str:
+    """The one VCT league a story's words name ("Xipto Esports qualify for VCT Pacific Kickoff" -> pacific),
+    or "" when they name none or several (a post about every league's brackets)."""
+    text = " ".join(str(t or "") for t in texts)
+    found = {region for region, words in _LEAGUE_WORDS.items() if re.search(rf"\b(?:{words})\b", text, re.I)}
+    return found.pop() if len(found) == 1 else ""
 
 
 def search_player_photos(api_key: str, name: str, idx: RosterIndex, *, now: datetime,
