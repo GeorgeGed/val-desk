@@ -100,7 +100,8 @@ Drafts (`desk/tick.py`, `desk/newslane.py`)
 cd ~/val-desk-wt/news/engine && ~/val-desk/engine/.venv/bin/python -m pytest -q
 ```
 
-270 passed, 2 skipped (main 5e2c529: 219 passed, 2 skipped). New: `tests/core/test_newslane.py`,
+270 passed, 2 skipped (main 5e2c529: 219 passed, 2 skipped). A trial merge with main 5a62a46 (lane/page
+merged) has no conflicts and passes: 314 passed, 2 skipped. New: `tests/core/test_newslane.py`,
 `tests/news/test_news_calibration.py` (15 real posts as fixtures), more cases in `tests/news/test_x.py`.
 
 Offline replay (never writes anywhere; reads production only with `--export`):
@@ -190,8 +191,8 @@ from the answer cache, the statement checks) and nothing on twitterapi.io.
 - Board health: a failed X query now reads "HTTP 429 ... (27 handles keep their watermarks; the next sweep
   reads the gap)". A 429 that clears within the retries leaves no error.
 - Drafts that come back as a match result now sit in skipped, not held.
-- Drafts 180-185 keep `lane` x or lead. The page should put any draft whose lane is not quote, results,
-  stats or clips under News, or set `lane: "news"` on those six.
+- Drafts 180-185 keep `lane` x or lead. No data fix needed: the page lane's `desk_lane()` (main 5a62a46)
+  already files them under News.
 - The page should show `photoPeople` (background people) if it lists photo subjects.
 
 ## 7. Open questions
