@@ -72,18 +72,29 @@ class FakeJudge:
     def __init__(self) -> None:
         self.calls: list[list[dict]] = []
         self.by_author: dict[str, dict] = {
-            "@FNATIC_JP": {"keep": True, "score": 82, "player": "marteen", "team": "FNATIC", "play": "ace",
+            "@FNATIC_JP": {"keep": True, "game": "VALORANT", "evidence": "VALORANT HUD and kill feed", "score": 82,
+                           "player": "marteen", "team": "FNATIC", "play": "ace",
                            "event": "Red Bull Home Ground",
                            "caption": "{{marteen}} 🇫🇷 drops an ace for {{FNATIC}} at Red Bull Home Ground 🔥",
                            "why": "pro ace at an event"},
         }
-        self.default = {"keep": False, "score": 12, "why": "skin showcase, not a clip"}
+        self.default = {"keep": False, "game": "VALORANT", "evidence": "agent skin", "score": 12,
+                        "why": "skin showcase, not a clip"}
+        self.frames: list[list[bytes]] = []          # per call: the JPEG frames sent, in order
+        self.by_text: dict[str, dict] = {}                # a verdict for one post, by its text
 
     def __call__(self, api_key, *, model, system, user, tool, max_tokens, timeout=90.0, retries=1):
         assert tool["name"] == "clip_verdicts" and "{{" in system and api_key == "sk-ant-test-key-123456"
-        rows = json.loads(user.split("\n", 1)[1])
+        assert isinstance(user, list) and user[0]["type"] == "text"
+        rows = json.loads(user[0]["text"].split("\n", 1)[1])
+        frames = [base64.b64decode(b["source"]["data"]) for b in user[1:] if b["type"] == "image"]
+        labels = [b["text"] for b in user[1:] if b["type"] == "text"]
+        assert labels == [f"Frame from the video of post n={r['n']}:" for r in rows if r["frame"]]
+        assert all(f[:2] == b"\xff\xd8" for f in frames)
         self.calls.append(rows)
-        out = [{"n": r["n"], **self.by_author.get(r["author"], self.default)} for r in rows]
+        self.frames.append(frames)
+        out = [{"n": r["n"], **(self.by_text.get(r["text"]) or self.by_author.get(r["author"], self.default))}
+               for r in rows]
         return {"clips": out}, {"usd": 0.02, "input_tokens": 1000, "output_tokens": 300, "model": model}
 
 
@@ -138,8 +149,12 @@ def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, j
     assert d["photoSubject"] == "marteen" and d["secondSubject"] == "FNATIC"
     assert d["video"] == {"bytes": len(MP4), "parts": 2, "partBytes": 384 * 1024, "durationMs": 40780, "w": 1280,
                           "h": 720}
-    # The 720p file (not 360p, not 1080p) went to storage and comes back whole, part by part.
-    assert fake.calls["clip_bytes"] == [VID, POSTER]
+    # The poster is fetched once (the judge saw it, then it became image 1); the 720p file (not 360p,
+    # not 1080p) went to storage and comes back whole, part by part.
+    assert fake.calls["clip_bytes"] == [POSTER, VID]
+    [[frame]] = judge.frames
+    from PIL import Image
+    assert Image.open(io.BytesIO(frame)).size == (1024, 576)          # 1280x720 poster, shrunk for the judge
     doc = get_draft(desk, d["id"])
     assert doc["lane"] == "clips" and doc["video"]["key"] == video_key(d["id"], "2131945300000000000")
     assert whole_video(desk, d["id"]) == MP4
@@ -211,12 +226,18 @@ def test_reposts_of_the_same_video_make_one_draft_crediting_the_uploader(clipdes
     repost = video_tweet("2131752668099952756", "PoderValorant", "Radiant Invitational 2026 >>> VCT Champions",
                          media="2131750900000000000", ms=47771, likes=367, source="2131751028605214912",
                          source_author="lukxo019")
-    lone = video_tweet("2131752668099952999", "ClipFan", "lukxo MVP", media="2131750911111111111", ms=47771,
+    # Another of lukxo019's videos, shown by ClipFan; lukxo019's own post is not in the results.
+    lone = video_tweet("2131752668099952999", "ClipFan", "lukxo trophy lift", media="2131750911111111111", ms=21000,
                        likes=900, source="2131751028605214000", source_author="lukxo019")
-    fake.clip_tweets = [repost, original, lone]
-    keep = {"keep": True, "score": 75, "player": "lukxo", "team": "", "play": "moment",
-            "caption": "{{lukxo}} is the MVP of the Radiant International Invitational", "why": "MVP moment"}
-    judge.by_author = {"@lukxo019": keep, "@ClipFan": keep}
+    # A third upload of the MVP video (its own media id, the same length): the same clip.
+    reupload = video_tweet("2131752668099953111", "VALnewsdaily", "lukxo MVP", media="2131750922222222222",
+                           ms=47771, likes=300)
+    fake.clip_tweets = [repost, original, lone, reupload]
+    mvp = {"keep": True, "game": "VALORANT", "evidence": "VALORANT HUD", "score": 75, "player": "lukxo", "team": "",
+           "play": "moment", "caption": "{{lukxo}} is the MVP of the Radiant International Invitational",
+           "why": "MVP moment"}
+    lift = {**mvp, "score": 70, "caption": "{{lukxo}} lifts the Radiant International trophy"}
+    judge.by_author = {"@lukxo019": mvp, "@ClipFan": lift, "@VALnewsdaily": {**mvp, "score": 60}}
     run_tick(clipdesk)
     seen_by_judge = [r["author"] for rows in judge.calls for r in rows]
     assert "@PoderValorant" not in seen_by_judge                     # same media id as the original
@@ -224,12 +245,50 @@ def test_reposts_of_the_same_video_make_one_draft_crediting_the_uploader(clipdes
     assert [d["sources"][0]["who"] for d in drafts] == ["lukxo019", "ClipFan"]
     first, second = drafts
     assert first["caption"].endswith("[@lukxo019]") and first["column"] == "unsorted"
-    # ClipFan shows lukxo019's video (source_status_id): credited to the uploader, and the same player
-    # with the same length as a clip already drafted is held as a possible repeat.
-    assert second["caption"].endswith("[@lukxo019]")
+    # ClipFan shows lukxo019's video (source_status_id): credited to the uploader.
+    assert second["caption"] == "lukxo 🇧🇷 lifts the Radiant International trophy\n\n[@lukxo019]"
     assert second["sources"][1] == {"who": "lukxo019", "lane": "x", "aggregator": False,
                                     "url": "https://x.com/lukxo019/status/2131751028605214000"}
-    assert second["column"] == "duplicate" and second["holdReason"] == f"Same clip as #{first['id']}?"
+    assert second["sources"][0]["aggregator"] is True
+    # The re-upload (same player, same length) is never drafted; the first draft records who else posted it.
+    row = clipdesk.store.get(desk_clips.SEEN, "t2131752668099953111")
+    assert row["status"] == "same" and row["sameAs"] == first["id"]
+    assert get_draft(clipdesk, first["id"])["clip"]["alsoBy"] == ["PoderValorant", "VALnewsdaily"]
+    assert "1 the same play as a draft" in lanes(clipdesk)["clips"]
+
+
+def test_the_same_play_from_another_account_is_not_drafted_again(clipdesk, fake, judge, clock):
+    judge.by_author["@FNATIC_JP"] = {**judge.by_author["@FNATIC_JP"], "opponent": "LOUD"}
+    run_tick(clipdesk)                                               # FNATIC_JP: marteen's ace against LOUD
+    [d] = clip_drafts(clipdesk)
+    other_cut = video_tweet("2131950000000000001", "Esports_stories", "FNATIC marteenのとんでもないACE",
+                            media="2131950000000000002", ms=57_700, likes=590)
+    sliggy = video_tweet("2131950000000000003", "ValorantHQQ", "Sliggy reacts to FNC marteen UNREAL ACE",
+                         media="2131950000000000004", ms=48_000, likes=260)
+    heroics = video_tweet("2131950000000000005", "FNATIC", "HEROICS FROM MARTEEN TO EQUALISE",
+                          media="2131950000000000006", ms=17_300, likes=517)
+    ace = {"keep": True, "game": "VALORANT", "evidence": "VALORANT HUD", "score": 85, "player": "marteen",
+           "team": "FNATIC", "opponent": "LOUD", "play": "ace", "caption": "{{marteen}} aces LOUD", "why": "ace"}
+    judge.by_author.update({"@Esports_stories": ace, "@ValorantHQQ": {**ace, "score": 70},
+                            "@FNATIC": {**ace, "play": "clutch", "caption": "{{marteen}} clutches to equalise"}})
+    fake.clip_tweets = [other_cut, sliggy, heroics]
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    drafts = clip_drafts(clipdesk)
+    assert sorted(x["sources"][0]["who"] for x in drafts) == ["FNATIC", "FNATIC_JP"]     # the clutch is new
+    for tid in ("2131950000000000001", "2131950000000000003"):
+        assert clipdesk.store.get(desk_clips.SEEN, f"t{tid}")["sameAs"] == d["id"]
+    assert desk_clips.play_key({"player": "Marteen", "play": "ace", "opponent": "LOUD"}) == "marteen|ace|loud"
+    assert desk_clips.play_key({"player": "marteen", "play": "moment"}) == ""
+
+
+def test_a_kept_clip_must_say_what_shows_it_is_valorant(clipdesk, fake, judge):
+    judge.by_author["@FNATIC_JP"] = {**judge.by_author["@FNATIC_JP"], "game": "unclear",
+                                     "evidence": "a trophy and confetti"}
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == []
+    row = clipdesk.store.get(desk_clips.SEEN, "t2131945353964626429")
+    assert row["status"] == "rejected" and row["why"] == "not clearly VALORANT: a trophy and confetti"
 
 
 def test_rejected_and_unusable_posts_are_recorded_not_drafted(clipdesk, fake, judge):
@@ -241,14 +300,20 @@ def test_rejected_and_unusable_posts_are_recorded_not_drafted(clipdesk, fake, ju
     reply = dict(video_tweet("2131766023825360001", "someone", "reply", media="2131766000000000012"), isReply=True)
     old = video_tweet("2131766023825360002", "oldnews", "old clip", media="2131766000000000013",
                       at=datetime(2026, 12, 11, 9, 0, tzinfo=timezone.utc))
-    fake.clip_tweets = [skin, long_one, blocked, reply, old]
+    major = video_tweet("2132197816017570000", "redbullgaming", "FURIA WIN THE PGL SINGAPORE MAJOR! 🏆",
+                        media="2132197800000000014", likes=259)
+    awp = video_tweet("2132197816017570001", "FURIA", "ele sabe uma coisa ou outra de AWP",
+                      media="2132197800000000015", likes=2856)
+    fake.clip_tweets = [skin, long_one, blocked, reply, old, major, awp]
     board.post(clipdesk, "/board/settings", {"blockedAccounts": ["spammy"]})
     run_tick(clipdesk)
     assert [r["author"] for rows in judge.calls for r in rows] == ["@ValorantUpdated"]
     assert clip_drafts(clipdesk) == []
     row = clipdesk.store.get(desk_clips.SEEN, "t2132197816017576169")
     assert row["status"] == "rejected" and row["why"] == "skin showcase, not a clip"
-    assert "0 clips kept, 1 not clips, 0 drafted" in lanes(clipdesk)["clips"]
+    for tid in ("2132197816017570000", "2132197816017570001"):                   # never reached Claude
+        assert clipdesk.store.get(desk_clips.SEEN, f"t{tid}")["why"] == "the post names another game"
+    assert "0 clips kept, 3 not clips, 0 drafted" in lanes(clipdesk)["clips"]
 
 
 def test_a_failed_download_tries_once_more_then_gives_up(clipdesk, fake, clock):
@@ -506,3 +571,88 @@ def test_gcs_videos_range_reads_and_deletes_through_the_client_api():
 
 def test_memory_videos_is_the_test_store(desk):
     assert isinstance(videos_for(desk), MemoryVideos) and videos_for(desk) is videos_for(desk)
+
+
+def test_one_account_gets_two_drafts_a_run_and_the_rest_wait(clipdesk, fake, judge, clock):
+    fake.clip_tweets = [video_tweet(f"21319453539646264{n:02d}", "FNATIC_JP", f"clip {n}",
+                                    media=f"21319453000000000{n:02d}", ms=20_000 + n * 1_000) for n in range(3)]
+    for n, player in enumerate(("marteen", "kaajak", "Boaster")):               # three different plays
+        judge.by_text[f"clip {n}"] = {**judge.by_author["@FNATIC_JP"], "player": player,
+                                      "caption": f"{{{{{player}}}}} drops an ace for {{{{FNATIC}}}}"}
+    run_tick(clipdesk)
+    assert len(clip_drafts(clipdesk)) == 2 and "1 waiting" in lanes(clipdesk)["clips"]
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    assert len(clip_drafts(clipdesk)) == 3 and len(judge.calls) == 1        # judged once, drafted over two runs
+
+
+def test_a_post_without_a_frame_is_judged_on_its_text(clipdesk, fake, judge):
+    fake.clip_files = {VID: MP4}                                    # the poster answers 404
+    run_tick(clipdesk)
+    [rows] = judge.calls
+    assert rows[0]["frame"] is False and judge.frames == [[]]
+    [d] = clip_drafts(clipdesk)
+    doc = get_draft(clipdesk, d["id"])
+    assert doc["photos"]["1"] is None and doc["imgMsg"].startswith("No poster frame")
+    assert whole_video(clipdesk, d["id"]) == MP4
+
+
+def test_call_tool_sends_content_blocks_and_asks_again_with_a_block(monkeypatch):
+    """news/claude.py: a list of content blocks (text + images) is the user turn as is; the plain-text retry
+    adds its nudge as one more text block instead of formatting the list into a string."""
+    from tests.news.conftest import FakeResponse, Recorder, claude_answer
+    import requests
+
+    news.claude._NO_FORCED_TOOL.add("m-blocks")
+    plain = FakeResponse(200, {"model": "m-blocks", "stop_reason": "end_turn", "usage": {"input_tokens": 9, "output_tokens": 3},
+                               "content": [{"type": "text", "text": "That is VALORANT."}]})
+    answers = [plain, claude_answer("clip_verdicts", {"clips": []}, model="m-blocks")]
+    rec = Recorder(lambda call: answers.pop(0))
+    monkeypatch.setattr(requests, "post", rec)
+    blocks = [{"type": "text", "text": "Posts with a video:\n[]"},
+              {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "AAAA"}}]
+    try:
+        out, _meta = news.claude.call_tool("sk-ant-test-0123456789", model="m-blocks", system="S", user=blocks,
+                                           tool=desk_clips.JUDGE_TOOL, max_tokens=50)
+    finally:
+        news.claude._NO_FORCED_TOOL.discard("m-blocks")
+    assert out == {"clips": []}
+    first, second = (json.loads(c["data"])["messages"][0]["content"] for c in rec.calls)
+    assert first == blocks and second[:2] == blocks
+    assert second[2]["type"] == "text" and "Do not reply in plain text" in second[2]["text"]
+
+
+def test_judge_order_takes_every_account_before_anyone_s_second_clip():
+    now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+    at = now - timedelta(hours=1)
+
+    def cand(tid, author, likes, group="team"):
+        c, _ = desk_clips.candidate(video_tweet(tid, author, "clip", media=f"9{tid}", likes=likes, at=at), group)
+        return c
+
+    furia = [cand(f"10{n}", "FURIA", 20_000 - n) for n in range(4)]
+    pacific = [cand("201", "vctpacific", 40, "league"), cand("202", "vctpacific", 30, "league")]
+    g2 = [cand("301", "G2VALORANT", 700)]
+    order = [c["author"] for c in desk_clips.judge_order(furia + pacific + g2, now)]
+    # Rounds: each account's best (FURIA's 20k likes, then the league account's weight, then G2), then seconds.
+    assert order == ["FURIA", "vctpacific", "G2VALORANT", "FURIA", "vctpacific", "FURIA", "FURIA"]
+    assert desk_clips.judge_order([], now) == []
+
+
+def test_image_two_is_the_team_photo_when_only_the_arena_passed_for_the_player(clipdesk, fake, monkeypatch):
+    real = fake.pick_photos
+
+    def arena_first(*a, **kw):
+        pick, spend, errors = real(*a, **kw)
+        pick["slot1"] = {**pick["slot1"], "card_type": "stage", "title": "VALORANT Masters London arena"}
+        pick["notes"] = ["no Riot photo of marteen passed the identity rules, so image 1 is the arena"]
+        return pick, spend, errors
+
+    monkeypatch.setattr(desk_clips.news_photos, "pick_photos", arena_first)
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    doc = get_draft(clipdesk, d["id"])
+    extras = get_extras(clipdesk, d["id"])
+    assert doc["photos"]["2"]["flickrId"] == "1002"                  # the picker's team photo, not the arena
+    assert extras["photoNotes"] == ["no Riot photo of marteen passed the identity rules, so image 2 shows FNATIC"]
+    assert extras["candidates"][0]["flickr_id"] == "1001"            # the arena is still there to pick

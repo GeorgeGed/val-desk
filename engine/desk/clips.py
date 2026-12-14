@@ -25,9 +25,11 @@ State: cursors/clips (its own doc, so the news intake never races it) and the cl
 from __future__ import annotations
 
 import base64
+import io
 import json
 import math
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
@@ -61,8 +63,9 @@ WINDOW = timedelta(hours=24)          # clips older than this are never drafted
 OVERLAP = timedelta(minutes=10)       # search-index lag on the account searches
 SEEN_DAYS = 7
 VIDEO_DAYS = 3
-DUP_WINDOW = timedelta(hours=48)
-DUP_MS = 500
+DUP_WINDOW = timedelta(hours=48)      # a clip of a play drafted in this window is the same clip
+DUP_MS = 500                          # same player and the same length within this: a re-upload
+KEYED_PLAYS = {"ace", "clutch", "multikill", "shot"}  # same player, play and opponent: the same play
 
 MIN_START_S = 75.0                    # the lane starts only with this much of the tick's 240 s left
 PER_CLIP_S = 25.0                     # and drafts one more clip only with this much left
@@ -71,6 +74,7 @@ MAX_PAGES = 3                         # per account search per run
 JUDGE_MAX = 24                        # clips sent to Claude per run
 JUDGE_BATCH = 12
 MAX_DRAFTS = 5                        # drafts per run
+MAX_PER_ACCOUNT = 2                   # drafts per credited account per run; the rest wait for the next run
 MAX_ATTEMPTS = 2                      # downloads per clip before it is given up
 MAX_WAITING = 60
 
@@ -84,6 +88,9 @@ HTTP_TIMEOUT = (5.0, 30.0)
 UA = "Mozilla/5.0 (compatible; val-desk-clips/1.0)"
 MAX_QUERY_CHARS = 480                 # the API refuses queries over 512 characters
 PHOTO_SEARCHES = 8
+FRAME_PX = 1024                       # the judge sees each video's poster frame at most this wide
+FRAME_WORKERS = 6
+MAX_POSTER_BYTES = 4 * 1024 * 1024
 
 # Official league and organizer accounts (all checked on X, 13 Dec 2026).
 LEAGUE_ACCOUNTS = ("ValorantEsports", "valesportsna", "vct_emea", "vctpacific", "valesports_cn", "valesports_jp",
@@ -97,6 +104,7 @@ TEAM_ACCOUNTS = {
     "TeamVitality": "Team Vitality", "KarmineCorp": "Karmine Corp", "NAVIValorant": "Natus Vincere",
     "TeamLiquid": "Team Liquid", "GIANTXGG": "GIANTX", "gentlemates": "Gentle Mates", "FUTesportsgg": "FUT Esports",
     "eternalfiregg": "Eternal Fire", "pprxteam": "Paper Rex", "DRX_VALORANT": "KIWOOM DRX", "T1": "T1",
+    "T1VALORANT": "T1",
     "GenG": "Gen.G", "teamrrqofficial": "Rex Regum Qeon", "teamsecret": "Team Secret", "zetadivision": "ZETA DIVISION",
     "GlobalEsportsIn": "Global Esports", "FPX_Esports": "FunPlus Phoenix", "WolvesEsports": "Wolves Esports",
 }
@@ -120,8 +128,11 @@ _BRACES = re.compile(r"\{\{\s*([^{}\n]{1,48}?)\s*\}\}")
 _POSSESSIVE = re.compile(r"^['’]s\b")
 _SPACES = re.compile(r"[ \t ]{2,}")
 _SPACE_PUNCT = re.compile(r"\s+([,.!?:;])")
-_OTHER_GAMES = re.compile(r"\b(cs2|cs:?go|counter[- ]?strike|league of legends|dota|fortnite|overwatch|apex legends)\b",
-                          re.I)
+# Words that only another game's post or caption uses (club accounts post every game they play).
+_OTHER_GAMES = re.compile(
+    r"\b(cs2|cs:?go|counter[- ]?strike|awp|pgl(?:major)?|dust ?2|mirage|overpass|anubis|vertigo|league of legends|"
+    r"lck|lec|lpl|dota ?2?|fortnite|fncs|overwatch|owcs|apex legends|rocket league|rlcs|mobile legends|mlbb|"
+    r"free fire|call of duty|cdl|warzone|rainbow six|r6 siege|ea fc|fifa)\b", re.I)
 _HANDLE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 _SIZE = re.compile(r"/(\d{2,5})x(\d{2,5})/")
 _MEDIA_PATH = re.compile(r"/(?:amplify_video|ext_tw_video|tweet_video)/(\d+)/")
@@ -276,6 +287,19 @@ def pre_score(c: dict, now: datetime) -> float:
     return GROUP_WEIGHT.get(c["group"], 1.0) * math.log1p(eng) / (1.0 + age_h / 8.0)
 
 
+def judge_order(cands: list[dict], now: datetime) -> list[dict]:
+    """Every account's best clip first, then every account's second best, and so on, each round by
+    pre_score: one club posting twenty clips of another game never fills the judge's batch."""
+    by_account: dict[str, list[dict]] = {}
+    for c in sorted(cands, key=lambda c: pre_score(c, now), reverse=True):
+        by_account.setdefault((c.get("originalAuthor") or c["author"]).lower(), []).append(c)
+    queues = list(by_account.values())             # in order of each account's best clip
+    out: list[dict] = []
+    for depth in range(max((len(q) for q in queues), default=0)):
+        out += [q[depth] for q in queues if len(q) > depth]
+    return out
+
+
 def pick_variant(variants: list[dict], duration_ms: int) -> dict | None:
     """The best mp4 at or under MAX_BITRATE that fits MAX_VIDEO_BYTES, else the smallest that fits."""
     secs = max(1.0, duration_ms / 1000.0)
@@ -312,27 +336,30 @@ def dedupe(cands: list[dict], now: datetime) -> list[dict]:
 # ── the judge (Claude) ────────────────────────────────────────────────────────
 JUDGE_SYSTEM = """You pick VALORANT clips for @PolymarketVAL, a VALORANT esports account on X, and write the text that is posted with each video.
 
-You get recent X posts that carry a video, as JSON. Judge every one.
+You get recent X posts that carry a video, as JSON, and for most of them one frame from the video (the post's thumbnail), labelled with the post's n. Judge every post.
+
+First, is it VALORANT? Team and club accounts post every game they play: Rocket League, League of Legends, Counter-Strike, Fortnite, Mobile Legends, Free Fire, Call of Duty, EA FC and more. Count a post as VALORANT only when the frame or the text shows it: the VALORANT HUD (agent portraits beside the round timer and the two team scores, the kill feed, the spike), a VALORANT agent, map or weapon, VCT or VALORANT event branding, or a player you know plays VALORANT for that team. A car and a ball, a three-player team or a "trio" is not VALORANT. A trophy, confetti, a stage, a crowd, a jersey or a team name is not evidence: every esport has them. Give game (VALORANT, other or unclear) and evidence (what in the frame or the post shows it, in a few words). When you cannot tell, game is unclear and keep is false.
 
 keep is true only for VALORANT esports clips:
 - a play from a pro match: an ace, a clutch, a multi-kill, a big shot, a retake, a round or map win, from VCT, Challengers, Game Changers, qualifiers, Red Bull Home Ground or any tournament or showmatch with pro players
-- a moment of pro players, teams, coaches or casters at an event that fans will share: a celebration, a reaction, a hug, a walkout, something funny on stage or in the booth
-keep is false for everything else: other games; game updates, agents, maps, skins, bundles, leaks and patch notes; ranked, deathmatch and stream clips of people who are not pro players; memes, edits, AI videos, montages and compilations; roster announcements, trailers, ads, merch, interviews and podcasts; anything you cannot tell is real.
+- a moment of pro players, teams, coaches or casters at a VALORANT event that fans will share: a celebration, a reaction, a walkout, something funny on stage or in the booth
+keep is false for everything else: other games; game updates, agents, maps, skins, bundles, leaks and patch notes; ranked, deathmatch and stream clips of people who are not pro players; memes, edits, AI videos, montages and compilations; roster announcements, trailers, ads, merch, interviews and podcasts; throwbacks (a clip from an event that ended before this week, posted as a memory, a tribute or a "remember when"); anything you cannot tell is real.
 
-score, 0 to 100: how well the clip would do on @PolymarketVAL. 85 and up for a famous player or team with an outstanding play or moment at a big event, 70 to 84 for a strong play at an official event, 50 to 69 for a decent clip, below 50 for a weak one. Likes, reposts and views show how it is doing so far.
+score, 0 to 100: how well the clip would do on @PolymarketVAL. 85 and up for a famous player or team with an outstanding play or moment at a big event, 70 to 84 for a strong play at an official event, 50 to 69 for a decent clip, below 50 for a weak one or when neither the post nor the frame shows what happens. Likes, reposts and views show how it is doing so far.
 
 caption, for kept clips: the post, in English.
-- One or two short sentences, under 200 characters. Third person, news style: what happened, who did it, for which team, at which event, and against whom or on which map when the post says so.
+- One or two short sentences, under 200 characters. Third person, news style: what happened, who did it, for which team, at which event, and against whom or on which map when the post or the frame shows it.
+- Name the play and the player: "wins a 1v3 clutch", "drops a 4K with the Operator", never "a crazy play", "is on fire" or "what a moment". Read the player from the post, the mentions or the frame (the kill feed, the player cam caption). Read the event from the post or the frame's branding.
 - Put every player and team name in double braces, written the way the post writes it: {{marteen}}, {{FNATIC}}. A handle is the player or team it belongs to: the mentions field resolves the handles the desk knows. No braces around events, maps, agents or weapons. Write "an ace from {{TenTen}}", not "{{TenTen}}'s ace".
-- Hype is fine, facts only: nothing the post does not say. Never invent a score, a stake, an event or a name. When the post does not name the player, describe the play and the team.
+- Hype is fine, facts only: nothing the post or the frame does not show. Never invent a score, a stake, an event or a name. When neither names the player, describe the play and the team.
 - No flags (the desk adds them), no hashtags, no links, no @handles, no dashes (– or —), no bullets, no first person (I, we, our), no source credit (the desk adds it). At most one emoji, at the end.
 - Translate posts written in other languages.
 Examples of the voice:
 {{s0pp}} closes out the map with an ace and sends {{G2}} home 🔥
-{{Kang Kang}} wins a 1v3 clutch to keep {{EDG}} alive
-{{Sato}} is fragging out for {{LEVIATÁN}} in the grand final
+{{Kang Kang}} wins a 1v3 clutch on Lotus to keep {{EDG}} alive
+{{Sato}} drops a 4K for {{LEVIATÁN}} in the grand final
 
-For kept clips also give player (the main player as in the caption, or ""), team (their team, or ""), opponent (or ""), event (as the post names it, or ""), and play: ace, clutch, multikill, shot, round, win, moment or other. For every clip give why, in three to eight words."""
+For kept clips also give player (the main player as in the caption, or ""), team (their team, or ""), opponent (or ""), event (as the post or the frame names it, or ""), and play: ace, clutch, multikill, shot, round, win, moment or other. For every clip give why, in three to eight words."""
 
 JUDGE_TOOL = {
     "name": "clip_verdicts",
@@ -343,7 +370,8 @@ JUDGE_TOOL = {
             "n": {"type": "integer"}, "keep": {"type": "boolean"}, "score": {"type": "integer"},
             "caption": {"type": "string"}, "player": {"type": "string"}, "team": {"type": "string"},
             "opponent": {"type": "string"}, "event": {"type": "string"}, "play": {"type": "string"},
-            "why": {"type": "string"}}, "required": ["n", "keep", "score", "why"]}}},
+            "game": {"type": "string", "enum": ["VALORANT", "other", "unclear"]}, "evidence": {"type": "string"},
+            "why": {"type": "string"}}, "required": ["n", "game", "evidence", "keep", "score", "why"]}}},
         "required": ["clips"],
     },
 }
@@ -381,10 +409,63 @@ def judge_input(n: int, c: dict, mentions: dict[str, str]) -> dict:
     return row
 
 
-def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str]) -> tuple[dict[str, dict], list, list]:
-    """{tweetId: verdict} for the clips Claude answered for, spend rows, error rows."""
+def frame_for_judge(data: bytes) -> bytes | None:
+    """The poster as a JPEG at most FRAME_PX wide or tall (fewer image tokens); None when it does not decode."""
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(data)) as im:
+            im = im.convert("RGB")
+            im.thumbnail((FRAME_PX, FRAME_PX))
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=80)
+            return buf.getvalue()
+    except Exception:  # noqa: BLE001 - the judge reads the text alone
+        return None
+
+
+def fetch_posters(cands: list[dict], have: dict[str, bytes]) -> None:
+    """Download the poster frames of these candidates into have {poster url: bytes}, a few at a time.
+    A poster that fails is left out: the judge reads that post's text alone."""
+    urls = [c["poster"] for c in cands if c.get("poster") and c["poster"] not in have]
+    if not urls:
+        return
+
+    def one(url: str) -> tuple[str, bytes | None]:
+        try:
+            return url, fetch_bytes(url, MAX_POSTER_BYTES)
+        except ClipError:
+            return url, None
+
+    with ThreadPoolExecutor(max_workers=FRAME_WORKERS) as pool:
+        for url, data in pool.map(one, list(dict.fromkeys(urls))):
+            if data:
+                have[url] = data
+
+
+def judge_content(rows: list[dict], cands: list[dict], posters: dict[str, bytes],
+                  now: datetime | None = None) -> list[dict]:
+    """The user turn: today's date and the posts as JSON, then each post's frame labelled with its n."""
+    blocks: list[dict] = []
+    for row, c in zip(rows, cands):
+        frame = frame_for_judge(posters[c["poster"]]) if posters.get(c.get("poster") or "") else None
+        row["frame"] = bool(frame)
+        if frame:
+            blocks += [{"type": "text", "text": f"Frame from the video of post n={row['n']}:"},
+                       {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                    "data": base64.b64encode(frame).decode("ascii")}}]
+    today = f"Today is {now:%A %d %B %Y} (UTC). " if now else ""
+    head = {"type": "text", "text": f"{today}Posts with a video:\n" + json.dumps(rows, ensure_ascii=False, indent=0)}
+    return [head, *blocks]
+
+
+def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
+          posters: dict[str, bytes] | None = None, now: datetime | None = None) -> tuple[dict[str, dict], list, list]:
+    """{tweetId: verdict} for the clips Claude answered for, spend rows, error rows.
+    posters {url: bytes}: frames already downloaded; the rest are fetched here and added to it."""
+    posters = {} if posters is None else posters
+    fetch_posters(cands, posters)
     rows = [judge_input(i + 1, c, mentions) for i, c in enumerate(cands)]
-    user = "Posts with a video:\n" + json.dumps(rows, ensure_ascii=False, indent=0)
+    user = judge_content(rows, cands, posters, now)
     try:
         ans, meta = news_claude.call_tool(api_key, model=model, system=JUDGE_SYSTEM, user=user, tool=JUDGE_TOOL,
                                           max_tokens=300 + 220 * len(cands), timeout=120.0)
@@ -400,13 +481,18 @@ def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str])
             continue
         play = str(v.get("play") or "").strip().lower()
         caption = str(v.get("caption") or "").strip()
+        game = str(v.get("game") or "").strip()
+        why = str(v.get("why") or "").strip()[:120]
+        if v.get("keep") and game.upper() != "VALORANT":       # a kept clip must name what shows it is VALORANT
+            why = f"not clearly VALORANT: {str(v.get('evidence') or '').strip()[:80]}".rstrip(": ")
         out[cands[n - 1]["tweetId"]] = {
-            "keep": bool(v.get("keep")) and bool(caption), "score": max(0, min(100, to_int(v.get("score"), 0))),
+            "keep": bool(v.get("keep")) and bool(caption) and game.upper() == "VALORANT",
+            "game": game[:12], "evidence": str(v.get("evidence") or "").strip()[:120],
+            "score": max(0, min(100, to_int(v.get("score"), 0))),
             "caption": caption[:600], "player": str(v.get("player") or "").strip()[:48],
             "team": str(v.get("team") or "").strip()[:48], "opponent": str(v.get("opponent") or "").strip()[:48],
             "event": str(v.get("event") or "").strip()[:80], "play": play if play in PLAYS else "other",
-            "why": str(v.get("why") or "").strip()[:120] or ("no caption" if v.get("keep") else ""),
-            "model": model,
+            "why": why or ("no caption" if v.get("keep") else ""), "model": model,
         }
     return out, spend, []
 
@@ -627,10 +713,10 @@ def _seen_row(c: dict, now: datetime, status: str, **extra: Any) -> dict:
 def _mark(store: Any, c: dict, now: datetime, status: str, **extra: Any) -> None:
     row = _seen_row(c, now, status, **extra)
     store.set(SEEN, f"t{c['tweetId']}", row)
-    store.set(SEEN, f"m{c['mediaId']}", {"kind": "media", "tweetId": c["tweetId"], "at": iso(now), "status": status})
+    # Only the post's own row carries "status": the waiting and drafted queries read that field.
+    store.set(SEEN, f"m{c['mediaId']}", {"kind": "media", "tweetId": c["tweetId"], "at": iso(now), "state": status})
     for dup in c.get("dupTweetIds") or []:
-        store.set(SEEN, f"t{dup}", {"kind": "repost", "tweetId": dup, "of": c["tweetId"], "at": iso(now),
-                                    "status": "repost"})
+        store.set(SEEN, f"t{dup}", {"kind": "repost", "tweetId": dup, "of": c["tweetId"], "at": iso(now)})
 
 
 def run(tick: Any) -> None:
@@ -671,7 +757,7 @@ def run(tick: Any) -> None:
     _save_state(store, patch)
 
     blocked = {str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []}
-    stats = {"posts": len(found), "new": 0, "kept": 0, "drafted": 0, "dupes": 0, "waiting": 0, "failed": 0,
+    stats = {"posts": len(found), "new": 0, "kept": 0, "drafted": 0, "same": 0, "waiting": 0, "failed": 0,
              "rejected": 0}
     parsed: dict[str, dict] = {}
     for group, t in found:
@@ -691,6 +777,10 @@ def run(tick: Any) -> None:
              and not (c.get("sourceStatusId") and f"t{c['sourceStatusId']}" in seen)]
     fresh = dedupe(fresh, now)
     stats["new"] = len(fresh)
+    for c in [c for c in fresh if _OTHER_GAMES.search(c.get("text") or "")]:
+        _mark(store, c, now, "rejected", why="the post names another game")      # no Claude call
+        stats["rejected"] += 1
+        fresh.remove(c)
 
     waiting = [r for r in store.query(SEEN, [("status", "==", "waiting")], limit=MAX_WAITING) if r.get("cand")]
     ready: list[tuple[dict, dict]] = []          # (candidate, verdict) to draft
@@ -703,16 +793,17 @@ def run(tick: Any) -> None:
             ready.append((c, {**r["verdict"], "attempts": to_int(r.get("attempts"), 0)}))
         else:
             unjudged.append(c)
-    queue = sorted(unjudged + fresh, key=lambda c: pre_score(c, now), reverse=True)
+    queue = judge_order(unjudged + fresh, now)
     to_judge, overflow = queue[:JUDGE_MAX], queue[JUDGE_MAX:]
     mentions = mention_names(desk.people)
     model = str(settings.get("draftModel") or "claude-sonnet-5-5")
+    posters: dict[str, bytes] = {}               # poster url -> bytes, for the judge and then image 1
     for i in range(0, len(to_judge), JUDGE_BATCH):
         batch = to_judge[i:i + JUDGE_BATCH]
         if tick.time_left() < MIN_START_S / 2 or tick.meter.over():
             overflow = batch + overflow
             continue
-        verdicts, spend, errors = judge(claude_key, model, batch, mentions)
+        verdicts, spend, errors = judge(claude_key, model, batch, mentions, posters, now)
         tick.absorb(spend, errors)
         for c in batch:
             v = verdicts.get(c["tweetId"])
@@ -728,18 +819,28 @@ def run(tick: Any) -> None:
     for c in overflow[:MAX_WAITING]:
         _mark(store, c, now, "waiting", cand=c)
 
-    ready.sort(key=lambda cv: (cv[1].get("score") or 0, pre_score(cv[0], now)), reverse=True)
+    ready.sort(key=lambda cv: (cv[1].get("score") or 0, GROUP_WEIGHT.get(cv[0]["group"], 1.0), pre_score(cv[0], now)),
+               reverse=True)
     recent = [r for r in store.query(SEEN, [("at", ">=", iso(now - DUP_WINDOW))], limit=1000)
               if r.get("status") == "drafted"]
     made = 0
+    per_account: dict[str, int] = {}
     for c, v in ready:
-        if made >= MAX_DRAFTS or tick.time_left() < PER_CLIP_S or tick.meter.over():
+        account = (c.get("originalAuthor") or c["author"]).lower()
+        same = same_play(c, v, recent)
+        if same:
+            _mark(store, c, now, "same", sameAs=same, why=f"the same play as draft {same}", score=v.get("score"))
+            mutate_draft(desk, same, _also_by(c["author"]))
+            stats["same"] += 1
+            continue
+        if (made >= MAX_DRAFTS or per_account.get(account, 0) >= MAX_PER_ACCOUNT or tick.time_left() < PER_CLIP_S
+                or tick.meter.over()):
             _mark(store, c, now, "waiting", cand=c, verdict={k: v[k] for k in v if k != "attempts"},
                   attempts=v.get("attempts", 0))
             stats["waiting"] += 1
             continue
         try:
-            draft_id, dup_of = make_draft(tick, c, v, recent)
+            draft_id = make_draft(tick, c, v, posters)
         except Exception as exc:  # noqa: BLE001 - one clip's trouble never costs the others; it tries again
             text = str(exc) if isinstance(exc, ClipError) else desk.error_text(exc)
             tick.err("clips", f"@{c['author']} {c['tweetId']}: {text}")
@@ -753,14 +854,14 @@ def run(tick: Any) -> None:
                 stats["waiting"] += 1
             continue
         made += 1
+        per_account[account] = per_account.get(account, 0) + 1
         stats["drafted"] += 1
-        if dup_of:
-            stats["dupes"] += 1
         row = _seen_row(c, now, "drafted", draftId=draft_id, player=(v.get("player") or "").lower(),
-                        score=v.get("score"), storedAt=iso(now), videoKey=video_key(draft_id, c["mediaId"]))
+                        playKey=play_key(v), score=v.get("score"), storedAt=iso(now),
+                        videoKey=video_key(draft_id, c["mediaId"]))
         recent.append(row)
-        _mark(store, c, now, "drafted", draftId=draft_id, player=row["player"], score=v.get("score"),
-              storedAt=row["storedAt"], videoKey=row["videoKey"])
+        _mark(store, c, now, "drafted", **{k: row[k] for k in ("draftId", "player", "playKey", "score", "storedAt",
+                                                               "videoKey")})
     tick.summary["clips"] = stats["drafted"]
     tick.lanes[LANE] = _note(stats, discover)
 
@@ -768,21 +869,41 @@ def run(tick: Any) -> None:
 def _note(s: dict, discover: bool) -> str:
     out = f"{s['posts']} video posts read{' (with search)' if discover else ''}, {s['new']} new: "
     out += f"{s['kept']} clips kept, {s['rejected']} not clips, {s['drafted']} drafted"
-    for key, word in (("dupes", "possible repeats"), ("waiting", "waiting"), ("failed", "failed")):
+    for key, word in (("same", "the same play as a draft"), ("waiting", "waiting"), ("failed", "failed")):
         if s[key]:
             out += f", {s[key]} {word}"
     return out + "."
 
 
 # ── one draft ─────────────────────────────────────────────────────────────────
-def _is_dup(c: dict, v: dict, recent: list[dict]) -> int | None:
-    player = (v.get("player") or "").lower()
-    if not player:
-        return None
+def play_key(v: dict) -> str:
+    """player|play|opponent for a named player's ace, clutch, multi-kill or shot; "" for anything vaguer."""
+    player, play = (v.get("player") or "").strip().lower(), (v.get("play") or "").strip().lower()
+    if not player or play not in KEYED_PLAYS:
+        return ""
+    return f"{player}|{play}|{(v.get('opponent') or '').strip().lower()}"
+
+
+def same_play(c: dict, v: dict, recent: list[dict]) -> int | None:
+    """The draft this clip repeats: the same play (play_key), or the same player in a video of the same
+    length (another account's upload of the same cut). Different uploads have different media ids, so the
+    media-id dedupe never sees these."""
+    key, player = play_key(v), (v.get("player") or "").strip().lower()
     for r in recent:
-        if r.get("player") == player and abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
+        if key and r.get("playKey") == key:
+            return to_int(r.get("draftId"), 0) or None
+        if player and r.get("player") == player and \
+                abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
             return to_int(r.get("draftId"), 0) or None
     return None
+
+
+def _also_by(author: str) -> Callable[[dict], dict]:
+    def fn(d: dict) -> dict:
+        clip = dict(d.get("clip") or {})
+        clip["alsoBy"] = sorted(set(clip.get("alsoBy") or []) | {author})[:12]
+        return {**d, "clip": clip}
+    return fn
 
 
 def _subject_names(v: dict, subjects: list[dict], idx: Any) -> tuple[str, str]:
@@ -794,8 +915,9 @@ def _subject_names(v: dict, subjects: list[dict], idx: Any) -> tuple[str, str]:
     return str(primary), str(team_name if team_name and team_name != primary else "")
 
 
-def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, int | None]:
-    """Download, store and draft one kept clip. Raises ClipError before anything is written."""
+def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = None) -> int:
+    """Download, store and draft one kept clip. Raises ClipError before anything is written.
+    posters: frames the judge already downloaded (poster url -> bytes)."""
     desk, now = tick.desk, tick.now
     variant = pick_variant(c["variants"], c["durationMs"])
     if variant is None:
@@ -805,7 +927,6 @@ def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, in
         raise ClipError("the video file is not an mp4")
     credit = c.get("originalAuthor") or c["author"]
     caption, body, subjects, hold = render_caption(v.get("caption") or "", tick.idx, credit)
-    dup_of = _is_dup(c, v, recent)
     draft_id, story_id = new_ids(desk)
     key = video_key(draft_id, c["mediaId"])
     videos_for(desk).put(key, data, MIME)
@@ -813,7 +934,7 @@ def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, in
     poster_slot, poster_msg = None, ""
     if c.get("poster"):
         try:
-            full, thumb = shrink.card(fetch_bytes(c["poster"], 4 * 1024 * 1024))
+            full, thumb = shrink.card((posters or {}).get(c["poster"]) or fetch_bytes(c["poster"], MAX_POSTER_BYTES))
             fk, tk = slot_key(draft_id, 1, 1, "full"), slot_key(draft_id, 1, 1, "thumb")
             desk.images.put(fk, full, "image/jpeg")
             desk.images.put(tk, thumb, "image/jpeg")
@@ -826,7 +947,7 @@ def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, in
     if c.get("originalAuthor"):
         sources.append(source_entry(c["originalAuthor"], "x",
                                     f"https://x.com/{c['originalAuthor']}/status/{c['sourceStatusId']}"))
-    column = "duplicate" if dup_of else ("held" if hold else "unsorted")
+    column = "held" if hold else "unsorted"
     clip_meta = {k: c.get(k) for k in ("tweetId", "mediaId", "author", "group", "likes", "reposts", "views",
                                        "followers", "sourceStatusId", "originalAuthor", "alsoBy")}
     clip_meta.update({k: v.get(k) for k in ("event", "player", "team", "opponent", "play", "why")})
@@ -834,10 +955,10 @@ def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, in
         draft_id=draft_id, story_id=story_id, now=now, lane=LANE, column=column, category="clip", format="clip",
         title=first_line(body, 120), caption=caption, sourceReply=f"[@{credit}]",
         marketLine=GENERIC_MARKET[0], marketUrl=GENERIC_MARKET[1], marketTitle=market_title(GENERIC_MARKET[0]),
-        score100=int(v.get("score") or 0), holdReason=(f"Same clip as #{dup_of}?" if dup_of else hold)[:400],
+        score100=int(v.get("score") or 0), holdReason=hold[:400],
         photoSubject=primary, secondSubject=second, sources=sources, sourcePostedAt=c.get("postedAt"),
         detectedAt=iso(now), itemKey=f"clip:{c['tweetId']}", sourceKey=f"x:{c['author']}", eventKind="CLIP",
-        certainty="confirmed", subjects=subjects, duplicateOf=dup_of, imgMsg=poster_msg,
+        certainty="confirmed", subjects=subjects, duplicateOf=None, imgMsg=poster_msg,
         photos={"1": poster_slot, "2": None}, hasVideo=True, clip=clip_meta,
         video={"key": key, "bytes": len(data), "mime": MIME, "durationMs": c["durationMs"], "w": variant["w"],
                "h": variant["h"], "bitrate": variant["bitrate"], "mediaId": c["mediaId"], "tweetId": c["tweetId"],
@@ -846,7 +967,7 @@ def make_draft(tick: Any, c: dict, v: dict, recent: list[dict]) -> tuple[int, in
     put_draft(desk, doc, {"clip": cand, "verdict": v, "copy": {"caption": caption, "raw": v.get("caption")},
                           "candidates": [], "photoNotes": []})
     _second_photo(tick, doc)
-    return draft_id, dup_of
+    return draft_id
 
 
 def _second_photo(tick: Any, doc: dict) -> None:
@@ -880,9 +1001,17 @@ def _second_photo(tick: Any, doc: dict) -> None:
         mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": f"No photo yet: {text}"[:200]})
         return
     pick = pick or {}
-    choice = pick.get("slot1") if isinstance(pick.get("slot1"), dict) else None
+    picks = [x for x in (pick.get("slot1"), pick.get("slot2")) if isinstance(x, dict)]
+    # The player's photo; when only the arena passed for them, the team's photo (the picker's second image);
+    # the arena last.
+    choice = next((x for x in picks if x.get("card_type") != "stage"), picks[0] if picks else None)
     notes = [str(n) for n in pick.get("notes") or []][:10]
-    rest = [lean_choice(x) for x in [pick.get("slot2")] + list(pick.get("candidates") or []) if isinstance(x, dict)]
+    if choice is not None and choice is not pick.get("slot1"):
+        notes = [n for n in notes if "is the arena" not in n and "second image shows" not in n]
+        notes.append(f"no Riot photo of {doc.get('photoSubject')} passed the identity rules, so image 2 shows "
+                     f"{doc.get('secondSubject') or 'the team'}")
+    notes = [n.replace("image 1", "image 2") for n in notes]        # the picker numbers a news card's images
+    rest = [lean_choice(x) for x in picks + list(pick.get("candidates") or []) if x is not choice]
 
     def fn(d: dict) -> dict:
         photos = dict(d.get("photos") or {})
