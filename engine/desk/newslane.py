@@ -21,7 +21,7 @@ from typing import Any
 
 from news import splits
 from news._text import norm_event
-from news.eventkey import bare_club
+from news.eventkey import bare_club, same_club
 from news.roster import find_person, find_team
 
 from .context import Desk
@@ -457,7 +457,7 @@ def names_of(subjects: list | None, *, team: str = "", region: str = "", focus: 
     out: list[str] = []
     rows = [s for s in subjects or [] if isinstance(s, dict) and s.get("name")]
     f = focus if isinstance(focus, dict) else {}
-    for name in [s["name"] for s in rows if s.get("kind") == "person"] + [f.get("person")]:
+    for name in [s["name"] for s in rows if s.get("kind") == "person"] + [f.get("person")] + list(f.get("people") or []):
         if name:
             out.append(_person_id(name))
     for name in [s["name"] for s in rows if s.get("kind") != "person"] + [team, f.get("team")]:
@@ -474,12 +474,31 @@ def _one_region(text: str) -> str:
     return found[0] if len(found) == 1 else ""
 
 
-def card_entry(doc: dict, *, names: list[str]) -> dict:
+def card_entry(doc: dict, *, names: list[str], org: str = "") -> dict:
+    """kind and org (the team a roster card is about, as written) let a later post of that team's moves find the
+    card without reading it (desk/tick.py _roster_card)."""
     caption = str(doc.get("caption") or "")
     text = re.sub(r"^\s*(?:NEW|LEAK|SOURCES)\s*🚨\s*:\s*", "", caption).strip()
     return {"id": int(doc["id"]), "title": str(doc.get("title") or doc.get("headline") or "")[:140],
             "text": text.split("\n\n")[0][:240], "names": names, "at": doc.get("createdAt") or "",
-            "post": doc.get("sourcePostedAt") or "", "src": splits.parent_key(str(doc.get("itemKey") or ""))}
+            "post": doc.get("sourcePostedAt") or "", "src": splits.parent_key(str(doc.get("itemKey") or "")),
+            "kind": str(doc.get("eventKind") or ""), "org": org or ""}
+
+
+def org_of(verdict: dict | None, item: dict | None = None) -> str:
+    """The team a story is about, as written: the item's focus team, else the verdict's team."""
+    f = (item or {}).get("focus")
+    if isinstance(f, dict) and f.get("team"):
+        return str(f["team"])
+    return next((str(s.get("name")) for s in (verdict or {}).get("subjects") or []
+                 if isinstance(s, dict) and s.get("kind") == "team" and s.get("name")), "")
+
+
+def same_org(a: str, b: str, idx: Any = None) -> bool:
+    """One club, whatever the spelling ("Fire Flux", "Fire Flux Esports")."""
+    if not str(a or "").strip() or not str(b or "").strip():
+        return False
+    return _club_id(a, idx) == _club_id(b, idx) or same_club(a, b)
 
 
 def _fresh(entries: list[dict], now: datetime) -> list[dict]:
@@ -488,10 +507,10 @@ def _fresh(entries: list[dict], now: datetime) -> list[dict]:
     return sorted(keep, key=lambda e: str(e.get("at") or ""))[-RECENT_MAX:]
 
 
-def remember_card(desk: Desk, doc: dict, *, names: list[str], now: datetime, idx: Any = None) -> None:
-    """Add a news card the desk just made to the last 48 hours' list (one cache doc). The first card after a
-    deploy builds the list from the drafts first, so the cards made before it are in it too."""
-    entry = card_entry(doc, names=names)
+def remember_card(desk: Desk, doc: dict, *, names: list[str], now: datetime, idx: Any = None, org: str = "") -> None:
+    """Add a news card the desk just made to the last 48 hours' list (one cache doc), or update its entry. The
+    first card after a deploy builds the list from the drafts first, so the cards made before it are in it too."""
+    entry = card_entry(doc, names=names, org=org)
     if desk.store.get(CACHE, RECENT_DOC) is None:
         recent_cards(desk, now, idx)
 

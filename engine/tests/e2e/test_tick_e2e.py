@@ -743,17 +743,21 @@ def test_board_actions_round_trip(net, desk):
     assert "error" in post(path, {"action": "schedule", "at": iso(T1 - timedelta(hours=1))})
 
 
-@pytest.mark.parametrize("action, same, tools", [
+@pytest.mark.parametrize("action, same, tools, gap", [
+    # Two minutes later: FNATIC's moves the same way within six hours, naming nobody the card does not, join the
+    # card before any key or model is asked (desk/tick.py _join_roster).
+    ("parted ways", False, ["triage_posts"], timedelta(minutes=2)),
+    # Seven hours later the keys and the same-story check decide.
     # The story's key is kind:DEPARTURE|veqaj|<day>, which the verdict alone also gives: caught before drafting.
-    ("parting ways", False, ["triage_posts"]),
+    ("parting ways", False, ["triage_posts"], timedelta(hours=7)),
     # The story's key is roster_out|veqaj|<fortnight>. Before the draft only the verdict is known, so its key is
     # kind:DEPARTURE and misses. The same-story check (haiku, the cards that share Veqaj or FNATIC) catches it
     # before drafting...
-    ("parted ways", True, ["triage_posts", "same_story"]),
+    ("parted ways", True, ["triage_posts", "same_story"], timedelta(hours=7)),
     # ...and when it does not, the draft's own dedupe_keys do, one drafting call later.
-    ("parted ways", False, ["triage_posts", "same_story", "draft_story"]),
+    ("parted ways", False, ["triage_posts", "same_story", "draft_story"], timedelta(hours=7)),
 ])
-def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, tools):
+def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, tools, gap):
     """Round 2: the same story from another source makes no second card. Its post joins the card's sources."""
     net.action = action
     draft_id = first_tick(desk)
@@ -761,7 +765,7 @@ def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, to
     assert key.startswith("roster_out|veqaj|" if action == "parted ways" else "kind:DEPARTURE|veqaj|"), key
     net.same = draft_id if same else 0
     lion = next(t for t in fixture("x_search_page.json")["tweets"] if t["author"]["userName"] == "LionEsportsGG")
-    net.clock.advance(minutes=2)
+    net.clock.advance(minutes=gap.total_seconds() / 60)
     net.tweets.append(tweet(lion, "2098063333333333333", "[SOURCES] FNATIC are set to part ways with Veqaj",
                             net.clock() - timedelta(seconds=40)))
     calls = len(net.claude)
@@ -774,7 +778,8 @@ def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, to
         assert asked["post"]["post"] == "[SOURCES] FNATIC are set to part ways with Veqaj"
     item = rows(desk, ITEMS)["x:2098063333333333333"]
     assert item["status"] == "duplicate" and item["draftId"] == draft_id
-    assert item["reason"].startswith(f"Same story as #{draft_id}")
+    assert item["reason"].startswith(f"Joined #{draft_id}, the card for FNATIC" if gap < timedelta(hours=6)
+                                     else f"Same story as #{draft_id}"), item["reason"]
     card = get_draft(desk, draft_id)
     assert [(s["who"], s["url"]) for s in card["sources"]] == [
         ("valohabercisi", f"https://x.com/valohabercisi/status/{LEAK_ID}"),

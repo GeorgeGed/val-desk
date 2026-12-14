@@ -262,7 +262,8 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
     focus = item.get("focus")
     if isinstance(focus, dict) and focus:
-        payload["focus"] = {k: focus.get(k) for k in ("kind", "person", "team", "region", "action") if focus.get(k)}
+        payload["focus"] = {k: focus.get(k) for k in ("kind", "person", "people", "team", "region", "action")
+                            if focus.get(k)}
     if note:
         payload["editor_note"] = note
     if previous:

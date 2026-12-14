@@ -64,6 +64,55 @@ def test_one_story_per_region_and_at_most_six_cards(seed_idx):
     assert len(v["others"]) == splits.MAX_SPLIT == 5
 
 
+FIRE_FLUX = ("🇹🇷 Fire Flux, TESFED VALORANT turnuvasında mücadele edecek REIGNITED kadrosuyla anlaştı.\n\n"
+             "🇹🇷 baha\n🇹🇷 deminatiX\n🇹🇷 dRKY\n🇹🇷 Nyanist\n🇹🇷 b0nasera\n\n🇹🇷 Gen1us (HC)\n\n"
+             "🔗 @kuulvibes https://t.co/V92WYyo3gZ")
+
+
+def test_one_team_s_roster_post_is_one_story(seed_idx):
+    """Drafts 264-270 (14 Dec): @2COX1NUT's post, word for word. Triage listed baha and five other stories at Fire
+    Flux; they are one story, so nothing is split and everyone joins the main story."""
+    raw = verdict("x:2132233956409881012", person="baha", team="Fire Flux", score=60, certainty="reported",
+                  other_stories=[other(person=p, team="Fire Flux") for p in ("deminatiX", "dRKY", "Nyanist", "b0nasera")]
+                  + [other(person="Gen1us", team="Fire Flux", kind="COACH_CHANGE", action="head coach")])
+    v = triage.finish_verdict(raw, item("x:2132233956409881012", "x:2COX1NUT", FIRE_FLUX),
+                              {"key": "x:2COX1NUT", "tier": "trusted_report"}, seed_idx, 40)
+    assert [o["person"] for o in v["others"]] == ["deminatiX", "dRKY", "Nyanist", "b0nasera", "Gen1us"]
+    cards, members = splits.group(v["others"], kind=v["kind"], person="baha", team="Fire Flux")
+    assert (cards, members) == ([], ["deminatiX", "dRKY", "Nyanist", "b0nasera", "Gen1us"])
+    # Who the post names, for a later post's check (desk/tick.py _roster_card).
+    assert splits.post_people({"text": FIRE_FLUX}, v) == ["baha", "deminatiX", "dRKY", "Nyanist", "b0nasera", "Gen1us"]
+    assert splits.missing_people(["baha", "Gen1us"], "NEW 🚨: Fire Flux 🇹🇷 have signed baha 🇹🇷.") == ["Gen1us"]
+    # A move with no team named belongs to the post's team, and the main person never counts twice.
+    assert splits.group([other(person="baha", team="Fire Flux"), other(person="x1", team=None)],
+                        kind="SIGNING", person="baha", team="Fire Flux") == ([], ["x1"])
+
+
+def test_different_teams_and_regions_still_split():
+    """A round-up of three teams' moves: a card per team, and one team's two moves stay one card."""
+    others = [other(person="Derke", team="Team Vitality", kind="DEPARTURE"),
+              other(person="Chronicle", team="Vitality", kind="DEPARTURE"),
+              other(person="Leo", team="BBL Esports")]
+    same = lambda a, b: a.replace("Team ", "") == b.replace("Team ", "")       # noqa: E731 - the desk's same_org
+    cards, members = splits.group(others, kind="COACH_CHANGE", person="Boaster", team="FNATIC", same=same)
+    assert members == [] and [(c["team"], c["people"]) for c in cards] == [
+        ("Team Vitality", ["Derke", "Chronicle"]), ("BBL Esports", ["Leo"])]
+    child = splits.child_item({"key": "x:5", "text": "round-up"}, cards[0], 1)
+    assert child["focus"] == {"kind": "DEPARTURE", "team": "Team Vitality", "action": "joins RRQ",
+                              "people": ["Derke", "Chronicle"]}
+    assert splits.focus_id(child) == "t:teamvitality|r:"
+    # Three regions' draws (THESPIKE, 13 Dec) are three stories, as before.
+    regions = [other(kind="GAME_UPDATE", team=None, region=r) for r in ("emea", "pacific")]
+    assert [c["region"] for c in splits.group(regions, kind="GAME_UPDATE", person=None, team=None)[0]] == [
+        "emea", "pacific"]
+    # The main story's focus with several people is the team's.
+    v = {"kind": "SIGNING", "subjects": [{"kind": "person", "name": "baha"}, {"kind": "team", "name": "Fire Flux"}]}
+    assert splits.focus_of(v, people=["dRKY"]) == {"kind": "SIGNING", "team": "Fire Flux", "people": ["baha", "dRKY"]}
+    assert splits.focus_of(v) == {"kind": "SIGNING", "person": "baha", "team": "Fire Flux"}
+    assert [splits.direction(k) for k in ("SIGNING", "EXTENSION", "BENCH", "NEGOTIATION", "REPORT")] == [
+        "in", "stay", "out", "", ""]
+
+
 def test_child_items_and_verdicts():
     parent = {"key": "x:9", "lane": "x", "text": THREE, "author": "teamrrqofficial"}
     v = {"key": "x:9", "kind": "SIGNING", "certainty": "confirmed", "score": 85, "category": "roster",
