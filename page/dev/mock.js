@@ -13,6 +13,8 @@
 //   declined  every save prompt is declined
 //   empty     the feed has no drafts
 //   slow      every call takes 700 ms more
+//   nolanefilter  the desk ignores ?lane= and sends no `lane` (beta 1): every tab gets the whole feed
+//   toolarge  two days of quotes are response_too_large (the Quotes tab falls back to 24 hours)
 (() => {
   "use strict";
   const FIX = window.__FIX;
@@ -62,12 +64,21 @@
   const bare = (t) => String(t || "").split("\n").filter((l) => !/polymarket\.com\/r\//.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
   // ── the desk ──
-  function feed() {
+  // As the engine sends a draft: `lane` on every one (the capture predates it), none on beta 1.
+  const asSent = (d) => {
+    if (flags.has("nolanefilter")) { const rest = { ...d }; delete rest.lane; return rest; }
+    return { ...d, lane: window.VD.laneOf(d) };
+  };
+  function feed(q) {
+    const lane = flags.has("nolanefilter") ? "" : String(q.lane || "");
+    const rows = drafts.map(asSent).filter((d) => !lane || d.lane === lane)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
     const counts = {};
-    for (const d of drafts) counts[d.column] = (counts[d.column] || 0) + 1;
-    const rows = drafts.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
+    for (const d of rows) counts[d.column] = (counts[d.column] || 0) + 1;
     const out = { drafts: rows, counts, at: new Date().toISOString() };
-    if (FIX.feed.trimmed && !flags.has("empty")) out.trimmed = FIX.feed.trimmed;   // the dev page carries 40 quotes, not 179
+    if (lane) out.lane = lane;
+    // The dev page carries the newest 40 of the capture's 179 quotes: the quotes feed says so.
+    if (FIX.feed.trimmed && !flags.has("empty") && (!lane || lane === "quotes")) out.trimmed = FIX.feed.trimmed;
     return out;
   }
   function photoB64(id, slot, size) {
@@ -94,7 +105,7 @@
   function boardGet(input) {
     const path = String(input.path || ""), q = input.query || {};
     const segs = path.split("?")[0].split("/").filter(Boolean);
-    if (path === "/board/feed") return feed();
+    if (path === "/board/feed") return feed(q);
     if (path === "/board/health") return healthNow();
     if (segs[1] === "img64" && segs.length === 4 && !flags.has("noimg64")) return img64(Number(segs[2]), Number(segs[3]), q);
     if (segs[1] === "video" && segs.length === 3) return video(Number(segs[2]), q);
@@ -123,7 +134,7 @@
     else if (a === "restore") Object.assign(d, { column: "unsorted", posting: null });
     else return { error: `Unknown action: ${a}.` };
     d.rev = a === "copied" || a === "link" ? d.rev : (d.rev || 1) + 1;
-    return { ok: true, draft: d };
+    return { ok: true, draft: asSent(d) };
   }
 
   // ── links ──
@@ -147,6 +158,11 @@
   function deliver(w) {
     if (flags.has("approval") && w.server === "VAL Desk") {
       w.handler({ type: "error", error: fail("approval_required", "Needs approval.") });
+      return;
+    }
+    const q = w.input.query || {};
+    if (flags.has("toolarge") && w.input.path === "/board/feed" && q.lane === "quotes" && q.days === "2") {
+      w.handler({ type: "error", error: fail("response_too_large", "The answer is over the size limit.") });
       return;
     }
     const obj = boardGet(w.input);

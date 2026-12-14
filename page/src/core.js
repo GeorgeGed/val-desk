@@ -277,10 +277,38 @@
     return { mime: String(list[0].mime || "application/octet-stream"), base64: list.map((a) => a.data).join("") };
   }
 
+  // ── one feed per tab ────────────────────────────────────────────────────
+  // The page watches /board/feed?days=N&lane=<tab> for each tab, so a day of quotes cannot push the
+  // news out of a shared size budget.
+  const feedQuery = (lane, days) => ({ days: String(Math.max(1, Number(days) || 2)), lane });
+
+  // One tab's answer, as that tab's drafts. A desk without the lane filter (beta 1) answers every
+  // tab with the whole feed and no `lane`, so the drafts are sorted by tab here as well.
+  function laneFeed(p, lane) {
+    const all = Array.isArray(p && p.drafts) ? p.drafts.filter((d) => d && typeof d === "object" && d.id != null) : [];
+    return {
+      drafts: all.filter((d) => laneOf(d) === lane),
+      split: !!p && p.lane === lane,                 // `trimmed` then counts this tab's posts only
+      trimmed: Math.max(0, Number(p && p.trimmed) || 0),
+    };
+  }
+
+  // Every tab's drafts in one list, each draft once. A draft that moved tabs between two answers sits
+  // in both for a moment: the answer fetched last wins. null until some tab has answered.
+  function mergeLanes(feeds) {
+    const got = Object.values(feeds || {}).filter((f) => f && Array.isArray(f.drafts));
+    if (!got.length) return null;
+    const byId = new Map();
+    for (const f of got.slice().sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0))) {
+      for (const d of f.drafts) byId.set(Number(d.id), d);
+    }
+    return [...byId.values()];
+  }
+
   const api = {
     LANES, LANE_KEYS, TZ, laneOf, laneInfo, ts, eventAt, statusOf, safeUrl, sourcesOf, LINK_RE, linkIn, bare,
     withoutLink, withLink, pasteText, londonTime, londonDay, dayKey, hm, ago, model, sortModels, SHOW,
-    laneCounts, laneName, healthSummary, slug, photoName, videoName, joinParts,
+    laneCounts, laneName, healthSummary, slug, photoName, videoName, joinParts, feedQuery, laneFeed, mergeLanes,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VD = api;

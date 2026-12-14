@@ -37,6 +37,62 @@ test("status follows the column", () => {
   assert.equal(VD.statusOf({ column: "scheduled" }), "ready");
 });
 
+// ── one feed per tab ──────────────────────────────────────────────────────
+test("feed query: one tab, two days unless told otherwise", () => {
+  assert.deepEqual(VD.feedQuery("news", 2), { days: "2", lane: "news" });
+  assert.deepEqual(VD.feedQuery("quotes", 1), { days: "1", lane: "quotes" });
+  assert.deepEqual(VD.feedQuery("clips", undefined), { days: "2", lane: "clips" });
+});
+
+test("lane feed: a split answer keeps its tab and counts its own left-out posts", () => {
+  const quotes = FEED.drafts.filter((d) => d.category === "quote").slice(0, 3).map((d) => ({ ...d, lane: "quotes" }));
+  const got = VD.laneFeed({ drafts: quotes, lane: "quotes", trimmed: 12, counts: {} }, "quotes");
+  assert.equal(got.drafts.length, 3);
+  assert.equal(got.split, true);
+  assert.equal(got.trimmed, 12);
+  // rows without an id, or not objects, are dropped
+  assert.equal(VD.laneFeed({ drafts: [null, { caption: "x" }, ...quotes], lane: "quotes" }, "quotes").drafts.length, 3);
+  assert.deepEqual(VD.laneFeed({ error: "nope" }, "news"), { drafts: [], split: false, trimmed: 0 });
+});
+
+test("lane feed: a desk without the lane filter sends everything, the tab keeps its own", () => {
+  // the 13 Dec capture is a beta 1 answer: every lane, no `lane`
+  const news = VD.laneFeed(FEED, "news");
+  assert.equal(news.split, false);
+  assert.deepEqual(news.drafts.map((d) => d.id).sort(), [180, 181, 182, 183, 184, 185]);
+  assert.equal(VD.laneFeed(FEED, "quotes").drafts.length, 179);
+  assert.equal(VD.laneFeed(FEED, "results").drafts.length, 0);
+  // an answer for another tab is not this tab's
+  assert.equal(VD.laneFeed({ drafts: [{ id: 1, lane: "news" }], lane: "news" }, "quotes").drafts.length, 0);
+});
+
+test("merge: every tab once, null until a tab answers, the later answer wins a moved draft", () => {
+  const empty = Object.fromEntries(VD.LANE_KEYS.map((k) => [k, { drafts: null, at: 0 }]));
+  assert.equal(VD.mergeLanes(empty), null);
+  assert.deepEqual(VD.mergeLanes({ ...empty, stats: { drafts: [], at: 5 } }), []);
+  const feeds = {
+    ...empty,
+    news: { drafts: [{ id: 7, lane: "news", rev: 1 }, { id: 8, lane: "news" }], at: 100 },
+    results: { drafts: [{ id: 7, lane: "results", rev: 2 }, { id: 9, lane: "results" }], at: 200 },
+  };
+  const all = VD.mergeLanes(feeds);
+  assert.deepEqual(all.map((d) => d.id).sort(), [7, 8, 9]);
+  assert.equal(all.find((d) => d.id === 7).lane, "results");
+  feeds.news.at = 300;                          // news answered after the move: its copy wins
+  assert.equal(VD.mergeLanes(feeds).find((d) => d.id === 7).lane, "news");
+});
+
+test("split feeds keep every tab's count and new mark", () => {
+  const feeds = Object.fromEntries(VD.LANE_KEYS.map((k) => [k, {
+    drafts: VD.laneFeed({ drafts: FEED.drafts.map((d) => ({ ...d, lane: VD.laneOf(d) })), lane: k }, k).drafts, at: 1 }]));
+  const all = VD.mergeLanes(feeds);
+  assert.equal(all.length, FEED.drafts.length);
+  const one = VD.laneCounts(FEED.drafts.map((d) => VD.model(d, { seenAt: Date.parse("2026-12-13T20:00:00Z") })), NOW);
+  const split = VD.laneCounts(all.map((d) => VD.model(d, { seenAt: Date.parse("2026-12-13T20:00:00Z") })), NOW);
+  assert.deepEqual(split, one);
+  assert.ok(split.quotes.fresh > 0 && split.quotes.todo > 0);
+});
+
 // ── the link line ─────────────────────────────────────────────────────────
 const NEWS = "SOURCES 🚨: Xipto Esports 🇹🇭 have reportedly qualified for VCT Pacific Kickoff 2027.\n\n[@VALO2ASIA]";
 

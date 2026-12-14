@@ -47,8 +47,11 @@
     pages: {},
     gate: "connecting",          // connecting | ready | none
     gateMsg: "",
-    days: 2,
-    drafts: null, feedAt: 0, feedErr: null, feedNote: "", trimmed: 0,
+    // One feed per tab, so a day of quotes cannot push the news out of the desk's size budget.
+    // drafts stays null until that tab's feed answers.
+    feeds: Object.fromEntries(VD.LANE_KEYS.map((k) => [k,
+      { drafts: null, at: 0, err: null, note: "", trimmed: 0, split: false, days: 2 }])),
+    drafts: null,                // every tab's drafts in one list (VD.mergeLanes)
     health: null, healthAt: 0, healthErr: "", healthOpen: false,
     seenAt: Number((store.get("vd-seen-v1", {}) || {}).at) || 0,
     hiddenAt: 0,
@@ -78,7 +81,9 @@
     store.set("vd-local-v1", Object.fromEntries(S.local));
   }
 
-  const feedInput = () => ({ path: "/board/feed", query: { days: String(S.days) } });
+  const feedOf = (lane) => S.feeds[lane || S.lane];
+  const feedInput = (lane) => ({ path: "/board/feed", query: VD.feedQuery(lane, feedOf(lane).days) });
+  const daysText = () => (feedOf().days === 1 ? "24 hours" : feedOf().days + " days");
   const HEALTH_IN = { path: "/board/health" };
 
   // ── connector helpers ───────────────────────────────────────────────────
@@ -133,7 +138,8 @@
   }
 
   // ── boot ────────────────────────────────────────────────────────────────
-  let unFeed = null, unHealth = null;
+  const unFeeds = {};          // lane -> {every, stop}
+  let unHealth = null;
   async function boot() {
     draw();
     let ns = null;
@@ -142,47 +148,60 @@
     } catch { ns = null; }
     mcp = ns;
     S.gate = ns ? "ready" : "none";
-    if (ns) { watchFeed(); watchHealth(); }
+    if (ns) { watchFeeds(); watchHealth(); }
     render();
   }
-  function watchFeed() {
-    if (unFeed) { try { unFeed(); } catch { /* gone */ } }
-    unFeed = mcp.watchTool(DESK, "board_get", feedInput(), onFeed,
-      { refetchInterval: 45000, cache: { staleTime: 20000, gcTime: 600000 } });
+  // The tab on screen refreshes every 45 s and the others every 90 s; opening a tab re-watches it,
+  // which refreshes it when its copy is older than 20 s.
+  const feedEvery = (lane) => (lane === S.lane ? 45000 : 90000);
+  function watchFeed(lane) {
+    const cur = unFeeds[lane];
+    if (cur) { try { cur.stop(); } catch { /* gone */ } }
+    const every = feedEvery(lane);
+    unFeeds[lane] = { every, stop: mcp.watchTool(DESK, "board_get", feedInput(lane), (ev) => onFeed(lane, ev),
+      { refetchInterval: every, cache: { staleTime: 20000, gcTime: 600000 } }) };
+  }
+  function watchFeeds() { for (const k of VD.LANE_KEYS) watchFeed(k); }
+  function retune() {
+    if (!mcp || S.gate !== "ready") return;
+    for (const k of VD.LANE_KEYS) if (unFeeds[k] && unFeeds[k].every !== feedEvery(k)) watchFeed(k);
   }
   function watchHealth() {
     if (unHealth) { try { unHealth(); } catch { /* gone */ } }
     unHealth = mcp.watchTool(DESK, "board_get", HEALTH_IN, onHealth,
       { refetchInterval: 60000, cache: { staleTime: 30000, gcTime: 600000 } });
   }
-  function takeFeed(result) {
+  function takeFeed(lane, result) {
+    const f = feedOf(lane);
     const p = payloadOf(result);
     if (!p || typeof p !== "object" || Array.isArray(p)) {
-      S.feedErr = { code: "bad_payload", msg: "The desk sent something the page cannot read." };
+      f.err = { code: "bad_payload", msg: "The desk sent something the page cannot read." };
       return;
     }
-    if (p.error) { S.feedErr = { code: "desk_error", msg: "The desk said: " + String(p.error) }; return; }
-    S.drafts = Array.isArray(p.drafts) ? p.drafts.filter((d) => d && typeof d === "object" && d.id != null) : [];
-    S.trimmed = Number(p.trimmed) || 0;
-    S.feedAt = (result.cache && result.cache.storedAt) || VD.ts(p.at) || Date.now();
-    S.feedErr = null;
+    if (p.error) { f.err = { code: "desk_error", msg: "The desk said: " + String(p.error) }; return; }
+    Object.assign(f, VD.laneFeed(p, lane));
+    f.at = (result.cache && result.cache.storedAt) || VD.ts(p.at) || Date.now();
+    f.err = null;
+    S.drafts = VD.mergeLanes(S.feeds);
   }
-  function onFeed(ev) {
-    if (ev.type === "data") { takeFeed(ev.result); return render(); }
+  function onFeed(lane, ev) {
+    if (ev.type === "data") { takeFeed(lane, ev.result); return render(); }
+    const f = feedOf(lane);
     const e = ev.error || {};
     const code = e.code || "upstream_error";
-    if (code === "response_too_large" && S.days > 1) {
-      S.days = 1;
-      S.feedNote = "Two days of posts were too large to pass to the page, so this shows the last 24 hours.";
-      watchFeed();
+    if (code === "response_too_large" && f.days > 1) {
+      f.days = 1;
+      f.note = `Two days of ${VD.laneInfo(lane).label.toLowerCase()} were too large to pass to the page, `
+        + "so this tab shows the last 24 hours.";
+      watchFeed(lane);
       return render();
     }
     if (NO_MCP.has(code) || (code === "held_export")) {
       S.gate = "none"; S.gateMsg = code === "held_export" ? e.message || "" : "";
       return render();
     }
-    if (DENIALS.has(code)) S.drafts = null;
-    S.feedErr = { code, msg: readError(e, DESK), at: Date.now() };
+    if (DENIALS.has(code)) { f.drafts = null; S.drafts = VD.mergeLanes(S.feeds); }
+    f.err = { code, msg: readError(e, DESK), at: Date.now() };
     render();
   }
   function onHealth(ev) {
@@ -204,22 +223,30 @@
   async function allowDesk(btn) {
     btn.disabled = true; btn.textContent = "Asking";
     try {
-      const res = await mcp.callTool(DESK, "board_get", feedInput());
-      takeFeed(res);
-      watchFeed(); watchHealth();
+      const res = await mcp.callTool(DESK, "board_get", feedInput(S.lane));
+      takeFeed(S.lane, res);
+      watchFeeds(); watchHealth();
     } catch (e) {
-      S.feedErr = { code: (e && e.code) || "upstream_error", msg: readError(e, DESK), at: Date.now() };
+      feedOf().err = { code: (e && e.code) || "upstream_error", msg: readError(e, DESK), at: Date.now() };
     }
     render();
   }
-  function refreshFeed() {
+  function refreshFeed(lane) {
     if (!mcp || typeof mcp.invalidate !== "function") return;
-    mcp.invalidate(DESK, "board_get", feedInput()).catch(() => {});
+    for (const k of lane ? [lane] : VD.LANE_KEYS) mcp.invalidate(DESK, "board_get", feedInput(k)).catch(() => {});
   }
+  // A draft the desk just sent back (after a mark or an action) replaces its copy in its tab's feed.
   function upsert(draft) {
-    if (!draft || draft.id == null || !S.drafts) return;
-    const i = S.drafts.findIndex((d) => d.id === draft.id);
-    if (i >= 0) S.drafts[i] = draft; else S.drafts.unshift(draft);
+    if (!draft || draft.id == null) return;
+    const lane = VD.laneOf(draft);
+    for (const k of VD.LANE_KEYS) {
+      const list = S.feeds[k].drafts;
+      if (!list) continue;
+      const i = list.findIndex((d) => Number(d.id) === Number(draft.id));
+      if (k === lane) { if (i >= 0) list[i] = draft; else list.unshift(draft); }
+      else if (i >= 0) list.splice(i, 1);
+    }
+    S.drafts = VD.mergeLanes(S.feeds);
   }
 
   // ── new marks: what arrived since George last looked ───────────────────
@@ -584,13 +611,13 @@
       if (p.draft) upsert(p.draft);
       S.marksOff = false;          // board_post answered, so a copied mark refused earlier can go again
       toast(action === "posted" ? "Moved to Posted" : action === "skip" ? "Skipped" : "Back in To post");
-      refreshFeed();
+      refreshFeed(m.lane);
     } catch (e) {
       const code = (e && e.code) || "upstream_error";
       if (code === "desk_error") toast("The desk said: " + e.message);
       else if (code === "server_unavailable" || code === "upstream_error") {
         toast("The desk did not answer. It may have changed anyway, so the board is checking");
-        refreshFeed();
+        refreshFeed(m.lane);
       } else toast(readError(e, DESK));
     } finally {
       S.busy.delete(m.id);
@@ -622,18 +649,18 @@
     drawDeck(all, h);
   }
   function drawNav(counts) {
-    const n = (v) => (S.drafts ? String(v) : "–");
+    const n = (lane, v) => (feedOf(lane).drafts ? String(v) : "–");
     setHTML($("#lanenav"), VD.LANES.map((l) => {
       const c = counts[l.key];
       return `<button class="pt-sidenav-item" type="button" data-lane="${l.key}" data-active="${l.key === S.lane}"`
         + `${l.key === S.lane ? ' aria-current="page"' : ""}>${l.label}<span class="end">`
         + `${c.fresh ? `<span class="newdot" title="${c.fresh} new"></span>` : ""}`
-        + `<span class="pt-sidenav-badge tnum" title="${c.todo} to post">${n(c.todo)}</span></span></button>`;
+        + `<span class="pt-sidenav-badge tnum" title="${c.todo} to post">${n(l.key, c.todo)}</span></span></button>`;
     }).join(""));
     setHTML($("#lanetabs"), VD.LANES.map((l) => {
       const c = counts[l.key];
       return `<button class="lanetab" type="button" data-lane="${l.key}" aria-pressed="${l.key === S.lane}">`
-        + `<b class="tnum">${n(c.todo)}${c.fresh ? `<span class="newdot" title="${c.fresh} new"></span>` : ""}</b>${l.label}</button>`;
+        + `<b class="tnum">${n(l.key, c.todo)}${c.fresh ? `<span class="newdot" title="${c.fresh} new"></span>` : ""}</b>${l.label}</button>`;
     }).join(""));
   }
   function drawHead(all, counts, now) {
@@ -642,10 +669,10 @@
     const held = all.filter((m) => m.lane === S.lane && m.status === "held").length;
     $("#route").textContent = info.label;
     $("#title").textContent = info.label;
-    $("#eyebrow").textContent = `VALORANT · ${VD.londonDay(now)} · last ${S.days === 1 ? "24 hours" : S.days + " days"}`;
+    $("#eyebrow").textContent = `VALORANT · ${VD.londonDay(now)} · last ${daysText()}`;
     $("#foot").textContent = "London " + VD.hm(now);
     const li = (n, label, cls) => `<li${cls ? ` class="${cls}"` : ""}><b class="tnum">${n}</b> ${label}</li>`;
-    setHTML($("#tally"), S.drafts ? [
+    setHTML($("#tally"), feedOf().drafts ? [
       li(c.todo, "to post"),
       c.fresh ? li(c.fresh, "new", "fresh") : "",
       held ? li(held, "held") : "",
@@ -654,7 +681,7 @@
     ].join("") : "");
     for (const k of ["todo", "posted", "skipped"]) {
       const el = document.querySelector(`[data-n="${k}"]`);
-      if (el) el.textContent = S.drafts ? String(c[k]) : "";
+      if (el) el.textContent = feedOf().drafts ? String(c[k]) : "";
     }
     for (const [bar, val] of [["show", S.show], ["sort", S.sort], ["size", String(S.size)]]) {
       for (const b of $("#" + bar).querySelectorAll(".pt-seg")) b.setAttribute("aria-pressed", String(b.dataset.v === val));
@@ -671,10 +698,11 @@
     btn.querySelector(".htext").textContent = text;
     btn.setAttribute("aria-expanded", String(S.healthOpen));
     const sync = $("#sync");
-    if (S.feedAt) {
-      const old = now - S.feedAt > 3 * 60000;
-      setHTML(sync, '<span class="lbl">Updated </span>' + esc(old ? VD.ago(S.feedAt, now) : VD.hm(S.feedAt)));
-      sync.title = "Feed updated " + VD.londonTime(S.feedAt, now);
+    const feedAt = feedOf().at;
+    if (feedAt) {
+      const old = now - feedAt > 3 * 60000;
+      setHTML(sync, '<span class="lbl">Updated </span>' + esc(old ? VD.ago(feedAt, now) : VD.hm(feedAt)));
+      sync.title = `${VD.laneInfo(S.lane).label} updated ${VD.londonTime(feedAt, now)}`;
       sync.dataset.stale = String(old);
     } else { setHTML(sync, ""); sync.dataset.stale = "false"; }
     const box = $("#healthbox");
@@ -710,16 +738,19 @@
   }
   function drawNotices(h) {
     const out = [];
-    if (S.gate === "ready" && S.feedErr) {
-      const allow = S.feedErr.code === "approval_required";
-      const tone = DENIALS.has(S.feedErr.code) || S.feedErr.code === "desk_error" ? "red" : "";
-      const last = S.drafts && S.feedAt ? ` Showing the update from ${VD.londonTime(S.feedAt)}.` : "";
-      out.push(`<div class="notice"${tone ? ` data-tone="${tone}"` : ""}><span>${esc(S.feedErr.msg + last)}</span>`
+    const f = feedOf();
+    if (S.gate === "ready" && f.err) {
+      const allow = f.err.code === "approval_required";
+      const tone = DENIALS.has(f.err.code) || f.err.code === "desk_error" ? "red" : "";
+      const last = f.drafts && f.at ? ` Showing the update from ${VD.londonTime(f.at)}.` : "";
+      out.push(`<div class="notice"${tone ? ` data-tone="${tone}"` : ""}><span>${esc(f.err.msg + last)}</span>`
         + `${allow ? '<button class="pt-btn pt-btn-primary" type="button" data-allow="1">Allow VAL Desk</button>' : ""}</div>`);
     }
-    if (S.feedNote) out.push(`<div class="notice" data-tone="blue"><span>${esc(S.feedNote)}</span></div>`);
-    if (S.trimmed && S.drafts) {
-      out.push(`<div class="notice" data-tone="blue"><span>The feed left out ${S.trimmed} post${S.trimmed === 1 ? "" : "s"} `
+    if (f.note) out.push(`<div class="notice" data-tone="blue"><span>${esc(f.note)}</span></div>`);
+    if (f.trimmed && f.drafts) {
+      // A split feed counts this tab's posts; a desk without the lane filter counts the whole feed.
+      const what = f.split ? `The ${VD.laneInfo(S.lane).label} feed` : "The feed";
+      out.push(`<div class="notice" data-tone="blue"><span>${what} left out ${f.trimmed} post${f.trimmed === 1 ? "" : "s"} `
         + `to fit the page, the oldest and the finished ones first.</span></div>`);
     }
     const down = laneDown(h);
@@ -835,15 +866,16 @@
   function emptyText(h, laneCount) {
     const name = VD.laneInfo(S.lane).label;
     if (S.q.trim()) return `Nothing in ${name} matches “${S.q.trim()}”.`;
-    if (S.show === "posted") return `Nothing in ${name} marked posted in the last ${S.days === 1 ? "24 hours" : S.days + " days"}.`;
+    if (S.show === "posted") return `Nothing in ${name} marked posted in the last ${daysText()}.`;
     if (S.show === "skipped") return `Nothing in ${name} skipped.`;
     if (!laneReported(h)) return `Nothing in ${name} yet. The ${name.toLowerCase()} lane has not reported to the desk.`;
-    return laneCount ? `${name} is clear. Everything here is posted or skipped.` : `No ${name.toLowerCase()} in the last ${S.days === 1 ? "24 hours" : S.days + " days"}.`;
+    return laneCount ? `${name} is clear. Everything here is posted or skipped.` : `No ${name.toLowerCase()} in the last ${daysText()}.`;
   }
   function drawDeck(all, h) {
     const deck = $("#deck");
-    $("#bars").hidden = S.gate !== "ready" || !S.drafts;
-    if (S.gate !== "ready" || !S.drafts) {
+    const f = feedOf();
+    $("#bars").hidden = S.gate !== "ready" || !f.drafts;
+    if (S.gate !== "ready" || !f.drafts) {
       CARDS.clear(); S.editing.clear();
       let html;
       if (S.gate === "none") {
@@ -852,7 +884,7 @@
       } else if (S.gate === "connecting") {
         html = '<div class="pmb-col"><div class="empty">Connecting to VAL Desk</div></div>';
       } else {
-        html = `<div class="pmb-col"><div class="empty">${esc(S.feedErr ? "No posts to show" : "Loading the desk")}</div></div>`;
+        html = `<div class="pmb-col"><div class="empty">${esc(f.err ? "No posts to show" : `Loading ${VD.laneInfo(S.lane).label.toLowerCase()}`)}</div></div>`;
       }
       if (deck.__html !== html) { deck.innerHTML = html; deck.__html = html; }
       $("#count").textContent = "";
@@ -966,10 +998,11 @@
     if (!VD.LANE_KEYS.includes(lane)) return;
     S.lane = lane;
     try { history.replaceState(null, "", "#" + lane); } catch { location.hash = lane; }
+    retune();
     render();
     window.scrollTo({ top: 0 });
   }
-  addEventListener("hashchange", () => { const l = hashLane(); if (l && l !== S.lane) { S.lane = l; render(); } });
+  addEventListener("hashchange", () => { const l = hashLane(); if (l && l !== S.lane) { S.lane = l; retune(); render(); } });
 
   function busyLabel(m, label) {
     S.busy.set(m.id, { act: "grab", label });
@@ -1095,7 +1128,7 @@
   });
   setInterval(render, 30000);
   // Dev harness only (build.py sets the flag in dist/dev.html): a window onto the page's state.
-  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, CARDS, get active() { return active; } };
+  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, CARDS, unFeeds, get active() { return active; } };
 
   boot();
 })();

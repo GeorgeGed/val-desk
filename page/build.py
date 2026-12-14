@@ -5,7 +5,7 @@
 
 page/dist/index.html  the artifact page the coordinator publishes (one file, no fixtures; committed)
 page/dist/dev.html    the same page on mock connectors and the fixtures in page/fixtures (not committed).
-                      Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,
+                      Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,nolanefilter,toolarge,
                       or, where the query is dropped (the Browser pane opens files as data: URLs), in the console:
                       window.__mockFlags.add("down"); window.__mockRefresh()
 """
