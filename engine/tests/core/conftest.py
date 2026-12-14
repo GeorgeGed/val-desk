@@ -74,6 +74,8 @@ class FakeNews:
         self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
         self.clip_files: dict[str, bytes] = {}
         self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
+        self.clip_views: dict[str, dict] = {}   # tweet id -> {views, likes, reposts} the views lookup answers
+        self.lookup_statuses: list[int] = []    # failed answers of the views lookup before the 200s
 
     # the Clips lane's network (desk/clips.py): no X search finds a video unless a test adds one
     def clip_search(self, api_key, query, query_type, cursor=""):
@@ -83,6 +85,24 @@ class FakeNews:
             status = self.clip_statuses.pop(0)
             return status, None, f"HTTP {status}"
         return 200, {"tweets": [dict(t) for t in self.clip_tweets], "has_next_page": False, "next_cursor": ""}, ""
+
+    def clip_lookup(self, api_key, ids):
+        """/twitter/tweets: the posts in clip_views (a test's current counts), else the ones the searches find."""
+        self.calls["clip_lookup"].append(list(ids))
+        assert len(ids) <= desk_clips.LOOKUP_BATCH
+        if self.lookup_statuses:
+            status = self.lookup_statuses.pop(0)
+            return status, None, f"HTTP {status}"
+        tweets = []
+        found = {str(t.get("id")): t for t in self.clip_tweets}
+        for tid in ids:
+            if tid in self.clip_views:
+                v = self.clip_views[tid]
+                tweets.append({"id": tid, "viewCount": v.get("views", 0), "likeCount": v.get("likes", 0),
+                               "retweetCount": v.get("reposts", 0)})
+            elif tid in found:
+                tweets.append(dict(found[tid]))
+        return 200, {"tweets": tweets, "status": "success"}, ""
 
     def clip_bytes(self, url, max_bytes):
         self.calls["clip_bytes"].append(url)
@@ -262,6 +282,8 @@ def fake(monkeypatch) -> FakeNews:
     monkeypatch.setattr(news.photos, "STAGE_PHOTOS", [dict(p) for p in STAGE])
     monkeypatch.setattr(desk_clips, "search", f.clip_search)
     monkeypatch.setattr(desk_clips, "fetch_bytes", f.clip_bytes)
+    monkeypatch.setattr(desk_clips, "lookup_page", f.clip_lookup)
+    monkeypatch.setattr(desk_clips, "_sleep", lambda s: f.calls["clip_sleep"].append(s))
     return f
 
 

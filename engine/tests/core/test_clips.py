@@ -15,12 +15,13 @@ import pytest
 import news.claude
 from desk import board
 from desk import clips as desk_clips
-from desk.drafts import get_draft, get_extras
+from desk.drafts import get_draft, get_extras, mutate_draft
 from desk.ops import spend_rows_today
 from desk.store import CURSORS, ERRORS, QUEUE
 from desk.tick import run_tick
 from desk.videos import GcsVideos, MemoryVideos, video_key, videos_for
 from news.roster import build_roster_index as real_roster_index
+from tests.core.conftest import T0, make_draft
 
 MP4 = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41" + bytes(range(256)) * 3000   # ~768 KB
 VID = "https://video.twimg.com/amplify_video/2131945300000000000/vid/avc1/1280x720/zj8viKtdSt_bTyMV.mp4?tag=14"
@@ -42,7 +43,8 @@ def x_time(t: datetime) -> str:
 
 def video_tweet(tid: str, author: str, text: str, *, media: str = "2131945300000000000", ms: int = 40780,
                 likes: int = 2101, at: datetime | None = None, source: str = "", source_author: str = "",
-                variants: list[dict] | None = None, followers: int = 25000, poster: str = POSTER) -> dict:
+                variants: list[dict] | None = None, followers: int = 25000, poster: str = POSTER,
+                views: int = 146823) -> dict:
     """Shaped like twitterapi.io's advanced_search answer for a native-video post (13 Dec 2026)."""
     at = at or datetime(2026, 12, 13, 10, 52, 36, tzinfo=timezone.utc)
     m = {"type": "video", "id_str": media, "media_key": f"13_{media}", "media_url_https": poster,
@@ -57,7 +59,7 @@ def video_tweet(tid: str, author: str, text: str, *, media: str = "2131945300000
     if source:
         m["source_status_id_str"] = source
     return {"type": "tweet", "id": tid, "url": f"https://x.com/{author}/status/{tid}", "text": text,
-            "retweetCount": 176, "replyCount": 40, "likeCount": likes, "quoteCount": 12, "viewCount": 146823,
+            "retweetCount": 176, "replyCount": 40, "likeCount": likes, "quoteCount": 12, "viewCount": views,
             "createdAt": x_time(at), "lang": "en", "isReply": False, "isRetweet": False, "possiblySensitive": False,
             "author": {"userName": author, "name": author, "followers": followers},
             "extendedEntities": {"media": [m]}}
@@ -179,7 +181,7 @@ def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, j
     assert spent["clips_x"]["usd"] > 0 and spent["clips_x"]["n"] == len(fake.calls["clip_search"])
     assert lanes(desk)["clips"].endswith("1 clips kept, 0 not clips, 1 drafted.")
     state = desk.store.get(CURSORS, "clips")
-    assert state["lastRun"] and state["lastDiscover"] and set(state["since"]) == {"league", "team", "clip"}
+    assert state["lastRun"] and state["lastDiscover"] and set(state["since"]) == {"league", "team", "community", "clip"}
 
 
 def test_searches_cover_league_team_and_discovery_under_the_query_limit(clipdesk, fake):
@@ -188,10 +190,13 @@ def test_searches_cover_league_team_and_discovery_under_the_query_limit(clipdesk
     assert all(len(c["query"]) <= 512 and "filter:native_video" in c["query"] and "-filter:replies" in c["query"]
                for c in calls)
     asked = " ".join(c["query"] for c in calls)
-    for h in ("vctpacific", "ValorantEsports", "valesports_jp", "Sentinels", "G2VALORANT", "zetadivision"):
+    for h in ("vctpacific", "ValorantEsports", "valesports_jp", "Sentinels", "G2VALORANT", "zetadivision",
+              "VCTScrims", "round_vct", "Esports_stories", "ValorantHQQ"):
         assert f"from:{h}" in asked
-    assert sum(1 for c in calls if c["type"] == "Top") == 2
-    assert sum(1 for c in calls if c["type"] == "Latest") >= 3
+    top = [c["query"] for c in calls if c["type"] == "Top"]
+    assert len(top) == len(desk_clips.DISCOVER_QUERIES) == 3
+    assert any("#VCTKickoff" in q and "champions" in q for q in top)                 # the event clip posts
+    assert sum(1 for c in calls if c["type"] == "Latest") >= 4
 
 
 def test_cadence_second_tick_waits_then_reads_on_from_the_last_run(clipdesk, fake, clock):
@@ -749,7 +754,7 @@ def test_the_health_note_says_failed_when_x_or_the_judge_is_down(clipdesk, fake,
     clipdesk.store.set(CURSORS, "clips", {**clipdesk.store.get(CURSORS, "clips"), "lastRun": None})
     run_tick(clipdesk)
     note = lanes(clipdesk)["clips"]
-    assert note == ("Failed: Claude judging (HTTP 400). 5 video posts read (with search), 1 new: 0 clips kept, "
+    assert note == ("Failed: Claude judging (HTTP 400). 7 video posts read (with search), 1 new: 0 clips kept, "
                     "0 not clips, 0 drafted, 1 not judged yet.")
     assert any("not supported for this model" in r["error"] for r in clipdesk.store.query(ERRORS))
     assert len(clip_drafts(clipdesk)) == 0
@@ -812,3 +817,296 @@ def test_new_photo_on_a_clip_asks_for_the_player_first(clipdesk, fake, monkeypat
     run_tick(clipdesk)                                              # the queued newphoto-<id>-2 job
     doc = get_draft(clipdesk, d["id"])
     assert doc["photos"]["2"]["flickrId"] == "81" and doc["photos"]["1"]["src"] == "video"
+
+
+# ── views (George, 14 Dec 2026: post the clips with the most views) ───────────
+OLD = T0 - timedelta(hours=7)                     # past FRESH: ranked on its views alone
+
+
+def ace_for(player: str, team: str = "FNATIC", **kw) -> dict:
+    return {"keep": True, "game": "VALORANT", "evidence": "VALORANT HUD", "score": 80, "player": player, "team": team,
+            "play": "ace", "caption": f"{{{{{player}}}}} drops an ace", "why": "pro ace", **kw}
+
+
+def test_clip_drafts_carry_their_views_and_a_refresh_reads_them_again(clipdesk, fake, clock):
+    """ROUND2 contract 3: views, likes, reposts, viewsAt, viewsPerHour at top level in board_draft and feed rows."""
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert (d["views"], d["likes"], d["reposts"]) == (146823, 2101, 176) and d["viewsAt"] == "2026-12-13T12:00:00.000Z"
+    posted_h = (T0 - datetime(2026, 12, 13, 10, 52, 36, tzinfo=timezone.utc)).total_seconds() / 3600
+    assert d["viewsPerHour"] == round(146823 / posted_h, 1)            # the average since the post went up
+    assert board.get(clipdesk, f"/board/draft/{d['id']}")["draft"]["views"] == 146823
+    assert fake.calls["clip_lookup"] == []                             # a new draft's views come from the search
+
+    fake.clip_views[MARTEEN["id"]] = {"views": 200000, "likes": 2500, "reposts": 210}
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    assert fake.calls["clip_lookup"] == []                             # every 20 minutes, not every run
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    assert fake.calls["clip_lookup"] == [[MARTEEN["id"]]]
+    [d] = clip_drafts(clipdesk)
+    assert (d["views"], d["likes"], d["reposts"]) == (200000, 2500, 210) and d["viewsAt"] == "2026-12-13T12:20:00.000Z"
+    assert d["viewsPerHour"] == round((200000 - 146823) * 3, 1)        # the climb over the last 20 minutes
+    doc = get_draft(clipdesk, d["id"])
+    assert [h["views"] for h in doc["viewsHistory"]] == [146823, 200000]
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{MARTEEN['id']}")["views"] == 200000
+    spent = {r["purpose"]: r for r in spend_rows_today(clipdesk)}
+    assert spent["clips_views"]["n"] == 1 and spent["clips_views"]["usd"] == round(0.00015, 4)   # 1 post read
+    assert lanes(clipdesk)["clips_views"] == "Views read for 1 clip drafts and 0 waiting clips."
+
+    # Views never go down on X: a lower reading keeps the last. A skipped draft is not read again; nor is one
+    # older than 48 h.
+    fake.clip_views[MARTEEN["id"]] = {"views": 150000, "likes": 2500, "reposts": 210}
+    clock.advance(minutes=20)
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk)[0]["views"] == 200000
+    mutate_draft(clipdesk, d["id"], lambda x: {**x, "column": "skipped"})
+    clock.advance(minutes=20)
+    run_tick(clipdesk)
+    assert len(fake.calls["clip_lookup"]) == 2
+    mutate_draft(clipdesk, d["id"], lambda x: {**x, "column": "unsorted"})
+    clock.advance(hours=48)
+    run_tick(clipdesk)
+    assert len(fake.calls["clip_lookup"]) == 2
+
+
+def test_a_clip_under_the_views_bar_waits_and_is_drafted_once_it_climbs(clipdesk, fake, judge, clock):
+    board.post(clipdesk, "/board/settings", {"clipMinViews": 50000, "clipTopN": 0})
+    post = video_tweet(MARTEEN["id"], "FNATIC_JP", MARTEEN["text"], at=OLD, views=20000)
+    fake.clip_tweets = [post]
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == [] and len(judge.calls) == 1
+    row = clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")
+    assert row["status"] == "waiting" and row["verdict"]["keep"] is True and row["cand"]["rankViews"] == 20000
+    assert lanes(clipdesk)["clips"].endswith("1 clips kept, 0 not clips, 0 drafted, 1 under the views bar.")
+
+    fake.clip_tweets = []
+    fake.clip_views[post["id"]] = {"views": 61000, "likes": 3000, "reposts": 300}
+    clock.advance(minutes=20)
+    run_tick(clipdesk)                     # a post over 3 h old has its views read about hourly
+    assert fake.calls["clip_lookup"] == [] and clip_drafts(clipdesk) == []
+    clock.advance(minutes=40)
+    run_tick(clipdesk)
+    assert fake.calls["clip_lookup"] == [[post["id"]]]
+    [d] = clip_drafts(clipdesk)
+    assert d["views"] == 61000 and len(judge.calls) == 1                    # drafted without judging again
+    assert get_draft(clipdesk, d["id"])["clip"]["rule"] == "views"
+
+
+def test_the_day_s_top_plays_are_drafted_under_the_bar(clipdesk, fake, judge, clock):
+    board.post(clipdesk, "/board/settings", {"clipMinViews": 40000, "clipTopN": 2})
+    posts = [video_tweet(f"21319600000000000{n}1", f"Team{n}", f"play {n}", media=f"21319600000000000{n}2",
+                         ms=20000 + n * 1000, at=OLD, views=views)
+             for n, views in ((1, 30000), (2, 20000), (3, 10000), (4, 5000))]
+    judge.by_text = {p["text"]: ace_for(f"player{n}", team=f"Team{n}") for n, p in enumerate(posts, 1)}
+    fake.clip_tweets = posts
+    run_tick(clipdesk)
+    drafts = clip_drafts(clipdesk)
+    assert sorted(d["views"] for d in drafts) == [20000, 30000]               # the top 2 of the day
+    assert sum(len(rows) for rows in judge.calls) == 3                         # 5,000 is under the 8,000 floor
+    assert "1 under the views bar" in lanes(clipdesk)["clips"] and "1 too few views" in lanes(clipdesk)["clips"]
+    assert {get_draft(clipdesk, d["id"])["clip"]["rule"] for d in drafts} == {"top"}
+    # A better play later in the day is in the top 2 with the 30,000 one; the 10,000 one still is not.
+    late = video_tweet("2131960000000000051", "Team5", "play 5", media="2131960000000000052", ms=26000, at=OLD,
+                       views=25000)
+    judge.by_text[late["text"]] = ace_for("player5", team="Team5")
+    fake.clip_tweets = [late]
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    assert sorted(d["views"] for d in clip_drafts(clipdesk)) == [20000, 25000, 30000]
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{posts[2]['id']}")["status"] == "waiting"
+
+
+def test_posts_with_few_views_wait_unjudged_then_are_judged_or_dropped(clipdesk, fake, judge, clock):
+    """The default bar is 30,000 views: a post under 6,000 (views plus three hours of its climb) is not judged."""
+    climber = video_tweet("2131970000000000011", "Team1", "climber", media="2131970000000000012", ms=21000,
+                          at=T0 - timedelta(hours=1), views=800)
+    quiet = video_tweet("2131970000000000021", "Team2", "quiet", media="2131970000000000022", ms=22000,
+                        at=T0 - timedelta(hours=11, minutes=30), views=500)
+    judge.by_text = {"climber": ace_for("player1", team="Team1")}
+    fake.clip_tweets = [climber, quiet]
+    run_tick(clipdesk)
+    assert judge.calls == [] and clip_drafts(clipdesk) == []
+    assert lanes(clipdesk)["clips"].endswith("0 drafted, 2 too few views.")
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{climber['id']}")["cand"]["rankViews"] == 800 + 800 * 3
+
+    fake.clip_tweets = []
+    fake.clip_views[climber["id"]] = {"views": 9000, "likes": 400, "reposts": 30}
+    clock.advance(minutes=20)
+    run_tick(clipdesk)
+    assert [r["author"] for rows in judge.calls for r in rows] == ["@Team1"]
+    [d] = clip_drafts(clipdesk)
+    assert d["views"] == 9000 and d["viewsPerHour"] == (9000 - 800) * 3      # fast enough for the 30,000 bar
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{quiet['id']}")["status"] == "waiting"
+    clock.advance(minutes=20)
+    run_tick(clipdesk)                                                          # 12 h old and still under
+    row = clipdesk.store.get(desk_clips.SEEN, f"t{quiet['id']}")
+    assert row["status"] == "quiet" and row["why"] == "500 views after 12 h, under 6,000"
+
+
+def test_the_most_viewed_post_of_a_play_is_the_card_and_the_others_are_listed(clipdesk, fake, judge):
+    fnatic = video_tweet("2131980000000000011", "FNATIC", "MARTEEN IN OVERTIME", media="2131980000000000012",
+                         ms=17300, views=244000)
+    jp = video_tweet("2131980000000000021", "FNATIC_JP", "marteen ACE", media="2131980000000000022", ms=40780,
+                     views=151000)
+    stories = video_tweet("2131980000000000031", "Esports_stories", "FNATIC marteenのACE", media="2131980000000000032",
+                          ms=57700, views=68000)
+    fake.clip_tweets = [stories, jp, fnatic]
+    ace = ace_for("marteen", opponent="LOUD", caption="{{marteen}} aces LOUD in overtime")
+    judge.by_author = {"@FNATIC": ace, "@FNATIC_JP": {**ace, "score": 90}, "@Esports_stories": {**ace, "score": 95}}
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert d["views"] == 244000 and d["caption"].endswith("[@FNATIC]")
+    assert [(s["who"], s["aggregator"]) for s in d["sources"]] == [
+        ("FNATIC", False), ("FNATIC_JP", True), ("Esports_stories", True)]
+    assert d["sources"][2]["url"] == "https://x.com/Esports_stories/status/2131980000000000031"
+    clip = get_draft(clipdesk, d["id"])["clip"]
+    assert [(o["author"], o["views"]) for o in clip["others"]] == [("FNATIC_JP", 151000), ("Esports_stories", 68000)]
+    assert clip["alsoBy"] == ["Esports_stories", "FNATIC_JP"]
+    for post in (jp, stories):
+        row = clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")
+        assert row["status"] == "same" and row["sameAs"] == d["id"]
+    assert "2 the same play as a draft" in lanes(clipdesk)["clips"]
+
+
+def test_a_repost_of_the_same_video_with_more_views_is_the_source(clipdesk, fake, judge):
+    original = video_tweet("2131990000000000011", "FNATIC", "MARTEEN", media="2131990000000000099", views=50000)
+    repost = video_tweet("2131990000000000021", "FNATIC_JP", "marteen ACE", media="2131990000000000099",
+                         views=151000, source="2131990000000000011", source_author="FNATIC")
+    fake.clip_tweets = [original, repost]
+    judge.by_author = {"@FNATIC_JP": ace_for("marteen")}
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert d["views"] == 151000 and d["caption"].endswith("[@FNATIC]")         # credited to the uploader
+    assert [s["who"] for s in d["sources"]] == ["FNATIC_JP", "FNATIC"]
+    clip = get_draft(clipdesk, d["id"])["clip"]
+    assert clip["tweetId"] == repost["id"] and [(o["author"], o["views"]) for o in clip["others"]] == [("FNATIC", 50000)]
+
+
+def test_a_later_post_of_a_drafted_play_is_listed_on_its_card(clipdesk, fake, judge, clock):
+    judge.by_author["@FNATIC_JP"] = {**judge.by_author["@FNATIC_JP"], "opponent": "LOUD"}
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    later = video_tweet("2131990000000000031", "VCTScrims", "marteen ace vs LOUD", media="2131990000000000032",
+                        ms=30000, views=300000)
+    judge.by_author["@VCTScrims"] = ace_for("marteen", opponent="LOUD")
+    fake.clip_tweets = [later]
+    clock.advance(minutes=10)
+    run_tick(clipdesk)
+    [again] = clip_drafts(clipdesk)
+    assert again["id"] == d["id"] and again["caption"] == d["caption"]       # the card keeps its source
+    assert get_draft(clipdesk, d["id"])["clip"]["others"][0] == {
+        "author": "VCTScrims", "tweetId": later["id"], "url": later["url"], "views": 300000}
+    assert again["sources"][-1]["who"] == "VCTScrims"
+
+
+def test_a_waiting_post_gone_from_x_is_dropped(clipdesk, fake, judge, clock):
+    board.post(clipdesk, "/board/settings", {"clipMinViews": 50000, "clipTopN": 0})
+    post = video_tweet(MARTEEN["id"], "FNATIC_JP", MARTEEN["text"], views=12000, at=OLD)
+    fake.clip_tweets = [post]
+    run_tick(clipdesk)
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")["status"] == "waiting"
+    fake.clip_tweets = []                                    # deleted: the lookup answers without it
+    clock.advance(minutes=60)
+    run_tick(clipdesk)
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")["gone"] == 1
+    clock.advance(minutes=60)
+    run_tick(clipdesk)
+    row = clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")
+    assert row["status"] == "expired" and row["why"].startswith("the post is gone")
+    assert lanes(clipdesk)["clips_views"] == "Views read for 0 clip drafts and 0 waiting clips; 1 posts were not found."
+
+
+def test_a_failed_views_lookup_keeps_the_last_views_and_says_so(clipdesk, fake, clock):
+    run_tick(clipdesk)
+    fake.lookup_statuses = [429]
+    clock.advance(minutes=20)
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert d["views"] == 146823 and d["viewsAt"] == "2026-12-13T12:00:00.000Z"
+    assert lanes(clipdesk)["clips_views"].startswith("Failed: the views lookup did not answer")
+    assert "clips_views" not in {r["purpose"] for r in spend_rows_today(clipdesk)}
+
+
+def test_lookup_asks_fifty_posts_a_call_paced_and_bills_what_comes_back(monkeypatch):
+    asked: list[list[str]] = []
+    slept: list[float] = []
+
+    def page(api_key, ids):
+        asked.append(list(ids))
+        if len(asked) == 3:
+            return 503, None, "HTTP 503"
+        return 200, {"tweets": [{"id": i, "viewCount": 10, "likeCount": 2, "retweetCount": 1} for i in ids[:-1]]
+                     + [{"id": ""}]}, ""
+
+    monkeypatch.setattr(desk_clips, "lookup_page", page)
+    monkeypatch.setattr(desk_clips, "_sleep", slept.append)
+    ids = [str(10**18 + n) for n in range(130)] + ["not-an-id", str(10**18)]
+    got, spend, errors, complete = desk_clips.lookup("k", ids)
+    assert [len(a) for a in asked] == [50, 50, 30] and slept == [1.0, 1.0]
+    assert len(got) == 98 and got[str(10**18)] == {"views": 10, "likes": 2, "reposts": 1}
+    assert spend == [{"purpose": "clips_views", "usd": round(100 * 0.00015, 6), "n": 2}]
+    assert errors == [{"source": "clips_x", "error": "views lookup: HTTP 503"}] and complete is False
+
+
+def test_views_per_hour_and_the_rank_of_a_fresh_clip():
+    t = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+    at = lambda m: desk_clips.iso(t + timedelta(minutes=m))                     # noqa: E731
+    posted = t - timedelta(hours=1)
+    # No earlier reading: the average since the post went up (at least a quarter of an hour).
+    assert desk_clips.per_hour([{"at": at(0), "views": 6000}], posted) == 6000
+    assert desk_clips.per_hour([{"at": at(0), "views": 600}], t - timedelta(minutes=2)) == 2400
+    # Readings: the climb from the oldest one within 70 minutes, at least 10 minutes back.
+    hist = [{"at": at(-90), "views": 1000}, {"at": at(-60), "views": 4000}, {"at": at(-5), "views": 9000},
+            {"at": at(0), "views": 10000}]
+    assert desk_clips.per_hour(hist, posted) == 6000                           # (10,000 - 4,000) in an hour
+    assert desk_clips.per_hour(hist[:1] + hist[-1:], posted) == 6000           # only one, 90 min back
+    assert desk_clips.per_hour([], posted) is None
+    assert desk_clips.projected(10000, 6000.0, posted, t) == 28000             # three hours of the climb
+    assert desk_clips.projected(10000, 6000.0, t - timedelta(hours=6), t) == 10000
+    # track: a reading minutes after the last replaces it; views never go down; 12 readings at most.
+    prev = desk_clips.track(None, {"views": 5000, "likes": 50, "reposts": 5}, posted, t)
+    again = desk_clips.track(prev, {"views": 5200, "likes": 51, "reposts": 5}, posted, t + timedelta(minutes=2))
+    assert [h["views"] for h in again["viewsHistory"]] == [5200]
+    lower = desk_clips.track(again, {"views": 100, "likes": 51, "reposts": 5}, posted, t + timedelta(minutes=30))
+    assert lower["views"] == 5200 and lower["viewsPerHour"] == 0.0
+    for n in range(20):
+        lower = desk_clips.track(lower, {"views": 6000 + n}, posted, t + timedelta(minutes=60 + 20 * n))
+    assert len(lower["viewsHistory"]) == desk_clips.HISTORY_MAX
+
+
+def test_board_draft_serves_views_only_on_clip_drafts(desk):
+    from desk.drafts import board_draft, clip_counts
+    news_doc = make_draft(desk, views=1000, viewsAt="2026-12-13T12:00:00.000Z")
+    assert "views" not in board_draft(news_doc, {}, lean=True)
+    # A clip drafted before views were read again (round 1): the counts its post had when it was found.
+    old = {"lane": "clips", "hasVideo": True, "detectedAt": "2026-12-13T11:00:00.000Z",
+           "clip": {"views": 67723, "likes": 900, "reposts": 40}}
+    assert clip_counts(old) == {"views": 67723, "likes": 900, "reposts": 40, "viewsAt": "2026-12-13T11:00:00.000Z"}
+    new = {**old, "views": 80000, "likes": 1000, "reposts": 50, "viewsAt": "2026-12-13T12:00:00.000Z",
+           "viewsPerHour": 12000, "viewsHistory": [{"at": "2026-12-13T12:00:00.000Z", "views": 80000}]}
+    assert clip_counts(new) == {"views": 80000, "likes": 1000, "reposts": 50, "viewsAt": "2026-12-13T12:00:00.000Z",
+                                "viewsPerHour": 12000.0}
+    assert clip_counts({"lane": "clips", "clip": {}}) == {}
+
+
+def test_clip_views_settings_are_checked(clipdesk):
+    assert board.post(clipdesk, "/board/settings", {"clipMinViews": "45000"})["settings"]["clipMinViews"] == 45000
+    for bad, why in (({"clipMinViews": -1}, "clipMinViews must be between 0 and 900000."),
+                     ({"clipTopN": 51}, "clipTopN must be between 0 and 50."),
+                     ({"clipMinViews": True}, "clipMinViews must be a number.")):
+        assert board.post(clipdesk, "/board/settings", bad) == {"error": why}
+    assert desk_clips.views_bar({"clipMinViews": 45000, "clipTopN": 3}) == (45000, 3, 9000)
+    assert desk_clips.views_bar({}) == (30000, 5, 6000)
+
+
+def test_a_day_back_reads_more_pages_than_ten_minutes_back():
+    now = T0
+    searches, discover = desk_clips.plan({"teamClips": True}, {}, now, 0)
+    assert discover and {g for g, *_ in searches} == {"league", "team", "community", "discovery"}
+    assert all(pages == desk_clips.BACKFILL_PAGES for g, _, qtype, pages in searches if qtype == "Latest")
+    since = {g: desk_clips.iso(now - timedelta(minutes=10)) for g in desk_clips.ACCOUNT_GROUPS}
+    state = {"since": since, "lastDiscover": desk_clips.iso(now - timedelta(minutes=10))}
+    searches, discover = desk_clips.plan({"teamClips": True}, state, now, 0)
+    assert not discover and all(pages == desk_clips.MAX_PAGES for *_, pages in searches)
