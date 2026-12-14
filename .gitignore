@@ -11,3 +11,6 @@ node_modules/
 
 # Tungsten and Proxima Nova are commercial fonts: copied in at deploy (scripts/deploy.sh), never committed.
 engine/assets/fonts/
+
+# photos lane: dry-run picks and helper crops (never committed)
+proof/

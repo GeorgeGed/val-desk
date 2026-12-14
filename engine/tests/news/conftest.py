@@ -134,3 +134,10 @@ class FakeClaude(Recorder):
 
     def tools(self):
         return [c["body"]["tool_choice"]["name"] for c in self.calls]
+
+
+@pytest.fixture(autouse=True)
+def _no_flickr_pause(monkeypatch):
+    """A 429 in one test never pauses Flickr for the next (news/photos.py keeps the pause per process)."""
+    import news.photos
+    monkeypatch.setattr(news.photos, "_throttled_until", 0.0)

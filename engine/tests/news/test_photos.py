@@ -130,7 +130,8 @@ def test_a_team_only_story_shows_the_team_never_fans_old_photos_or_another_team(
     st = story(n8n_idx, team="FNATIC")
     assert ph.search_texts(st.person, st.team, st.named) == ["FNATIC"]
     cands, _ = run(r, st, n8n_idx)
-    assert [c["flickr_id"] for c in cands if c["card_type"] != "stage"] == ["42", "41"]
+    # 41 "walks onstage" is a back to camera (graphics-real-photos, 16 Oct 2026): never a team card.
+    assert [c["flickr_id"] for c in cands if c["card_type"] != "stage"] == ["42"]
     assert cands[0]["card_type"] == "group" and cands[-1]["card_type"] == "stage"
 
 
@@ -438,7 +439,9 @@ def test_pick_photos_slots_spend_and_search_plan(monkeypatch, n8n_idx):
     assert pick["slot1"]["flickr_id"] == "35", "portrait first within a tier"
     assert pick["slot2"]["flickr_id"] == "31" and pick["slot2"]["thumb"] == "https://live.staticflickr.com/31_c.jpg"
     assert pick["slot1"]["thumb"] == pick["slot1"]["url"], "no url_c: the thumb is the _k itself, never a derived _c"
-    assert [c.get("card_type") or c["flickr_id"] for c in pick["candidates"]] == ["group", "stage"]
+    # Two arena frames at the back, so a refused photo is never replaced by the arena frame already on the card.
+    assert [c.get("card_type") or c["flickr_id"] for c in pick["candidates"]] == ["group", "stage", "stage"]
+    assert pick["candidates"][1]["flickr_id"] != pick["candidates"][2]["flickr_id"]
     assert pick["notes"] == []
 
 
@@ -474,10 +477,12 @@ def test_a_refused_set_is_asked_once_more_within_the_cap(monkeypatch, n8n_idx):
 def test_pick_photos_with_nothing_found_is_the_arena(monkeypatch, n8n_idx):
     monkeypatch.setattr(ph, "_sleep", lambda s: None)
     monkeypatch.setattr(requests, "get", FakeFlickr({}))
-    subs = resolve_subjects([{"kind": "team", "name": "FNATIC"}], n8n_idx)
-    pick, spend, _ = ph.pick_photos("fk", subjects=subs, primary="FNATIC", second="", uses=[], now=NOW, idx=n8n_idx,
+    subs = resolve_subjects([{"kind": "team", "name": "Sentinels"}], n8n_idx)
+    pick, spend, _ = ph.pick_photos("fk", subjects=subs, primary="Sentinels", second="", uses=[], now=NOW, idx=n8n_idx,
                                     item_key="x:7")
-    assert pick["slot1"]["card_type"] == "stage" and pick["slot2"] is None
+    # Nothing anywhere: two different arena frames (news-second-image), never one picture twice.
+    assert pick["slot1"]["card_type"] == "stage" and pick["slot2"]["card_type"] == "stage"
+    assert pick["slot1"]["flickr_id"] != pick["slot2"]["flickr_id"]
     assert "image 1 is the arena" in pick["notes"][-1]
     assert spend[0]["n"] == 4, "a team-only story is never retried"
 

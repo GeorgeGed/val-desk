@@ -21,8 +21,8 @@ from .context import SOURCES_STATE, Desk
 from .drafts import board_draft, get_draft, include_for, mutate_draft, slot_wants, served_key
 from .ops import (add_spend, key_lane_notes, lanes, new_id, record_errors, recent_errors, spend_rows_today,
                   spent_today)
-from .photojobs import assign, next_candidate, stock_keys
-from .store import CACHE, QUEUE, SETTINGS, SOURCES, TICKS
+from .photojobs import assign, next_candidate, record_use, stock_keys
+from .store import CACHE, DRAFTS, QUEUE, SETTINGS, SOURCES, TICKS
 from .util import iso, london_day, parse_iso, safe_id, to_int
 
 POST_OFF = "Posting from the board is off in this beta. Copy the text and save the photos."
@@ -231,6 +231,8 @@ def _post(desk: Desk, segs: list[str], body: Any) -> dict:
                 return library.pick(desk, _need(desk, draft_id), slot, body)
     if route == "compose" and len(segs) == 2:
         return compose(desk, body)
+    if route == "repick" and len(segs) == 2:
+        return repick(desk, body)
     if route == "trimall":
         return {"ok": True, "queued": 0, "waiting": 0}
     if route == "lib" and len(segs) == 5 and segs[2] == "player" and segs[4] == "add":
@@ -448,6 +450,8 @@ def new_photo(desk: Desk, draft_id: int, slot: str) -> dict:
     nxt = next_candidate(desk, doc, slot)
     if nxt:
         new = assign(desk, draft_id, slot, nxt)
+        record_use(desk, nxt, "story second" if slot == "2" else "story", doc.get("subjects") or [], desk.now(),
+                   draft=draft_id)
         waiting = bool(slot_wants(((new or {}).get("photos") or {}).get(slot)))
         return {"ok": True, "pending": waiting}
     who = (doc.get("slotSubjects") or {}).get(slot) or (doc.get("secondSubject") if slot == "2" else "") \
@@ -467,6 +471,37 @@ def new_photo(desk: Desk, draft_id: int, slot: str) -> dict:
 
     mutate_draft(desk, draft_id, fn)
     return {"ok": True, "pending": True}
+
+
+REPICK_MAX = 60
+
+
+def repick(desk: Desk, body: Any) -> dict:
+    """Admin (photos lane): queue a fresh photo pick for existing drafts; the tick does it (Tick.do_repick).
+
+    {"drafts": [180, 181]} picks those drafts; {"days": 3} every draft of the board's last days except posted,
+    duplicate and quote drafts. Stand-ins (empty, arena, Liquipedia) are replaced; "force": true also
+    replaces a Riot photo an older picker chose, never George's upload or a quote card."""
+    if not isinstance(body, dict):
+        raise BoardError('Send {"drafts": [ids]} or {"days": 1-3}, optionally "force": true.')
+    force = bool(body.get("force"))
+    if isinstance(body.get("drafts"), list) and body["drafts"]:
+        ids = sorted({_draft_id(str(x)) for x in body["drafts"]})
+    elif body.get("days") is not None:
+        days = min(3, max(1, to_int(body.get("days"), 3)))
+        cutoff = iso(desk.now() - timedelta(days=days))
+        rows = desk.store.query(DRAFTS, [("createdAt", ">=", cutoff)], fields=("id", "column", "lane"))
+        ids = sorted(int(r["_id"]) for r in rows
+                     if r.get("column") not in ("posted", "duplicate") and r.get("lane") != "quotes")
+    else:
+        raise BoardError('Send {"drafts": [ids]} or {"days": 1-3}, optionally "force": true.')
+    if len(ids) > REPICK_MAX:
+        raise BoardError(f"At most {REPICK_MAX} drafts at a time.")
+    missing = [i for i in ids if not get_draft(desk, i)]
+    ids = [i for i in ids if i not in missing]
+    for i in ids:
+        _queue(desk, f"repick-{i}", {"kind": "repick", "draftId": i, "force": force})
+    return {"ok": True, "queued": len(ids), "drafts": ids, "missing": missing, "force": force}
 
 
 def compose(desk: Desk, body: Any) -> dict:
