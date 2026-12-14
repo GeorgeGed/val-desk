@@ -144,3 +144,74 @@ def test_a_picked_riot_photo_counts_for_rotation(desk, fake):
     board.post(desk, f"/board/draft/{d['id']}/pick/1", {"kind": "player", "name": "aspas", "photo": "2002"})
     rows = uses_rows(desk)
     assert [(r["photo_key"], r["lane"], r["draft"]) for r in rows] == [("2002", "manual", str(d["id"]))]
+
+
+def _arena(n):
+    return {"src": "stock", "card_type": "stage", "flickr_id": f"5534780{n}", "key": f"stage-{n}",
+            "url": f"https://live.staticflickr.com/65535/5534780{n}_k.jpg", "subject": "Boaster"}
+
+
+def _paused_picker(monkeypatch, answers):
+    """pick_photos answering from a list: (slot1, slot2, paused), the last answer repeating."""
+    calls = []
+
+    def pick(api_key, *, subjects, primary, second, uses, now, idx, max_searches=12, item_key="", **kw):
+        s1, s2, paused = answers[min(len(calls), len(answers) - 1)]
+        calls.append(now)
+        return {"slot1": s1, "slot2": s2, "candidates": [choice(60 + len(calls))], "notes": [], "paused": paused}, [], []
+
+    monkeypatch.setattr(news.photos, "pick_photos", pick)
+    monkeypatch.setattr(news.photos, "flickr_paused", lambda: False)
+    return calls
+
+
+def test_a_pick_flickr_paused_is_made_again_and_only_the_arena_moves(desk, fake, clock, monkeypatch):
+    arena = [_arena(1), _arena(2)]
+    calls = _paused_picker(monkeypatch, [(arena[0], choice(44), True), (choice(51), choice(52), False)])
+    fake.x_items = [fake.item(1, "Fnatic sign Boaster")]
+    run_tick(desk)
+    d = board.get(desk, "/board/feed")["drafts"][0]
+    doc = get_draft(desk, d["id"])
+    assert doc["photos"]["1"]["src"] == "stock" and doc["photoRetries"] == 1 and doc["photoRetryAt"]
+    run_tick(desk)
+    assert len(calls) == 1, "not before the six minutes are up"
+    clock.advance(minutes=7)
+    run_tick(desk)
+    doc = get_draft(desk, d["id"])
+    assert len(calls) == 2
+    assert doc["photos"]["1"]["flickrId"] == "51", "the arena gave way to a Riot photo"
+    assert doc["photos"]["2"]["flickrId"] == "44", "the photo already chosen stays"
+    assert "photoRetryAt" not in doc
+    rows = {r["photo_key"]: r for r in uses_rows(desk)}
+    assert rows["51"]["draft"] == str(d["id"]) and rows["51"]["lane"] == "story"
+    clock.advance(minutes=7)
+    run_tick(desk)
+    assert len(calls) == 2, "done: nothing is picked again"
+
+
+def test_a_pick_flickr_keeps_pausing_is_given_up_after_three_tries(desk, fake, clock, monkeypatch):
+    arena = [_arena(1), _arena(2)]
+    calls = _paused_picker(monkeypatch, [(arena[0], arena[1], True)])
+    fake.x_items = [fake.item(1, "Fnatic sign Boaster")]
+    run_tick(desk)
+    for _ in range(5):
+        clock.advance(minutes=7)
+        run_tick(desk)
+    assert len(calls) == 4, "the first pick and three more"
+    d = board.get(desk, "/board/feed")["drafts"][0]
+    assert "photoRetryAt" not in get_draft(desk, d["id"])
+
+
+def test_nothing_is_picked_again_while_flickr_is_still_paused(desk, fake, clock, monkeypatch):
+    arena = [_arena(1), _arena(2)]
+    calls = _paused_picker(monkeypatch, [(arena[0], arena[1], True), (choice(51), choice(52), False)])
+    fake.x_items = [fake.item(1, "Fnatic sign Boaster")]
+    run_tick(desk)
+    monkeypatch.setattr(news.photos, "flickr_paused", lambda: True)
+    clock.advance(minutes=7)
+    run_tick(desk)
+    assert len(calls) == 1
+    monkeypatch.setattr(news.photos, "flickr_paused", lambda: False)
+    run_tick(desk)
+    d = get_draft(desk, board.get(desk, "/board/feed")["drafts"][0]["id"])
+    assert len(calls) == 2 and d["photos"]["1"]["flickrId"] == "51" and d["photos"]["2"]["flickrId"] == "52"

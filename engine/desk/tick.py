@@ -30,7 +30,7 @@ from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_e
                      new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use, same_shoot
-from .photopick import PhotoLane
+from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, TICKS, acquire_lock, release_lock
 from .util import epoch_minute, first_line, iso, london_day, parse_iso
@@ -157,6 +157,7 @@ class Tick:
         self.step("intake", self.intake)
         self.step("triage", self.triage)
         self.step("drafts", self.draft_ready)
+        self.step("photos", self.retry_photos)
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:
@@ -851,6 +852,7 @@ class Tick:
                         shown.append(cid)
             d["photos"] = photos
             d["shown"] = shown
+            apply_fields(d, retry_fields(d, pick, self.now))
             if not photos.get("1"):
                 who = d.get("photoSubject") or "this story"
                 d["imgMsg"] = f"No photo found for {who}." + (f" {notes[0]}" if notes else "")
@@ -867,6 +869,51 @@ class Tick:
                                  draft=doc["id"]))
         lane.note_use(record_use(self.desk, s2 if isinstance(s2, dict) else None, "story second", subjects, self.now,
                                  draft=doc["id"]))
+
+    def retry_photos(self) -> None:
+        """Drafts whose photo pick Flickr paused (HTTP 429): picked again once the pause is over. Only an arena
+        or empty slot is replaced, so nothing George or the first pick chose moves (photos lane)."""
+        if news_photos.flickr_paused() or not self.desk.key("FLICKR_KEY"):
+            return
+        done = 0
+        for draft_id in due_retries(self.desk, self.now):
+            if self.time_left() < 45 or news_photos.flickr_paused():
+                break
+            doc = get_draft(self.desk, draft_id)
+            if not doc:
+                continue
+            extras = get_extras(self.desk, doc["id"]) or {}
+            lane = self.photo_lane()
+            pick, spend, errors = news_photos.pick_photos(self.desk.key("FLICKR_KEY"), subjects=doc.get("subjects") or [],
+                                                          primary=doc.get("photoSubject") or "",
+                                                          second=doc.get("secondSubject") or "", uses=self.uses(),
+                                                          now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "",
+                                                          **lane.kwargs(news_photos.pick_photos, doc, extras.get("copy"),
+                                                                        extras.get("item")))
+            self.absorb(spend, errors)
+            self.absorb([], lane.errors())
+            pick = pick or {}
+            skip = excluded_ids(doc)
+            photos = dict(doc.get("photos") or {})
+            pool = [c for c in [pick.get("slot1"), pick.get("slot2")] + list(pick.get("candidates") or [])
+                    if isinstance(c, dict)]
+            for slot_no in ("1", "2"):
+                other = photos.get("2" if slot_no == "1" else "1")
+                c = next((c for c in pool if upgrades(photos.get(slot_no), c)
+                          and not (frame_ids(c) & (skip | frame_ids(other))) and not same_shoot(c, other)), None)
+                if c is None:
+                    continue
+                stored = assign(self.desk, doc["id"], slot_no, c) or {}
+                photos = dict(stored.get("photos") or photos)
+                skip |= frame_ids(c)
+                lane.shown(c)
+                lane.note_use(record_use(self.desk, c, "story second" if slot_no == "2" else "story",
+                                         doc.get("subjects") or [], self.now, draft=doc["id"]))
+            fields = retry_fields(doc, pick, self.now)
+            mutate_draft(self.desk, doc["id"], lambda d, f=fields: apply_fields(d, f))
+            done += 1
+        if done:
+            self.lanes["photos"] = f"Photos picked again for {done} draft{'s' if done != 1 else ''} after Flickr's pause."
 
     def _lean(self, doc: dict, verdict: dict, *, column: str, hold: str, lane: str, extra: dict | None = None) -> int:
         item = doc.get("item") or {}

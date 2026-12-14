@@ -672,6 +672,11 @@ THROTTLE_COOLDOWN_S = 300.0
 _throttled_until = 0.0
 
 
+def flickr_paused() -> bool:
+    """Flickr answered 429 in the last five minutes: nothing is asked of it until the pause ends."""
+    return time.time() < _throttled_until
+
+
 def _call(api_key: str, params: dict[str, str], timeout: float) -> dict[str, Any]:
     """One REST call; a failure comes back as {"stat": "fail", "message": ...} (the key scrubbed)."""
     global _throttled_until
@@ -1457,6 +1462,8 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             rest.append(c)
     pick: PhotoPick = {"slot1": slot1, "slot2": slot2, "candidates": rest, "notes": notes}
     pick["why"] = why  # type: ignore[typeddict-unknown-key]
+    # Flickr asked for a pause during this pick: the desk asks again later (desk/photopick.py retry_fields).
+    pick["paused"] = searcher.throttled  # type: ignore[typeddict-unknown-key]
     return pick, _spend(searcher.calls), searcher.errors
 
 

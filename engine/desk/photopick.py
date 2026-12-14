@@ -29,6 +29,9 @@ from .util import iso, parse_iso
 
 AVOID_DAYS = 3                 # desk/feed.py: the board shows drafts of the last 3 days
 LP_CACHE_DAYS = lpphotos.CACHE_DAYS
+RETRY_AFTER = timedelta(minutes=6)  # Flickr's pause after a 429 is five minutes (news/photos.py)
+RETRY_MAX = 3                  # a draft's photos are picked again at most three times
+RETRY_PER_TICK = 2             # and at most two drafts a tick
 MAX_NAMES = 5
 # One line of a list post: a handle, maybe a flag, maybe "(from GE)". Nothing else on the line.
 _LIST_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{1,15}$")
@@ -121,6 +124,46 @@ def visible_frames(desk: Desk, now: datetime, uses: list[dict] | None = None, da
         if str(u.get("used_at") or "") >= cutoff and u.get("photo_key"):
             seen.add(str(u["photo_key"]))
     return seen
+
+
+# ── a pick Flickr paused is made again ────────────────────────────────────────
+def retry_fields(doc: dict, pick: dict | None, now: datetime) -> dict[str, Any]:
+    """Draft fields after a pick: one Flickr paused (HTTP 429) is made again in six minutes, three times at most.
+    A None value means the field goes."""
+    n = int(doc.get("photoRetries") or 0)
+    if isinstance(pick, dict) and pick.get("paused") and n < RETRY_MAX:
+        return {"photoRetryAt": iso(now + RETRY_AFTER), "photoRetries": n + 1}
+    return {"photoRetryAt": None}
+
+
+def apply_fields(doc: dict, fields: dict[str, Any]) -> dict:
+    for k, v in fields.items():
+        if v is None:
+            doc.pop(k, None)
+        else:
+            doc[k] = v
+    return doc
+
+
+def due_retries(desk: Desk, now: datetime, limit: int = RETRY_PER_TICK) -> list[str]:
+    """Drafts whose photo pick Flickr paused and whose wait is over, oldest first (never posted ones)."""
+    try:
+        rows = desk.store.query(DRAFTS, [("photoRetryAt", "<=", iso(now))], fields=("id", "photoRetryAt", "column"))
+    except Exception:  # noqa: BLE001 - a retry is a nicety; New photo still works
+        return []
+    rows = [r for r in rows if r.get("column") not in ("posted", "duplicate")]
+    rows.sort(key=lambda r: str(r.get("photoRetryAt") or ""))
+    return [str(r["_id"]) for r in rows[:limit]]
+
+
+def upgrades(slot: dict | None, choice: dict | None) -> bool:
+    """A pick made again replaces only the arena or an empty slot, and never with the arena: a photo George or
+    the first pick chose stays."""
+    if not isinstance(choice, dict) or str(choice.get("card_type") or "") == "stage":
+        return False
+    if not isinstance(slot, dict) or not (slot.get("url") or slot.get("flickrId") or (slot.get("keys") or {}).get("full")):
+        return True
+    return str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage"
 
 
 def accepted(fn: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str, Any]:
