@@ -3,6 +3,7 @@
 lock -> paused? -> queued board work (compose, redraw, alts, new photo) -> X (+ RSS on full sweeps)
 -> store new items -> prefilter -> triage (<=45, batches of 15, under the cap)
 -> draft the best (<= maxDraftsPerTick): dedupe, write, dedupe again, photos, store
+-> the Clips lane on its own 10-minute cadence (desk/clips.py)
 -> spend, errors, lanes, tick row -> unlock
 
 Queued board work runs before intake so George's composer and redraws are not stuck behind a
@@ -25,6 +26,7 @@ from news import rss as news_rss
 from news import triage as news_triage
 from news import x as news_x
 
+from . import clips as desk_clips
 from . import graphics
 from . import newslane
 from . import results as results_lane
@@ -170,6 +172,7 @@ class Tick:
         self.step("drafts", self.draft_ready)
         self.step("photos", self.retry_photos)
         self.step("cards", self.cards)
+        self.step("clips", lambda: desk_clips.run(self))      # after the quick card redraws: it needs 75 s
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:
@@ -504,7 +507,8 @@ class Tick:
         self.absorb(spend, errors)
         self.absorb([], lane.errors())
         pick = pick or {}
-        if per_slot:
+        clip = str(doc.get("lane") or "") == desk_clips.LANE     # image 2 is a clip's only photo: the player first
+        if per_slot or clip:
             order = [pick.get("slot1"), pick.get("slot2")]
         else:
             order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
@@ -1151,12 +1155,13 @@ class Tick:
         pool = [c for c in [pick.get("slot1"), pick.get("slot2")] + list(pick.get("candidates") or [])
                 if isinstance(c, dict)]
         changed = 0
-        for slot_no in ("1", "2"):
+        clip = str(doc.get("lane") or "") == desk_clips.LANE     # image 1 is the video's frame: never re-picked
+        for slot_no in (("2",) if clip else ("1", "2")):
             cur = photos.get(slot_no)
             other = photos.get("2" if slot_no == "1" else "1")
             if force and isinstance(cur, dict) and str(cur.get("src") or "") in ("user", "quote"):
                 continue
-            want = pick.get("slot1" if slot_no == "1" else "slot2")
+            want = pick.get("slot1" if slot_no == "1" or clip else "slot2")
             ok = (lambda c: isinstance(c, dict)) if force else (lambda c, cur=cur: upgrades(cur, c))
             first = [want] if isinstance(want, dict) else []
             c = next((c for c in first + pool if ok(c) and not (frame_ids(c) & (skip | frame_ids(other)))

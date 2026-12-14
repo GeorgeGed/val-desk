@@ -72,7 +72,7 @@ def _error_text(r: requests.Response) -> str:
     return (r.text or "")[:200]
 
 
-def call_tool(api_key: str, *, model: str, system: str, user: str, tool: dict[str, Any],
+def call_tool(api_key: str, *, model: str, system: str, user: str | list[dict[str, Any]], tool: dict[str, Any],
               max_tokens: int, timeout: float = 90.0, retries: int = 1) -> tuple[dict[str, Any], dict[str, Any]]:
     """POST /v1/messages with tool_choice {type: "tool", name: tool["name"]}, system cached.
     A model that refuses a forced tool choice (400) is asked again, and from then on, with tool_choice auto
@@ -87,7 +87,12 @@ def call_tool(api_key: str, *, model: str, system: str, user: str, tool: dict[st
         sys_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
         if not forced:
             sys_blocks.append({"type": "text", "text": nudge})
-        content = user if not insist else f"{user}\n\n{nudge} Do not reply in plain text."
+        if not insist:
+            content: Any = user
+        elif isinstance(user, list):        # content blocks (the Clips lane's frames): add the nudge as a block
+            content = [*user, {"type": "text", "text": f"{nudge} Do not reply in plain text."}]
+        else:
+            content = f"{user}\n\n{nudge} Do not reply in plain text."
         return {
             "model": model,
             "max_tokens": int(max_tokens),
