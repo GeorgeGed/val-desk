@@ -4,10 +4,12 @@ from __future__ import annotations
 import copy
 from datetime import datetime, timedelta, timezone
 
+import news.photos
 from desk import board, results, stats, vlr
 from desk.store import CURSORS, DRAFTS
 from desk.tick import Tick
 
+from .conftest import STAGE, choice
 from .test_results import SEN_G2, Pages, lane_drafts, page, rdesk, tick  # noqa: F401 - fixtures
 
 
@@ -147,3 +149,65 @@ def test_stats_off_and_the_chart_trial(rdesk):
     chart = next(d for d in lane_drafts(rdesk, "stats") if d["cards"]["1"].get("kind") == "chart")
     assert chart["column"] == "held" and "chart card for George to judge" in chart["holdReason"]
     assert [r["name"] for r in chart["cards"]["1"]["rows"]] == ["leaf", "keiko", "trent", "marteen", "Xeppaa"]
+
+
+def test_a_performer_card_is_never_drawn_on_the_arena_or_the_other_player(rdesk, monkeypatch):
+    real = rdesk.test_photos.pick_photos
+
+    def no_keiko(api_key, **kw):
+        if kw["primary"] != "keiko":
+            return real(api_key, **kw)
+        arena = {**STAGE[0], "card_type": "stage", "subject": "keiko"}
+        team = {**choice(7001, "keiko"), "card_type": "group"}
+        return {"slot1": arena, "slot2": None, "candidates": [team], "notes": []}, [], []
+
+    monkeypatch.setattr(news.photos, "pick_photos", no_keiko)
+    tick(rdesk)
+    tick(rdesk)
+    run_stats(rdesk)
+    [d] = lane_drafts(rdesk, "stats")
+    assert d["photos"]["1"]["subject"] == "leaf"
+    assert not d["photos"].get("2")                               # not the arena, not a team shot, not leaf
+    assert d["column"] == "held" and "no Riot photo of keiko" in d["holdReason"]
+    assert "no Riot photo of keiko" in d["imgMsg"]
+
+
+def test_a_tie_for_second_is_held_not_dropped(rdesk):
+    idx, _ = rdesk.roster_index()
+    doc = vlr.parse_match(page("m799376"), "799376", "u")
+    doc["teams"] = [{**t, "cc": cc} for t, cc in zip(doc["teams"], ("us", "jp"))]
+    rows = stats.leaderboard([doc])
+    rows[2]["rating"] = rows[1]["rating"]
+    _, _, hold = stats.stats_copy([doc], rows, "the quarterfinals", idx)
+    assert hold == f"held: {rows[2]['name']} tied with leaf on 1.55 but the copy names only leaf"
+
+
+def test_a_gap_of_exactly_a_tenth_is_second_not_close(rdesk):
+    idx, _ = rdesk.roster_index()
+    doc = vlr.parse_match(page("m799376"), "799376", "u")
+    doc["teams"] = [{**t, "cc": cc} for t, cc in zip(doc["teams"], ("us", "jp"))]
+    rows = stats.leaderboard([doc])
+    rows[0]["rating"], rows[1]["rating"] = 1.45, 1.35                 # 1.45 - 1.35 is 0.10000000000000009
+    text, _, _ = stats.stats_copy([doc], rows, "the quarterfinals", idx)
+    assert "leaf 🇺🇸 is second after" in text
+    rows[1]["rating"] = 1.36
+    assert "leaf 🇺🇸 is a close second after" in stats.stats_copy([doc], rows, "the quarterfinals", idx)[0]
+
+
+def test_new_photo_on_a_performer_card_never_lands_the_arena(rdesk, monkeypatch):
+    tick(rdesk)
+    tick(rdesk)
+    run_stats(rdesk)
+    [d] = lane_drafts(rdesk, "stats")
+    before = d["photos"]["2"]["flickrId"]
+    arena = {**STAGE[0], "card_type": "stage", "subject": "keiko"}
+    monkeypatch.setattr(news.photos, "pick_photos", lambda api_key, **kw: (
+        {"slot1": arena, "slot2": None, "candidates": [{**choice(7002, "keiko"), "card_type": "group"}],
+         "notes": []}, [], []))
+    t = Tick(rdesk, rdesk.now())
+    t.idx, _ = rdesk.roster_index()
+    t.do_newphoto({"draftId": d["id"], "slot": "2"})
+    after = rdesk.store.get(DRAFTS, str(d["id"]))
+    slot2 = after["photos"].get("2") or {}
+    assert slot2.get("flickrId") != "900" and slot2.get("src") != "stock" and slot2.get("flickrId") != "7002"
+    assert before != "900" and "No unused photos of keiko" in str(after.get("imgMsg"))

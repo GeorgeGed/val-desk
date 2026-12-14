@@ -412,10 +412,14 @@ class Tick:
         else:
             order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
         skip = excluded_ids(doc)
+        card = (doc.get("cards") or {}).get(slot) or {}
+        performer = doc.get("lane") == "stats" and bool(card) and card.get("kind") != "chart"
         pool, seen = [], set()
         for c in order + list(pick.get("candidates") or []):
             if not isinstance(c, dict):
                 continue
+            if performer and not stats_lane.own_photo(c):
+                continue                                    # a performer card is the player's own photo
             cid = str(c.get("flickr_id") or c.get("key") or c.get("url") or "")
             if not cid or cid in skip or cid in seen:
                 continue

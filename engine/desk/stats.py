@@ -36,10 +36,11 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from . import graphics
-from .drafts import GENERIC_MARKET, market_title, new_draft, new_ids, put_draft, source_entry
-from .results import (CLAIMS, RESULTS, STATE as RESULTS_STATE, _side, attach_photos, claim, copy_problem,
-                      person_subject, player_flag, short_event, stage_part, team_subject, trophy, two_photos,
-                      with_flag)
+from .drafts import GENERIC_MARKET, market_title, mutate_draft, new_draft, new_ids, put_draft, source_entry
+from .photojobs import lean_choice
+from .results import (CLAIMS, RESULTS, STATE as RESULTS_STATE, _cid, _remember, _side, attach_photos, claim,
+                      copy_problem, person_subject, pick_for, player_flag, short_event, stage_part, team_subject,
+                      trophy, two_photos, with_flag)
 from .store import CURSORS
 from .util import iso, parse_iso
 
@@ -215,7 +216,7 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
         lines.append(f"NEW 🚨: {with_flag(top['name'], flags[0])} is the highest-rated player of {where}")
         if len(board) > 1:
             second = board[1]
-            place = "a close second" if top["rating"] - second["rating"] < CLOSE else "second"
+            place = "a close second" if round(top["rating"] - second["rating"], 2) < CLOSE else "second"
             res = _team_result(day, second["team"], idx)
             line = f"{with_flag(second['name'], flags[1])} is {place}"
             if res and res["me"]["flag"] and res["them"]["flag"]:
@@ -226,7 +227,18 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
     angle = region_line(flags[:2]) if len(tied) < 3 else ""
     if angle:
         lines.append(angle)
-    return "\n\n".join(lines), flags, hold
+    return "\n\n".join(lines), flags, hold or left_out(board, named)
+
+
+def left_out(board: list[dict], named: list[dict]) -> str:
+    """A player level with the last one named would be dropped (George, 30 Sep: the post that left out Derke)."""
+    last = named[-1]["rating"]
+    kept = [r["name"] for r in named if r["rating"] == last]
+    left = [r["name"] for r in board if r["rating"] == last and r["name"] not in kept]
+    if not left:
+        return ""
+    return f"held: {' and '.join(left)} tied with {' and '.join(kept)} on {last:.2f} but the copy names only " \
+           f"{' and '.join(kept)}"
 
 
 def performer_cards(board: list[dict]) -> tuple[dict, dict | None]:
@@ -240,6 +252,28 @@ def performer_cards(board: list[dict]) -> tuple[dict, dict | None]:
         second = {"kicker": "STATS", "subject": r["name"].upper()[:18],
                   "verdict": f"{'JOINT TOP' if tied else 'SECOND BEST'} RATING {r['rating']:.2f}"}
     return first, second
+
+
+def own_photo(c: dict | None) -> bool:
+    """A photo of the player themself: a performer card is never drawn on the arena or a team shot."""
+    return bool(c) and str(c.get("src") or "flickr") == "flickr" and c.get("card_type") not in ("stage", "group")
+
+
+def performer_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str) -> dict:
+    """Slot 1 is the leader's own photo, slot 2 the runner-up's. Neither falls back to the arena or to the
+    other player: a slot with no photo of its player stays empty and the draft is held (George, 30 Sep:
+    a stats post is a photo card with the player's name and number on it, or it is held until it can be)."""
+    c1, rest1, notes1 = pick_for(t, first[0], first[1], item_key + ":1")
+    c2, rest2, notes2 = pick_for(t, second[0], second[1], item_key + ":2")
+    own1 = [c for c in [c1] + rest1 if own_photo(c)]
+    p1 = own1[0] if own1 else None
+    own2 = [c for c in [c2] + rest2 if own_photo(c) and _cid(c) != _cid(p1)]
+    p2 = own2[0] if own2 else None
+    _remember(t, p1, "stats", first[0])
+    _remember(t, p2, "stats second", second[0])
+    return {"1": p1, "2": p2, "cands": {"1": [lean_choice(c) for c in own1[1:]][:30],
+                                       "2": [lean_choice(c) for c in own2[1:]][:30]},
+            "notes": (notes1 + notes2)[:10]}
 
 
 def chart_spec(day: list[dict], board: list[dict], label: str) -> dict:
@@ -368,9 +402,21 @@ def _draft(t: Any, day: list[dict], board: list[dict], label: str, key: str) -> 
                            "top": [{k: r[k] for k in ("name", "team", "rating", "rounds", "maps")} for r in board[:5]]})
     put_draft(t.desk, new, {"copy": {"caption": caption, "cards": [c1, c2]}, "item": {"urls": [d["url"] for d in day]},
                             "verdict": None, "candidates": []})
-    picked = two_photos(t, ([s1, team_subject(team1)], s1["name"]), ([s2, team_subject(team2)], s2["name"]),
-                        key, "stats")
+    picked = performer_photos(t, ([s1, team_subject(team1)], s1["name"]), ([s2, team_subject(team2)], s2["name"]),
+                              key)
     attach_photos(t, draft_id, picked)
+    missing = [p["name"] for p, s in ((p1, "1"), (p2, "2")) if not picked.get(s)]
+    if missing:
+        reason = f"held: no Riot photo of {' or '.join(missing)} passed the identity rules (New photo or upload one)"
+
+        def hold_it(d: dict) -> dict:
+            if d.get("column") != "held":
+                d["column"] = "held"
+            d["holdReason"] = d.get("holdReason") or reason
+            d["imgMsg"] = reason[len("held: "):]
+            return d
+
+        mutate_draft(t.desk, draft_id, hold_it)
     return [draft_id]
 
 
