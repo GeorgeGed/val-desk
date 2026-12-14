@@ -17,11 +17,12 @@ from .util import utcnow
 
 PREFIX = "clips/"
 MIME = "video/mp4"
-# Raw bytes per board part by default. Base64 makes each answer about 350 KB: under docs/DESIGN.md's "about
-# 400 KB" for a connector answer (the size the platform is known to take) and inside the part contract's
-# "at most 512 KB of the mp4". /board/video/<id>?part=N&kb=64..384 asks for other sizes (kb=384 is about
-# 525 KB on the wire, untested against the live connector).
-PART_BYTES = 256 * 1024
+# Raw bytes per board part by default: 255 KiB, a multiple of 3, so no part but the last ends in base64
+# padding and the page can join the parts' base64 text before decoding it once (page/src/core.js
+# joinParts). Each answer is about 350 KB: under the page's 380 KB feed budget and docs/DESIGN.md's "about
+# 400 KB" for a connector answer. /board/video/<id>?part=N&kb=48..384 asks for other sizes, rounded down to
+# a multiple of 3 KiB (kb=384 is about 525 KB on the wire, untested against the live connector).
+PART_BYTES = 255 * 1024
 MAX_PART_BYTES = 384 * 1024
 
 

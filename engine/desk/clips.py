@@ -35,7 +35,6 @@ import io
 import json
 import math
 import re
-import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -86,13 +85,12 @@ MAX_ATTEMPTS = 2                      # downloads per clip before it is given up
 MAX_WAITING = 150                     # posts carried to the next run (a backfill reads 100+)
 NOISY_AFTER = 3                       # an account with this many other-game posts in 48 h and nothing kept
                                       # is judged after every other account
-X_BACKOFF_S = 1.5                     # twitterapi.io answers 429 over 20 requests/s per account (shared key)
 
 MIN_VIDEO_MS = 3_000
 MAX_VIDEO_MS = 120_000
 MAX_VIDEO_BYTES = 24 * 1024 * 1024
 MAX_BITRATE = 2_500_000               # 720p (2176 kbps) is X's usual best below 1080p
-MIN_PART_KB, PART_KB, MAX_PART_KB = 64, PART_BYTES // 1024, MAX_PART_BYTES // 1024
+MIN_PART_KB, PART_KB, MAX_PART_KB = 48, PART_BYTES // 1024, MAX_PART_BYTES // 1024    # all multiples of 3
 X_TIMEOUT_S = 20.0
 HTTP_TIMEOUT = (5.0, 30.0)
 UA = "Mozilla/5.0 (compatible; val-desk-clips/1.0)"
@@ -150,7 +148,6 @@ _MEDIA_PATH = re.compile(r"/(?:amplify_video|ext_tw_video|tweet_video)/(\d+)/")
 PLAYS = {"ace", "clutch", "multikill", "shot", "round", "win", "moment", "other"}
 
 
-_sleep = time.sleep
 
 
 class ClipError(Exception):
@@ -197,12 +194,8 @@ def fetch(api_key: str, plan: list[tuple[str, str, str, int]]) -> tuple[list[tup
     for group, query, qtype, pages in plan:
         cursor = ""
         for _ in range(max(1, pages)):
-            status, data, err = search(api_key, query, qtype, cursor)
+            status, data, err = search(api_key, query, qtype, cursor)    # paced; retries a 429 (news.x._get)
             calls += 1
-            if status == 429:        # the per-second ceiling, shared with the news intake: back off once
-                _sleep(X_BACKOFF_S)
-                status, data, err = search(api_key, query, qtype, cursor)
-                calls += 1
             if status != 200:
                 errors.append({"source": "clips_x", "error": f"{group} search: {err or status}"})
                 failed.add(group)
@@ -653,17 +646,18 @@ def is_mp4(data: bytes) -> bool:
 
 # ── serving (/board/video/<id>?part=N) ────────────────────────────────────────
 def video_part(desk: Any, draft_id: int, q: dict) -> dict:
-    """{mime, parts, part, data (base64), bytes, partBytes, name} or {error}."""
+    """{mime, parts, part, data (base64), bytes, partBytes, name}; {missing, reason} when the draft has no
+    video (as /board/img64 answers); {error} for an unknown draft or a part out of range."""
     doc = get_draft(desk, draft_id)
     if not doc:
         return {"error": f"Draft {draft_id} not found."}
     v = doc.get("video") if isinstance(doc.get("video"), dict) else {}
     if v.get("deletedAt"):
-        return {"error": f"No video: it was cleared {VIDEO_DAYS} days after the clip came in."}
+        return {"missing": True, "reason": f"No video: it was cleared {VIDEO_DAYS} days after the clip came in."}
     size = to_int(v.get("bytes"), 0)
     if not doc.get("hasVideo") or not v.get("key") or size <= 0:
-        return {"error": "No video"}
-    kb = max(MIN_PART_KB, min(MAX_PART_KB, to_int(q.get("kb"), PART_KB)))
+        return {"missing": True, "reason": "This draft has no video."}
+    kb = max(MIN_PART_KB, min(MAX_PART_KB, to_int(q.get("kb"), PART_KB))) // 3 * 3   # whole base64 groups
     part_bytes = kb * 1024
     parts = max(1, math.ceil(size / part_bytes))
     raw = str(q.get("part", "0")).strip() or "0"
@@ -673,7 +667,7 @@ def video_part(desk: Any, draft_id: int, q: dict) -> dict:
     start = part * part_bytes
     data = videos_for(desk).read(str(v["key"]), start, min(size, start + part_bytes))
     if data is None:
-        return {"error": "No video: the file is missing from storage."}
+        return {"missing": True, "reason": "No video: the file is missing from storage."}
     return {"mime": str(v.get("mime") or MIME), "parts": parts, "part": part, "bytes": size, "partBytes": part_bytes,
             "name": f"val-clip-{int(draft_id)}.mp4", "data": base64.b64encode(data).decode("ascii")}
 
@@ -803,6 +797,9 @@ def run(tick: Any) -> None:
     searches, discover = plan(settings, state, now, backfill_s)
     found, spend, errors, failed = fetch(x_key, searches)
     tick.absorb(spend, errors)
+    down = ""                                    # the health note's "Failed: ..." (the page shows the tab down)
+    if searches and failed >= {s[0] for s in searches} and errors:
+        down = f"Failed: X searches ({_brief(errors[0]['error'])}). "
     stamp = iso(now)
     since = dict(state.get("since") or {})
     for group in ("league", "team", "clip"):
@@ -815,7 +812,7 @@ def run(tick: Any) -> None:
 
     blocked = {str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []}
     stats = {"posts": len(found), "new": 0, "kept": 0, "drafted": 0, "same": 0, "waiting": 0, "failed": 0,
-             "rejected": 0}
+             "rejected": 0, "unjudged": 0}
     parsed: dict[str, dict] = {}
     for group, t in found:
         c, _why = candidate(t, group)
@@ -857,6 +854,7 @@ def run(tick: Any) -> None:
     mentions = mention_names(desk.people)
     model = str(settings.get("draftModel") or "claude-sonnet-5-5")
     posters: dict[str, bytes] = {}               # poster url -> bytes, for the judge and then image 1
+    judged = 0                                   # verdicts Claude gave this run
     for i in range(0, len(to_judge), JUDGE_BATCH):
         batch = to_judge[i:i + JUDGE_BATCH]
         if tick.time_left() < MIN_START_S / 2 or tick.meter.over():
@@ -864,6 +862,9 @@ def run(tick: Any) -> None:
             continue
         verdicts, spend, errors = judge(claude_key, model, batch, mentions, posters, now)
         tick.absorb(spend, errors)
+        judged += len(verdicts)
+        if errors and not verdicts and not down:
+            down = f"Failed: Claude judging ({_brief(errors[0]['error'])}). "
         for c in batch:
             v = verdicts.get(c["tweetId"])
             if v is None:
@@ -879,6 +880,7 @@ def run(tick: Any) -> None:
                     count(tally, c["author"], "o", now)
     for c in overflow[:MAX_WAITING]:
         _mark(store, c, now, "waiting", cand=c)
+    stats["unjudged"] = len(overflow[:MAX_WAITING])
 
     ready.sort(key=lambda cv: (cv[1].get("score") or 0, GROUP_WEIGHT.get(cv[0]["group"], 1.0), pre_score(cv[0], now)),
                reverse=True)
@@ -927,13 +929,23 @@ def run(tick: Any) -> None:
                                                                "videoKey")})
     _save_state(store, {"tally": tally})
     tick.summary["clips"] = stats["drafted"]
-    tick.lanes[LANE] = _note(stats, discover)
+    if down.startswith("Failed: Claude") and judged:
+        down = ""                                # one batch failed, another answered: not down
+    tick.lanes[LANE] = down + _note(stats, discover)
+
+
+def _brief(error: str) -> str:
+    """A few words for the health note (lane notes keep 200 characters; the whole error is in errors[])."""
+    text = " ".join(str(error or "").split())
+    m = re.search(r"HTTP \d{3}|max_tokens|timed? ?out|Timeout|ConnectionError", text)
+    return m.group(0) if m else (text if len(text) <= 40 else text[:39].rstrip() + "…")
 
 
 def _note(s: dict, discover: bool) -> str:
     out = f"{s['posts']} video posts read{' (with search)' if discover else ''}, {s['new']} new: "
     out += f"{s['kept']} clips kept, {s['rejected']} not clips, {s['drafted']} drafted"
-    for key, word in (("same", "the same play as a draft"), ("waiting", "waiting"), ("failed", "failed")):
+    for key, word in (("same", "the same play as a draft"), ("waiting", "waiting"), ("unjudged", "not judged yet"),
+                      ("failed", "failed")):
         if s[key]:
             out += f", {s[key]} {word}"
     return out + "."

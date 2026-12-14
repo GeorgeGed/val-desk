@@ -73,7 +73,7 @@ class FakeNews:
         self.copies: dict[str, dict] = {}     # item key -> fields merged into write_draft's copy
         self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
         self.clip_files: dict[str, bytes] = {}
-        self.clip_statuses: list[int] = []   # answers before the 200s, e.g. [429]
+        self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
 
     # the Clips lane's network (desk/clips.py): no X search finds a video unless a test adds one
     def clip_search(self, api_key, query, query_type, cursor=""):
@@ -81,7 +81,7 @@ class FakeNews:
         self._boom("clip_search")
         if self.clip_statuses:
             status = self.clip_statuses.pop(0)
-            return status, None, f"HTTP {status} Too Many Requests"
+            return status, None, f"HTTP {status}"
         return 200, {"tweets": [dict(t) for t in self.clip_tweets], "has_next_page": False, "next_cursor": ""}, ""
 
     def clip_bytes(self, url, max_bytes):

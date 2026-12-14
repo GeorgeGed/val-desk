@@ -164,7 +164,7 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
     assert card["hasVideo"] is True and card["category"] == "clip" and card["column"] == "unsorted"
     assert card["video"]["bytes"] == len(MP4) and card["video"]["parts"] == 5 and card["video"]["durationMs"] == 21478
 
-    # Save video: every part through board_get, reassembled byte for byte. A full part is 256 KiB of mp4,
+    # Save video: every part through board_get, reassembled byte for byte. A full part is 255 KiB of mp4,
     # about 350 KB of base64 on the wire.
     got, sizes = b"", []
     first, size = tools_call(client, "board_get", {"path": f"/board/video/{card['id']}", "query": {"part": "0"}})
@@ -177,6 +177,13 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
         got += base64.b64decode(part["data"])
         sizes.append(size)
     assert got == MP4 and max(sizes) < 360_000             # under docs/DESIGN.md's "about 400 KB" an answer
+    # The page (page/src/core.js joinParts) joins the parts' base64 text and decodes it once, as atob would:
+    # strict decoding fails if any part but the last ends in padding.
+    texts = [first["data"]] + [tools_call(client, "board_get", {"path": f"/board/video/{card['id']}",
+                                                                "query": {"part": str(n)}})[0]["data"]
+                               for n in range(1, first["parts"])]
+    assert all("=" not in t for t in texts[:-1])
+    assert base64.b64decode("".join(texts), validate=True) == MP4
 
     # Image 1 is the poster frame, already on hand; image 2 is a Riot Flickr photo of Veqaj that the Mac
     # helper downloads, crops 5:7 and uploads through the photo-job API it already uses.

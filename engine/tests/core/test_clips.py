@@ -147,7 +147,7 @@ def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, j
                              "aggregator": False}]
     assert d["marketLine"] == "Trade on everything VALORANT: polymarket.com/esports/valorant"
     assert d["photoSubject"] == "marteen" and d["secondSubject"] == "FNATIC"
-    assert d["video"] == {"bytes": len(MP4), "parts": 3, "partBytes": 256 * 1024, "durationMs": 40780, "w": 1280,
+    assert d["video"] == {"bytes": len(MP4), "parts": 3, "partBytes": 255 * 1024, "durationMs": 40780, "w": 1280,
                           "h": 720}
     # The poster is fetched once (the judge saw it, then it became image 1); the 720p file (not 360p,
     # not 1080p) went to storage and comes back whole, part by part.
@@ -403,7 +403,7 @@ def test_videos_are_cleared_after_three_days(clipdesk, fake, clock):
     doc = get_draft(clipdesk, d["id"])
     assert doc["hasVideo"] is False and doc["video"]["deletedAt"] and "cleared" in doc["imgMsg"]
     assert board.get(clipdesk, f"/board/video/{d['id']}?part=0") == {
-        "error": "No video: it was cleared 3 days after the clip came in."}
+        "missing": True, "reason": "No video: it was cleared 3 days after the clip came in."}
     assert "Cleared 1 clip videos" in lanes(clipdesk)["clips_prune"]
 
 
@@ -411,7 +411,8 @@ def test_a_lifecycle_deleted_file_is_noticed_too(clipdesk, fake, clock):
     run_tick(clipdesk)
     [d] = clip_drafts(clipdesk)
     videos_for(clipdesk).files.clear()                              # the bucket rule got there first
-    assert board.get(clipdesk, f"/board/video/{d['id']}?part=0") == {"error": "No video: the file is missing from storage."}
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=0") == {
+        "missing": True, "reason": "No video: the file is missing from storage."}
     fake.clip_tweets = []
     clock.advance(days=3, hours=1)
     run_tick(clipdesk)
@@ -428,13 +429,14 @@ def test_video_part_errors(clipdesk):
     assert board.get(clipdesk, f"/board/video/{d['id']}?part=-1")["error"].startswith("Part -1 is out of range")
     assert board.get(clipdesk, f"/board/video/{d['id']}?part=x")["error"].startswith("Part x is out of range")
     assert board.get(clipdesk, "/board/video/abc") == {"error": "Draft ids are numbers."}
-    small = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "1"})      # floor: 64 KB parts
-    assert small["partBytes"] == 64 * 1024 and small["parts"] == 12
+    small = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "1"})      # floor: 48 KB parts
+    assert small["partBytes"] == 48 * 1024 and small["parts"] == -(-small["bytes"] // (48 * 1024))
+    assert board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "100"})["partBytes"] == 99 * 1024
     big = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "9999"})     # ceiling: 384 KB
     assert big["partBytes"] == 384 * 1024 and len(base64.b64decode(big["data"])) == 384 * 1024
     assert len(big["data"]) == 512 * 1024                           # base64 of a full 384 KB part: 512 KiB
     default = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "1"})
-    assert default["partBytes"] == 256 * 1024 and len(json.dumps(default)) < 360_000      # about 350 KB answers
+    assert default["partBytes"] == 255 * 1024 and len(json.dumps(default)) < 360_000      # about 350 KB answers
     news_draft = board.get(clipdesk, "/board/feed")["drafts"]
     assert all(x.get("hasVideo") is not True for x in news_draft if x.get("lane") != "clips")
 
@@ -442,7 +444,7 @@ def test_video_part_errors(clipdesk):
 def test_news_drafts_have_no_video(desk):
     from tests.core.conftest import make_draft
     d = make_draft(desk)
-    assert board.get(desk, f"/board/video/{d['id']}?part=0") == {"error": "No video"}
+    assert board.get(desk, f"/board/video/{d['id']}?part=0") == {"missing": True, "reason": "This draft has no video."}
     view = board.get(desk, f"/board/draft/{d['id']}")["draft"]
     assert view["hasVideo"] is False and "video" not in view and view["lane"] == "news"
 
@@ -660,14 +662,12 @@ def test_image_two_is_the_team_photo_when_only_the_arena_passed_for_the_player(c
     assert extras["candidates"][0]["flickr_id"] == "1001"            # the arena is still there to pick
 
 
-def test_a_429_from_x_is_tried_once_more_after_a_pause(clipdesk, fake, monkeypatch):
-    pauses = []
-    monkeypatch.setattr(desk_clips, "_sleep", pauses.append)
-    fake.clip_statuses = [429]
+def test_an_x_search_that_still_fails_after_the_shared_retries_is_read_again_next_run(clipdesk, fake):
+    """news.x._get retries a 429 after 1, 2 and 4 s (tests/news/test_x.py); a status that comes back here is
+    final: that group keeps its cursor and the next run reads the same window again."""
     run_tick(clipdesk)
-    assert pauses == [desk_clips.X_BACKOFF_S] and len(clip_drafts(clipdesk)) == 1
-    assert not [r for r in clipdesk.store.query(ERRORS) if "429" in r["error"]]
-    fake.clip_statuses = [429, 429]                                 # twice in a row: that group waits
+    assert len(clip_drafts(clipdesk)) == 1
+    fake.clip_statuses = [429]
     clipdesk.store.set(CURSORS, "clips", {**clipdesk.store.get(CURSORS, "clips"), "lastRun": None})
     before = dict(clipdesk.store.get(CURSORS, "clips")["since"])
     run_tick(clipdesk)
@@ -730,3 +730,25 @@ def test_the_clips_tab_feed_serves_clip_drafts_only(clipdesk):
     assert [d["id"] for d in tab] == [clip["id"]] and tab[0]["hasVideo"] is True and tab[0]["video"]["parts"] == 3
     assert clip["id"] not in [d["id"] for d in board.get(clipdesk, "/board/feed", {"lane": "news"})["drafts"]]
     assert news["id"] in [d["id"] for d in board.get(clipdesk, "/board/feed", {"lane": "news"})["drafts"]]
+
+
+def test_the_health_note_says_failed_when_x_or_the_judge_is_down(clipdesk, fake, monkeypatch):
+    """The page shows a tab as down when its health note starts with Failed (page/src/core.js DOWN_NOTE)."""
+    fake.clip_statuses = [503] * 20
+    run_tick(clipdesk)
+    note = lanes(clipdesk)["clips"]
+    assert note == ("Failed: X searches (HTTP 503). 0 video posts read (with search), 0 new: 0 clips kept, "
+                    "0 not clips, 0 drafted.")
+
+    def refused(api_key, **kw):
+        raise news.claude.ClaudeError("HTTP 400 tool_choice: type \"tool\" and \"any\" are not supported for this model")
+
+    monkeypatch.setattr(news.claude, "call_tool", refused)
+    fake.clip_statuses = []
+    clipdesk.store.set(CURSORS, "clips", {**clipdesk.store.get(CURSORS, "clips"), "lastRun": None})
+    run_tick(clipdesk)
+    note = lanes(clipdesk)["clips"]
+    assert note == ("Failed: Claude judging (HTTP 400). 5 video posts read (with search), 1 new: 0 clips kept, "
+                    "0 not clips, 0 drafted, 1 not judged yet.")
+    assert any("not supported for this model" in r["error"] for r in clipdesk.store.query(ERRORS))
+    assert len(clip_drafts(clipdesk)) == 0
