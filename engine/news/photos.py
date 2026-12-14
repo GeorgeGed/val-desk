@@ -1,12 +1,23 @@
-"""Riot Flickr search, identity rule, rotation, candidates (NEWS-PORT §8). OWNER: news builder.
+"""Riot Flickr search, identity rule, rotation, candidates (NEWS-PORT §8). OWNER: photos lane.
 Never downloads image bytes (the CDN 403s Google Cloud); returns URLs only.
 
 Ported from valbot-n8n code/photo-identity.js (caption cast, tag forms, sides, rotation, second image)
 and code/flickr-candidates.js (run + runNamed): the identity rule, batch-tag distrust, tiers, the
-team-shot fallback and the arena photo. Not ported: Liquipedia photos (out of beta) and the lenient
-copies (the engine has no face model; the Mac helper crops and refuses on its own rails).
+team-shot fallback and the arena photo. Not ported: the lenient copies (the engine has no face model;
+the Mac helper crops and refuses on its own rails).
 val-desk differences, per NEWS-PORT: a Flickr refusal never holds the story (a note, then the
 fallbacks), `url_c` is requested for thumbnails, and an empty search text is never sent.
+
+Photos lane (Dec 2026), from the Quote Desk's newer rules (worker/hermes_images) and George's notes:
+a short or common handle is searched by Riot's tag too ("pho" as text matches "Photo by" in every
+caption); a caption with a position marker or two quoted nicknames is never one person's photo; a
+player's handle written as a coach, or a namesake's team, is someone else; this season before the
+tidier portrait; a shoot is the caption's own date; a shoot used in the last 12 hours goes to the back
+and the wrap comes back newest first; team shots must show faces (never "walk onstage", "leaving",
+"huddle"); the people a story names are searched when it has no subject; the second image is another
+shoot or another subject, never the same frame or the same burst; the person's VALORANT Liquipedia
+photo (news/lpphotos.py, through `lp_lookup`) comes before any arena frame; game news gets iconic
+trophy lifts (news/moments.py); and nothing already on the visible desk (`avoid`) is used again.
 """
 from __future__ import annotations
 
@@ -14,12 +25,13 @@ import re
 import time
 import unicodedata
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
 from ._jsre import js, js_escape
 from ._util import iso, parse_when, scrub
+from .moments import pick_moments, team_moments
 from .roster import _ensure, find_person, find_team
 from .types import ErrorRow, PhotoChoice, PhotoPick, PhotoUse, RosterIndex, SpendRow, StockPhoto, Subject
 
@@ -38,6 +50,13 @@ RETRY_GAP_S = 1.2
 HISTORY_DAYS = 365
 CLAIM_MINUTES = 10
 TIMEOUT_S = 20.0
+# A text search this large matched ordinary words, not the handle: "pho" answers 79,837 photos on
+# valorantesports because every caption says "Photo by". Riot's own tag finds his six (13 Dec 2026).
+DROWNED_TOTAL = 5000
+SHORT_HANDLE = 3            # handles this short are searched by tag, never by text
+REUSE_COOLDOWN_S = 12 * 3600   # a shoot shown this recently goes behind every older one (Quote Desk rotation)
+BACKGROUND_MAX = 5          # people a subjectless story names, searched in turn
+PLAYER_ROLES = ("player", "inactive", "sub", "stand-in", "substitute")
 
 _sleep = time.sleep
 
@@ -90,6 +109,35 @@ _HTML_TAG = re.compile(r"<[^>]+>")
 _WS = re.compile(r"\s+")
 LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "$": "s"}
 _LEET_RE = re.compile(r"[013457$]")
+# An org's Game Changers side in the caption itself: "Xipto GC walk onstage".
+GC_NAME = re.compile(r"\bGC\b")
+# Someone else is in the frame: "(L)", "(C)", "(left)", ", right," (Quote Desk names_several_people).
+_POSITION = re.compile(r"\((?:L-R|R-L|L|R|C|left|right|cent(?:re|er)|front|back)\)"
+                       r"|,\s*(?:left|right|cent(?:re|er))\s*,", re.I)
+_QUOTED_NAME = re.compile(r"[\"“”]([^\"“”]{1,30})[\"“”]")
+# A handle written in a staff or broadcast role belongs to someone else when the subject is a player.
+_STAFF_BEFORE = re.compile(r"(?:head\s+coach|assistant\s+coach|coach|analyst|manager|caster|host|"
+                           r"commentator|interviewer|observer|referee)\s*[\"“”']?\s*$", re.I)
+# A caption's own date: Riot's datetaken can be the processing day (Features Day frames carry several).
+_MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "oct": 10,
+           "nov": 11, "dec": 12}
+_CAPTION_DATE = re.compile(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})"
+                           r"(?:st|nd|rd|th)?,?\s+(20\d{2})\b", re.I)
+# Posed solo portraits: the frames George's identity checks trust most (player-identity-ground-truth).
+_POSED = re.compile(r"\b(?:features?\s+day|media\s+day|photo\s*shoot|portrait)\b", re.I)
+# A team shot's verb is the camera angle (graphics-real-photos, 16-17 Oct 2026).
+_TEAM_BACKS = re.compile(r"\b(?:walk(?:s|ed|ing)?\s+(?:on|off|onto|out|in|to)\b|walk(?:s|ed|ing)?\s+(?:on|off)stage"
+                         r"|leav(?:e|es|ing)\b|huddl\w*|exit(?:s|ing)?\b)", re.I)
+_TEAM_FACES = re.compile(r"\b(?:react\w*|celebrat\w*|victory|victorious|win(?:s|ning)?|won|pos(?:e|es|ed|ing)|"
+                         r"lift(?:s|ed|ing)?|rais(?:e|es|ed|ing)|hoist\w*|trophy|smil\w*|cheer\w*|"
+                         r"high[ -]?fiv\w*|crowned|bow(?:s|ed|ing)?)\b", re.I)
+# "arrive to compete" covers the whole walk-in, some frames all backs (Vitality, 17 Oct): a maybe.
+_TEAM_MAYBE = re.compile(r"\barriv\w*\b", re.I)
+_TEAM_LOSS = re.compile(r"\b(?:eliminat\w*|defeat\w*|lose|loses|losing|lost|loss)\b", re.I)
+# "PARIS, FRANCE - " / "TORONTO, CANADA - JUNE 22: " / "Bangkok, Thailand - March 02 : " before the cast.
+_CAPTION_LEAD = re.compile(r"^\s*(?:[A-Z][A-Za-z.'’ ]{1,28},\s*[A-Z][A-Za-z.'’ ]{1,28}\s+[-–—]\s+)?"
+                           r"(?:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:,\s*\d{4})?\s*:\s*)?")
+_LIST_LR = re.compile(r"\(L-R\)\s*([^()]{3,200}?)\s+of\s+", re.I)
 
 
 # ---- text and tags (photo-identity.js) --------------------------------------------------------
@@ -252,6 +300,110 @@ def matchup_of(raw_description: Any) -> list[str] | None:
     return [m.group(1).upper(), m.group(2).upper()] if m else None
 
 
+def _caption_body(raw_description: Any) -> str:
+    """The caption before "(Photo by", tags stripped, entities decoded."""
+    text = unescape_html(_HTML_TAG.sub(" ", str(raw_description or "")))
+    return _PHOTO_BY_SPLIT.split(text, maxsplit=1)[0].strip()
+
+
+def names_several_people(raw_description: Any) -> bool:
+    """A position marker or two quoted nicknames: whoever the caption leads with, others are in frame."""
+    body = _caption_body(raw_description)
+    if _POSITION.search(body):
+        return True
+    quoted = {norm(m.group(1)) for m in _QUOTED_NAME.finditer(body)}
+    return len(quoted) >= 2
+
+
+def role_conflict(raw_caption: Any, handle: str, role: Any) -> bool:
+    """A player's handle written as "Coach X" or "host X": that photo is a namesake (Autumn the EDG coach
+    is not autumn the GE player)."""
+    if str(role or "").strip().lower() not in PLAYER_ROLES:     # unknown role: no rule to apply
+        return False
+    text = unescape_html(_HTML_TAG.sub(" ", str(raw_caption or "")))
+    needle = norm(handle)
+    hay = text.lower()
+    if not needle:
+        return False
+    start = 0
+    while True:
+        i = hay.find(needle, start)
+        if i < 0:
+            return False
+        j = i + len(needle)
+        whole = (i == 0 or not _word_char(hay[i - 1])) and (j == len(hay) or not _word_char(hay[j]))
+        if whole and _STAFF_BEFORE.search(text[max(0, i - 30):i]):
+            return True
+        start = i + 1
+
+
+def homonym_conflict(caption: str, tags: list[str], person: dict[str, Any], idx: RosterIndex,
+                     own_teams: list[str]) -> bool:
+    """Another roster person shares this handle: a frame naming their team and none of ours is them."""
+    mine = tag_form(person.get("handle"))
+    if not mine:
+        return False
+    teams = {str(t.get("code") or "").upper(): t for t in idx.get("teams") or [] if t.get("code")}
+    own = {tag_form(n) for n in own_teams if n}
+    for row in idx.get("people") or []:
+        if tag_form(row.get("handle")) != mine:
+            continue
+        code = str(row.get("team_code") or "").upper()
+        if not code or code == str(person.get("team_code") or "").upper():
+            continue
+        team = teams.get(code) or {}
+        names = [n for n in [team.get("name"), code, *(team.get("aliases") or [])] if n and len(str(n)) >= 2]
+        theirs = any(has_word(caption, n) for n in names) or any(tag_form(n) in tags for n in names)
+        ours = any(has_word(caption, n) for n in own_teams if n) or any(t in own for t in tags)
+        if theirs and not ours:
+            return True
+    return False
+
+
+def caption_day(raw_description: Any) -> str:
+    """The day the caption itself names ("on May 1, 2026"), as YYYY-MM-DD, or ""."""
+    m = _CAPTION_DATE.search(_caption_body(raw_description))
+    if not m:
+        return ""
+    month, day, year = _MONTHS[m.group(1).lower()[:3]], int(m.group(2)), int(m.group(3))
+    try:
+        return datetime(year, month, day).strftime("%Y-%m-%d")
+    except ValueError:
+        return ""
+
+
+def is_posed(raw_caption: Any) -> bool:
+    return bool(_POSED.search(_caption_body(raw_caption)))
+
+
+def team_verb_rank(raw_description: Any) -> int | None:
+    """None = backs to camera (never a team card); 0 faces (react, celebrate, victory, lift, pose, bow);
+    1 anything else; 2 maybe (arrive); 3 a defeat or elimination (George turned down Paper Rex's
+    elimination-day bow for "a better photo of them"): last, used only when nothing else exists."""
+    body = _caption_body(raw_description)
+    if _TEAM_BACKS.search(body):
+        return None
+    if _TEAM_LOSS.search(body):
+        return 3
+    if _TEAM_MAYBE.search(body):
+        return 2
+    if _TEAM_FACES.search(body):
+        return 0
+    return 1
+
+
+def whole_team(raw_description: Any, team_names: list[str]) -> bool:
+    """The caption's subject is the team itself ("Paper Rex lift the trophy") or an (L-R) list of three or more."""
+    body = _CAPTION_LEAD.sub("", _caption_body(raw_description), count=1)
+    low = norm(body)
+    for n in team_names:
+        n = norm(n)
+        if n and low.startswith(n) and (len(low) == len(n) or not _word_char(low[len(n)])):
+            return True
+    m = _LIST_LR.search(body)
+    return bool(m) and len([p for p in re.split(r",\s*|\s+and\s+", m.group(1)) if p.strip()]) >= 3
+
+
 # ---- sides (team photos) ------------------------------------------------------------------------
 
 def _first_named_at(text: Any, names: list[str]) -> int:
@@ -395,9 +547,16 @@ class _Usage:
         return a if a > b else b
 
 
-def rotate_photos(candidates: list[dict[str, Any]], history: list[dict[str, Any]], subject_of=None) -> list[dict[str, Any]]:
-    """Orders candidates for rotation without crossing bands; never drops one."""
+def rotate_photos(candidates: list[dict[str, Any]], history: list[dict[str, Any]], subject_of=None,
+                  now: datetime | None = None) -> list[dict[str, Any]]:
+    """Orders candidates for rotation without crossing bands; never drops one.
+
+    Unshown shoots first, in candidate order. With `now`, the shown ones follow the Quote Desk's wrap: a
+    shoot last shown over 12 hours ago comes back newest-taken first (George: "modern/updated ones"), and
+    one shown in the last 12 hours goes to the very back, least recently shown first, so the newest shoot
+    is never the lead on two cards in a row. Without `now`, shown shoots come back least recently shown first."""
     usage = _Usage(history)
+    cutoff = iso(now - timedelta(seconds=REUSE_COOLDOWN_S)) if now is not None else ""
 
     def subject(c: dict[str, Any]) -> str:
         return str((subject_of(c) if subject_of else "") or "").lower()
@@ -419,8 +578,18 @@ def rotate_photos(candidates: list[dict[str, Any]], history: list[dict[str, Any]
                     m = u
             return m
 
+        def newest(g: str) -> str:
+            return max(str(c.get("taken_at") or "") for c in groups[g])
+
         keys = list(groups)
-        ordered = [g for g in keys if not last_shown(g)] + sorted([g for g in keys if last_shown(g)], key=last_shown)
+        fresh = [g for g in keys if not last_shown(g)]
+        shown = [g for g in keys if last_shown(g)]
+        if not cutoff:
+            ordered = fresh + sorted(shown, key=last_shown)
+        else:
+            cool = sorted([g for g in shown if last_shown(g) <= cutoff], key=newest, reverse=True)
+            hot = sorted([g for g in shown if last_shown(g) > cutoff], key=last_shown)
+            ordered = fresh + cool + hot
         buckets = []
         for g in ordered:
             m = groups[g]
@@ -520,6 +689,18 @@ def search_params(text: str, owner: str) -> dict[str, str]:
             "sort": "date-taken-desc", "content_type": "1", "media": "photos"}
 
 
+def tag_params(tags: str, owner: str) -> dict[str, str]:
+    """Riot's own tags, exact: "pho" finds his six frames where the text search finds every "Photo by"."""
+    return {"method": "flickr.photos.search", "user_id": owner, "tags": tags, "tag_mode": "any", "extras": EXTRAS,
+            "per_page": "100", "sort": "date-taken-desc", "content_type": "1", "media": "photos"}
+
+
+def drowned(response: dict[str, Any]) -> bool:
+    """A text search that matched ordinary words: thousands of answers, the handle's own photos buried."""
+    return bool(response) and response.get("stat") == "ok" and \
+        _num(((response.get("photos") or {}).get("total"))) >= DROWNED_TOTAL
+
+
 def flickr_refused(responses: list[dict[str, Any]]) -> bool:
     rows = [r for r in responses or [] if r]
     if not rows:
@@ -539,35 +720,38 @@ class _Searcher:
         self.timeout = timeout
         self.gap_s = gap_s
         self.errors: list[ErrorRow] = []
+        self.plan: list[tuple[str, str, str]] = []      # every query sent, in order
 
-    def _one(self, text: str, owner: str, gap: float) -> dict[str, Any]:
+    def _one(self, text: str, owner: str, gap: float, mode: str = "text") -> dict[str, Any]:
         if self.calls and gap:
             _sleep(gap)
         self.calls += 1
-        r = _call(self.api_key, search_params(text, owner), self.timeout)
+        params = tag_params(text, owner) if mode == "tags" else search_params(text, owner)
+        r = _call(self.api_key, params, self.timeout)
         if r.get("stat") != "ok":
-            self.errors.append({"source": "flickr", "error": f"search {OWNERS.get(owner, owner)} for {text!r}: "
+            what = f"tags {text!r}" if mode == "tags" else repr(text)
+            self.errors.append({"source": "flickr", "error": f"search {OWNERS.get(owner, owner)} for {what}: "
                                                               f"{r.get('message') or 'refused'}"})
         return r
 
     def run(self, texts: list[str], *, retry: bool = True) -> list[dict[str, Any]]:
         """Each text on the 4 accounts while the budget lasts; a refused set is asked once more."""
-        plan: list[tuple[str, str]] = []
-        for text in texts:
-            for owner in OWNERS:
-                if len(plan) >= self.left:
-                    break
-                plan.append((text, owner))
+        return self.run_plan([("text", t, o) for t in texts for o in OWNERS], retry=retry)
+
+    def run_plan(self, queries: list[tuple[str, str, str]], *, retry: bool = True) -> list[dict[str, Any]]:
+        """(mode, text or tags, owner) in order while the budget lasts; a refused set is asked once more."""
+        plan = list(queries)[:max(0, self.left)]
         self.left -= len(plan)
-        responses = [self._one(t, o, self.gap_s) for t, o in plan]
+        responses = [self._one(t, o, self.gap_s, m) for m, t, o in plan]
         if retry and plan and flickr_refused(responses):
             again = [i for i, r in enumerate(responses) if r.get("stat") != "ok"] or list(range(len(plan)))
             again = again[:self.left]  # the retry counts against the same cap (Flickr allows 3,600 calls an hour)
             self.left -= len(again)
             for i in again:
-                r = self._one(plan[i][0], plan[i][1], RETRY_GAP_S)
+                r = self._one(plan[i][1], plan[i][2], RETRY_GAP_S, plan[i][0])
                 if r.get("stat") == "ok" or responses[i].get("stat") != "ok":
                     responses[i] = r
+        self.plan.extend(plan)
         return responses
 
 
@@ -623,13 +807,17 @@ def _collect(responses: list[dict[str, Any]], exclude_game_changers: bool) -> li
                 continue
             photos.append(x)
     if exclude_game_changers:
-        photos = [x for x in photos if not (any(GC_TAG.search(t) for t in x.tags) or GC_TEXT.search(x.caption))]
+        photos = [x for x in photos if not is_game_changers_frame(x)]
     return photos
+
+
+def is_game_changers_frame(x: "_Photo") -> bool:
+    return bool(any(GC_TAG.search(t) for t in x.tags) or GC_TEXT.search(x.caption) or GC_NAME.search(x.raw_caption))
 
 
 def _choice(x: _Photo, subject: str, **extra: Any) -> PhotoChoice:
     owner = str(x.p.get("owner") or "")
-    day = x.taken.strftime("%Y-%m-%d") if x.taken else ""
+    day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
     out: PhotoChoice = {
         "src": "flickr", "url": x.url, "thumb": x.thumb, "flickr_id": x.id, "owner": owner,
         "shoot": f"{OWNERS.get(owner, owner)}:{day}" if day else f"photo:{x.id or x.url}",
@@ -653,34 +841,59 @@ def stage_photo(item_key: str, subject: str = "") -> PhotoChoice:
 
 class _Story:
     def __init__(self, person: dict[str, Any] | None, team: dict[str, Any] | None, named: list[dict[str, Any]],
-                 subject: str) -> None:
+                 subject: str, background: list[dict[str, Any]] | None = None) -> None:
         self.person = person
         self.team = team
-        self.named = named
+        self.named = named                  # the people a subjectless story names, searched in turn
         self.subject = subject
+        self.background = background or []  # the other people a person story names (second-image fallback)
 
 
 def _person_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, Any]:
     row = find_person((sub or {}).get("handle") or name, idx) or find_person(name, idx)
     if row:
         return {"handle": str(row.get("handle") or name), "team_code": row.get("team_code"),
-                "aliases": list(row.get("aliases") or []), "unrostered": False}
-    return {"handle": str(name), "team_code": (sub or {}).get("team_code"), "aliases": [], "unrostered": True}
+                "aliases": list(row.get("aliases") or []), "unrostered": False,
+                "role": str(row.get("role") or ""), "flag": str(row.get("flag") or "") if row.get("flag_verified") else "",
+                "real_name": str(row.get("real_name") or ""), "liquipedia_page": str(row.get("liquipedia_page") or "")}
+    return {"handle": str(name), "team_code": (sub or {}).get("team_code"), "aliases": [], "unrostered": True,
+            "role": "", "flag": "", "real_name": "", "liquipedia_page": ""}
+
+
+_FLAG_REGION = {
+    "pacific": "JP KR TH ID PH SG MY VN IN AU NZ HK TW KH MM LA BN MN PK BD LK NP",
+    "americas": "US CA BR AR CL MX CO PE UY PY VE BO EC CR PA DO GT HN SV NI PR",
+    "china": "CN",
+    "emea": "GB FR DE ES PT IT NL BE LU CH AT SE NO DK FI IS PL CZ SK HU SI HR RS BA MK ME AL BG RO GR MD UA BY "
+            "RU LV LT EE GE AM AZ KZ UZ TR IL SA AE QA KW BH OM JO LB IQ IR EG MA TN DZ LY ZA NG KE CY MT XK",
+}
+_ISO_REGION = {iso: region for region, isos in _FLAG_REGION.items() for iso in isos.split()}
+
+
+def region_of_flag(flag: Any) -> str:
+    """The VCT league of a country flag emoji ("🇹🇭" -> pacific), or ""."""
+    letters = [chr(ord(ch) - 0x1F1E6 + 65) for ch in str(flag or "") if 0x1F1E6 <= ord(ch) <= 0x1F1FF]
+    return _ISO_REGION.get("".join(letters[:2]), "") if len(letters) >= 2 else ""
 
 
 def _team_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, Any]:
     row = find_team(name, idx) or (find_team((sub or {}).get("team_code"), idx) if (sub or {}).get("team_code") else None)
     if row:
-        return {"name": str(row.get("name") or name), "code": row.get("code"), "aliases": list(row.get("aliases") or [])}
-    return {"name": str(name), "code": (sub or {}).get("team_code"), "aliases": []}
+        return {"name": str(row.get("name") or name), "code": row.get("code"), "aliases": list(row.get("aliases") or []),
+                "region": str(row.get("region") or "")}
+    return {"name": str(name), "code": (sub or {}).get("team_code"), "aliases": [],
+            "region": region_of_flag((sub or {}).get("flag"))}
 
 
 def _same(a: Any, b: Any) -> bool:
     return bool(a) and bool(b) and norm(a) == norm(b)
 
 
-def story_people(subjects: list[Subject], primary: str, idx: RosterIndex) -> _Story:
-    """Who the card should show (person), the event team, and the people a no-subject story names."""
+def story_people(subjects: list[Subject], primary: str, idx: RosterIndex,
+                 background: list[str] | None = None) -> _Story:
+    """Who the card should show (person), the event team, and the people a no-subject story names.
+    `background` = further names the story carries (copy.event.background_names): searched in turn when
+    there is no person, kept for the second image when there is one."""
     subs = [s for s in subjects or [] if isinstance(s, dict) and s.get("name")]
     people = [s for s in subs if s.get("kind") == "person"]
     teams = [s for s in subs if s.get("kind") == "team"]
@@ -709,13 +922,25 @@ def story_people(subjects: list[Subject], primary: str, idx: RosterIndex) -> _St
     if not person:
         for s in people[:3]:
             named.append(_person_of(str(s.get("handle") or s["name"]), s, idx))
+    extra: list[dict[str, Any]] = []
+    seen = {tag_form(p["handle"]) for p in named} | ({tag_form(person["handle"])} if person else set())
+    for name in background or []:
+        name = str(name or "").strip()
+        key = tag_form(name)
+        if not key or key in seen or (team and key in {tag_form(team["name"]), tag_form(team.get("code"))}):
+            continue
+        seen.add(key)
+        extra.append({**_person_of(name, None, idx), "background": True})
+    if not person:
+        named = (named + extra)[:BACKGROUND_MAX]
+        extra = []
     if person:
         subject = person["handle"].lower()
     elif team:
         subject = "team:" + team["name"].lower()
     else:
         subject = ""
-    return _Story(person, team, named, subject)
+    return _Story(person, team, named, subject, extra[:BACKGROUND_MAX])
 
 
 def search_texts(person: dict[str, Any] | None, team: dict[str, Any] | None, named: list[dict[str, Any]]) -> list[str]:
@@ -753,10 +978,32 @@ def _team_photos(photos: list[_Photo], team: dict[str, Any] | None, idx: RosterI
     def names_another(x: _Photo) -> bool:
         return mentions_another_side(x.tags, other, x.caption) and not own_side_leads(x.caption, own, other)
 
-    keep = [x for x in photos if recent(x) and names_team(x) and not CROWD.search(x.caption) and not names_another(x)]
-    keep.sort(key=lambda x: str(x.p.get("datetaken") or ""), reverse=True)
-    keep.sort(key=lambda x: (0 if opens_re.search(x.description) else 1, 0 if x.width > x.height else 1))
-    return [_choice(x, subject, card_type="group") for x in keep[:max_attempts]]
+    names = team_names + [a for a in team.get("aliases") or [] if a and len(str(a)) >= 2]
+    keep: list[tuple[_Photo, int, bool]] = []
+    for x in photos:
+        if not (recent(x) and names_team(x)) or CROWD.search(x.caption) or names_another(x):
+            continue
+        verb = team_verb_rank(x.raw_description)
+        if verb is None:        # walking on or off, leaving, a huddle: backs to camera
+            continue
+        keep.append((x, verb, bool(opens_re.search(x.description)) or whole_team(x.raw_description, names)))
+    keep.sort(key=lambda t: (0 if t[2] else 1, -_season(t[0]), t[1], 0 if t[0].width > t[0].height else 1,
+                             -_taken_ts(t[0])))
+    out = []
+    for x, verb, whole in keep[:max_attempts]:
+        why = ("the team" if whole else f"names {team['name']}") + \
+              {0: ", faces (react, celebrate, lift, bow)", 1: "", 2: ", maybe (arrive)", 3: ", after a defeat"}[verb]
+        out.append(_choice(x, subject, card_type="group", why=why))
+    return out
+
+
+def _season(x: _Photo) -> int:
+    day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
+    return int(day[:4]) if day[:4].isdigit() else 0
+
+
+def _taken_ts(x: _Photo) -> float:
+    return x.taken.timestamp() if x.taken else 0.0
 
 
 def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[str, Any] | None, idx: RosterIndex,
@@ -816,12 +1063,21 @@ def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[
         return False
 
     quoted = re.compile('"' + re.escape(person["handle"]) + '"', re.I)
+    own_team_names = [n for n in ((team or {}).get("name"), (team or {}).get("code")) if n]
+    if person.get("team_code"):
+        row = next((t for t in teams if str(t.get("code") or "").upper() == str(person["team_code"]).upper()), None)
+        own_team_names += [n for n in ((row or {}).get("name"), (row or {}).get("code")) if n]
     matched: list[_Photo] = []
     for x in photos:
         exact = any(t in person_tags for t in x.tags)
         if not (exact or quoted.search(x.raw_caption) or has_word(x.caption, person["handle"])):
             continue
         if not is_solo(x):
+            continue
+        # Quote Desk rails: someone else in frame, or a namesake (a coach, another team's player).
+        if names_several_people(x.raw_description) or role_conflict(x.raw_caption, person["handle"], person.get("role")):
+            continue
+        if homonym_conflict(x.caption, x.tags, person, idx, own_team_names):
             continue
         x.matchup = matchup_of(x.raw_description)
         matched.append(x)
@@ -861,9 +1117,16 @@ def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[
             continue
         own_team = at_home(x) or (not person.get("unrostered") and (names_team(x) or names_home(x)))
         found.append((x, 1 if own_team and recent(x) else 2))
-    found.sort(key=lambda t: str(t[0].p.get("datetaken") or ""), reverse=True)
-    found.sort(key=lambda t: (t[1], 0 if t[0].height > t[0].width else 1))
-    return [_choice(x, subject, tier=tier) for x, tier in found], notes, set(person_tags), batched
+    # Current team and recent first (tier), then this season before an older one even when the old frame is
+    # the tidier portrait (George, 28 Sep 2026), then posed solo portraits, then portrait, then newest.
+    found.sort(key=lambda t: (t[1], -_season(t[0]), 0 if is_posed(t[0].raw_description) else 1,
+                              0 if t[0].height > t[0].width else 1, -_taken_ts(t[0])))
+    out = []
+    for x, tier in found:
+        why = (f"{person['handle']} alone in Riot's caption" if x.solo_caption else
+               f"{person['handle']} the only roster tag") + (", current team and recent" if tier == 1 else "")
+        out.append(_choice(x, subject, tier=tier, why=why))
+    return out, notes, set(person_tags), batched
 
 
 def build_candidates(responses: list[dict[str, Any]], story: _Story, idx: RosterIndex, *, now: datetime,
@@ -904,56 +1167,272 @@ def _spend(calls: int) -> list[SpendRow]:
     return [{"purpose": "flickr", "usd": 0.0, "n": calls}] if calls else []
 
 
+GLOBAL_OWNER = "192820496@N05"
+REGIONAL_OWNER = {"americas": "197181792@N06", "emea": "191223371@N05", "pacific": "197987658@N08"}
+
+
+def _owners_for(region: str, narrow: bool) -> list[str]:
+    """Every account; narrowed to valorantesports plus the team's own league when the region is known."""
+    region = str(region or "").lower()
+    if narrow and region in REGIONAL_OWNER:
+        return [GLOBAL_OWNER, REGIONAL_OWNER[region]]
+    if narrow and region == "china":
+        return [GLOBAL_OWNER]
+    return list(OWNERS)
+
+
+class _Lookups:
+    """Every Flickr answer of one pick by query, so the second subject never repeats a search, and the
+    handle a text search drowns is asked again by Riot's own tag on that account."""
+
+    def __init__(self, searcher: _Searcher, idx: RosterIndex) -> None:
+        self.searcher = searcher
+        self.done: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self.handles = [str(p.get("handle")) for p in idx.get("people") or [] if p.get("handle")]
+
+    def run(self, queries: list[tuple[str, str, str]], *, retry: bool) -> list[dict[str, Any]]:
+        todo, seen = [], set()
+        for m, t, o in queries:
+            k = (m, t.lower(), o)
+            if k not in self.done and k not in seen:
+                seen.add(k)
+                todo.append((m, t, o))
+        got = self.searcher.run_plan(todo, retry=retry) if todo else []
+        for (m, t, o), r in zip(todo, got):
+            self.done[(m, t.lower(), o)] = r
+        return [self.done[(m, t.lower(), o)] for m, t, o in queries if (m, t.lower(), o) in self.done]
+
+    def person(self, p: dict[str, Any], owners: list[str], *, retry: bool) -> list[dict[str, Any]]:
+        handle = str(p.get("handle") or "").strip()
+        if not handle:
+            return []
+        texts = [handle] + ([spoken(handle)] if spoken(handle) and spoken(handle).lower() != handle.lower() else [])
+        out = self.run([("text", t, o) for t in texts for o in owners], retry=retry)
+        forms = ",".join(tag_forms_for(handle, self.handles + [handle]))
+        sunk = [o for o in owners if drowned(self.done.get(("text", handle.lower(), o)) or {})]
+        if forms and sunk:
+            out += self.run([("tags", forms, o) for o in sunk], retry=False)
+        return out
+
+
+def is_game_changers_story(story: _Story, text: str) -> bool:
+    names = " ".join(str(n or "") for n in [(story.team or {}).get("name"), *((story.team or {}).get("aliases") or [])])
+    return bool(GC_NAME.search(names) or re.search(r"\bgozen\b", names, re.I) or GC_TEXT.search(norm(text)))
+
+
+def _key_of(c: dict[str, Any] | None) -> str:
+    return str((c or {}).get("flickr_id") or (c or {}).get("url") or (c or {}).get("key") or "")
+
+
 def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: str, uses: list[PhotoUse],
                 now: datetime, idx: RosterIndex, max_searches: int = 12, item_key: str = "",
                 exclude_game_changers: bool = True, timeout: float = TIMEOUT_S,
-                gap_s: float = SEARCH_GAP_S) -> tuple[PhotoPick, list[SpendRow], list[ErrorRow]]:
-    """slot1 = the rotated best candidate (the arena when nothing else passes); slot2 = another verified
-    photo of the same subject (lineUpSecondPhotos), else the best photo of `second`; candidates = the
-    rest, ranked. Every Flickr search counts against max_searches (a refused set is asked once more)."""
+                gap_s: float = SEARCH_GAP_S, background: list[str] | None = None, text: str = "",
+                avoid: Any = None, lp_lookup: Callable[..., list[PhotoChoice]] | None = None,
+                ) -> tuple[PhotoPick, list[SpendRow], list[ErrorRow]]:
+    """Two different, verified photos for one story; candidates = the rest, ranked.
+
+    Image 1, first that exists: the person alone (Riot caption or their only roster tag; current team and
+    this season first), their own VALORANT Liquipedia photo, a team frame naming them, their team's own
+    shot; for a story with no person: the team's shots that show faces, then the people the story names
+    (`background` too) in turn, their Liquipedia photos, iconic trophy lifts the story fits (`text`), and
+    only then the arena. Image 2: another shoot of the same subject (another day, never the same burst),
+    the `second` subject, the story's team, the people it names, Liquipedia, a moment, and last a
+    different arena frame. Nothing in `avoid` (photo ids and URLs already on the visible desk) is used.
+    Every Flickr search counts against max_searches (a refused set is asked once more); `lp_lookup(people,
+    team)` is called at most once, only when Flickr has nothing for the people concerned."""
     idx = _ensure(idx)
     history = recent_history(uses, now)
-    story = story_people(subjects, primary, idx)
+    story = story_people(subjects, primary, idx, background=background)
     item_key = item_key or primary or story.subject
+    exclude = exclude_game_changers and not is_game_changers_story(story, text)
     searcher = _Searcher(api_key, max_searches, timeout=timeout, gap_s=gap_s)
+    look = _Lookups(searcher, idx)
     notes: list[str] = []
-    texts = search_texts(story.person, story.team, story.named)
-    responses = searcher.run(texts, retry=bool(story.person and not story.person.get("unrostered"))) if texts else []
-    cands, cnotes = build_candidates(responses, story, idx, now=now, item_key=item_key,
-                                     exclude_game_changers=exclude_game_changers)
+    why: dict[str, str] = {}
+    skip = {str(a) for a in (avoid or []) if a}
+    retry = bool(story.person and not story.person.get("unrostered"))
+    had_person = story.person is not None
+    region = str((story.team or {}).get("region") or "")
+
+    def avoided(c: dict[str, Any]) -> bool:
+        return bool(skip) and (_key_of(c) in skip or str(c.get("url") or "") in skip)
+
+    # 1. Flickr: the person (text, then Riot's tag where the text drowned), the team, the people it names.
+    responses: list[dict[str, Any]] = []
+    if story.person:
+        responses += look.person(story.person, list(OWNERS), retry=retry)
+    if story.team:
+        responses += look.run([("text", story.team["name"], o) for o in OWNERS], retry=retry)
+    if not story.person:
+        for p in story.named:
+            responses += look.person(p, _owners_for(region, bool(p.get("background"))), retry=retry)
+    named_people = list(story.named)
+    cands, cnotes = build_candidates(responses, story, idx, now=now, item_key=item_key, exclude_game_changers=exclude)
     notes += cnotes
     if not story.person and not _real(cands):
         for p in story.named:
             alt = _Story(p, story.team, [], p["handle"].lower())
             got, gnotes = build_candidates(responses, alt, idx, now=now, item_key=item_key,
-                                           exclude_game_changers=exclude_game_changers)
+                                           exclude_game_changers=exclude)
             if _real(got):
                 cands, story = got, alt
                 notes += gnotes
                 notes.append(f"no subject of its own, so the card shows {p['handle']}, who the story names")
                 break
-    rotated = rotate_photos(cands, history, lambda c: story.subject)
-    slot1 = rotated[0] if rotated else None
-    seconds = line_up_second_photos(rotated, slot1, 4, history, story.subject) if slot1 else []
-    slot2 = seconds[0] if seconds else None
-    if slot2 is None and second and slot1 is not None and not _same(second, primary) and searcher.left > 0:
-        other = story_people(subjects, second, idx)
-        if other.subject and other.subject != story.subject:
-            more = searcher.run(search_texts(other.person, other.team, []), retry=False)
-            got, _ = build_candidates(more, other, idx, now=now, item_key=item_key,
-                                      exclude_game_changers=exclude_game_changers)
-            got = [c for c in rotate_photos(got, history, lambda c: other.subject)
-                   if c.get("card_type") != "stage" and c.get("flickr_id") != (slot1 or {}).get("flickr_id")]
-            if got:
-                slot2 = got[0]
-                notes.append(f"the second image shows {second}: no second photo of {primary or story.subject} passed")
+    stage = [c for c in cands if c.get("card_type") == "stage"]
+    real = [c for c in cands if c.get("card_type") != "stage"]
+    photos = _collect(responses, exclude)
+    other = story_people(subjects, second, idx) if second and not _same(second, primary) else None
+    if other is not None and (not other.subject or other.subject == story.subject):
+        other = None
+
+    lp_cache: dict[str, list[PhotoChoice]] = {}
+    lp_asked = False
+
+    def liquipedia(people: list[dict[str, Any]]) -> list[PhotoChoice]:
+        """Everyone this story could need, asked once (one request covers 50 people)."""
+        nonlocal lp_asked
+        people = [p for p in people if p and p.get("handle")]
+        if not lp_lookup or not people:
+            return []
+        if not lp_asked:
+            lp_asked = True
+            everyone, seen_h = [], set()
+            for p in people + ([story.person] if story.person else []) + ([other.person] if other and other.person else []) \
+                    + list(story.background) + named_people:
+                h = str((p or {}).get("handle") or "").lower()
+                if h and h not in seen_h:
+                    seen_h.add(h)
+                    everyone.append(p)
+            try:
+                for c in lp_lookup(everyone, story.team) or []:
+                    if isinstance(c, dict) and c.get("url"):
+                        lp_cache.setdefault(str(c.get("subject") or "").lower(), []).append(c)
+            except Exception as exc:  # noqa: BLE001 - Liquipedia is a fallback; the story never waits for it
+                notes.append(f"Liquipedia lookup failed ({type(exc).__name__})")
+        return [c for p in people for c in lp_cache.get(p["handle"].lower(), [])]
+
+    def team_shots(team: dict[str, Any] | None) -> list[PhotoChoice]:
+        if not team:
+            return []
+        subject = "team:" + str(team["name"]).lower()
+        return rotate_photos(_team_photos(photos, team, idx, now, PHOTO_MAX_AGE_MONTHS, PHOTO_MAX_ATTEMPTS, subject),
+                             history, lambda c: subject, now)
+
+    def people_shots(people: list[dict[str, Any]]) -> list[PhotoChoice]:
+        out: list[PhotoChoice] = []
+        for p in people:
+            got, _n, _t, _b = _person_candidates(photos, p, story.team, idx, now, PHOTO_MAX_AGE_MONTHS,
+                                                 p["handle"].lower())
+            out += rotate_photos(got, history, lambda c, s=p["handle"].lower(): s, now)
+        return out
+
+    def moments() -> list[PhotoChoice]:
+        """A team's own trophy lifts; for a story with no one in it, the iconic moments it fits."""
+        team = story.team
+        if team:
+            subject = "team:" + str(team["name"]).lower()
+            return [{**m, "subject": subject} for m in team_moments([team["name"], team.get("code"),
+                                                                     *(team.get("aliases") or [])])]
+        return [] if story.person or named_people else pick_moments(text, item_key)
+
+    # 2. Image 1's pool, best first.
+    if story.person:
+        solo = [c for c in real if not c.get("card_type")]
+        shots = [c for c in real if c.get("card_type") == "group"]
+        lp = liquipedia([story.person]) if not [c for c in solo if not avoided(c)] else []
+        own = team_shots(story.team) if not [c for c in solo + lp + shots if not avoided(c)] else []
+        pool = solo + lp + shots + own
+    else:
+        group = [c for c in real if c.get("card_type") == "group"]
+        free_group = [c for c in group if not avoided(c)]
+        named = people_shots(named_people) if not free_group else []
+        lp = liquipedia(named_people) if not free_group and len([c for c in named if not avoided(c)]) < 2 else []
+        lifts = moments() if not [c for c in free_group + named + lp if not avoided(c)] else []
+        pool = group + named + lp + lifts
+    ranked = rotate_photos(pool, history, lambda c: c.get("subject") or story.subject, now)
+    rotated = [c for c in ranked if not avoided(c)]
+    stage_all = stage_rows(item_key, story.subject)
+    stage_free = [c for c in rotate_photos(stage_all, history, lambda c: "stage", now) if not avoided(c)] or stage_all
+    if rotated:
+        slot1 = rotated[0]
+    elif ranked:
+        # Every real photo is already on the desk: the least recently shown one, never the arena
+        # instead of a person (or team) Riot did photograph.
+        slot1 = ranked[0]
+        notes.append(f"every photo of {primary or story.subject} is already on the desk; image 1 repeats the one "
+                     f"shown longest ago")
+    else:
+        slot1 = stage_free[0] if stage_free else None
+
+    # 3. Image 2: never the same frame, never the same subject's same shoot.
+    def differs(c: dict[str, Any]) -> bool:
+        if not slot1 or not c or avoided(c) or _key_of(c) == _key_of(slot1) or c.get("url") == slot1.get("url"):
+            return False
+        if c.get("src") == "liquipedia" and norm(c.get("subject")) == norm(slot1.get("subject")):
+            # Liquipedia's editors upload Riot's own frames: the person's file is another picture only when
+            # its name places it in another year than image 1.
+            years = re.findall(r"\b(20\d{2})\b", str(c.get("event") or "") + " " + str(c.get("title") or ""))
+            day = str(slot1.get("shoot") or "").rsplit(":", 1)[-1][:4]
+            return bool(years) and day.isdigit() and day not in years and slot1.get("src") != "liquipedia"
+        same_subject = norm(c.get("subject")) == norm(slot1.get("subject"))
+        return not same_subject or shoot_key(c) != shoot_key(slot1) or c.get("card_type") == "stage"
+
+    def seconds():
+        yield line_up_second_photos(rotated or ranked, slot1, 8, history, story.subject)
+        if other is not None:
+            if other.person:
+                more = look.person(other.person, list(OWNERS), retry=False)
+                got, _ = build_candidates(responses + more, other, idx, now=now, item_key=item_key,
+                                          exclude_game_changers=exclude)
+                yield rotate_photos([c for c in got if c.get("card_type") != "stage"], history,
+                                    lambda c: other.subject, now)
+            elif other.team:
+                more = look.run([("text", other.team["name"], o) for o in OWNERS], retry=False)
+                photos.extend(_collect(more, exclude))
+                yield team_shots(other.team)
+        if had_person:
+            yield team_shots(story.team)
+            yield people_shots(story.background)
+        else:
+            yield people_shots([p for p in named_people if p["handle"].lower() != story.subject])
+        people = ([story.person] if story.person else []) + ([other.person] if other and other.person else []) + \
+            (story.background if had_person else named_people)
+        yield liquipedia(people)
+        yield moments()
+        yield stage_free
+
+    slot2 = None
+    if slot1 is not None:
+        for group in seconds():
+            slot2 = next((c for c in group or [] if differs(c)), None)
+            if slot2 is not None:
+                break
+
+    for n, c in (("1", slot1), ("2", slot2)):
+        if c:
+            why[n] = str(c.get("why") or ("the arena: nothing else passed" if c.get("card_type") == "stage" else ""))
     if slot1 is not None and slot1.get("card_type") == "stage":
         notes.append(f"no Riot photo of {primary or story.subject or 'the subject'} passed the identity rules, "
                      f"so image 1 is the arena")
-    used = {photo_key(c) for c in (slot1, slot2) if c}
-    rest = [c for c in rotated if photo_key(c) not in used]
+    used = {_key_of(c) for c in (slot1, slot2) if c}
+    rest, seen = [], set(used)
+    for c in rotated + stage + stage_free[:2]:
+        k = _key_of(c)
+        if k and k not in seen:
+            seen.add(k)
+            rest.append(c)
     pick: PhotoPick = {"slot1": slot1, "slot2": slot2, "candidates": rest, "notes": notes}
+    pick["why"] = why  # type: ignore[typeddict-unknown-key]
     return pick, _spend(searcher.calls), searcher.errors
+
+
+def stage_rows(item_key: str, subject: str = "") -> list[PhotoChoice]:
+    """Every arena frame, this story's own first (stage_photo), so two images are two different frames."""
+    first = stage_photo(item_key, subject)
+    rest = [dict(p, subject=subject) for p in STAGE_PHOTOS if p.get("flickr_id") != first.get("flickr_id")]
+    return [first] + rest  # type: ignore[list-item]
 
 
 def search_player_photos(api_key: str, name: str, idx: RosterIndex, *, now: datetime,
@@ -968,8 +1447,11 @@ def search_player_photos(api_key: str, name: str, idx: RosterIndex, *, now: date
     story = story_people([], name, idx)
     story.team = None if story.person else story.team
     searcher = _Searcher(api_key, 8, timeout=timeout, gap_s=gap_s)
-    texts = search_texts(story.person, story.team, [])
-    responses = searcher.run(texts, retry=bool(story.person and not story.person.get("unrostered")))
+    retry = bool(story.person and not story.person.get("unrostered"))
+    if story.person:
+        responses = _Lookups(searcher, idx).person(story.person, list(OWNERS), retry=retry)
+    else:
+        responses = searcher.run(search_texts(None, story.team, []), retry=retry)
     photos = _collect(responses, True)
     if story.person:
         found, _notes, _tags, _b = _person_candidates(photos, story.person, None, idx, now, PHOTO_MAX_AGE_MONTHS,
