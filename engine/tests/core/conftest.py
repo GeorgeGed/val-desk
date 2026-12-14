@@ -271,6 +271,7 @@ def fake(monkeypatch) -> FakeNews:
         for name in names:
             monkeypatch.setattr(mod, name, getattr(f, name))
     monkeypatch.setattr(news.photos, "STAGE_PHOTOS", [dict(p) for p in STAGE])
+    monkeypatch.setattr(news.photos, "EVENT_PHOTOS", [])     # the tests own their stock list
     monkeypatch.setattr(desk_clips, "search", f.clip_search)
     monkeypatch.setattr(desk_clips, "fetch_bytes", f.clip_bytes)
     return f

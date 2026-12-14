@@ -15,7 +15,7 @@ for f in "Tungsten-Black.otf" "Proxima Nova Extrabold.ttf"; do
   [ -f "$FONTS/$f" ] || cp "$SRC/$f" "$FONTS/$f" 2>/dev/null || echo "WARNING: $f not found in $SRC: no result or stats cards"
 done
 
-SECRETS=PATH_TOKEN=val-desk-mcp-path:latest,INGEST_TOKEN=val-desk-ingest-token:latest,ANTHROPIC_API_KEY=anthropic-api-key:latest,TWITTERAPI_KEY=twitterapi-io-key:latest,FLICKR_KEY=flickr-api-key:latest
+SECRETS=PATH_TOKEN=val-desk-mcp-path:latest,RELAY_KEY=relay-key:latest,INGEST_TOKEN=val-desk-ingest-token:latest,ANTHROPIC_API_KEY=anthropic-api-key:latest,TWITTERAPI_KEY=twitterapi-io-key:latest,FLICKR_KEY=flickr-api-key:latest
 # The Liquipedia relay's key (desk/liquipedia.py), once it is in Secret Manager; without it results run on vlr.gg alone.
 if gcloud secrets describe lp-relay-key --project "$P" >/dev/null 2>&1; then
   SECRETS="$SECRETS,LP_RELAY_KEY=lp-relay-key:latest"
@@ -24,7 +24,7 @@ fi
 gcloud run deploy "$SVC" --source . --region "$R" --project "$P" \
   --service-account "$SA" --allow-unauthenticated \
   --set-secrets="$SECRETS" \
-  --set-env-vars=BUCKET=valbot-desk-board,GOOGLE_CLOUD_PROJECT=valbot-desk \
+  --set-env-vars=BUCKET=valbot-desk-board,GOOGLE_CLOUD_PROJECT=valbot-desk,RELAY_URL=https://val-desk-relay.georgegeddes123.workers.dev \
   --memory=1Gi --cpu=1 --timeout=900 --concurrency=20 --max-instances=2 --quiet
 
 URL=$(gcloud run services describe "$SVC" --region "$R" --project "$P" --format='value(status.url)')

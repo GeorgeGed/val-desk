@@ -167,13 +167,23 @@ def due_retries(desk: Desk, now: datetime, limit: int = RETRY_PER_TICK) -> list[
 MOMENT_IDS = frozenset(m[0] for m in _MOMENTS)
 
 
+def empty_slot(slot: dict | None) -> bool:
+    """No photo at all: no URL, no Flickr id and no bytes."""
+    return not isinstance(slot, dict) or not (slot.get("url") or slot.get("flickrId") or
+                                              (slot.get("keys") or {}).get("full"))
+
+
 def upgrades(slot: dict | None, choice: dict | None) -> bool:
     """A pick made again replaces only what stood in for Flickr while it was paused: an empty slot, the arena,
-    a trophy lift from the moments table, or a Liquipedia photo (by a Riot photo only), never with the arena.
-    A Riot photo George or the first pick chose stays."""
-    if not isinstance(choice, dict) or str(choice.get("card_type") or "") == "stage":
+    a trophy lift from the moments table, or a Liquipedia photo (by a Riot photo only). An arena or event frame
+    only ever fills an empty slot: every card ends with two photos (George, 14 Dec 2026; drafts 181 and 182
+    kept an empty image 2 through the re-pick because this refused every arena frame). A Riot photo George or
+    the first pick chose stays."""
+    if not isinstance(choice, dict):
         return False
-    if not isinstance(slot, dict) or not (slot.get("url") or slot.get("flickrId") or (slot.get("keys") or {}).get("full")):
+    if str(choice.get("card_type") or "") == "stage":
+        return empty_slot(slot)
+    if empty_slot(slot):
         return True
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True

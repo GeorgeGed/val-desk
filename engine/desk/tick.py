@@ -32,13 +32,15 @@ from news import x as news_x
 from . import clips as desk_clips
 from . import graphics
 from . import newslane
+from . import photofetch
 from . import results as results_lane
 from . import stats as stats_lane
 from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, desk_lane, find_stories, get_draft, get_extras, market_title,
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
-from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use, same_shoot
+from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, ready_slot, recent_uses,
+                        record_use, same_shoot)
 from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
@@ -190,6 +192,7 @@ class Tick:
         self.step("stale", self.sweep_old)
         self.step("cards", self.cards)
         self.step("clips", lambda: desk_clips.run(self))      # after the quick card redraws: it needs 75 s
+        self.step("photofetch", self.photofetch)              # two photos on every card, bytes via the relay
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:
@@ -224,6 +227,10 @@ class Tick:
             "errorSources": sorted({e["source"] for e in self.errors})[:10]})
 
     # ── results, stats and their cards (desk/results.py, desk/stats.py, desk/graphics.py) ──
+    def photofetch(self) -> None:
+        """Photos lane, round 2: empty slots get event frames; photo bytes come through the relay (desk/photofetch.py)."""
+        self.lanes["photofetch"] = photofetch.run(self)
+
     def results(self) -> None:
         self.lanes["results"] = results_lane.run(self)
 
@@ -557,8 +564,19 @@ class Tick:
             lane.shown(pool[0])
             lane.note_use(record_use(self.desk, pool[0], "story second" if slot == "2" else "story",
                                      doc.get("subjects") or [], self.now, draft=doc["id"]))
-        else:
-            assign(self.desk, doc["id"], slot, None, msg=f"No unused photos of {who or 'this subject'} left.")
+            return
+        # Nothing of the subject left: an event frame, never an empty image (George, 14 Dec 2026). A performer
+        # card is the player's own photo or it stays held, so it never gets one.
+        event = None if performer else event_fallback(self.desk, doc, slot, self.idx)
+        if event is not None:
+            assign(self.desk, doc["id"], slot, event)
+            lane.note_use(record_use(self.desk, event, "story second" if slot == "2" else "story",
+                                     doc.get("subjects") or [], self.now, draft=doc["id"]))
+            return
+        msg = f"No unused photos of {who or 'this subject'} left."
+        assign(self.desk, doc["id"], slot, None, msg=msg)
+        if not performer:
+            log_gap(self.desk, doc["id"], slot, msg)
 
     # ── intake ────────────────────────────────────────────────────────────
     def intake(self) -> None:
@@ -1203,7 +1221,7 @@ class Tick:
                 d["imgMsg"] = f"No photo found for {who}." + (f" {notes[0]}" if notes else "")
             return d
 
-        mutate_draft(self.desk, doc["id"], fn)
+        stored = mutate_draft(self.desk, doc["id"], fn) or doc
         extra = {"candidates": cands, "photoNotes": notes}
         if isinstance(pick.get("why"), dict):
             extra["photoWhy"] = {k: str(v)[:200] for k, v in pick["why"].items()}
@@ -1214,6 +1232,17 @@ class Tick:
                                  draft=doc["id"]))
         lane.note_use(record_use(self.desk, s2 if isinstance(s2, dict) else None, "story second", subjects, self.now,
                                  draft=doc["id"]))
+        # Two photos on every card (George, 14 Dec 2026): a slot the pick left empty gets an event frame now.
+        # A Flickr pause still re-picks it later (retry_photos replaces an arena or event frame).
+        for slot_no in ("1", "2"):
+            if (stored.get("photos") or {}).get(slot_no):
+                continue
+            event = event_fallback(self.desk, stored, slot_no, self.idx)
+            if event is None:
+                continue                                # photofetch's sweep logs it in health
+            stored = assign(self.desk, doc["id"], slot_no, event) or stored
+            lane.note_use(record_use(self.desk, event, "story second" if slot_no == "2" else "story", subjects,
+                                     self.now, draft=doc["id"]))
 
     def retry_photos(self) -> None:
         """Drafts whose photo pick Flickr paused (HTTP 429): picked again once the pause is over. Only an arena,

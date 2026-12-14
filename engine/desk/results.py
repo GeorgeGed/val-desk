@@ -285,14 +285,23 @@ def _remember(t: Any, choice: dict | None, lane: str, subjects: list[dict]) -> N
                          "used_at": iso(t.now)})
 
 
-def other_stage(not_id: str, item_key: str) -> dict | None:
-    for p in stage_photos():
-        if str(p.get("flickr_id") or "") != not_id and str(p.get("key") or "") != not_id:
-            choice = dict(p)
-            choice["src"] = "stock"
-            choice["card_type"] = "stage"
-            return choice
-    return None
+def other_stage(not_id: str, item_key: str, subjects: list[dict] | None = None, idx: Any = None,
+                not_shoot: str = "") -> dict | None:
+    """An event frame for image 2 when the second side has no photo: the teams' own league first, then recent
+    VCT events (news.photos.event_rows), another shoot than image 1 while one is left (photos lane, round 2)."""
+    try:
+        rows = news_photos.event_rows(news_photos.fallback_region(subjects or [], idx), item_key)
+    except Exception:  # noqa: BLE001 - the plain stock list still serves
+        rows = [dict(p) for p in stage_photos()]
+    rows = [p for p in rows if str(p.get("flickr_id") or "") != not_id and str(p.get("key") or "") != not_id]
+    best = next((p for p in rows if not not_shoot or str(p.get("shoot") or "") != not_shoot), None) or \
+        (rows[0] if rows else None)
+    if best is None:
+        return None
+    choice = dict(best)
+    choice["src"] = "stock"
+    choice["card_type"] = "stage"
+    return choice
 
 
 def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str,
@@ -304,7 +313,7 @@ def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], 
         c2 = next((c for c in rest2 if _cid(c) != _cid(c1)), None)
     if c2 is None:
         c2 = next((c for c in rest1 if _cid(c) != _cid(c1) and c.get("card_type") != "stage"), None) \
-            or other_stage(_cid(c1), item_key)
+            or other_stage(_cid(c1), item_key, list(first[0]) + list(second[0]), t.idx, str((c1 or {}).get("shoot") or ""))
     _remember(t, c1, lane, first[0])
     _remember(t, c2, lane + " second", second[0] or first[0])
     return {"1": c1, "2": c2, "cands": {"1": [lean_choice(c) for c in rest1][:30],
