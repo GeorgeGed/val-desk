@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from news import x as news_x
+from news._resolve import RETIRED_OPENER, with_opener
 
 from . import clips as desk_clips
 from . import feed as desk_feed
@@ -18,7 +19,8 @@ from . import library
 from . import shrink
 from . import settings as desk_settings
 from .context import SOURCES_STATE, Desk
-from .drafts import board_draft, get_draft, include_for, mutate_draft, slot_wants, served_key
+from .drafts import (board_draft, desk_lane, get_draft, get_extras, include_for, mutate_draft, set_extras,
+                     slot_wants, served_key)
 from .ops import (add_spend, key_lane_notes, lanes, new_id, record_errors, recent_errors, spend_rows_today,
                   spent_today)
 from .photojobs import assign, next_candidate, record_use, stock_keys
@@ -233,6 +235,8 @@ def _post(desk: Desk, segs: list[str], body: Any) -> dict:
         return compose(desk, body)
     if route == "repick" and len(segs) == 2:
         return repick(desk, body)
+    if route == "admin" and segs[2:] == ["openers"]:
+        return fix_openers(desk, body)
     if route == "trimall":
         return {"ok": True, "queued": 0, "waiting": 0}
     if route == "lib" and len(segs) == 5 and segs[2] == "player" and segs[4] == "add":
@@ -502,6 +506,56 @@ def repick(desk: Desk, body: Any) -> dict:
     for i in ids:
         _queue(desk, f"repick-{i}", {"kind": "repick", "draftId": i, "force": force})
     return {"ok": True, "queued": len(ids), "drafts": ids, "missing": missing, "force": force}
+
+
+OPENER_DAYS = 30
+
+
+def fix_openers(desk: Desk, body: Any) -> dict:
+    """Admin, run once after the round-2 deploy: stored news drafts that still open with "SOURCES 🚨:" (or
+    another retired opener) open with "NEW 🚨:" (contract 1). Only the opener changes: "reportedly" and the
+    [@source] line stay. The caption, its alternatives and the stored copy are rewritten; a lead's or a
+    duplicate's caption is the source post itself and is left alone.
+
+    {"days": 1-60 (default 30)} limits it to drafts created in the last days; "dryRun": true lists them only."""
+    b = body if isinstance(body, dict) else {}
+    days = min(60, max(1, to_int(b.get("days"), OPENER_DAYS)))
+    dry = bool(b.get("dryRun"))
+    cutoff = iso(desk.now() - timedelta(days=days))
+    checked, changed = 0, []
+    for row in sorted(desk.store.query(DRAFTS, [("createdAt", ">=", cutoff)]), key=lambda r: int(r.get("id") or 0)):
+        if desk_lane(row) != "news":
+            continue
+        checked += 1
+        extras = get_extras(desk, row["id"])
+        copy = extras.get("copy") if isinstance(extras.get("copy"), dict) else None
+        if not copy:
+            continue                                    # never written by the desk: the caption is the post
+        texts = [row.get("caption"), *(row.get("captionAlts") or []), copy.get("caption"),
+                 *(copy.get("caption_alts") or []), (copy.get("event") or {}).get("opener")]
+        if not any(isinstance(t, str) and RETIRED_OPENER.match(t) for t in texts):
+            continue
+        changed.append(int(row["id"]))
+        if dry:
+            continue
+
+        def fn(d: dict) -> dict:
+            cap = str(d.get("caption") or "")
+            d["captionAlts"] = [with_opener(a) for a in d.get("captionAlts") or [] if isinstance(a, str)]
+            if RETIRED_OPENER.match(cap):
+                d["caption"] = with_opener(cap)
+                d["rev"] = int(d.get("rev") or 1) + 1
+            return d
+
+        mutate_draft(desk, row["id"], fn)
+        ev = dict(copy.get("event") or {})
+        if RETIRED_OPENER.match(str(ev.get("opener") or "")):
+            ev["opener"] = "NEW 🚨:"
+        set_extras(desk, row["id"], {"copy": {**copy, "caption": with_opener(str(copy.get("caption") or "")),
+                                              "caption_alts": [with_opener(a) for a in copy.get("caption_alts") or []
+                                                               if isinstance(a, str)],
+                                              "event": ev}})
+    return {"ok": True, "checked": checked, "changed": changed, "dryRun": dry, "days": days}
 
 
 def compose(desk: Desk, body: Any) -> dict:

@@ -23,7 +23,7 @@ def stored(desk):
 
 def test_news_drafts_carry_lane_news_and_how_they_came_in(desk, fake):
     fake.x_items = [fake.item(1, "Fnatic sign Boaster"), fake.item(2, "Pizza for the team")]
-    fake.verdicts = {"x:2": {"score": 40, "kind": "REPORT", "subjects": XIPTO}}
+    fake.verdicts = {"x:2": {"score": 30, "kind": "REPORT", "subjects": XIPTO}}
     run_tick(desk)
     rows = stored(desk).values()
     assert {d["lane"] for d in rows} == {"news"}

@@ -12,6 +12,7 @@ Stored draft (collection drafts, id = str(int id)): every board field, camelCase
     needsPhotos   a slot waits for bytes from the Mac helper (the /photos/jobs query)
     rejected      Flickr ids / urls the Mac helper refused for this draft
     pending       {"alts": bool, "redraw": bool, "newphoto": [slots]}
+    skipReason    why the desk itself moved it to skipped (contract 2: "Older than 24 h: ...")
     hasVideo, video, clip   clip drafts (desk/clips.py): the mp4 in GCS and where the clip came from
 Big things live beside it in draftx/<id>: {copy, item, verdict, candidates, photoNotes}.
 
@@ -41,10 +42,10 @@ BOARD_KEYS = ("id", "storyId", "rev", "kind", "status", "column", "inWorkSince",
               "quoteTrimmable", "sourceReply", "marketLine", "marketTitle", "marketUrl", "marketSlug", "include",
               "holdReason", "photoSubject", "secondSubject", "expiresWith", "expiresAt", "sources", "createdAt",
               "sourcePostedAt", "detectedAt", "posting", "hasImages", "hasVideo", "imgV", "imgMsg", "expected",
-              "typicalViews", "auto", "tier2")
+              "typicalViews", "auto", "tier2", "skipReason")
 # Optional board keys (BOARD-CONTRACT §2, typed with "?") dropped from feed rows while at their default.
 LEAN_DROP = {"marketSlug": "", "expiresWith": "", "expiresAt": None, "hasVideo": False, "imgMsg": "",
-             "expected": None, "typicalViews": None, "auto": None, "tier2": None}
+             "expected": None, "typicalViews": None, "auto": None, "tier2": None, "skipReason": ""}
 
 
 # ── building ──────────────────────────────────────────────────────────────────
@@ -214,7 +215,7 @@ def board_draft(doc: dict, settings: dict | None = None, lean: bool = False) -> 
     d["score"] = board_score(doc.get("score100"))
     for key in ("status", "category", "label", "format", "top", "strip", "headline", "title", "caption", "quoteMode",
                 "sourceReply", "marketLine", "marketTitle", "marketUrl", "marketSlug", "holdReason", "photoSubject",
-                "secondSubject", "expiresWith"):
+                "secondSubject", "expiresWith", "skipReason"):
         d[key] = str(doc.get(key) or "") if key != "format" else str(doc.get(key) or "two_image")
     d["rumor"] = bool(doc.get("rumor"))
     d["quoteTrimmable"] = bool(doc.get("quoteTrimmable"))

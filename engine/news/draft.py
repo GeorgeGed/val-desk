@@ -187,7 +187,8 @@ def gate_event(ev: dict[str, Any], item: RawItem, *, idx: RosterIndex, cfg: Desk
     hold = ""
     chk = check_event(ev, title=title, body=body, tier=tier, author=author, lane=lane, url=item.get("url"),
                       speaker=speaker, speaker_team=speaker_team, posted_at=item.get("posted_at"), now=now,
-                      blocked=list(cfg.get("blocked") or []), known_handles=known_handles)
+                      blocked=list(cfg.get("blocked") or []), known_handles=known_handles,
+                      official_accounts=cfg.get("official_accounts") or None)
     if chk["outcome"] != "continue":
         hold = chk["reason"]
     if chk.get("certainty_note"):

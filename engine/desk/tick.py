@@ -32,8 +32,8 @@ from . import newslane
 from . import results as results_lane
 from . import stats as stats_lane
 from .context import SOURCES_STATE, Desk
-from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
-                     new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
+from .drafts import (GENERIC_MARKET, board_score, desk_lane, find_stories, get_draft, get_extras, market_title,
+                     mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use, same_shoot
 from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
@@ -52,6 +52,7 @@ READY_MAX_AGE = timedelta(hours=12)
 MAX_ATTEMPTS = 3
 FULL_EVERY = timedelta(minutes=10)
 PRUNE_EVERY = timedelta(hours=1)
+OLD_SWEEP_EVERY = timedelta(minutes=30)
 STATE_DOC = "state"
 CATEGORIES = {"roster", "official", "drama", "update", "other", "market", "quote", "result", "schedule", "stat",
               "stats", "meme", "clip"}
@@ -100,6 +101,7 @@ class Tick:
         self.by_key = {r["key"]: r for r in self.recs}
         self.idx: Any = None
         self._known: list[str] | None = None
+        self._official: dict[str, dict] | None = None
         self._uses: list[dict] | None = None
         self._photo_lane: PhotoLane | None = None
         self.used_sources: dict[str, int] = {}
@@ -151,8 +153,18 @@ class Tick:
             self._known = newslane.known_handles(self.recs, self.idx)
         return self._known
 
+    def official_accounts(self) -> dict[str, dict]:
+        """Accounts whose quoted post is the team's (or person's, or league's) own announcement: confirmed news."""
+        if self._official is None:
+            self._official = newslane.official_accounts(self.recs, self.idx)
+        return self._official
+
+    def news_cfg(self) -> dict:
+        """cfg for the news port's calls: the settings plus the accounts that make a quoted post official."""
+        return {**self.cfg(), "official_accounts": self.official_accounts()}
+
     def write(self, key: str, item: dict, **kw: Any) -> tuple[dict, list, list]:
-        return news_draft.write_draft(key, item, idx=self.idx, cfg=self.cfg(), known_handles=self.known_handles(),
+        return news_draft.write_draft(key, item, idx=self.idx, cfg=self.news_cfg(), known_handles=self.known_handles(),
                                       now=self.now, **kw)
 
     # ── the run ───────────────────────────────────────────────────────────
@@ -171,6 +183,7 @@ class Tick:
         self.step("triage", self.triage)
         self.step("drafts", self.draft_ready)
         self.step("photos", self.retry_photos)
+        self.step("stale", self.sweep_old)
         self.step("cards", self.cards)
         self.step("clips", lambda: desk_clips.run(self))      # after the quick card redraws: it needs 75 s
         self.step("prune", self.prune)
@@ -614,7 +627,7 @@ class Tick:
                 try:
                     keep, reason = news_prefilter.prefilter(it, now=self.now, blocked=cfg["blocked"],
                                                             source=self.by_key.get(it.get("source_key") or ""),
-                                                            max_age_hours=newslane.STALE_HOURS)
+                                                            max_age_hours=newslane.max_age_hours(cfg))
                 except Exception as exc:  # noqa: BLE001 - everything goes on to triage, which caps itself
                     prefilter_broken = True
                     self.err("prefilter", exc)
@@ -693,10 +706,15 @@ class Tick:
         self.check_cap()        # capped: leave the pile unread until the London day turns (Firestore reads cost)
         pending = self.store.query(ITEMS, [("status", "==", "pending")], limit=500)
         live = []
+        max_age = newslane.max_age_hours(self.cfg())
         for p in pending:
             seen = parse_iso(p.get("detectedAt")) or self.now
+            posted = newslane.posted_time(p)
             if self.now - seen > PENDING_MAX_AGE:
                 self.store.set(ITEMS, p["_id"], {**_strip(p), "status": "expired", "reason": "not judged within 6 hours"})
+            elif newslane.too_old(posted, self.now, max_age):
+                hours = (self.now - posted).total_seconds() / 3600 if posted else 0
+                self.store.set(ITEMS, p["_id"], {**_strip(p), "status": "skipped", "reason": f"stale: {round(hours)}h old"})
             else:
                 live.append(p)
         live.sort(key=lambda p: str(p.get("postedAt") or p.get("detectedAt") or ""), reverse=True)
@@ -708,7 +726,7 @@ class Tick:
                 break
             batch = todo[start:start + TRIAGE_BATCH]
             verdicts, spend, errors = news_triage.triage_items(key, [b["item"] for b in batch], idx=self.idx,
-                                                               cfg=self.cfg(), sources=self.by_key)
+                                                               cfg=self.news_cfg(), sources=self.by_key)
             self.absorb(spend, errors)
             vmap = {str(v.get("key")): v for v in verdicts or [] if isinstance(v, dict)}
             for b in batch:
@@ -747,9 +765,17 @@ class Tick:
             return
         ready = self.store.query(ITEMS, [("status", "==", "ready")], limit=200)
         fresh = []
+        max_age = newslane.max_age_hours(self.cfg())
         for r in ready:
             seen = parse_iso(r.get("detectedAt")) or self.now
-            if self.now - seen > READY_MAX_AGE:
+            posted = newslane.posted_time(r)
+            if posted is not None and newslane.too_old(posted, self.now, max_age):
+                doc = _strip(r)
+                doc["status"] = "lead"
+                self._lead_draft(doc, r.get("verdict") or {}, newslane.older_reason(posted, max_age)
+                                 + " Restore it and ask for a redraw to write it.")
+                self.store.set(ITEMS, r["_id"], doc)
+            elif self.now - seen > READY_MAX_AGE:
                 doc = _strip(r)
                 doc["status"] = "lead"
                 self._lead_draft(doc, r.get("verdict") or {}, "Not drafted within 12 hours"
@@ -1229,6 +1255,35 @@ class Tick:
         doc.update(status="duplicate", draftId=draft_id)
         self.store.set(ITEMS, doc["key"], doc)
         self.summary["duplicates"] += 1
+
+    # ── freshness (contract 2) ────────────────────────────────────────────
+    def sweep_old(self) -> None:
+        """An unsorted news draft whose original post (else the draft) is more than 24 h old moves to skipped,
+        with skipReason "Older than 24 h: ...". Drafts George touched (restored, moved, edited, in work) stay."""
+        state = self.store.get(CURSORS, STATE_DOC) or {}
+        last = parse_iso(state.get("lastOldSweep"))
+        if last is not None and self.now - last < OLD_SWEEP_EVERY:
+            return
+        moved = 0
+        for d in self.store.query(DRAFTS_COLL, [("column", "==", "unsorted")]):
+            if desk_lane(d) != newslane.LANE or d.get("moved") or d.get("edited") or d.get("inWorkSince"):
+                continue
+            posted = newslane.posted_time({"sourcePostedAt": d.get("sourcePostedAt")}) or parse_iso(d.get("createdAt"))
+            if not newslane.too_old(posted, self.now, newslane.OLD_HOURS) or posted is None:
+                continue
+            why = newslane.older_reason(posted)
+
+            def fn(cur: dict, why: str = why) -> dict | None:
+                if cur.get("column") != "unsorted" or cur.get("moved") or cur.get("edited") or cur.get("inWorkSince"):
+                    return None
+                return {**cur, "column": "skipped", "skipReason": why}
+
+            if mutate_draft(self.desk, d["_id"], fn):
+                moved += 1
+        latest = self.store.get(CURSORS, STATE_DOC) or {}
+        self.store.set(CURSORS, STATE_DOC, {**latest, "lastOldSweep": iso(self.now)})
+        if moved:
+            self.lanes["stale"] = f"Moved {moved} news draft{'s' if moved != 1 else ''} older than 24 h to skipped."
 
     # ── housekeeping ──────────────────────────────────────────────────────
     def prune(self) -> None:

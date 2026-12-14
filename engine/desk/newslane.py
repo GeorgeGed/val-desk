@@ -28,7 +28,8 @@ from .store import STORIES
 from .util import iso, parse_iso
 
 LANE = "news"
-STALE_HOURS = 24.0          # an RSS article or post older than this is skipped as stale (n8n used 6 h)
+STALE_HOURS = 24.0          # the old intake cutoff; round 2 reads newsMaxAgeHours (default 12) instead
+OLD_HOURS = 24.0            # contract 2: an unsorted news draft whose post is older moves to skipped
 SAFETY_HOURS = 6.0          # default gap between 24 h safety sweeps (setting xSafetyHours, 0 = off)
 DATA = Path(__file__).resolve().parent.parent / "data"
 TEAMDAY = "teamday|"
@@ -57,6 +58,38 @@ def safety_due(state: dict[str, Any] | None, settings: dict[str, Any] | None, no
     return last is None or now - last >= timedelta(hours=hours)
 
 
+# ── freshness (round 2: "some of these are yesterday") ────────────────────────
+def max_age_hours(cfg: dict[str, Any] | None) -> float:
+    try:
+        return max(1.0, float((cfg or {}).get("news_max_age_hours") or 12.0))
+    except (TypeError, ValueError):
+        return 12.0
+
+
+def posted_time(doc: dict[str, Any] | None) -> datetime | None:
+    """When the original post went out: an item's postedAt / item.posted_at, a draft's sourcePostedAt."""
+    d = doc or {}
+    for raw in (d.get("postedAt"), (d.get("item") or {}).get("posted_at") if isinstance(d.get("item"), dict) else None,
+                d.get("sourcePostedAt"), d.get("posted_at")):
+        when = parse_iso(raw) if raw else None
+        if when is not None:
+            return when
+    return None
+
+
+def when_text(when: datetime) -> str:
+    return f"{when.day} {when.strftime('%b %H:%M')} UTC"
+
+
+def too_old(posted: datetime | None, now: datetime, hours: float) -> bool:
+    return posted is not None and now - posted > timedelta(hours=hours)
+
+
+def older_reason(posted: datetime, hours: float = OLD_HOURS) -> str:
+    """skipReason / holdReason for a story whose post is too old (contract 2 starts it "Older than 24 h")."""
+    return f"Older than {hours:g} h: the post is from {when_text(posted)}."
+
+
 # ── sources the desk knows ────────────────────────────────────────────────────
 def team_accounts() -> list[dict]:
     """Teams' and staff members' own X accounts. They sit disabled in the n8n sources table (never polled);
@@ -82,6 +115,47 @@ def known_handles(recs: list[dict], idx: Any = None) -> list[str]:
         if isinstance(p, dict) and p.get("twitter"):
             out.append(str(p["twitter"]))
     return list(dict.fromkeys(h.lstrip("@") for h in out if h))
+
+
+def official_accounts(recs: list[dict], idx: Any = None) -> dict[str, dict]:
+    """Accounts whose own post is an announcement, by lower-case handle: {"kind": "league" | "team" | "person",
+    "team": team code, "person": name, "names": the team's or person's other names}. Official-tier X sources
+    (leagues and Riot, or a player when the source names a speaker), every team and staff account from the n8n
+    table, every roster person's own handle. A post that quotes the account for its claim carries that team's
+    or person's own announcement: confirmed news (draft 180, 13-14 Dec 2026)."""
+    teams: dict[str, list[str]] = {}
+    for t in (idx or {}).get("teams") or []:
+        if isinstance(t, dict) and t.get("code"):
+            teams[str(t["code"]).upper()] = [str(n) for n in [t.get("code"), t.get("name"), *(t.get("aliases") or [])] if n]
+    out: dict[str, dict] = {}
+
+    def add(handle: Any, kind: str, team: Any = None, person: Any = None, names: list[str] | None = None) -> None:
+        h = str(handle or "").lstrip("@").strip().lower()
+        if not h or h in out:
+            return
+        code = str(team or "").upper()
+        if kind == "team":
+            names = teams.get(code) or ([str(team)] if team else [])
+        out[h] = {"kind": kind, "team": code or None, "person": str(person) if person else None, "names": names or []}
+
+    for r in recs:
+        if r.get("kind") == "x" and r.get("tier") == "official" and r.get("handle"):
+            if r.get("speaker"):
+                add(r["handle"], "person", r.get("speaker_team"), r["speaker"])
+            elif r.get("speaker_team"):
+                add(r["handle"], "team", r["speaker_team"])
+            else:
+                add(r["handle"], "league")
+    for a in team_accounts():
+        if a.get("kind") == "team":
+            add(a["handle"], "team", a.get("team_code"))
+        else:
+            add(a["handle"], "person", a.get("team_code"), a.get("person"))
+    for p in (idx or {}).get("people") or []:
+        if isinstance(p, dict) and p.get("twitter") and p.get("handle"):
+            add(p["twitter"], "person", p.get("team_code"), p["handle"],
+                [str(n) for n in [p.get("real_name"), *(p.get("aliases") or [])] if n])
+    return out
 
 
 # ── one story per team per day ────────────────────────────────────────────────

@@ -157,7 +157,7 @@ def verdict_for(post: dict) -> dict:
                  category="roster", score=82, reason="A trusted desk reports FNATIC and Veqaj are parting ways.")
     elif "BBL" in text and "OFFICIAL" in text:
         v.update(is_news=True, reject_reason="none", kind="LFT", certainty="confirmed", team="BBL",
-                 category="roster", score=48, reason="BBL let their players talk to other teams; minor.")
+                 category="roster", score=30, reason="BBL let their players talk to other teams; minor.")
     return v
 
 
@@ -408,6 +408,7 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
 PAGE_TYPE: dict[str, tuple[bool, Any]] = {
     "lane": (True, lambda v: v in ("news", "results", "stats", "clips", "quotes")),
     "copiedAt": (False, _str), "linkLine": (False, _str), "linkAt": (False, _str),
+    "skipReason": (False, _str),        # ROUND2 contract 2: why the desk moved a draft to skipped
     "video": (False, lambda v: isinstance(v, dict) and {"bytes", "parts", "partBytes", "durationMs", "w", "h"} <= set(v)),
 }
 
@@ -536,7 +537,8 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert uses == [("story", PHOTO_A["id"], "veqaj"), ("story second", PHOTO_B["id"], "veqaj")]
     # The lead: a lean draft in skipped that says why.
     lead = get_draft(desk, items[f"x:{BBL_ID}"]["draftId"])
-    assert lead["column"] == "skipped" and lead["holdReason"].startswith("Lead only: scored 5/10")
+    assert lead["column"] == "skipped"
+    assert lead["holdReason"].startswith("Lead only: scored 3/10, under the drafting bar of 4/10.")
 
     # The board's view through the real MCP tool: the board's Draft type, field for field.
     d = feed_draft(draft_id)

@@ -35,6 +35,7 @@ EXEC_ROLES = js("\\b(ceo|owner|co-owner|general manager|gm|director|president|ch
 _DASH = re.compile("[–—]")
 _LINK = js("https?:\\/\\/", "i")
 _WRAPPER = js("@\\w+\\s+(reports?|posted|says|writes)\\s*:", "i")
+_HEDGED = js("\\b(reportedly|according to reports|reports say|sources say|rumou?red|allegedly)\\b", "i")
 _REPORTED_WORDS = js("\\b(reportedly|set to|according to reports|reports say|are expected to|is expected to|leak|leaks|leaked|datamined|could|may|might|appears to|seems to|according to the vct database|database shows)\\b", "i")
 _IF = js("\\bif\\b", "i")
 _MAYBE = js("\\b(could|might|may)\\b", "i")
@@ -184,6 +185,9 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     game_announcement = kind == "GAME_UPDATE" and not is_leak
     if certainty == "reported" and not game_announcement and not _REPORTED_WORDS.search(tweet):
         problems.append("reported story is worded as confirmed")
+    if certainty == "confirmed" and _HEDGED.search(tweet):
+        # Draft 180 (14 Dec 2026): RRQ's own announcement went out "reportedly" (round 2: confirmed is fact).
+        problems.append("confirmed story is worded as reported")
     evidence = " ".join([str(ev.get("evidence_quote") or ""), str(ev.get("action") or "")])
     conditional = bool(_IF.search(evidence) or _MAYBE.search(evidence) or _SPECULATIVE.search(evidence))
     if conditional and _FIRM_MOVE.search(tweet):

@@ -5,7 +5,8 @@ Deterministic rules on top of the model's verdicts:
   - RESULT is not news in the beta (the results lane is not built).
   - A rumour on a kind outside PERSON_KINDS + TEAM_KINDS is not news; a roster rumour becomes reported.
   - A confirmed claim from a non-official source becomes reported, unless a trusted reporter relays an
-    OFFICIAL announcement (§4 gate 13).
+    OFFICIAL announcement (§4 gate 13), or the post quotes the story's own team, person or league account
+    naming its subject: that is their own announcement, confirmed (round 2, draft 180).
   - A signal (or discovery) source stays a lead: its score is capped below draft_min_score unless the
     post relays a report (credits, a quoted post, an X status link or a news-site link; §4 gate 20).
 """
@@ -16,7 +17,9 @@ import re
 from typing import Any
 
 from ._jsre import js
-from ._validate import PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFICIAL_RELAY, _X_STATUS, clean_name, handle_of
+from ._text import has_word
+from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFICIAL_RELAY, _X_STATUS, account_is_about,
+                        clean_name, handle_of)
 from .claude import ClaudeError, call_tool
 from .prefilter import split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_SYSTEM, TRIAGE_TOOL
@@ -77,8 +80,24 @@ _QUALIFY = re.compile(
     re.I)
 
 
+def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
+                       official_accounts: dict[str, dict] | None) -> str:
+    """The handle when the post quotes the story's own team, person or league account and the quoted post names
+    the person or team; else "". (The drafting call checks the claim itself is in the quoted post.)"""
+    quoted = item.get("quoted") if isinstance(item.get("quoted"), dict) else {}
+    handle = str((quoted or {}).get("author") or "").lstrip("@")
+    if not handle or not official_accounts or kind in ("GAME_UPDATE", "RESULT", "NONE"):
+        return ""
+    if handle.lower() == str(item.get("author") or "").lstrip("@").lower():
+        return ""
+    words = str((quoted or {}).get("text") or "")
+    named = (bool(person) and has_word(words, str(person))) or (bool(team) and has_word(words, str(team)))
+    acct = official_accounts.get(handle.lower())
+    return handle if named and account_is_about(acct, handle, person=person, teams=[team]) else ""
+
+
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
-                   min_score: int) -> Verdict:
+                   min_score: int, official_accounts: dict[str, dict] | None = None) -> Verdict:
     """The model's verdict plus the deterministic rules."""
     title, body = split_title(item)
     text = "\n".join([title or "", body])
@@ -112,7 +131,14 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
             is_news, reject = False, "question_or_speculation"
         else:
             certainty, rumor = "reported", True
-    if certainty == "confirmed" and tier != "official":
+    own = ""
+    if not rumor and certainty in ("reported", "confirmed") and tier != "official":
+        own = quotes_own_account(item, kind, handle_of(clean_name(raw.get("person"))), clean_name(raw.get("team")),
+                                 official_accounts)
+        if own:
+            certainty = "confirmed"
+            notes.append(f"quotes @{own}'s own announcement: confirmed")
+    if certainty == "confirmed" and tier != "official" and not own:
         relay = (tier == "trusted_report" and kind != "GAME_UPDATE"
                  and bool(_OFFICIAL_RELAY.search(re.split(r"\n\nQuoting @", text)[0])))
         if not relay:
@@ -158,7 +184,7 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
     if not items:
         return verdicts, spend, errors
     model = cfg.get("triage_model") or "claude-haiku-5-5"
-    min_score = int(cfg.get("draft_min_score") or 55)
+    min_score = int(cfg.get("draft_min_score") if cfg.get("draft_min_score") is not None else 40)
     cap = float(cfg.get("cap_usd") or 0)
     spent = float(cfg.get("spent_today") or 0)
     batch_size = max(1, min(int(batch_size or BATCH), BATCH))
@@ -191,5 +217,6 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
             if raw is None:
                 errors.append({"source": "claude", "error": f"triage gave no verdict for {it.get('key')}"})
                 continue
-            verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score))
+            verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score,
+                                           cfg.get("official_accounts") or None))
     return verdicts, spend, errors

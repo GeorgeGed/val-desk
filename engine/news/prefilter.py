@@ -51,8 +51,11 @@ def split_title(item: RawItem) -> tuple[str, str]:
 
 def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: SourceRec | None,
               max_age_hours: float = 24.0, attempts: int = 0, preset_event: bool = False,
-              exclude_game_changers: bool = True) -> tuple[bool, str]:
-    """(keep, reason). reason is shown on the board for skipped items ("" when kept)."""
+              exclude_game_changers: bool = False) -> tuple[bool, str]:
+    """(keep, reason). reason is shown on the board for skipped items ("" when kept).
+
+    Game Changers news is in since round 2 (14 Dec 2026: "as much news as possible", roster moves of any VCT,
+    Challengers or Game Changers player count); n8n dropped it, and exclude_game_changers=True still does."""
     src = source or {}
     title, raw_body = split_title(item)
     body = raw_body.strip()
