@@ -42,7 +42,8 @@ def test_happy_path_drafts_news(desk, fake):
     out = run_tick(desk)
     assert out["full"] is True and out["fetched"] == 2 and out["fresh"] == 2 and out["skipped"] == 1
     assert out["triaged"] == 1 and out["drafted"] == 1
-    assert fake.calls["collect_x"][0]["full"] is True and fake.calls["collect_rss"] == [3]
+    rss_feeds = sum(1 for r in desk.sources if r["lane"] == "rss")          # 6 since round 2
+    assert fake.calls["collect_x"][0]["full"] is True and fake.calls["collect_rss"] == [rss_feeds]
     [d] = feed(desk)
     assert d["column"] == "unsorted" and d["kind"] == "new" and d["score"] == 8 and d["category"] == "roster"
     assert d["caption"] == "NEW 🚨: Fnatic sign Boaster" and d["label"] == "OFFICIAL"
@@ -231,12 +232,15 @@ def test_a_failing_lane_never_stops_the_tick(desk, fake):
 def test_unbuilt_news_port_is_recorded_not_fatal(env, clock, monkeypatch):
     """With placeholder news functions (NotImplementedError) every lane records 'not built yet' and the tick ends."""
     import news.draft, news.eventkey, news.photos, news.prefilter, news.roster, news.rss, news.triage, news.x
+    import news.lptransfers, news.reddit, news.riotnews, news.vlrforum
     from desk.context import Desk
 
     def unbuilt(*a, **kw):
         raise NotImplementedError("news module not built yet")
 
     for mod, names in ((news.x, ("collect_x", "fetch_tweet", "account_posts")), (news.rss, ("collect_rss",)),
+                       (news.vlrforum, ("collect_vlrforum",)), (news.reddit, ("collect_reddit",)),
+                       (news.riotnews, ("collect_riot",)), (news.lptransfers, ("collect_lptransfers",)),
                        (news.prefilter, ("prefilter",)), (news.triage, ("triage_items",)),
                        (news.draft, ("write_draft", "write_alts")), (news.roster, ("build_roster_index",)),
                        (news.eventkey, ("dedupe_keys", "event_key", "is_follow_up")),

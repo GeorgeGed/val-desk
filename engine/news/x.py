@@ -53,6 +53,27 @@ _last_request = {"at": float("-inf")}
 _MEDIA_HOST = re.compile(r"^https://pbs\.twimg\.com/")
 _LARGE = re.compile(r"^https://pbs\.twimg\.com/media/[^?]+$")
 _RT = re.compile(r"^RT @[A-Za-z0-9_]+")
+
+# Org accounts that post about every game the org plays (sources.json "filter": "valorant": NAVI, FURIA, Vitality...)
+# are read only for tweets that name VALORANT (the game, VCT, a VAL tag, its events) or read like a roster move, in
+# the languages they post in; triage then tells a VALORANT move from another game's. On 14 Dec this kept 10 of 243
+# such tweets (RRQ's "WELCOME TO THE KINGDOM, RRQ @phoFPS!" among them) and left out CS2, PUBG, Halo and replies.
+# Words other games share stay out: a bare "Kickoff" (Vitality's "Kickoff LAN London" and Gentle Mates' "Kick Off
+# Classic" were Rocket League, and the first was drafted as VCT news), "roster", "official" and "join us".
+ORG_VALORANT = re.compile(r"valorant|\bvct\b|#vct\w*|\bval\b|#\w*val\w*|\bvlr\b|\bvcl\b|game\s*changers|"
+                          r"\brbhg\b|red\s*bull\s*home\s*ground|\bchampions\s+tour\b|\bradiant\b", re.I)
+ORG_ROSTER = re.compile(r"\bwelcome\b|\bjoin(s|ed|ing)\b|\bsign(s|ed|ing)\b|\bpart(s|ed|ing)?\s+ways\b|\bfarewell\b|"
+                        r"\bleav(e|es|ing)\b|\bstep(s|ped|ping)?\s+(down|away|back)\b|\bbench(ed)?\b|\binactive\b|"
+                        r"\bfree\s+agen|\bcontract\b|\bnew\s+(igl|coach|head\s+coach|player|member|era)\b|"
+                        r"\bannounc|\bofficially\b|bem[-\s]?vind|bienvenu|bienvenid|ho[şs]\s*geldin|ようこそ|加入|환영|欢迎|"
+                        r"入団|\bdespedi|obrigad[oa]\s+por\s+tudo|merci\s+pour\s+tout", re.I)
+
+
+def passes_filter(src: SourceRec | dict[str, Any], text: str) -> bool:
+    """False for a tweet from a "valorant"-filtered org account that names neither VALORANT nor a roster move."""
+    if str(src.get("filter") or "") != "valorant":
+        return True
+    return bool(ORG_VALORANT.search(text or "") or ORG_ROSTER.search(text or ""))
 _STATUS = re.compile(r"(?:x|twitter)\.com/(?:#!/)?(?:[A-Za-z0-9_]{1,15}|i(?:/web)?)/status(?:es)?/(\d{5,25})", re.I)
 
 
@@ -252,7 +273,8 @@ def normalize_tweet(t: dict[str, Any], src: SourceRec | None) -> RawItem | None:
 
 
 def normalize_x(pages: list[dict[str, Any]], sources: list[SourceRec]) -> list[RawItem]:
-    """normalizeX: drop unknown authors, repeats, retweets, and replies from non-official sources."""
+    """normalizeX: drop unknown authors, repeats, retweets, replies from non-official sources, and an org account's
+    tweets about its other games (passes_filter)."""
     by_handle = {str(s["handle"]).lower(): s for s in _x_sources(sources)}
     rows: list[RawItem] = []
     seen: set[str] = set()
@@ -271,7 +293,7 @@ def normalize_x(pages: list[dict[str, Any]], sources: list[SourceRec]) -> list[R
             if t.get("isReply") and src.get("tier") != "official":
                 continue
             item = normalize_tweet(t, src)
-            if item:
+            if item and passes_filter(src, str(item.get("text") or "")):
                 rows.append(item)
     return rows
 

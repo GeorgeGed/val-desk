@@ -56,6 +56,15 @@ DESK_DEFAULTS: dict[str, Any] = {
     "resultsOn": True,          # desk/results.py: map and series cards from vlr.gg (+ Liquipedia when it answers)
     "statsOn": True,            # desk/stats.py: the top two performers of each match day
     "statsCharts": False,       # a trial top-5 chart card as a held draft (George, 30 Sep: no leaderboards)
+    # Intake (round 2 sources lane, docs/lanes/sources.md). X is read every tick (fast accounts) and in full
+    # every xFullMinutes; RSS, the VLR forums and Reddit every 5 min, Riot's sites every 15, Liquipedia's
+    # transfer portal every 30 (through the relay); birthday cards once a day at 09:00 London.
+    "xFullMinutes": 5,
+    "vlrForumOn": True,
+    "redditOn": True,           # through Arctic Shift's archive: Reddit refuses Cloud Run, the relay and the Mac
+    "riotNewsOn": True,
+    "lpTransfersOn": True,
+    "birthdaysOn": True,
     # desk/clips.py, George 14 Dec 2026: post the clips with the most views. A kept clip is drafted once its views
     # (plus an hour of its climb while it is under 6 h old) reach clipMinViews, or once it is among the
     # clipTopN most-viewed kept plays of the last 24 h. Posts under a fifth of clipMinViews are not judged.
@@ -78,6 +87,7 @@ RANGES: dict[str, tuple[float, float]] = {
     "maxDraftsPerTick": (0, 20),
     "newsMaxAgeHours": (1, 48),
     "xSafetyHours": (0, 24),
+    "xFullMinutes": (2, 30),
     "clipMinViews": (0, 900_000),
     "clipTopN": (0, 50),
 }

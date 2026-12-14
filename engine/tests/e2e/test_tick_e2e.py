@@ -204,7 +204,9 @@ class Net:
         self.claude: list[tuple[str, dict]] = []
         self.tweets = page_tweets(clock())
         self.feeds = {"https://www.vlr.gg/rss": vlr_feed(clock()), "https://www.thespike.gg/rss.xml": EMPTY_RSS,
-                      "https://www.hotspawn.com/feed": EMPTY_RSS}
+                      "https://www.hotspawn.com/feed": EMPTY_RSS, "https://esportsinsider.com/feed": EMPTY_RSS,
+                      "https://valorantzone.gg/feed/": EMPTY_RSS,
+                      "https://www.valorant4jp.com/feeds/posts/default": EMPTY_RSS}
         self.photos = [PHOTO_A, PHOTO_B, PHOTO_C]
         self.action = "parting ways"
         self.same = 0                   # the card id the same-story check names (0: none)
@@ -499,7 +501,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
 
     # Intake: every enabled X source asked (packed queries) and the three feeds; RT and reply never stored.
     x_on = {r["handle"].lower() for r in desk.source_recs() if r["kind"] == "x" and r["on"]}
-    assert asked_handles(net) == x_on and net.count("rss") == 3
+    assert asked_handles(net) == x_on and net.count("rss") == len(net.feeds)
     items = rows(desk, ITEMS)
     assert f"x:{RT_ID}" not in items and f"x:{REPLY_ID}" not in items
     by_url = items_by_url(desk)
@@ -578,8 +580,8 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert (s2["fresh"], s2["triaged"], s2["drafted"], s2["duplicates"]) == (0, 0, 0, 0), s2
     fast = {r["handle"].lower() for r in desk.source_recs() if r["kind"] == "x" and r["on"]
             and r.get("priority") == "fast"}
-    assert asked_handles(net, since=x_before) == fast and len(fast) == 23
-    assert net.count("rss") == 3 and len(net.claude) == claude_before and net.count("flickr") == flickr_before
+    assert asked_handles(net, since=x_before) == fast and len(fast) == 40          # 23 before round 2
+    assert net.count("rss") == len(net.feeds) and len(net.claude) == claude_before and net.count("flickr") == flickr_before
     assert rows(desk, DRAFTS).keys() == drafts_before.keys()
     assert len(rows(desk, PHOTO_USES)) == 2 and len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1
 

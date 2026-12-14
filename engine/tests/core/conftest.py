@@ -13,13 +13,17 @@ import pytest
 
 import news.draft
 import news.eventkey
+import news.lptransfers
 import news.market
 import news.photos
 import news.prefilter
+import news.reddit
+import news.riotnews
 import news.roster
 import news.rss
 import news.samestory
 import news.triage
+import news.vlrforum
 import news.x
 from desk import clips as desk_clips
 from desk.context import Desk
@@ -64,6 +68,7 @@ class FakeNews:
         self.calls: dict[str, list] = defaultdict(list)
         self.x_items: list[dict] = []
         self.rss_items: list[dict] = []
+        self.source_items: dict[str, list[dict]] = defaultdict(list)   # the round 2 sources, by kind
         self.verdicts: dict[str, dict] = {}
         self.fail: set[str] = set()
         self.usd = 0.01
@@ -146,6 +151,24 @@ class FakeNews:
     def collect_rss(self, sources, *, now, cursors, timeout=20.0):
         self.calls["collect_rss"].append(len(sources))
         return {"items": list(self.rss_items), "stats": [], "spend": [], "errors": [], "cursors": {"rss": "1"}}
+
+    # the round 2 sources (news/vlrforum.py, reddit.py, riotnews.py, lptransfers.py): nothing unless a test adds it
+    def _source(self, kind: str, sources) -> dict:
+        self.calls[f"collect_{kind}"].append(len(sources))
+        self._boom(f"collect_{kind}")
+        return {"items": list(self.source_items[kind]), "stats": [], "spend": [], "errors": [], "cursors": {kind: "1"}}
+
+    def collect_vlrforum(self, sources, *, now, cursors, timeout=20.0, max_threads=8, max_age_hours=24):
+        return self._source("vlrforum", sources)
+
+    def collect_reddit(self, sources, *, now, cursors, timeout=20.0, max_age_hours=26.0):
+        return self._source("reddit", sources)
+
+    def collect_riot(self, sources, *, now, cursors, timeout=25.0, max_age_hours=36):
+        return self._source("riot", sources)
+
+    def collect_lptransfers(self, sources, *, now, cursors, teams, people, timeout=25.0):
+        return self._source("lptransfers", sources)
 
     # prefilter
     def prefilter(self, item, *, now, blocked, source, max_age_hours=24.0):
@@ -282,6 +305,8 @@ class FakeNews:
 def fake(monkeypatch) -> FakeNews:
     f = FakeNews()
     for mod, names in ((news.x, ("collect_x", "fetch_tweet", "account_posts")), (news.rss, ("collect_rss",)),
+                       (news.vlrforum, ("collect_vlrforum",)), (news.reddit, ("collect_reddit",)),
+                       (news.riotnews, ("collect_riot",)), (news.lptransfers, ("collect_lptransfers",)),
                        (news.prefilter, ("prefilter",)), (news.triage, ("triage_items",)),
                        (news.draft, ("write_draft", "write_alts")), (news.samestory, ("same_story",)),
                        (news.eventkey, ("dedupe_keys", "event_key", "is_follow_up", "dedupe_parts",
