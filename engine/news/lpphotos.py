@@ -39,6 +39,20 @@ from .types import PhotoChoice
 API = "https://liquipedia.net/valorant/api.php"
 USER_AGENT = os.environ.get("LIQUIPEDIA_UA") or "val-desk/1.0 (VALORANT news desk photo lookup)"
 PAUSE_S = 2.1
+# Liquipedia answered 429 to Cloud Run on 14 Dec 2026 (00:42 UTC). Every pick used to ask again; after a 429
+# or 403 the desk now leaves Liquipedia alone for 30 minutes (per instance), so the shared Google egress
+# that lp-relay also uses is not pushed toward a block.
+REFUSED_COOLDOWN_S = 1800.0
+_refused_until = {"t": 0.0}
+
+
+def refused_pause_left() -> float:
+    """Seconds left of the pause after Liquipedia refused us (0 when lookups may run)."""
+    return max(0.0, _refused_until["t"] - time.monotonic())
+
+
+def clear_refused_pause() -> None:
+    _refused_until["t"] = 0.0
 CACHE_DAYS = 14
 MIN_WIDTH = 480
 MAX_TITLES = 50
@@ -199,6 +213,9 @@ class Liquipedia:
         return body
 
     def _api(self, **params: str) -> dict[str, Any]:
+        if refused_pause_left() > 0:
+            self.errors.append(f"liquipedia: paused for {int(refused_pause_left() // 60) + 1} min after a refusal")
+            return {}
         if self._last is not None:
             wait = self._last + PAUSE_S - self._clock()
             if wait > 0:
@@ -210,6 +227,8 @@ class Liquipedia:
             data = json.loads(self._fetch(url))
         except Exception as exc:  # noqa: BLE001 - a failed lookup is reported, never fatal, never cached
             self.errors.append(f"liquipedia: {type(exc).__name__}: {str(exc)[:120]}")
+            if any(code in str(exc) for code in ("HTTP 429", "HTTP 403")):
+                _refused_until["t"] = time.monotonic() + REFUSED_COOLDOWN_S
             return {}
         if not isinstance(data, dict) or "error" in data:
             self.errors.append(f"liquipedia: {str((data or {}).get('error') if isinstance(data, dict) else data)[:120]}")
