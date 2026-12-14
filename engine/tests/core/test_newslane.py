@@ -272,3 +272,17 @@ def test_a_match_result_goes_to_the_side_not_to_held(desk, fake):
     [d] = stored(desk).values()
     assert d["column"] == "skipped" and d["holdReason"].startswith("a match result")
     assert not [s for s in desk.store.query(STORIES, []) if s.get("draftId") == d["id"]]   # pulls no story into it
+
+
+def test_at_the_same_score_the_confirmed_post_makes_the_card(desk, fake):
+    """13 Dec replay: VALO2ASIA's "reportedly" Xipto post (10:16) made the card and the league's own post
+    (10:15) became its duplicate."""
+    fake.x_items = [fake.item(1, "MAKE WAY FOR THE HOMETOWN HEROES, Xipto Esports", author="vctpacific",
+                              posted_at="2026-12-13T10:15:00.000Z"),
+                    fake.item(2, "XIPTO ESPORTS QUALIFY FOR VCT PACIFIC KICKOFF 2027!", author="VALO2ASIA",
+                              posted_at="2026-12-13T10:16:00.000Z")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "certainty": "confirmed", "subjects": XIPTO, "score": 75},
+                     "x:2": {"kind": "REPORT", "certainty": "reported", "subjects": XIPTO_LOWER, "score": 75}}
+    run_tick(desk)
+    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
+    assert cols == {"x:1": "unsorted", "x:2": "duplicate"}

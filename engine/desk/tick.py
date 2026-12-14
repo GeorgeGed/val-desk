@@ -679,7 +679,10 @@ class Tick:
                 self.store.set(ITEMS, r["_id"], doc)
             else:
                 fresh.append(r)
-        fresh.sort(key=lambda r: (int((r.get("verdict") or {}).get("score") or 0), str(r.get("postedAt") or "")),
+        # Best first; at the same score a confirmed post before a report of it (13 Dec replay: the league's own
+        # Xipto Esports post lost to a "reportedly" version posted a minute later), then the newest.
+        fresh.sort(key=lambda r: (int((r.get("verdict") or {}).get("score") or 0),
+                                  (r.get("verdict") or {}).get("certainty") == "confirmed", str(r.get("postedAt") or "")),
                    reverse=True)
         limit = int(self.cfg()["max_drafts_per_tick"])
         done = 0
