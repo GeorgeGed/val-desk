@@ -4,6 +4,7 @@
   "name": "100 Thieves",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "100 Thieves",
    "one hundred thieves",
@@ -16,6 +17,7 @@
   "name": "All Gamers",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "All Gamers"
   ],
@@ -26,6 +28,7 @@
   "name": "BBL Esports",
   "flag": "🇹🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "BBL"
   ],
@@ -36,6 +39,7 @@
   "name": "Bilibili Gaming",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "BLG",
    "Bilibili"
@@ -47,6 +51,7 @@
   "name": "Cloud9",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Cloud9",
    "Cloud 9"
@@ -58,6 +63,7 @@
   "name": "DetonatioN FocusMe",
   "flag": "🇯🇵",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "DetonatioN",
    "Detonation FocusMe",
@@ -70,6 +76,7 @@
   "name": "Dragon Ranger Gaming",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "Dragon Ranger",
    "DRG"
@@ -81,6 +88,7 @@
   "name": "KIWOOM DRX",
   "flag": "🇰🇷",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "DRX",
    "Kiwoom DRX",
@@ -93,6 +101,7 @@
   "name": "EDward Gaming",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "EDG",
    "Edward Gaming"
@@ -104,6 +113,7 @@
   "name": "Eternal Fire",
   "flag": "🇹🇷",
   "region": "emea",
+  "tier": "challenger",
   "aliases": [
    "Eternal Fire"
   ],
@@ -114,6 +124,7 @@
   "name": "Evil Geniuses",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Evil Geniuses"
   ],
@@ -124,6 +135,7 @@
   "name": "FNATIC",
   "flag": "🇬🇧",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "Fnatic"
   ],
@@ -134,6 +146,7 @@
   "name": "FunPlus Phoenix",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "FPX"
   ],
@@ -144,6 +157,7 @@
   "name": "FULL SENSE",
   "flag": "🇹🇭",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Full Sense",
    "Fullsense",
@@ -156,6 +170,7 @@
   "name": "FURIA",
   "flag": "🇧🇷",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Furia",
    "Furia Esports"
@@ -167,6 +182,7 @@
   "name": "FUT Esports",
   "flag": "🇹🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "FUT",
    "Futbolist"
@@ -178,6 +194,7 @@
   "name": "G2 Esports",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "G2"
   ],
@@ -188,6 +205,7 @@
   "name": "Global Esports",
   "flag": "🇮🇳",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Global Esports"
   ],
@@ -198,6 +216,7 @@
   "name": "Gen.G",
   "flag": "🇰🇷",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Gen G",
    "GenG",
@@ -210,6 +229,7 @@
   "name": "GIANTX",
   "flag": "🇬🇧",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "GiantX",
    "Giants",
@@ -222,6 +242,7 @@
   "name": "JD Mall JDG Esports",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "JDG",
    "JDG Esports",
@@ -234,6 +255,7 @@
   "name": "KeepBest Gaming",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "challenger",
   "aliases": [
    "KeepBest",
    "KBG"
@@ -245,6 +267,7 @@
   "name": "Karmine Corp",
   "flag": "🇫🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "Karmine",
    "KCorp",
@@ -257,6 +280,7 @@
   "name": "KRÜ Esports",
   "flag": "🇦🇷",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "KRU",
    "KRU Esports",
@@ -269,6 +293,7 @@
   "name": "LEVIATÁN",
   "flag": "🇦🇷",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Leviatan",
    "Leviatán",
@@ -282,6 +307,7 @@
   "name": "LOUD",
   "flag": "🇧🇷",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Loud"
   ],
@@ -292,6 +318,7 @@
   "name": "Gentle Mates",
   "flag": "🇫🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "M8",
    "Mates"
@@ -303,6 +330,7 @@
   "name": "MIBR",
   "flag": "🇧🇷",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Made in Brazil"
   ],
@@ -313,6 +341,7 @@
   "name": "Natus Vincere",
   "flag": "🇺🇦",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "NAVI",
    "Na'Vi"
@@ -324,6 +353,7 @@
   "name": "NRG",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "NRG Esports"
   ],
@@ -334,6 +364,7 @@
   "name": "Nongshim RedForce",
   "flag": "🇰🇷",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Nongshim",
    "NongShim RedForce"
@@ -345,6 +376,7 @@
   "name": "ENVY",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Envy",
    "Team Envy"
@@ -356,6 +388,7 @@
   "name": "PCIFIC Esports",
   "flag": "🇹🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "PCIFIC",
    "Pacific Esports"
@@ -367,6 +400,7 @@
   "name": "Paper Rex",
   "flag": "🇸🇬",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "PRX"
   ],
@@ -377,6 +411,7 @@
   "name": "Rex Regum Qeon",
   "flag": "🇮🇩",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "RRQ"
   ],
@@ -387,6 +422,7 @@
   "name": "Sentinels",
   "flag": "🇺🇸",
   "region": "americas",
+  "tier": "partner",
   "aliases": [
    "Sentinels",
    "Sen"
@@ -398,6 +434,7 @@
   "name": "Shopify Rebellion Black",
   "flag": "🇨🇦",
   "region": "americas",
+  "tier": "kickoff",
   "aliases": [
    "SRB",
    "Shopify Rebellion"
@@ -409,6 +446,7 @@
   "name": "T1",
   "flag": "🇰🇷",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "T One"
   ],
@@ -419,6 +457,7 @@
   "name": "Trace Esports",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "Trace"
   ],
@@ -429,6 +468,7 @@
   "name": "Wuxi Titan Esports Club",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "Titan Esports Club",
    "Titan Esports"
@@ -440,6 +480,7 @@
   "name": "Team Heretics",
   "flag": "🇪🇸",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "Heretics"
   ],
@@ -450,6 +491,7 @@
   "name": "Team Liquid",
   "flag": "🇳🇱",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "Liquid"
   ],
@@ -460,6 +502,7 @@
   "name": "Team Secret",
   "flag": "🇵🇭",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Secret"
   ],
@@ -470,6 +513,7 @@
   "name": "TYLOO",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "Tyloo"
   ],
@@ -480,6 +524,7 @@
   "name": "VARREL",
   "flag": "🇯🇵",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Varrel"
   ],
@@ -490,6 +535,7 @@
   "name": "Team Vitality",
   "flag": "🇫🇷",
   "region": "emea",
+  "tier": "partner",
   "aliases": [
    "Vitality"
   ],
@@ -500,6 +546,7 @@
   "name": "Wolves Esports",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "Wolves"
   ],
@@ -510,6 +557,7 @@
   "name": "Xipto Esports",
   "flag": "🇹🇭",
   "region": "pacific",
+  "tier": "kickoff",
   "aliases": [
    "Xipto Esports",
    "Xipto",
@@ -522,6 +570,7 @@
   "name": "Xi Lai Gaming",
   "flag": "🇨🇳",
   "region": "china",
+  "tier": "partner",
   "aliases": [
    "XLG",
    "XLG Esports",
@@ -534,10 +583,209 @@
   "name": "ZETA DIVISION",
   "flag": "🇯🇵",
   "region": "pacific",
+  "tier": "partner",
   "aliases": [
    "Zeta",
    "Zeta Division"
   ],
   "logo_url": "https://liquipedia.net/commons/images/9/95/ZETA_DIVISION_darkmode.png"
+ },
+ {
+  "code": "MDR",
+  "name": "Mandatory",
+  "flag": "🇫🇷",
+  "region": "emea",
+  "tier": "kickoff",
+  "aliases": [
+   "Mandatory GG",
+   "MandatoryGG"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/c/c0/Mandatory_2026_full_allmode.png"
+ },
+ {
+  "code": "FCB",
+  "name": "Barça eSports",
+  "flag": "🇪🇸",
+  "region": "emea",
+  "tier": "kickoff",
+  "aliases": [
+   "Barca eSports",
+   "Barça Esports",
+   "Barca Esports",
+   "FC Barcelona eSports",
+   "Barça",
+   "Barca"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/01/FC_Barcelona_2002_allmode.png"
+ },
+ {
+  "code": "MMM",
+  "name": "Mix My Miks",
+  "flag": "🇪🇺",
+  "region": "emea",
+  "tier": "kickoff",
+  "aliases": [
+   "MixMyMiks"
+  ],
+  "logo_url": null
+ },
+ {
+  "code": "GS",
+  "name": "Galatasaray Esports",
+  "flag": "🇹🇷",
+  "region": "emea",
+  "tier": "kickoff",
+  "aliases": [
+   "Galatasaray",
+   "Galatasaray Espor",
+   "GS Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/1/1d/Galatasaray_Esports_allmode_full.png"
+ },
+ {
+  "code": "2G",
+  "name": "2GAME Esports",
+  "flag": "🇧🇷",
+  "region": "americas",
+  "tier": "kickoff",
+  "aliases": [
+   "2GAME",
+   "2Game Esports",
+   "2G Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/7/7f/2GAME_Esports_2024_allmode.png"
+ },
+ {
+  "code": "QTD",
+  "name": "QT DIG∞",
+  "flag": "🇯🇵",
+  "region": "pacific",
+  "tier": "kickoff",
+  "aliases": [
+   "QT DIG",
+   "QTDIG",
+   "QT DIG ∞"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/f/f7/QT_DIG_2025_allmode.png"
+ },
+ {
+  "code": "CR",
+  "name": "Crazy Raccoon",
+  "flag": "🇯🇵",
+  "region": "pacific",
+  "tier": "partner",
+  "aliases": [
+   "CrazyRaccoon"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/f/fc/Crazy_Raccoon_2021_allmode.png"
+ },
+ {
+  "code": "GAM",
+  "name": "GAM Esports",
+  "flag": "🇻🇳",
+  "region": "pacific",
+  "tier": "partner",
+  "aliases": [],
+  "logo_url": "https://liquipedia.net/commons/images/7/72/GAM_Esports_2021_full_allmode.png"
+ },
+ {
+  "code": "WBG",
+  "name": "Weibo Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "tier": "partner",
+  "aliases": [
+   "WeiboGaming"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/0/0e/Weibo_Gaming_full_darkmode.png"
+ },
+ {
+  "code": "NOVA",
+  "name": "Nova Esports",
+  "flag": "🇭🇰",
+  "region": "china",
+  "tier": "partner",
+  "aliases": [
+   "Nova"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/e9/Nova_Esports_2025_full_allmode.png"
+ },
+ {
+  "code": "9Z",
+  "name": "9z Team",
+  "flag": "🇦🇷",
+  "region": "americas",
+  "tier": "contender",
+  "aliases": [
+   "9z",
+   "9z Globant",
+   "9z Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/f/f1/9z_Team_2026_darkmode.png"
+ },
+ {
+  "code": "YFP",
+  "name": "YFP",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "tier": "contender",
+  "aliases": [],
+  "logo_url": "https://liquipedia.net/commons/images/f/f1/YFP_2025_blue_full_allmode.png"
+ },
+ {
+  "code": "ELV",
+  "name": "Elevate",
+  "flag": "🇺🇸",
+  "region": "americas",
+  "tier": "contender",
+  "aliases": [
+   "ElevateGG",
+   "Elevate BR"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/e/e3/Elevate_2020_full_darkmode.png"
+ },
+ {
+  "code": "SHP",
+  "name": "Sharper Esports",
+  "flag": "🇹🇭",
+  "region": "pacific",
+  "tier": "contender",
+  "aliases": [
+   "Sharper",
+   "Sharper Esport"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/3/3c/Sharper_Esports_2026_full_allmode.png"
+ },
+ {
+  "code": "RNTX",
+  "name": "Revenant XSpark",
+  "flag": "🇮🇳",
+  "region": "pacific",
+  "tier": "contender",
+  "aliases": [
+   "Revenant",
+   "Revenant Esports"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/2/2b/Revenant_XSpark_2026_allmode.png"
+ },
+ {
+  "code": "AQ",
+  "name": "Any Questions Gaming",
+  "flag": "🇨🇳",
+  "region": "china",
+  "tier": "contender",
+  "aliases": [],
+  "logo_url": "https://liquipedia.net/commons/images/c/cd/Any_Questions_darkmode.png"
+ },
+ {
+  "code": "URS",
+  "name": "Unsettled Resentment",
+  "flag": "🇨🇳",
+  "region": "china",
+  "tier": "contender",
+  "aliases": [
+   "UR"
+  ],
+  "logo_url": "https://liquipedia.net/commons/images/5/5f/Unsettled_Resentment_2026_allmode.png"
  }
 ]

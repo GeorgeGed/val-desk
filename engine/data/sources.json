@@ -44,7 +44,7 @@
   "enabled": true,
   "notes": "Player account for artzin (FUR), from Liquipedia",
   "speaker": "artzin",
-  "speaker_team": "FUR",
+  "speaker_team": "LOUD",
   "priority": "normal"
  },
  {
@@ -68,7 +68,7 @@
   "enabled": true,
   "notes": "Player account for zerona (EG), from Liquipedia",
   "speaker": "zerona",
-  "speaker_team": "EG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -80,7 +80,7 @@
   "enabled": true,
   "notes": "Player account for GLYPH (NV), from Liquipedia",
   "speaker": "GLYPH",
-  "speaker_team": "NV",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -92,7 +92,7 @@
   "enabled": true,
   "notes": "Player account for eeiu (FUR), from Liquipedia",
   "speaker": "eeiu",
-  "speaker_team": "FUR",
+  "speaker_team": "NRG",
   "priority": "normal"
  },
  {
@@ -116,7 +116,7 @@
   "enabled": true,
   "notes": "Player account for akame (DFM), from Liquipedia",
   "speaker": "akame",
-  "speaker_team": "DFM",
+  "speaker_team": "CR",
   "priority": "normal"
  },
  {
@@ -128,7 +128,7 @@
   "enabled": true,
   "notes": "Player account for Alfajer (FNC), from Liquipedia",
   "speaker": "Alfajer",
-  "speaker_team": "FNC",
+  "speaker_team": "M8",
   "priority": "normal"
  },
  {
@@ -140,7 +140,7 @@
   "enabled": true,
   "notes": "Player account for Ash (GEN), from Liquipedia",
   "speaker": "Ash",
-  "speaker_team": "GEN",
+  "speaker_team": "VARREL",
   "priority": "normal"
  },
  {
@@ -200,7 +200,7 @@
   "enabled": true,
   "notes": "Player account for BeYN (DRX), from Liquipedia",
   "speaker": "BeYN",
-  "speaker_team": "DRX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -212,7 +212,7 @@
   "enabled": true,
   "notes": "Player account for Boo (TH), from Liquipedia",
   "speaker": "Boo",
-  "speaker_team": "TH",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -236,7 +236,7 @@
   "enabled": true,
   "notes": "Player account for C0M (FUR), from Liquipedia",
   "speaker": "C0M",
-  "speaker_team": "FUR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -248,7 +248,7 @@
   "enabled": true,
   "notes": "Player account for C1ndeR (VARREL), from Liquipedia",
   "speaker": "C1ndeR",
-  "speaker_team": "VARREL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -260,7 +260,7 @@
   "enabled": true,
   "notes": "Player account for NaturE (SRB), from Liquipedia",
   "speaker": "NaturE",
-  "speaker_team": "SRB",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -272,7 +272,7 @@
   "enabled": true,
   "notes": "Player account for Caedye (DFM), from Liquipedia",
   "speaker": "Caedye",
-  "speaker_team": "DFM",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -284,7 +284,7 @@
   "enabled": true,
   "notes": "Player account for chloric (NAVI), from Liquipedia",
   "speaker": "chloric",
-  "speaker_team": "NAVI",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -296,7 +296,7 @@
   "enabled": true,
   "notes": "Player account for Click (M8), from Liquipedia",
   "speaker": "Click",
-  "speaker_team": "M8",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -308,7 +308,7 @@
   "enabled": true,
   "notes": "Player account for crashies (FNC), from Liquipedia",
   "speaker": "crashies",
-  "speaker_team": "FNC",
+  "speaker_team": "T1",
   "priority": "normal"
  },
  {
@@ -344,7 +344,7 @@
   "enabled": true,
   "notes": "Player account for CyvOph (NAVI), from Liquipedia",
   "speaker": "CyvOph",
-  "speaker_team": "NAVI",
+  "speaker_team": "MDR",
   "priority": "normal"
  },
  {
@@ -356,7 +356,7 @@
   "enabled": true,
   "notes": "Player account for DH (T1), from Liquipedia",
   "speaker": "DH",
-  "speaker_team": "T1",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -368,7 +368,7 @@
   "enabled": true,
   "notes": "Player account for Dambi (NS), from Liquipedia",
   "speaker": "Dambi",
-  "speaker_team": "NS",
+  "speaker_team": "GEN",
   "priority": "normal"
  },
  {
@@ -380,7 +380,7 @@
   "enabled": true,
   "notes": "Player account for Dantedeu5 (KRU), from Liquipedia",
   "speaker": "Dantedeu5",
-  "speaker_team": "KRU",
+  "speaker_team": "9Z",
   "priority": "normal"
  },
  {
@@ -392,7 +392,7 @@
   "enabled": true,
   "notes": "Player account for Darker (LOUD), from Liquipedia",
   "speaker": "Darker",
-  "speaker_team": "LOUD",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -428,7 +428,7 @@
   "enabled": true,
   "notes": "Player account for Derke (VIT), from Liquipedia",
   "speaker": "Derke",
-  "speaker_team": "VIT",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -440,7 +440,7 @@
   "enabled": true,
   "notes": "Player account for Deryeon (WOL), from Liquipedia",
   "speaker": "Deryeon",
-  "speaker_team": "WOL",
+  "speaker_team": "URS",
   "priority": "normal"
  },
  {
@@ -452,7 +452,7 @@
   "enabled": true,
   "notes": "Player account for CHICHOO (EDG), from Liquipedia",
   "speaker": "CHICHOO",
-  "speaker_team": "EDG",
+  "speaker_team": "TE",
   "priority": "normal"
  },
  {
@@ -476,7 +476,7 @@
   "enabled": true,
   "notes": "Player account for Efina (GEN), from Liquipedia",
   "speaker": "Efina",
-  "speaker_team": "GEN",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -488,7 +488,7 @@
   "enabled": true,
   "notes": "Player account for ExiT (NAVI), from Liquipedia",
   "speaker": "ExiT",
-  "speaker_team": "NAVI",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -512,7 +512,7 @@
   "enabled": true,
   "notes": "Player account for Flickless (GX), from Liquipedia",
   "speaker": "Flickless",
-  "speaker_team": "GX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -560,7 +560,7 @@
   "enabled": true,
   "notes": "Player account for UdoTan (GE), from Liquipedia",
   "speaker": "UdoTan",
-  "speaker_team": "GE",
+  "speaker_team": "NS",
   "priority": "normal"
  },
  {
@@ -572,7 +572,7 @@
   "enabled": true,
   "notes": "Player account for Haodong (TEC), from Liquipedia",
   "speaker": "Haodong",
-  "speaker_team": "TEC",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -584,7 +584,7 @@
   "enabled": true,
   "notes": "Player account for HYUNMIN (DRX), from Liquipedia",
   "speaker": "HYUNMIN",
-  "speaker_team": "DRX",
+  "speaker_team": "G2",
   "priority": "normal"
  },
  {
@@ -608,7 +608,7 @@
   "enabled": true,
   "notes": "Player account for Izzy (EF), from Liquipedia",
   "speaker": "Izzy",
-  "speaker_team": "EF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -620,7 +620,7 @@
   "enabled": true,
   "notes": "Player account for Jackk (C9), from Liquipedia",
   "speaker": "Jackk",
-  "speaker_team": "C9",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -656,7 +656,7 @@
   "enabled": true,
   "notes": "Player account for Jerrwin (SEN), from Liquipedia",
   "speaker": "Jerrwin",
-  "speaker_team": "SEN",
+  "speaker_team": "YFP",
   "priority": "normal"
  },
  {
@@ -668,7 +668,7 @@
   "enabled": true,
   "notes": "Player account for Jinggg (PRX), from Liquipedia",
   "speaker": "Jinggg",
-  "speaker_team": "PRX",
+  "speaker_team": "AG",
   "priority": "normal"
  },
  {
@@ -680,7 +680,7 @@
   "enabled": true,
   "notes": "Player account for JonahP (SEN), from Liquipedia",
   "speaker": "JonahP",
-  "speaker_team": "SEN",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -704,7 +704,7 @@
   "enabled": true,
   "notes": "Player account for Kicks (TL), from Liquipedia",
   "speaker": "Kicks",
-  "speaker_team": "TL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -716,7 +716,7 @@
   "enabled": true,
   "notes": "Player account for Klaus (VARREL), from Liquipedia",
   "speaker": "Klaus",
-  "speaker_team": "VARREL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -728,7 +728,7 @@
   "enabled": true,
   "notes": "Player account for Kr1stal (GE), from Liquipedia",
   "speaker": "Kr1stal",
-  "speaker_team": "GE",
+  "speaker_team": "FS",
   "priority": "normal"
  },
  {
@@ -740,7 +740,7 @@
   "enabled": true,
   "notes": "Player account for Kushy (RRQ), from Liquipedia",
   "speaker": "Kushy",
-  "speaker_team": "RRQ",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -788,7 +788,7 @@
   "enabled": true,
   "notes": "Player account for OXY (C9), from Liquipedia",
   "speaker": "OXY",
-  "speaker_team": "C9",
+  "speaker_team": "SEN",
   "priority": "normal"
  },
  {
@@ -812,7 +812,7 @@
   "enabled": true,
   "notes": "Player account for MiniBoo (TL), from Liquipedia",
   "speaker": "MiniBoo",
-  "speaker_team": "TL",
+  "speaker_team": "MDR",
   "priority": "normal"
  },
  {
@@ -824,7 +824,7 @@
   "enabled": true,
   "notes": "Player account for Munchkin (T1), from Liquipedia",
   "speaker": "Munchkin",
-  "speaker_team": "T1",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -836,7 +836,7 @@
   "enabled": true,
   "notes": "Player account for MaKo (DRX), from Liquipedia",
   "speaker": "MaKo",
-  "speaker_team": "DRX",
+  "speaker_team": "GEN",
   "priority": "normal"
  },
  {
@@ -860,7 +860,7 @@
   "enabled": true,
   "notes": "Player account for Meteor (T1), from Liquipedia",
   "speaker": "Meteor",
-  "speaker_team": "T1",
+  "speaker_team": "QTD",
   "priority": "normal"
  },
  {
@@ -896,7 +896,7 @@
   "enabled": true,
   "notes": "Player account for NINJA (PCF), from Liquipedia",
   "speaker": "NINJA",
-  "speaker_team": "PCF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -908,7 +908,7 @@
   "enabled": true,
   "notes": "Player account for reduxx (SEN), from Liquipedia",
   "speaker": "reduxx",
-  "speaker_team": "SEN",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -920,7 +920,7 @@
   "enabled": true,
   "notes": "Player account for Boaster (FNC), from Liquipedia",
   "speaker": "Boaster",
-  "speaker_team": "FNC",
+  "speaker_team": "M8",
   "priority": "normal"
  },
  {
@@ -944,7 +944,7 @@
   "enabled": true,
   "notes": "Player account for Paincakes (EG), from Liquipedia",
   "speaker": "Paincakes",
-  "speaker_team": "EG",
+  "speaker_team": "NV",
   "priority": "normal"
  },
  {
@@ -956,7 +956,7 @@
   "enabled": true,
   "notes": "Player account for Rarga (XLG), from Liquipedia",
   "speaker": "Rarga",
-  "speaker_team": "XLG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -968,7 +968,7 @@
   "enabled": true,
   "notes": "Player account for RaxcaL (GEN), from Liquipedia",
   "speaker": "RaxcaL",
-  "speaker_team": "GEN",
+  "speaker_team": "VARREL",
   "priority": "normal"
  },
  {
@@ -1040,7 +1040,7 @@
   "enabled": true,
   "notes": "Player account for STYRON (TS), from Liquipedia",
   "speaker": "STYRON",
-  "speaker_team": "TS",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1064,7 +1064,7 @@
   "enabled": true,
   "notes": "Player account for Shyy (FUR), from Liquipedia",
   "speaker": "Shyy",
-  "speaker_team": "FUR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1088,7 +1088,7 @@
   "enabled": true,
   "notes": "Player account for Smoggy (EDG), from Liquipedia",
   "speaker": "Smoggy",
-  "speaker_team": "EDG",
+  "speaker_team": "BLG",
   "priority": "normal"
  },
  {
@@ -1112,7 +1112,7 @@
   "enabled": true,
   "notes": "Player account for Primmie (FS), from Liquipedia",
   "speaker": "Primmie",
-  "speaker_team": "FS",
+  "speaker_team": "PRX",
   "priority": "normal"
  },
  {
@@ -1136,7 +1136,7 @@
   "enabled": true,
   "notes": "Player account for Spring (WOL), from Liquipedia",
   "speaker": "Spring",
-  "speaker_team": "WOL",
+  "speaker_team": "AG",
   "priority": "normal"
  },
  {
@@ -1148,7 +1148,7 @@
   "enabled": true,
   "notes": "Player account for SugarZ3ro (ZETA), from Liquipedia",
   "speaker": "SugarZ3ro",
-  "speaker_team": "ZETA",
+  "speaker_team": "CR",
   "priority": "normal"
  },
  {
@@ -1244,7 +1244,7 @@
   "enabled": true,
   "notes": "Player account for Veqaj (FNC), from Liquipedia",
   "speaker": "Veqaj",
-  "speaker_team": "FNC",
+  "speaker_team": "MDR",
   "priority": "normal"
  },
  {
@@ -1268,7 +1268,7 @@
   "enabled": true,
   "notes": "Player account for Wo0t (TH), from Liquipedia",
   "speaker": "Wo0t",
-  "speaker_team": "TH",
+  "speaker_team": "FUT",
   "priority": "normal"
  },
  {
@@ -1304,7 +1304,7 @@
   "enabled": true,
   "notes": "Player account for xan (RRQ), from Liquipedia",
   "speaker": "xan",
-  "speaker_team": "RRQ",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1364,7 +1364,7 @@
   "enabled": true,
   "notes": "Player account for yosemite (WOL), from Liquipedia",
   "speaker": "yosemite",
-  "speaker_team": "WOL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1388,7 +1388,7 @@
   "enabled": true,
   "notes": "Player account for s0pp (FUT), from Liquipedia",
   "speaker": "s0pp",
-  "speaker_team": "FUT",
+  "speaker_team": "EF",
   "priority": "normal"
  },
  {
@@ -1400,7 +1400,7 @@
   "enabled": true,
   "notes": "Player account for al0rante (PCF), from Liquipedia",
   "speaker": "al0rante",
-  "speaker_team": "PCF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1424,7 +1424,7 @@
   "enabled": true,
   "notes": "Player account for ara (GX), from Liquipedia",
   "speaker": "ara",
-  "speaker_team": "GX",
+  "speaker_team": "FS",
   "priority": "normal"
  },
  {
@@ -1448,7 +1448,7 @@
   "enabled": true,
   "notes": "Player account for aspas (MIBR), from Liquipedia",
   "speaker": "aspas",
-  "speaker_team": "MIBR",
+  "speaker_team": "FUT",
   "priority": "normal"
  },
  {
@@ -1460,7 +1460,7 @@
   "enabled": true,
   "notes": "Player account for audaz (EF), from Liquipedia",
   "speaker": "audaz",
-  "speaker_team": "EF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1484,7 +1484,7 @@
   "enabled": true,
   "notes": "Player account for babybay (G2), from Liquipedia",
   "speaker": "babybay",
-  "speaker_team": "G2",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1508,7 +1508,7 @@
   "enabled": true,
   "notes": "Player account for bao (EG), from Liquipedia",
   "speaker": "bao",
-  "speaker_team": "EG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1520,7 +1520,7 @@
   "enabled": true,
   "notes": "Player account for basic (FUR), from Liquipedia",
   "speaker": "basic",
-  "speaker_team": "FUR",
+  "speaker_team": "LOUD",
   "priority": "normal"
  },
  {
@@ -1556,7 +1556,7 @@
   "enabled": true,
   "notes": "Player account for bipo (M8), from Liquipedia",
   "speaker": "bipo",
-  "speaker_team": "M8",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1580,7 +1580,7 @@
   "enabled": true,
   "notes": "Player account for brawk (NRG), from Liquipedia",
   "speaker": "brawk",
-  "speaker_team": "NRG",
+  "speaker_team": "SEN",
   "priority": "normal"
  },
  {
@@ -1604,7 +1604,7 @@
   "enabled": true,
   "notes": "Player account for cauanzin (LOUD), from Liquipedia",
   "speaker": "cauanzin",
-  "speaker_team": "LOUD",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1652,7 +1652,7 @@
   "enabled": true,
   "notes": "Player account for cortezia (SEN), from Liquipedia",
   "speaker": "cortezia",
-  "speaker_team": "SEN",
+  "speaker_team": "LOUD",
   "priority": "normal"
  },
  {
@@ -1664,7 +1664,7 @@
   "enabled": true,
   "notes": "Player account for crazyguy (RRQ), from Liquipedia",
   "speaker": "crazyguy",
-  "speaker_team": "RRQ",
+  "speaker_team": "GAM",
   "priority": "normal"
  },
  {
@@ -1676,7 +1676,7 @@
   "enabled": true,
   "notes": "Player account for d4v41 (PRX), from Liquipedia",
   "speaker": "d4v41",
-  "speaker_team": "PRX",
+  "speaker_team": "XLG",
   "priority": "normal"
  },
  {
@@ -1772,7 +1772,7 @@
   "enabled": true,
   "notes": "Player account for erde (LOUD), from Liquipedia",
   "speaker": "erde",
-  "speaker_team": "LOUD",
+  "speaker_team": "LEV",
   "priority": "normal"
  },
  {
@@ -1796,7 +1796,7 @@
   "enabled": true,
   "notes": "Player account for westside (GX), from Liquipedia",
   "speaker": "westside",
-  "speaker_team": "GX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1808,7 +1808,7 @@
   "enabled": true,
   "notes": "Player account for exa (SRB), from Liquipedia",
   "speaker": "exa",
-  "speaker_team": "SRB",
+  "speaker_team": "NV",
   "priority": "normal"
  },
  {
@@ -1844,7 +1844,7 @@
   "enabled": true,
   "notes": "Player account for FireBallOps (C9), from Liquipedia",
   "speaker": "FireBallOps",
-  "speaker_team": "C9",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1880,7 +1880,7 @@
   "enabled": true,
   "notes": "Player account for free1ng (DRX), from Liquipedia",
   "speaker": "free1ng",
-  "speaker_team": "DRX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1904,7 +1904,7 @@
   "enabled": true,
   "notes": "Player account for heat (KRU), from Liquipedia",
   "speaker": "heat",
-  "speaker_team": "KRU",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1916,7 +1916,7 @@
   "enabled": true,
   "notes": "Player account for hiro (NAVI), from Liquipedia",
   "speaker": "hiro",
-  "speaker_team": "NAVI",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1940,7 +1940,7 @@
   "enabled": true,
   "notes": "Player account for marteen (M8), from Liquipedia",
   "speaker": "marteen",
-  "speaker_team": "M8",
+  "speaker_team": "FNC",
   "priority": "normal"
  },
  {
@@ -1976,7 +1976,7 @@
   "enabled": true,
   "notes": "Player account for lucas (TEC), from Liquipedia",
   "speaker": "lucas",
-  "speaker_team": "TEC",
+  "speaker_team": "DRG",
   "priority": "normal"
  },
  {
@@ -2000,7 +2000,7 @@
   "enabled": true,
   "notes": "Player account for jawgemo (G2), from Liquipedia",
   "speaker": "jawgemo",
-  "speaker_team": "G2",
+  "speaker_team": "VIT",
   "priority": "normal"
  },
  {
@@ -2048,7 +2048,7 @@
   "enabled": true,
   "notes": "Player account for keiko (NRG), from Liquipedia",
   "speaker": "keiko",
-  "speaker_team": "NRG",
+  "speaker_team": "SEN",
   "priority": "normal"
  },
  {
@@ -2060,7 +2060,7 @@
   "enabled": true,
   "notes": "Player account for kellyS (TS), from Liquipedia",
   "speaker": "kellyS",
-  "speaker_team": "TS",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2084,7 +2084,7 @@
   "enabled": true,
   "notes": "Player account for kiNgg (LEV), from Liquipedia",
   "speaker": "kiNgg",
-  "speaker_team": "LEV",
+  "speaker_team": "G2",
   "priority": "normal"
  },
  {
@@ -2108,7 +2108,7 @@
   "enabled": true,
   "notes": "Player account for koalanoob (FUR), from Liquipedia",
   "speaker": "koalanoob",
-  "speaker_team": "FUR",
+  "speaker_team": "AQ",
   "priority": "normal"
  },
  {
@@ -2120,7 +2120,7 @@
   "enabled": true,
   "notes": "Player account for KROSTALY (FUT), from Liquipedia",
   "speaker": "KROSTALY",
-  "speaker_team": "FUT",
+  "speaker_team": "EF",
   "priority": "normal"
  },
  {
@@ -2180,7 +2180,7 @@
   "enabled": false,
   "notes": "Player account for lukxo (LOUD), from Liquipedia Disabled 14 Dec 2026 (xall lane): the account is private; lukxo posts as lukxo019 (LEV).",
   "speaker": "lukxo",
-  "speaker_team": "LOUD",
+  "speaker_team": "LEV",
   "priority": "normal"
  },
  {
@@ -2204,7 +2204,7 @@
   "enabled": true,
   "notes": "Player account for Lysoar (XLG), from Liquipedia",
   "speaker": "Lysoar",
-  "speaker_team": "XLG",
+  "speaker_team": "WBG",
   "priority": "normal"
  },
  {
@@ -2228,7 +2228,7 @@
   "enabled": true,
   "notes": "Player account for Meiy (DFM), from Liquipedia",
   "speaker": "Meiy",
-  "speaker_team": "DFM",
+  "speaker_team": "CR",
   "priority": "normal"
  },
  {
@@ -2240,7 +2240,7 @@
   "enabled": true,
   "notes": "Player account for Minny (M8), from Liquipedia",
   "speaker": "Minny",
-  "speaker_team": "M8",
+  "speaker_team": "FNC",
   "priority": "normal"
  },
  {
@@ -2264,7 +2264,7 @@
   "enabled": true,
   "notes": "Player account for mwzera (KRU), from Liquipedia",
   "speaker": "mwzera",
-  "speaker_team": "KRU",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2288,7 +2288,7 @@
   "enabled": true,
   "notes": "Player account for naTz (TS), from Liquipedia",
   "speaker": "naTz",
-  "speaker_team": "TS",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2300,7 +2300,7 @@
   "enabled": true,
   "notes": "Player account for neT (GX), from Liquipedia",
   "speaker": "neT",
-  "speaker_team": "GX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2312,7 +2312,7 @@
   "enabled": true,
   "notes": "Player account for nekky (EF), from Liquipedia",
   "speaker": "nekky",
-  "speaker_team": "EF",
+  "speaker_team": "GS",
   "priority": "normal"
  },
  {
@@ -2348,7 +2348,7 @@
   "enabled": true,
   "notes": "Player account for nightz (NV), from Liquipedia",
   "speaker": "nightz",
-  "speaker_team": "NV",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2360,7 +2360,7 @@
   "enabled": true,
   "notes": "Player account for nobody (EDG), from Liquipedia",
   "speaker": "nobody",
-  "speaker_team": "EDG",
+  "speaker_team": "TE",
   "priority": "normal"
  },
  {
@@ -2396,7 +2396,7 @@
   "enabled": true,
   "notes": "Player account for PatMen (GE), from Liquipedia",
   "speaker": "PatMen",
-  "speaker_team": "GE",
+  "speaker_team": "PRX",
   "priority": "normal"
  },
  {
@@ -2420,7 +2420,7 @@
   "enabled": true,
   "notes": "Player account for Proxh (M8), from Liquipedia",
   "speaker": "Proxh",
-  "speaker_team": "M8",
+  "speaker_team": "FCB",
   "priority": "normal"
  },
  {
@@ -2432,7 +2432,7 @@
   "enabled": true,
   "notes": "Player account for purp0 (TL), from Liquipedia",
   "speaker": "purp0",
-  "speaker_team": "TL",
+  "speaker_team": "FCB",
   "priority": "normal"
  },
  {
@@ -2444,7 +2444,7 @@
   "enabled": true,
   "notes": "Player account for qpert (PCF), from Liquipedia",
   "speaker": "qpert",
-  "speaker_team": "PCF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2456,7 +2456,7 @@
   "enabled": true,
   "notes": "Player account for dgzin (EG), from Liquipedia",
   "speaker": "dgzin",
-  "speaker_team": "EG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2468,7 +2468,7 @@
   "enabled": true,
   "notes": "Player account for Ruxic (NAVI), from Liquipedia",
   "speaker": "Ruxic",
-  "speaker_team": "NAVI",
+  "speaker_team": "M8",
   "priority": "normal"
  },
  {
@@ -2480,7 +2480,7 @@
   "enabled": true,
   "notes": "Player account for Saadhak (KRU), from Liquipedia",
   "speaker": "Saadhak",
-  "speaker_team": "KRU",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2492,7 +2492,7 @@
   "enabled": true,
   "notes": "Player account for satellite (SRB), from Liquipedia",
   "speaker": "satellite",
-  "speaker_team": "SRB",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2504,7 +2504,7 @@
   "enabled": true,
   "notes": "Player account for Sato (LEV), from Liquipedia",
   "speaker": "Sato",
-  "speaker_team": "LEV",
+  "speaker_team": "G2",
   "priority": "normal"
  },
  {
@@ -2528,7 +2528,7 @@
   "enabled": true,
   "notes": "Player account for seven (PCF), from Liquipedia",
   "speaker": "seven",
-  "speaker_team": "PCF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2552,7 +2552,7 @@
   "enabled": true,
   "notes": "Player account for oonzmlp (VARREL), from Liquipedia",
   "speaker": "oonzmlp",
-  "speaker_team": "VARREL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2588,7 +2588,7 @@
   "enabled": true,
   "notes": "Player account for sociablEE (FUT), from Liquipedia",
   "speaker": "sociablEE",
-  "speaker_team": "FUT",
+  "speaker_team": "EF",
   "priority": "normal"
  },
  {
@@ -2624,7 +2624,7 @@
   "enabled": true,
   "notes": "Player account for starxo (M8), from Liquipedia",
   "speaker": "starxo",
-  "speaker_team": "M8",
+  "speaker_team": "MDR",
   "priority": "normal"
  },
  {
@@ -2648,7 +2648,7 @@
   "enabled": true,
   "notes": "Player account for supamen (EG), from Liquipedia",
   "speaker": "supamen",
-  "speaker_team": "EG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2672,7 +2672,7 @@
   "enabled": true,
   "notes": "Player account for tex (MIBR), from Liquipedia",
   "speaker": "tex",
-  "speaker_team": "MIBR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2684,7 +2684,7 @@
   "enabled": true,
   "notes": "Player account for thyy (FS), from Liquipedia",
   "speaker": "thyy",
-  "speaker_team": "FS",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2708,7 +2708,7 @@
   "enabled": true,
   "notes": "Player account for trexx (TL), from Liquipedia",
   "speaker": "trexx",
-  "speaker_team": "TL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2720,7 +2720,7 @@
   "enabled": true,
   "notes": "Player account for v1c (C9), from Liquipedia",
   "speaker": "v1c",
-  "speaker_team": "C9",
+  "speaker_team": "NV",
   "priority": "normal"
  },
  {
@@ -2744,7 +2744,7 @@
   "enabled": true,
   "notes": "Player account for valyn (G2), from Liquipedia",
   "speaker": "valyn",
-  "speaker_team": "G2",
+  "speaker_team": "FNC",
   "priority": "normal"
  },
  {
@@ -2780,7 +2780,7 @@
   "enabled": true,
   "notes": "Player account for vo0kashu (DRG), from Liquipedia",
   "speaker": "vo0kashu",
-  "speaker_team": "DRG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2804,7 +2804,7 @@
   "enabled": true,
   "notes": "Player account for waddle (PCF), from Liquipedia",
   "speaker": "waddle",
-  "speaker_team": "PCF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2816,7 +2816,7 @@
   "enabled": true,
   "notes": "Player account for wayne (TL), from Liquipedia",
   "speaker": "wayne",
-  "speaker_team": "TL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2828,7 +2828,7 @@
   "enabled": true,
   "notes": "Player account for xavi8k (GE), from Liquipedia",
   "speaker": "xavi8k",
-  "speaker_team": "GE",
+  "speaker_team": "RRQ",
   "priority": "normal"
  },
  {
@@ -2840,7 +2840,7 @@
   "enabled": true,
   "notes": "Player account for Xdll (ZETA), from Liquipedia",
   "speaker": "Xdll",
-  "speaker_team": "ZETA",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2852,7 +2852,7 @@
   "enabled": true,
   "notes": "Player account for xeus (FUT), from Liquipedia",
   "speaker": "xeus",
-  "speaker_team": "FUT",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2876,7 +2876,7 @@
   "enabled": true,
   "notes": "Player account for yatsuka (DFM), from Liquipedia",
   "speaker": "yatsuka",
-  "speaker_team": "DFM",
+  "speaker_team": "ZETA",
   "priority": "normal"
  },
  {
@@ -2924,7 +2924,7 @@
   "enabled": true,
   "notes": "Player account for zekken (MIBR), from Liquipedia",
   "speaker": "zekken",
-  "speaker_team": "MIBR",
+  "speaker_team": "NRG",
   "priority": "normal"
  },
  {
@@ -2936,7 +2936,7 @@
   "enabled": true,
   "notes": "Player account for Zellsis (C9), from Liquipedia",
   "speaker": "Zellsis",
-  "speaker_team": "C9",
+  "speaker_team": "SEN",
   "priority": "normal"
  },
  {
@@ -2948,7 +2948,7 @@
   "enabled": true,
   "notes": "Player account for zexy (VARREL), from Liquipedia",
   "speaker": "zexy",
-  "speaker_team": "VARREL",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2960,7 +2960,7 @@
   "enabled": true,
   "notes": "Player account for ZmjjKK (EDG), from Liquipedia",
   "speaker": "ZmjjKK",
-  "speaker_team": "EDG",
+  "speaker_team": "XLG",
   "priority": "normal"
  },
  {
@@ -4036,7 +4036,7 @@
   "enabled": true,
   "notes": "Staff account for Aimix (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Aimix",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4072,7 +4072,7 @@
   "enabled": true,
   "notes": "Staff account for Anaks (listed at BLG; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Anaks",
-  "speaker_team": null,
+  "speaker_team": "TEC",
   "priority": "normal"
  },
  {
@@ -4252,7 +4252,7 @@
   "enabled": true,
   "notes": "Staff account for Desmo (listed at FNC; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Desmo",
-  "speaker_team": null,
+  "speaker_team": "M8",
   "priority": "normal"
  },
  {
@@ -4264,7 +4264,7 @@
   "enabled": true,
   "notes": "Staff account for Faded (EG). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Faded",
-  "speaker_team": "EG",
+  "speaker_team": "RRQ",
   "priority": "normal"
  },
  {
@@ -4288,7 +4288,7 @@
   "enabled": true,
   "notes": "Staff account for Fields (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Fields",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4348,7 +4348,7 @@
   "enabled": true,
   "notes": "Staff account for Taeri (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Taeri",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4372,7 +4372,7 @@
   "enabled": true,
   "notes": "Staff account for Viento (listed at BBL; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Viento",
-  "speaker_team": null,
+  "speaker_team": "GS",
   "priority": "normal"
  },
  {
@@ -4480,7 +4480,7 @@
   "enabled": true,
   "notes": "Staff account for Immi (C9). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Immi",
-  "speaker_team": "C9",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4492,7 +4492,7 @@
   "enabled": true,
   "notes": "Staff account for Jovi (RRQ). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Jovi",
-  "speaker_team": "RRQ",
+  "speaker_team": "VARREL",
   "priority": "normal"
  },
  {
@@ -4576,7 +4576,7 @@
   "enabled": true,
   "notes": "Staff account for Juv3nile (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Juv3nile",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4600,7 +4600,7 @@
   "enabled": true,
   "notes": "Staff account for Kamino (FUR). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Kamino",
-  "speaker_team": "FUR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4636,7 +4636,7 @@
   "enabled": true,
   "notes": "Staff account for KUNDIKUNDI (M8). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "KUNDIKUNDI",
-  "speaker_team": "M8",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4684,7 +4684,7 @@
   "enabled": true,
   "notes": "Staff account for NorthernLights (listed at DFM; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "NorthernLights",
-  "speaker_team": null,
+  "speaker_team": "CR",
   "priority": "normal"
  },
  {
@@ -4756,7 +4756,7 @@
   "enabled": true,
   "notes": "Staff account for Mavera (listed at M8; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Mavera",
-  "speaker_team": null,
+  "speaker_team": "FUT",
   "priority": "normal"
  },
  {
@@ -4840,7 +4840,7 @@
   "enabled": true,
   "notes": "Staff account for ANGE1 (listed at NAVI; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "ANGE1",
-  "speaker_team": null,
+  "speaker_team": "FNC",
   "priority": "normal"
  },
  {
@@ -4864,7 +4864,7 @@
   "enabled": true,
   "notes": "Staff account for fRoD (MIBR). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "fRoD",
-  "speaker_team": "MIBR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4876,7 +4876,7 @@
   "enabled": true,
   "notes": "Staff account for potter (EG). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "potter",
-  "speaker_team": "EG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -4924,7 +4924,7 @@
   "enabled": true,
   "notes": "Staff account for pho (listed at EG; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "pho",
-  "speaker_team": null,
+  "speaker_team": "RRQ",
   "priority": "normal"
  },
  {
@@ -4948,7 +4948,7 @@
   "enabled": true,
   "notes": "Staff account for Platoon (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Platoon",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5116,7 +5116,7 @@
   "enabled": true,
   "notes": "Staff account for shaW (FUR). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "shaW",
-  "speaker_team": "FUR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5236,7 +5236,7 @@
   "enabled": true,
   "notes": "Staff account for sungmin (listed at NS; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "sungmin",
-  "speaker_team": null,
+  "speaker_team": "T1",
   "priority": "normal"
  },
  {
@@ -5308,7 +5308,7 @@
   "enabled": true,
   "notes": "Staff account for Blank (GEN). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Blank",
-  "speaker_team": "GEN",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5332,7 +5332,7 @@
   "enabled": true,
   "notes": "Staff account for Vorz (listed at DFM; the bio no longer names the team, so no team is assumed). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Vorz",
-  "speaker_team": null,
+  "speaker_team": "CR",
   "priority": "normal"
  },
  {
@@ -5344,7 +5344,7 @@
   "enabled": true,
   "notes": "Staff account for vladk0r (GE). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "vladk0r",
-  "speaker_team": "GE",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5368,7 +5368,7 @@
   "enabled": true,
   "notes": "Staff account for Warbirds (RRQ). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Warbirds",
-  "speaker_team": "RRQ",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5380,7 +5380,7 @@
   "enabled": true,
   "notes": "Staff account for wayLander (GX). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "wayLander",
-  "speaker_team": "GX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5404,7 +5404,7 @@
   "enabled": true,
   "notes": "Staff account for Wendler (PRX). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Wendler",
-  "speaker_team": "PRX",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -5440,7 +5440,7 @@
   "enabled": true,
   "notes": "Staff account for Veer (C9). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": "Veer",
-  "speaker_team": "C9",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -6288,7 +6288,7 @@
   "enabled": true,
   "notes": "Team account for Xipto Esports (XIP), Thai team in VCT Pacific Kickoff 2027: its own announcements; VALORANT and roster posts only (filter). Added 14 Dec 2026 (xall lane: accounts like RocketBullets).",
   "speaker": null,
-  "speaker_team": null,
+  "speaker_team": "XIP",
   "priority": "normal",
   "filter": "valorant"
  },
@@ -6440,6 +6440,223 @@
   "notes": "09:00 London: one card per active VCT player born that day (n8n VAL 31 copy). Added 14 Dec 2026 (round 2 sources lane).",
   "speaker": null,
   "speaker_team": null,
+  "priority": "normal"
+ },
+ {
+  "id": "x:MandatoryGG",
+  "lane": "x",
+  "handle": "MandatoryGG",
+  "url": "https://x.com/MandatoryGG",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Mandatory (MDR): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "MDR",
+  "priority": "normal"
+ },
+ {
+  "id": "x:FCBeSports",
+  "lane": "x",
+  "handle": "FCBeSports",
+  "url": "https://x.com/FCBeSports",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Barça eSports (FCB): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "FCB",
+  "priority": "normal"
+ },
+ {
+  "id": "x:MIXMYMIKS",
+  "lane": "x",
+  "handle": "MIXMYMIKS",
+  "url": "https://x.com/MIXMYMIKS",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Mix My Miks (MMM): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "speaker": null,
+  "speaker_team": "MMM",
+  "priority": "normal"
+ },
+ {
+  "id": "x:GSEsports",
+  "lane": "x",
+  "handle": "GSEsports",
+  "url": "https://x.com/GSEsports",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Galatasaray Esports (GS): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "GS",
+  "priority": "normal"
+ },
+ {
+  "id": "x:2GAMEgg",
+  "lane": "x",
+  "handle": "2GAMEgg",
+  "url": "https://x.com/2GAMEgg",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for 2GAME Esports (2G): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "speaker": null,
+  "speaker_team": "2G",
+  "priority": "normal"
+ },
+ {
+  "id": "x:QT_DIG",
+  "lane": "x",
+  "handle": "QT_DIG",
+  "url": "https://x.com/QT_DIG",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for QT DIG∞ (QTD): its own announcements. Added 14 Dec 2026 (roster2 lane, 2027 Kickoff team).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "QTD",
+  "priority": "normal"
+ },
+ {
+  "id": "x:crazyraccoon406",
+  "lane": "x",
+  "handle": "crazyraccoon406",
+  "url": "https://x.com/crazyraccoon406",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Crazy Raccoon (CR): its own announcements. Added 14 Dec 2026 (roster2 lane, VCT league team, 2027 Kickoff).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "CR",
+  "priority": "normal"
+ },
+ {
+  "id": "x:GAMValorant",
+  "lane": "x",
+  "handle": "GAMValorant",
+  "url": "https://x.com/GAMValorant",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for GAM Esports (GAM): its own announcements. Added 14 Dec 2026 (roster2 lane, VCT league team, 2027 Kickoff).",
+  "speaker": null,
+  "speaker_team": "GAM",
+  "priority": "normal"
+ },
+ {
+  "id": "x:WBGEsports",
+  "lane": "x",
+  "handle": "WBGEsports",
+  "url": "https://x.com/WBGEsports",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Weibo Gaming (WBG): its own announcements. Added 14 Dec 2026 (roster2 lane, VCT league team, 2027 Kickoff).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "WBG",
+  "priority": "normal"
+ },
+ {
+  "id": "x:NovaEsportsTeam",
+  "lane": "x",
+  "handle": "NovaEsportsTeam",
+  "url": "https://x.com/NovaEsportsTeam",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Nova Esports (NOVA): its own announcements. Added 14 Dec 2026 (roster2 lane, VCT league team, 2027 Kickoff).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "NOVA",
+  "priority": "normal"
+ },
+ {
+  "id": "x:9zTeam",
+  "lane": "x",
+  "handle": "9zTeam",
+  "url": "https://x.com/9zTeam",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for 9z Team (9Z): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "9Z",
+  "priority": "normal"
+ },
+ {
+  "id": "x:YFP_gg",
+  "lane": "x",
+  "handle": "YFP_gg",
+  "url": "https://x.com/YFP_gg",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for YFP (YFP): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "YFP",
+  "priority": "normal"
+ },
+ {
+  "id": "x:ElevateGG",
+  "lane": "x",
+  "handle": "ElevateGG",
+  "url": "https://x.com/ElevateGG",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Elevate (ELV): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "ELV",
+  "priority": "normal"
+ },
+ {
+  "id": "x:ElevateGG_BR",
+  "lane": "x",
+  "handle": "ElevateGG_BR",
+  "url": "https://x.com/ElevateGG_BR",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Elevate (ELV): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "ELV",
+  "priority": "normal"
+ },
+ {
+  "id": "x:SharperEsport",
+  "lane": "x",
+  "handle": "SharperEsport",
+  "url": "https://x.com/SharperEsport",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Sharper Esports (SHP): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "SHP",
+  "priority": "normal"
+ },
+ {
+  "id": "x:RevenantGGWP",
+  "lane": "x",
+  "handle": "RevenantGGWP",
+  "url": "https://x.com/RevenantGGWP",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Revenant XSpark (RNTX): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "filter": "valorant",
+  "speaker": null,
+  "speaker_team": "RNTX",
+  "priority": "normal"
+ },
+ {
+  "id": "x:AQVALORANT",
+  "lane": "x",
+  "handle": "AQVALORANT",
+  "url": "https://x.com/AQVALORANT",
+  "tier": "official",
+  "enabled": true,
+  "notes": "Team account for Any Questions Gaming (AQ): its own announcements. Added 14 Dec 2026 (roster2 lane, playing for a 2027 Kickoff slot).",
+  "speaker": null,
+  "speaker_team": "AQ",
   "priority": "normal"
  }
 ]

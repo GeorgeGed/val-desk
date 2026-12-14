@@ -173,6 +173,19 @@ def team_names_of(t: dict[str, Any]) -> list[str]:
     return [n for n in [t.get("name"), t.get("code"), *(t.get("aliases") or [])] if n]
 
 
+# roster_teams "tier" (roster2 lane, 14 Dec 2026): "partner" = a 2026 VCT league team or a 2027 partner or guest;
+# "kickoff" = a 2027 Kickoff qualifier; "contender" = still playing for an open Kickoff slot on 14 Dec;
+# "challenger" = neither. Only partners count where a rule means "a partner team" (desk/results.covered).
+PARTNER = "partner"
+TEAM_TIERS = ("partner", "kickoff", "contender", "challenger")
+
+
+def is_partner(team: dict[str, Any] | None) -> bool:
+    """A partner team. A row without a tier is one: the roster held only league teams when the rules that ask
+    were written, and the tests' own small rosters carry no tier."""
+    return bool(team) and str(team.get("tier") or PARTNER).strip().lower() == PARTNER
+
+
 def stand_in_team(name: str, body: str, idx: RosterIndex) -> dict[str, Any] | None:
     """An off-roster team name that is really another way of writing exactly one rostered team named in the post."""
     if written_flag(name, body):

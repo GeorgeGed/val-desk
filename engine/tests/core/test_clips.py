@@ -511,9 +511,10 @@ def test_render_caption_flags_names_once_and_credits_last(idx):
     caption, body, subjects, hold = desk_clips.render_caption(
         "{{Meteor}} drops a 4K — and {{Meteor}} keeps {{QT DIG}} ahead in OT! #VCTPacific https://t.co/x @Meteorvlrt",
         idx, "vctpacific")
-    assert body == "Meteor 🇰🇷 drops a 4K, and Meteor keeps QT DIG ahead in OT! VCTPacific Meteorvlrt"
+    # QT DIG∞ is a rostered team since the 14 Dec 2026 roster check, so it carries its flag too
+    assert body == "Meteor 🇰🇷 drops a 4K, and Meteor keeps QT DIG 🇯🇵 ahead in OT! VCTPacific Meteorvlrt"
     assert caption == body + "\n\n[@vctpacific]" and hold == ""
-    assert [(s["kind"], s["name"], s["flag"]) for s in subjects] == [("person", "Meteor", "🇰🇷")]
+    assert [(s["kind"], s["name"], s["flag"]) for s in subjects] == [("person", "Meteor", "🇰🇷"), ("team", "QT DIG∞", "🇯🇵")]
 
 
 def test_render_caption_puts_the_flag_after_a_possessive_and_uses_roster_spelling(idx):

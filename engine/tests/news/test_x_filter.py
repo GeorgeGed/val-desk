@@ -87,7 +87,8 @@ def test_the_filter_rows_in_sources_json():
     filtered = {r["handle"] for r in rows if r.get("filter") == "valorant"}
     assert {"natusvincere", "FURIA", "TeamVitality", "FNATIC", "Sentinels", "XiptoEsports"} <= filtered
     assert not any("val" in h.lower() for h in filtered)        # G2VALORANT, SRVAL, the leagues: every tweet
-    assert len(filtered) == 45 and all(r["tier"] == "official" for r in rows if r.get("filter") == "valorant")
+    # 45, then 13 multi-game team accounts of the 2027 Kickoff teams (roster2 lane, 14 Dec 2026)
+    assert len(filtered) == 58 and all(r["tier"] == "official" for r in rows if r.get("filter") == "valorant")
     # xall lane (14 Dec 2026): all-games news outlets are read only for posts that name VALORANT.
     outlets = {r["handle"] for r in rows if r.get("filter") == "valorant_only"}
     assert outlets == {"Sheep_Esports", "SheepEsportsBR", "negitaku", "fistbump_news", "Smurfistcom", "esporincom",

@@ -119,10 +119,11 @@ def test_birthday_cards_at_nine_london_once_a_day(desk, fake, clock):
     clock.t = datetime(2026, 12, 16, 9, 0, tzinfo=timezone.utc)
     out = run_tick(desk)
     cards = sorted(feed(desk), key=lambda d: d["caption"])
-    assert [d["caption"] for d in cards] == ["🎂 NRG 🇺🇸's mada 🇨🇦 turns 23 today",
-                                             "🎂 Sentinels 🇺🇸's cortezia 🇧🇷 turns 22 today"]
+    # cortezia joined LOUD on 4 Dec 2026 (Liquipedia, the 14 Dec roster check)
+    assert [d["caption"] for d in cards] == ["🎂 LOUD 🇧🇷's cortezia 🇧🇷 turns 22 today",
+                                             "🎂 NRG 🇺🇸's mada 🇨🇦 turns 23 today"]
     assert out["drafted"] == 2 and lanes(desk)["birthdays"] == "2 birthday cards on 2026-12-16: cortezia, mada."
-    card = cards[1]
+    card = cards[0]
     stored = get_draft(desk, card["id"])
     assert (stored["lane"], stored["via"]) == ("news", "birthday")
     assert card["column"] == "unsorted" and card["title"] == "cortezia turns 22 today"

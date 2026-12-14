@@ -39,7 +39,7 @@
   "handle": "aimixstrange",
   "kind": "staff",
   "person": "Aimix",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "aleckzon",
@@ -51,13 +51,13 @@
   "handle": "alexRr",
   "kind": "staff",
   "person": "alexRr",
-  "team_code": "WOL"
+  "team_code": null
  },
  {
   "handle": "Anaks000",
   "kind": "staff",
   "person": "Anaks",
-  "team_code": "BLG"
+  "team_code": "TEC"
  },
  {
   "handle": "autumnkorea",
@@ -87,7 +87,7 @@
   "handle": "BerkeKanturk",
   "kind": "staff",
   "person": "Vlad",
-  "team_code": "FUT"
+  "team_code": null
  },
  {
   "handle": "beyAzBEAST",
@@ -111,7 +111,7 @@
   "handle": "CheongGak",
   "kind": "staff",
   "person": "CheongGak",
-  "team_code": "T1"
+  "team_code": null
  },
  {
   "handle": "CigaretteS_Kla",
@@ -147,25 +147,25 @@
   "handle": "darealtomy",
   "kind": "staff",
   "person": "Tomy",
-  "team_code": "RRQ"
+  "team_code": null
  },
  {
   "handle": "DesmoFPS",
   "kind": "staff",
   "person": "Desmo",
-  "team_code": "FNC"
+  "team_code": "M8"
  },
  {
   "handle": "dgkimmm",
   "kind": "staff",
   "person": "KDG",
-  "team_code": "T1"
+  "team_code": null
  },
  {
   "handle": "Faded_VL",
   "kind": "staff",
   "person": "Faded",
-  "team_code": "EG"
+  "team_code": "RRQ"
  },
  {
   "handle": "FadeoutFPS",
@@ -177,7 +177,7 @@
   "handle": "Fields_ow",
   "kind": "staff",
   "person": "Fields",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "FollowNbs",
@@ -189,13 +189,13 @@
   "handle": "FPX_LEGIJA",
   "kind": "staff",
   "person": "LEGIJA",
-  "team_code": "FPX"
+  "team_code": null
  },
  {
   "handle": "FrosTvsYou",
   "kind": "staff",
   "person": "FrosT",
-  "team_code": "FS"
+  "team_code": null
  },
  {
   "handle": "fs_johnolsen",
@@ -213,7 +213,7 @@
   "handle": "GeTaeri",
   "kind": "staff",
   "person": "Taeri",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "glowkr",
@@ -225,7 +225,7 @@
   "handle": "goktugalpcebi",
   "kind": "staff",
   "person": "Viento",
-  "team_code": "BBL"
+  "team_code": "GS"
  },
  {
   "handle": "gunterispenguin",
@@ -267,7 +267,7 @@
   "handle": "hvoya1337",
   "kind": "staff",
   "person": "hvoya",
-  "team_code": "XLG"
+  "team_code": null
  },
  {
   "handle": "IAMXQ",
@@ -279,19 +279,19 @@
   "handle": "IanImmi",
   "kind": "staff",
   "person": "Immi",
-  "team_code": "C9"
+  "team_code": null
  },
  {
   "handle": "ImJoviGG",
   "kind": "staff",
   "person": "Jovi",
-  "team_code": "RRQ"
+  "team_code": "VARREL"
  },
  {
   "handle": "ImSushiboys",
   "kind": "staff",
   "person": "sushiboys",
-  "team_code": "FS"
+  "team_code": null
  },
  {
   "handle": "InfinityNaint",
@@ -321,13 +321,13 @@
   "handle": "JupiTTV",
   "kind": "staff",
   "person": "Jupi",
-  "team_code": "GX"
+  "team_code": null
  },
  {
   "handle": "juv3nileval",
   "kind": "staff",
   "person": "Juv3nile",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "Kaimera_",
@@ -339,7 +339,7 @@
   "handle": "KaminoLucas",
   "kind": "staff",
   "person": "Kamino",
-  "team_code": "FUR"
+  "team_code": null
  },
  {
   "handle": "KEYcsgod",
@@ -351,13 +351,13 @@
   "handle": "koyoJ1n",
   "kind": "staff",
   "person": "Koyo",
-  "team_code": "PCF"
+  "team_code": null
  },
  {
   "handle": "kundikundiVAL",
   "kind": "staff",
   "person": "KUNDIKUNDI",
-  "team_code": "M8"
+  "team_code": null
  },
  {
   "handle": "lammyHAHA",
@@ -381,7 +381,7 @@
   "handle": "lights_vl",
   "kind": "staff",
   "person": "NorthernLights",
-  "team_code": "DFM"
+  "team_code": "CR"
  },
  {
   "handle": "LohaN_vlr",
@@ -411,13 +411,13 @@
   "handle": "lukzeraa",
   "kind": "staff",
   "person": "lukzera",
-  "team_code": "FUR"
+  "team_code": null
  },
  {
   "handle": "MaveraFPS",
   "kind": "staff",
   "person": "Mavera",
-  "team_code": "M8"
+  "team_code": "FUT"
  },
  {
   "handle": "megsoundslikegg",
@@ -459,7 +459,7 @@
   "handle": "OfficialANGE1",
   "kind": "staff",
   "person": "ANGE1",
-  "team_code": "NAVI"
+  "team_code": "FNC"
  },
  {
   "handle": "officialbonkar",
@@ -471,13 +471,13 @@
   "handle": "OfficialfRoD",
   "kind": "staff",
   "person": "fRoD",
-  "team_code": "MIBR"
+  "team_code": null
  },
  {
   "handle": "omgitspotter",
   "kind": "staff",
   "person": "potter",
-  "team_code": "EG"
+  "team_code": null
  },
  {
   "handle": "onurthegreat",
@@ -489,31 +489,31 @@
   "handle": "PAL_TTV",
   "kind": "staff",
   "person": "PAL",
-  "team_code": "VIT"
+  "team_code": null
  },
  {
   "handle": "peri_kr",
   "kind": "staff",
   "person": "peri",
-  "team_code": "GEN"
+  "team_code": null
  },
  {
   "handle": "phoFPS",
   "kind": "staff",
   "person": "pho",
-  "team_code": "EG"
+  "team_code": "RRQ"
  },
  {
   "handle": "pipson",
   "kind": "staff",
   "person": "pipsoN",
-  "team_code": "GX"
+  "team_code": null
  },
  {
   "handle": "PlatoonVAL",
   "kind": "staff",
   "person": "Platoon",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "PUBGindigo",
@@ -525,13 +525,13 @@
   "handle": "R3THME_",
   "kind": "staff",
   "person": "R3THME",
-  "team_code": "VARREL"
+  "team_code": null
  },
  {
   "handle": "revySheryl_inc",
   "kind": "staff",
   "person": "Melofovia",
-  "team_code": "DFM"
+  "team_code": null
  },
  {
   "handle": "romanilly1",
@@ -561,7 +561,7 @@
   "handle": "SALAHihb",
   "kind": "staff",
   "person": "Salah",
-  "team_code": "NAVI"
+  "team_code": null
  },
  {
   "handle": "Scuttt_cs",
@@ -579,7 +579,7 @@
   "handle": "Secret_Rbtx",
   "kind": "staff",
   "person": "Rbtx",
-  "team_code": "TS"
+  "team_code": null
  },
  {
   "handle": "SergioFFerra",
@@ -603,7 +603,7 @@
   "handle": "shaw_vlr",
   "kind": "staff",
   "person": "shaW",
-  "team_code": "FUR"
+  "team_code": null
  },
  {
   "handle": "signedworld",
@@ -663,7 +663,7 @@
   "handle": "Sungmin_So",
   "kind": "staff",
   "person": "sungmin",
-  "team_code": "NS"
+  "team_code": "T1"
  },
  {
   "handle": "tarik",
@@ -675,13 +675,13 @@
   "handle": "termi_kr",
   "kind": "staff",
   "person": "termi",
-  "team_code": "DRX"
+  "team_code": null
  },
  {
   "handle": "thinkiiCS",
   "kind": "staff",
   "person": "thinkii",
-  "team_code": "PCF"
+  "team_code": null
  },
  {
   "handle": "TK9_wn",
@@ -699,43 +699,43 @@
   "handle": "tooblank",
   "kind": "staff",
   "person": "Blank",
-  "team_code": "GEN"
+  "team_code": null
  },
  {
   "handle": "totallynotbalax",
   "kind": "staff",
   "person": "balax",
-  "team_code": "BLG"
+  "team_code": null
  },
  {
   "handle": "v6rzu",
   "kind": "staff",
   "person": "Vorz",
-  "team_code": "DFM"
+  "team_code": "CR"
  },
  {
   "handle": "vladk0r_vlr",
   "kind": "staff",
   "person": "vladk0r",
-  "team_code": "GE"
+  "team_code": null
  },
  {
   "handle": "VS_ARGENCY",
   "kind": "staff",
   "person": "Argency",
-  "team_code": "DRX"
+  "team_code": null
  },
  {
   "handle": "WarbirdsVal",
   "kind": "staff",
   "person": "Warbirds",
-  "team_code": "RRQ"
+  "team_code": null
  },
  {
   "handle": "waylanderCS",
   "kind": "staff",
   "person": "wayLander",
-  "team_code": "GX"
+  "team_code": null
  },
  {
   "handle": "weber_vl",
@@ -747,7 +747,7 @@
   "handle": "WendlerTV",
   "kind": "staff",
   "person": "Wendler",
-  "team_code": "PRX"
+  "team_code": null
  },
  {
   "handle": "WillChobra",
@@ -765,7 +765,7 @@
   "handle": "WyattVeer",
   "kind": "staff",
   "person": "Veer",
-  "team_code": "C9"
+  "team_code": null
  },
  {
   "handle": "xccuratevlr",
@@ -789,13 +789,13 @@
   "handle": "yomanvlr",
   "kind": "staff",
   "person": "yoman",
-  "team_code": "NS"
+  "team_code": null
  },
  {
   "handle": "ZaeSBouM_",
   "kind": "staff",
   "person": "ZaeS",
-  "team_code": "PCF"
+  "team_code": null
  },
  {
   "handle": "ZE1SHH",
@@ -807,7 +807,7 @@
   "handle": "zikzlol",
   "kind": "staff",
   "person": "Zikz",
-  "team_code": "100T"
+  "team_code": null
  },
  {
   "handle": "ZONYKfps",
@@ -1049,5 +1049,100 @@
   "handle": "zetadivision",
   "kind": "team",
   "team_code": "ZETA"
+ },
+ {
+  "handle": "MandatoryGG",
+  "kind": "team",
+  "team_code": "MDR"
+ },
+ {
+  "handle": "FCBeSports",
+  "kind": "team",
+  "team_code": "FCB"
+ },
+ {
+  "handle": "MIXMYMIKS",
+  "kind": "team",
+  "team_code": "MMM"
+ },
+ {
+  "handle": "GSEsports",
+  "kind": "team",
+  "team_code": "GS"
+ },
+ {
+  "handle": "2GAMEgg",
+  "kind": "team",
+  "team_code": "2G"
+ },
+ {
+  "handle": "QT_DIG",
+  "kind": "team",
+  "team_code": "QTD"
+ },
+ {
+  "handle": "crazyraccoon406",
+  "kind": "team",
+  "team_code": "CR"
+ },
+ {
+  "handle": "GAMValorant",
+  "kind": "team",
+  "team_code": "GAM"
+ },
+ {
+  "handle": "WBGEsports",
+  "kind": "team",
+  "team_code": "WBG"
+ },
+ {
+  "handle": "NovaEsportsTeam",
+  "kind": "team",
+  "team_code": "NOVA"
+ },
+ {
+  "handle": "9zTeam",
+  "kind": "team",
+  "team_code": "9Z"
+ },
+ {
+  "handle": "YFP_gg",
+  "kind": "team",
+  "team_code": "YFP"
+ },
+ {
+  "handle": "ElevateGG",
+  "kind": "team",
+  "team_code": "ELV"
+ },
+ {
+  "handle": "ElevateGG_BR",
+  "kind": "team",
+  "team_code": "ELV"
+ },
+ {
+  "handle": "SharperEsport",
+  "kind": "team",
+  "team_code": "SHP"
+ },
+ {
+  "handle": "RevenantGGWP",
+  "kind": "team",
+  "team_code": "RNTX"
+ },
+ {
+  "handle": "AQVALORANT",
+  "kind": "team",
+  "team_code": "AQ"
+ },
+ {
+  "handle": "Sentinels",
+  "kind": "team",
+  "team_code": "SEN"
+ },
+ {
+  "handle": "XiptoEsports",
+  "kind": "team",
+  "team_code": "XIP"
  }
 ]
