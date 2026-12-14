@@ -83,7 +83,8 @@ def test_the_prompts_carry_the_calibration():
 NOTABLE = [
     "SENTINELS SECURE 1ST SEED AT RED BULL\n\n✅2-0 LOUD 🇧🇷\n❌0-2 ZETA 🇯🇵\n✅2-0 100T 🇺🇸\n✅2-0 SRB 🇺🇸\n\n"
     "They will receive a BYE in Playoffs alongside FNATIC 🇬🇧",
-    "Final Group Standings of Red Bull Home Ground\n\nDid any team surprise you?",
+    "🔢 The group stage of Red Bull Home Ground has concluded, with Sentinels and Fnatic finishing at the top of their "
+    "respective groups to secure direct spots in the semifinals",
     "T1 🇰🇷 AND TENZ 🇨🇦 HAVE WON A GAME",
     "🇧🇷 LOUD have secured the second seed in Group Sage at Red Bull Home Ground 2026, finishing 3-1",
     "Depois de mais de DOIS ANOS, a LOUD enfim volta a vencer a 100 Thieves pela primeira vez desde 2024!",
@@ -106,7 +107,9 @@ def test_the_news_page_rules_are_in_the_triage_prompt_only_when_on():
     for needle in ("Relayed quotes:", "person = the person quoted (never the news page)", "Standings and seeding:",
                    "SENTINELS SECURE 1ST SEED AT RED BULL", "Firsts and streaks:", "T1 AND TENZ HAVE WON A GAME",
                    "We sat down with T1, full interview below",
-                   "does not present as one of these is still match_chatter"):
+                   "does not present as one of these is still match_chatter",
+                   "other_stories stays [], never one entry per team in the table",
+                   "the table being an image", "a card would have nothing to say"):
         assert needle in AGGREGATOR_RULES and needle in TRIAGE_SYSTEM and needle not in TRIAGE_SYSTEM_NARROW
     assert triage_system(True) == TRIAGE_SYSTEM and triage_system(False) == TRIAGE_SYSTEM_NARROW
     assert TRIAGE_SYSTEM.startswith(TRIAGE_SYSTEM_NARROW.rstrip())         # the round 2 rules come first, unchanged
@@ -136,3 +139,66 @@ def test_a_knock_out_inside_an_off_season_event_stays_chatter_with_the_news_page
         v = triage.finish_verdict(verdict("x:1", kind="RESULT", category="other"), item("x:1", "x:RocketBullets", text),
                                   src, seed_idx, 40)
         assert not v["is_news"] and v["reject_reason"] == "match_chatter"
+
+
+def test_a_post_that_only_says_the_standings_are_out_stays_chatter(seed_idx):
+    """The drafting replay (14 Dec) made "The final group standings for Red Bull Home Ground have reportedly been
+    published." out of RocketBullets' post: the table was an image. Called a result, it stays the results lane's."""
+    src = {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report"}
+    text = "Final Group Standings of Red Bull Home Ground\n\nDid any team surprise you? https://t.co/XC3jugeNTY"
+    v = triage.finish_verdict(verdict("x:1", kind="RESULT", category="other", score=55),
+                              item("x:1", "x:RocketBullets", text), src, seed_idx, 40)
+    assert not v["is_news"] and v["reject_reason"] == "match_chatter"
+    # Triage called it a REPORT about no one even when told it is not news (re-run, 14 Dec): the desk drops it.
+    raw = verdict("x:1", kind="REPORT", category="official", score=45, person=None, team=None, region=None)
+    v = triage.finish_verdict(raw, item("x:1", "x:RocketBullets", text), src, seed_idx, 40)
+    assert not v["is_news"] and v["reject_reason"] == "vague_no_event" and v["score"] <= 19
+    off = triage.finish_verdict(raw, item("x:1", "x:RocketBullets", text), src, seed_idx, 40, aggregator_news=False)
+    assert off["is_news"] and off["kind"] == "REPORT"
+    # Standings in the post's own words, or a table about a named team, are still news.
+    for words, team in ((GROUP_STAGE, None), ("LOUD top the table at Red Bull Home Ground", "LOUD"),
+                        ("『Red Bull Home Ground』グループステージ最終順位：1位SEN、2位LOUD、3位ZETA", None),
+                        ("Final standings\n1. SEN\n2. LOUD\n3. ZETA", None),
+                        ("Group A standings: SEN 3-1, LOUD 3-1, ZETA 2-2", None)):
+        r = verdict("x:1", kind="REPORT", category="other", score=50, person=None, team=team, region=None)
+        assert triage.finish_verdict(r, item("x:1", "x:hotspawnval", words), src, seed_idx, 40)["is_news"]
+
+
+GROUP_STAGE = ("🔢 The group stage of Red Bull Home Ground has concluded, with Sentinels and Fnatic finishing at the top "
+               "of their respective groups to secure direct spots in the semifinals\n\nG2 Esports, ZETA DIVISION, LOUD, "
+               "and ENVY also progressed to the playoffs, setting up two quarterfinal matchups to determine the "
+               "remaining semifinalists")
+
+
+def test_a_standings_post_is_one_card_however_many_teams_it_names(seed_idx):
+    """Hotspawn's group-stage post made six cards in the drafting replay (one per team through); with the news-page
+    rules on it is one card. A person's story and a region's own announcement in the same post still split."""
+    from tests.news.test_splits import other
+    src = {"key": "x:hotspawnval", "kind": "x", "handle": "hotspawnval", "tier": "trusted_report"}
+    teams = [other(kind="REPORT", team=t, action=f"{t} progress to the playoffs")
+             for t in ("Fnatic", "G2 Esports", "ZETA DIVISION", "LOUD", "ENVY")]
+    raw = verdict("x:1", kind="REPORT", category="other", score=50, team="Sentinels", person=None,
+                  other_stories=teams + [other(kind="REPORT", team=None, region="americas", action="Americas draw"),
+                                         other(kind="STATEMENT", person="zahkriiven", team=None, action="says")])
+    body = GROUP_STAGE + "\n\nAmericas Kickoff draw is out\n\n✍️ @zahkriiven"
+    v = triage.finish_verdict(raw, item("x:1", "x:hotspawnval", body), src, seed_idx, 40)
+    assert v["is_news"] and v["kind"] == "REPORT"
+    assert [(o["kind"], o["team"], o["person"], o["region"]) for o in v["others"]] == [
+        ("REPORT", None, None, "americas"), ("STATEMENT", None, "zahkriiven", None)]
+    off = triage.finish_verdict(raw, item("x:1", "x:hotspawnval", body), src, seed_idx, 40, aggregator_news=False)
+    assert [o["team"] for o in off["others"] if o["kind"] == "REPORT" and o["team"]] == [
+        "Fnatic", "G2 Esports", "ZETA DIVISION", "LOUD", "ENVY"]
+    # A bracket post (GAME_UPDATE) is one card too: the before replay made one card per team knocked out.
+    bracket = verdict("x:3", kind="GAME_UPDATE", category="official", score=55, team="LOUD", person=None,
+                      other_stories=[other(kind="REPORT", team=t, action=f"{t} eliminated in the group stage")
+                                     for t in ("ENVY", "T1", "YFP", "100 Thieves")])
+    text = ("ADVERSÁRIO DEFINIDO: A 🇧🇷 LOUD ENFRENTA A 🇺🇸 ENVY NOS PLAYOFFS DO RBHG\n\n"
+            "T1, YFP, Shopify Rebellion Black e 100 Thieves foram eliminadas na fase de grupos")
+    assert triage.finish_verdict(bracket, item("x:3", "x:nandoshowww", text), src, seed_idx, 40)["others"] == []
+    # A roster post's other teams are untouched: the rule is for a list of teams in a table, bracket or draw.
+    move = verdict("x:2", kind="SIGNING", person="kiNgg", team="G2 Esports", score=70,
+                   other_stories=[other(kind="REPORT", team="LOUD", action="LOUD reach the playoffs")])
+    v = triage.finish_verdict(move, item("x:2", "x:hotspawnval", "G2 Esports sign kiNgg. LOUD reach the playoffs."),
+                              src, seed_idx, 40)
+    assert [o["team"] for o in v["others"]] == ["LOUD"]
+

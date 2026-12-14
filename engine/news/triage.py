@@ -84,9 +84,12 @@ _QUALIFY = re.compile(
 # xall lane (14 Dec 2026), with aggregatorNews on: standings, seeding and firsts the news pages post are news even when
 # the model calls them a match result ("SENTINELS SECURE 1ST SEED AT RED BULL", "T1 AND TENZ HAVE WON A GAME" with
 # "their first win together"). A plain win, loss or knock-out has none of these words and stays the results lane's.
+# "Final group standings" alone is not on the list: a post whose words only say the table is out (the table is an
+# image) made a card with nothing in it in the drafting replay.
 _NOTABLE = re.compile(
-    r"\b(?:\d(?:st|nd|rd|th)|first|second|third|fourth|top|#\d)\s+seed\b|\bfinal\s+(?:group\s+)?standings\b"
-    r"|\b(?:won|wins|tops?|topped)\s+(?:the\s+|their\s+)?group\b|\bfinish(?:es|ed)?\s+(?:top|first|1st)\s+(?:of|in)\b"
+    r"\b(?:\d(?:st|nd|rd|th)|first|second|third|fourth|top|#\d)\s+seed\b"
+    r"|\b(?:won|wins|tops?|topped)\s+(?:the\s+|their\s+)?group\b"
+    r"|\bfinish(?:es|ed|ing)?\s+(?:at\s+the\s+)?(?:top|first|1st)\s+(?:of|in)\b"
     r"|\bbye\s+(?:in|into|to)\b"
     r"|\bfirst\s+(?:win|victory|loss|defeat|game|match|series|map|title|trophy)\s+(?:together|with|for|as|since|of|ever)\b"
     r"|\bfor\s+the\s+first\s+time\b|\bfirst\s+time\s+(?:in|since)\b|\bdebut\w*|\b(?:win(?:ning)?|unbeaten)\s+(?:streak|run)\b"
@@ -94,6 +97,25 @@ _NOTABLE = re.compile(
     r"|\bestrei\w*|\bestren\w*|\bprimeir[ao]\s+vit[oó]ria\b|\bprimera\s+victoria\b|\bpela\s+primeira\s+vez\b"
     r"|\bpor\s+primera\s+vez\b|\binvict\w*|\brecorde\b|\br[eé]cord\b",
     re.I)
+# A post whose words only say a table is out, the table being an image: triage still called RocketBullets' "Final
+# Group Standings of Red Bull Home Ground. Did any team surprise you?" news after being told it is not (14 Dec,
+# re-run of the drafting replay), and the card said only that the standings "have reportedly been published".
+_TABLE = re.compile(r"\b(?:standings|table|tabela|classifica[cç][aã]o|clasificaci[oó]n)\b|順位", re.I)
+_LINKS_TAGS = re.compile(r"https?://\S+|[@#][\w.]+")
+# Places or scores in the post's own words ("1st", "2位", "#3", "1. SEN", "3-1"): then the words carry the table.
+_RANKING = re.compile(r"\b[1-9](?:st|nd|rd|th)\b|[1-9]位|#[1-9]\b|(?m:^\s*[1-9][.)]\s)|\b\d{1,2}\s*[-–:]\s*\d{1,2}\b")
+TABLE_ONLY_WORDS = 15
+TABLE_KINDS = ("REPORT", "GAME_UPDATE")      # a post about a table, a bracket or a draw: one card
+
+
+def table_only(text: str, raw: dict[str, Any]) -> bool:
+    """A REPORT naming no person, team or region whose few words only say a table is out."""
+    if raw.get("person") or raw.get("team") or raw.get("region") or not _TABLE.search(text or ""):
+        return False
+    if _RANKING.search(text or ""):
+        return False
+    words = [w for w in _LINKS_TAGS.sub(" ", text or "").split() if re.search(r"\w", w)]
+    return len(words) <= TABLE_ONLY_WORDS
 
 
 def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
@@ -166,6 +188,9 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if is_news and tier in ("signal", "discovery") and not relays_report(text) and score >= min_score:
         score = max(0, min_score - 1)
         notes.append(f"{tier} source: a lead, not a source (score capped below {min_score})")
+    if aggregator_news and is_news and kind == "REPORT" and table_only(text, raw):
+        is_news, reject = False, "vague_no_event"
+        notes.append("only says a table is out (the table is an image): nothing for a card to say")
     if not is_news:
         kind = "NONE" if kind not in KIND_KEEP_ON_REJECT else kind
         score = min(score, 19)
@@ -185,6 +210,12 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     region = splits.region_of(raw.get("region"), text)
     others = splits.clean_others(raw.get("other_stories"), text=text, person=person, team=team,
                                  region=region) if is_news else []
+    if aggregator_news and kind in TABLE_KINDS:
+        # One standings, bracket, seeding or qualification post is one card, however many teams it names. 14 Dec
+        # replays: Hotspawn's "the group stage has concluded" made six cards, one per team through, and nandoshowww's
+        # "LOUD face ENVY in the RBHG playoffs" six, five of them for the teams knocked out. A region's own
+        # announcement (team null) and a story about a person still get cards of their own.
+        others = [o for o in others if not (o["kind"] in TABLE_KINDS and o.get("team") and not o.get("person"))]
     for o in others:
         asked: list[Subject] = ([{"kind": "person", "name": str(o["person"])}] if o.get("person") else []) + \
                                ([{"kind": "team", "name": str(o["team"])}] if o.get("team") else [])
