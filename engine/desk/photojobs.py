@@ -544,11 +544,13 @@ def any_bytes(desk: Desk, keys: list[Any]) -> tuple[bytes, str] | None:
 
 # ── two photos on every card (photos lane, round 2) ──────────────────────────
 def card_region(doc: dict, idx: Any = None) -> str:
-    """The VCT league a draft's event frames come from (news.photos.fallback_region)."""
+    """The VCT league a draft's event frames come from: its team's (news.photos.fallback_region), else the one
+    league its words name ("Xipto Esports back in VCT Pacific"), else "" (recent VCT events)."""
     try:
-        return news_photos.fallback_region(doc.get("subjects") or [], idx, str(doc.get("photoSubject") or ""))
-    except Exception:  # noqa: BLE001 - no league: recent VCT events serve
-        return ""
+        region = news_photos.fallback_region(doc.get("subjects") or [], idx, str(doc.get("photoSubject") or ""))
+    except Exception:  # noqa: BLE001 - the words may still name the league
+        region = ""
+    return region or news_photos.region_in_text(doc.get("title"), doc.get("headline"), doc.get("caption"))
 
 
 def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:

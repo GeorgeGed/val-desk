@@ -1594,6 +1594,17 @@ def fallback_region(subjects: list[Subject] | None, idx: RosterIndex | None = No
     return ""
 
 
+_LEAGUE_WORDS = {"pacific": r"pacific", "emea": r"emea", "americas": r"americas", "china": r"china|vct\s*cn"}
+
+
+def region_in_text(*texts: Any) -> str:
+    """The one VCT league a story's words name ("Xipto Esports qualify for VCT Pacific Kickoff" -> pacific),
+    or "" when they name none or several (a post about every league's brackets)."""
+    text = " ".join(str(t or "") for t in texts)
+    found = {region for region, words in _LEAGUE_WORDS.items() if re.search(rf"\b(?:{words})\b", text, re.I)}
+    return found.pop() if len(found) == 1 else ""
+
+
 def search_player_photos(api_key: str, name: str, idx: RosterIndex, *, now: datetime,
                          limit: int = 40, timeout: float = TIMEOUT_S,
                          gap_s: float = SEARCH_GAP_S) -> tuple[list[PhotoChoice], list[SpendRow], list[ErrorRow]]:

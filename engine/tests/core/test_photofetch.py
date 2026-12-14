@@ -441,3 +441,31 @@ def test_flickr_requests_are_spaced_a_second_apart(fake_relay, sizes, monkeypatc
     t["now"] += 0.25
     f.fetch(flickr("1102"), "1102")
     assert waits == [pytest.approx(0.75)]
+
+
+def test_a_relay_refusing_the_key_hands_every_job_to_the_mac_and_says_so_once(desk, fake_relay, sizes, rails):
+    d = with_photos(desk, s1=("1201", "solo"), s2=("1202", "solo"))
+    for pid in ("1201", "1202"):
+        fake_relay.set(flickr(pid), 401, b"", {"x-relay-error": "missing or wrong x-relay-key"})
+    note = photofetch.run(tick_for(desk))
+    assert "Relay refused (401" in note
+    assert len(fake_relay.calls) == 1                       # no point asking for the rest
+    assert desk.store.get(CACHE, photojobs.FETCH_DOC)["ok"] is False
+    assert {(j["id"], j["slot"]) for j in photojobs.jobs(desk)["jobs"] if j["kind"] == "draft"} == \
+        {(str(d["id"]), "1"), (str(d["id"]), "2")}
+    photofetch.run(tick_for(desk))
+    rows = [r for r in desk.store.query(ERRORS, []) if "relay refused the engine" in r.get("error", "")]
+    assert len(rows) == 1 and "x-relay-key" in rows[0]["error"]
+
+
+def test_the_sweep_runs_on_full_ticks_only(desk, fake_relay, sizes, rails):
+    d = make_draft(desk, subjects=[{"kind": "team", "name": "Xipto Esports", "flag": "\U0001F1F9\U0001F1ED"}])
+    fake_relay.set(photojobs.stage_photos()[0]["url"])
+    fast = tick_for(desk)
+    fast.summary = {"full": False}
+    photofetch.run(fast)
+    assert not (get_draft(desk, d["id"])["photos"].get("1") or {}).get("url")
+    full = tick_for(desk)
+    full.summary = {"full": True}
+    photofetch.run(full)
+    assert get_draft(desk, d["id"])["photos"]["1"]["src"] == "stock"

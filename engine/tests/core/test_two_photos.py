@@ -66,6 +66,25 @@ def test_the_league_comes_from_the_team_never_a_players_nationality():
     assert news_photos.fallback_region([{"kind": "person", "name": "Nobody", "flag": "🇹🇭"}]) == ""
 
 
+@pytest.mark.parametrize("text,region", [
+    ("Xipto Esports qualify for VCT Pacific Kickoff", "pacific"),
+    ("VCT EMEA Kickoff opening matches set", "emea"),
+    ("Here is your #VCTAmericas Kickoff São Paulo bracket", ""),          # a hashtag is not the word
+    ("VCT Americas Kickoff opening bracket set", "americas"),
+    ("The 2027 VCT Kickoff brackets for Americas, EMEA and Pacific", ""),  # several leagues: none of them
+    ("FNATIC take Abyss 13-11 against G2 Esports", ""),
+])
+def test_the_league_a_story_names(text, region):
+    assert news_photos.region_in_text(text) == region
+
+
+def test_a_team_with_no_flag_takes_the_league_its_story_names(desk, events):
+    d = make_draft(desk, title="Xipto Esports back in VCT Pacific", photoSubject="XIPTO ESPORTS",
+                   subjects=[{"kind": "team", "name": "Xipto Esports"}])
+    photojobs.fill_gaps(desk, desk.now())
+    assert slots(desk, d["id"])[0]["shoot"] == PACIFIC
+
+
 def test_every_event_frame_is_a_stock_photo_the_desk_can_cache():
     keys = {p["key"] for p in photojobs.stage_photos()}
     assert {p["key"] for p in REAL_EVENTS} <= keys

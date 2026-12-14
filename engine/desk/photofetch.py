@@ -35,6 +35,7 @@ from news import lpphotos, relay
 from news import photos as news_photos
 
 from . import facecrop, photojobs
+from .ops import record_errors
 from .store import CACHE
 from .util import iso, parse_iso
 
@@ -127,6 +128,7 @@ class Fetcher:
         self._last = None
         self.api_calls = 0
         self.timings: list[float] = []
+        self.relay_refused = ""         # the relay's own refusal (a wrong key, the Worker unconfigured)
 
     def _left(self) -> float:
         return float("inf") if self.deadline is None else self.deadline - self.clock()
@@ -157,6 +159,8 @@ class Fetcher:
         took = self.clock() - started
         own = relay.relay_error(r)
         if own:
+            if r.status_code in (401, 503):     # the key or the Worker, not this photo: no job can work
+                self.relay_refused = f"{r.status_code}: {own}"
             return Fetched(None, None, f"the relay refused ({r.status_code}): {own}", took)
         if "photo_unavailable" in str(r.headers.get("x-relay-redirect") or r.headers.get("x-relay-final-url") or ""):
             return Fetched(410, None, "Flickr's photo-unavailable placeholder", took)
@@ -324,6 +328,8 @@ class Run:
                 outcome = self.process(job)
                 self.counts[outcome] += 1
                 refused = refused or outcome == "rejected"
+                if self.fetcher.relay_refused:
+                    return
             if not refused:
                 return
 
@@ -342,12 +348,15 @@ class Run:
 
 
 def run(tick: Any) -> str:
-    """The tick's photo step: two photos on every card, then the downloads. Returns the lane note."""
+    """The tick's photo step: two photos on every card, then the downloads. Returns the lane note.
+    The sweep for empty slots runs on full-sweep ticks (every 10 minutes): every pick fills its own gaps."""
     desk = tick.desk
-    filled, missed = photojobs.fill_gaps(desk, tick.now, tick.idx)
-    gaps = f"{filled} empty slot{'s' if filled != 1 else ''} given an event photo. " if filled else ""
-    if missed:
-        gaps += f"Still one image: {', '.join(missed[:4])}. "
+    gaps = ""
+    if (getattr(tick, "summary", None) or {}).get("full", True):
+        filled, missed = photojobs.fill_gaps(desk, tick.now, tick.idx)
+        gaps = f"{filled} empty slot{'s' if filled != 1 else ''} given an event photo. " if filled else ""
+        if missed:
+            gaps += f"Still one image: {', '.join(missed[:4])}. "
     if not relay.relay_on():
         return gaps + "Relay off (RELAY_URL, RELAY_KEY): the Mac helper downloads every photo."
     if not facecrop.available():
@@ -359,9 +368,14 @@ def run(tick: Any) -> str:
     try:
         job_run.work()
     finally:
-        job_run.save(True)
+        job_run.save(not fetcher.relay_refused)
         if fetcher.api_calls:
             tick.absorb([{"purpose": "flickr", "usd": 0.0, "n": fetcher.api_calls}], [])
+    if fetcher.relay_refused:
+        if job_run.state.get("ok", True):       # once, when it starts: not on every tick
+            record_errors(desk, [{"source": "photos", "error": f"The relay refused the engine ({fetcher.relay_refused}): "
+                                                               f"check RELAY_KEY against the Worker's secret."}])
+        return gaps + f"Relay refused ({fetcher.relay_refused}): the Mac helper downloads every photo."
     c = job_run.counts
     done = ", ".join(f"{v} {k}" for k, v in c.items() if v) or "nothing waiting"
     speed = ""
