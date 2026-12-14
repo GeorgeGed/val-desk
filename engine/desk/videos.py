@@ -17,9 +17,12 @@ from .util import utcnow
 
 PREFIX = "clips/"
 MIME = "video/mp4"
-# Raw bytes per board part. Base64 makes it 512 KiB, inside the "at most 512 KB" part contract either way
-# it is read; /board/video/<id>?part=N&kb=256 asks for smaller parts if the connector ever refuses one.
-PART_BYTES = 384 * 1024
+# Raw bytes per board part by default. Base64 makes each answer about 350 KB: under docs/DESIGN.md's "about
+# 400 KB" for a connector answer (the size the platform is known to take) and inside the part contract's
+# "at most 512 KB of the mp4". /board/video/<id>?part=N&kb=64..384 asks for other sizes (kb=384 is about
+# 525 KB on the wire, untested against the live connector).
+PART_BYTES = 256 * 1024
+MAX_PART_BYTES = 384 * 1024
 
 
 def video_key(draft_id: int, media_id: str) -> str:

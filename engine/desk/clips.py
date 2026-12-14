@@ -3,24 +3,30 @@
 Every RUN_EVERY the tick runs this lane (Tick.step "clips", after the news drafts):
   1. X (twitterapi.io advanced search) for posts with a native video:
        league     official VCT and league accounts + Settings "organizerAccounts"
-       team       official team accounts (Settings "teamClips") + Settings "clipAccounts"
+       team       official team accounts (Settings "teamClips")
+       clip       Settings "clipAccounts"
        discovery  two keyword searches over the last 24 h, Top order, once an hour
      Account searches pick up where the last run stopped; the first run (or /tick?backfill_h=)
      reads 24 h back.
   2. Posts become candidates (mp4 3-120 s, not a reply or repost, author not blocked), deduped by
      post id, by video media id (a repost of the same video on X shares it) and by the original post
-     a repost points at. The best go to Claude (the desk's draftModel) in batches: keep VALORANT
-     pro-scene plays and moments, a score, and the caption with every name in {{braces}}.
-  3. Each kept clip becomes a draft: names get roster flags here (never guessed), dashes, links,
-     hashtags and @s go, "[@source]" goes last. The mp4 (720p when it fits) is downloaded and stored
-     under clips/<draft>/<media>.mp4; image 1 is the video's poster frame; image 2 is a Riot Flickr
-     photo of the player or team, filled by the Mac helper through the usual photo jobs. A clip of
-     the same player with the same length as one drafted in the last 48 h goes to the duplicate column.
+     a repost points at. A post naming another game (CS2, RLCS...) stops here. The rest go to Claude
+     (the desk's draftModel) in batches, each post with its video's poster frame, every account's best
+     first (judge_order): game + evidence (a kept clip must be VALORANT), keep, a score, and the
+     caption with every name in {{braces}}.
+  3. Each kept clip becomes a draft, best score first, at most MAX_DRAFTS a run and MAX_PER_ACCOUNT per
+     account: names get roster flags here (never guessed), dashes, links, hashtags and @s go,
+     "[@source]" goes last. A clip of a play already drafted in the last 48 h (same player, play and
+     opponent, or the same player in a video of the same length) is not drafted again. The mp4 (720p
+     when it fits) is stored under clips/<draft>/<media>.mp4; image 1 is the video's poster frame;
+     image 2 is a Riot Flickr photo of the player or team, filled by the Mac helper through the usual
+     photo jobs.
   4. Videos older than VIDEO_DAYS are deleted from storage; their drafts say so.
 
 /board/video/<id>?part=N (board_get) hands the mp4 out in base64 parts (video_part below).
-State: cursors/clips (its own doc, so the news intake never races it) and the clipseen collection
-(one row per post and per video media id; single-field queries only).
+State: cursors/clips (its own doc, so the news intake never races it: cursors, the 48 h tally of
+accounts posting other games) and the clipseen collection (one row per post and per video media id;
+single-field queries only).
 """
 from __future__ import annotations
 
@@ -51,7 +57,7 @@ from .images import slot_key
 from .photojobs import lean_choice, ready_slot, record_use
 from .store import CURSORS, QUEUE
 from .util import first_line, iso, parse_iso, to_int
-from .videos import MIME, PART_BYTES, PREFIX, draft_of, video_key, videos_for
+from .videos import MAX_PART_BYTES, MIME, PART_BYTES, PREFIX, draft_of, video_key, videos_for
 
 CURSOR_DOC = "clips"
 SEEN = "clipseen"
@@ -86,13 +92,14 @@ MIN_VIDEO_MS = 3_000
 MAX_VIDEO_MS = 120_000
 MAX_VIDEO_BYTES = 24 * 1024 * 1024
 MAX_BITRATE = 2_500_000               # 720p (2176 kbps) is X's usual best below 1080p
-MIN_PART_KB, MAX_PART_KB = 64, PART_BYTES // 1024
+MIN_PART_KB, PART_KB, MAX_PART_KB = 64, PART_BYTES // 1024, MAX_PART_BYTES // 1024
 X_TIMEOUT_S = 20.0
 HTTP_TIMEOUT = (5.0, 30.0)
 UA = "Mozilla/5.0 (compatible; val-desk-clips/1.0)"
 MAX_QUERY_CHARS = 480                 # the API refuses queries over 512 characters
 PHOTO_SEARCHES = 8
 FRAME_PX = 1024                       # the judge sees each video's poster frame at most this wide
+JUDGE_TOKENS = (400, 320)             # the judge's max_tokens: base + per clip (Sonnet 5.5 may write text first)
 FRAME_WORKERS = 6
 MAX_POSTER_BYTES = 4 * 1024 * 1024
 
@@ -506,11 +513,23 @@ def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
     user = judge_content(rows, cands, posters, now)
     try:
         ans, meta = news_claude.call_tool(api_key, model=model, system=JUDGE_SYSTEM, user=user, tool=JUDGE_TOOL,
-                                          max_tokens=300 + 220 * len(cands), timeout=120.0)
+                                          max_tokens=JUDGE_TOKENS[0] + JUDGE_TOKENS[1] * len(cands), timeout=120.0)
     except news_claude.ClaudeError as exc:
-        return {}, [], [{"source": "clips_claude", "error": f"clip judge: {exc}"}]
+        paid = getattr(exc, "meta", None) or {}           # a cut-off answer is still billed
+        spend = [{"purpose": "clips", "usd": float(paid.get("usd") or 0.0), "n": len(cands)}] if paid else []
+        error = [{"source": "clips_claude", "error": f"clip judge: {exc}"}]
+        if "max_tokens" in str(exc) and len(cands) > 1:   # too many clips for one answer: each half on its own
+            half = len(cands) // 2
+            out: dict[str, dict] = {}
+            for part in (cands[:half], cands[half:]):
+                got, more, errs = judge(api_key, model, part, mentions, posters, now)
+                out.update(got)
+                spend += more
+                error += errs
+            return out, spend, error
+        return {}, spend, error
     spend = [{"purpose": "clips", "usd": float(meta.get("usd") or 0.0), "n": len(cands)}]
-    out: dict[str, dict] = {}
+    out = {}
     for v in (ans or {}).get("clips") or []:
         if not isinstance(v, dict):
             continue
@@ -644,7 +663,7 @@ def video_part(desk: Any, draft_id: int, q: dict) -> dict:
     size = to_int(v.get("bytes"), 0)
     if not doc.get("hasVideo") or not v.get("key") or size <= 0:
         return {"error": "No video"}
-    kb = max(MIN_PART_KB, min(MAX_PART_KB, to_int(q.get("kb"), MAX_PART_KB)))
+    kb = max(MIN_PART_KB, min(MAX_PART_KB, to_int(q.get("kb"), PART_KB)))
     part_bytes = kb * 1024
     parts = max(1, math.ceil(size / part_bytes))
     raw = str(q.get("part", "0")).strip() or "0"

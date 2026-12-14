@@ -162,21 +162,21 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
     base.assert_board_draft(card)
     assert card["caption"] == "Veqaj 🇫🇷 closes it out with a 1v3 clutch for FNATIC 🇬🇧 🤯\n\n[@FNATIC]"
     assert card["hasVideo"] is True and card["category"] == "clip" and card["column"] == "unsorted"
-    assert card["video"]["bytes"] == len(MP4) and card["video"]["parts"] == 3 and card["video"]["durationMs"] == 21478
+    assert card["video"]["bytes"] == len(MP4) and card["video"]["parts"] == 5 and card["video"]["durationMs"] == 21478
 
-    # Save video: every part through board_get, reassembled byte for byte. A full part is 512 KiB of
-    # base64; the whole answer on the wire stays under 540 KB.
+    # Save video: every part through board_get, reassembled byte for byte. A full part is 256 KiB of mp4,
+    # about 350 KB of base64 on the wire.
     got, sizes = b"", []
     first, size = tools_call(client, "board_get", {"path": f"/board/video/{card['id']}", "query": {"part": "0"}})
     assert {k: first[k] for k in ("mime", "parts", "part", "bytes", "name")} == {
-        "mime": "video/mp4", "parts": 3, "part": 0, "bytes": len(MP4), "name": f"val-clip-{card['id']}.mp4"}
+        "mime": "video/mp4", "parts": 5, "part": 0, "bytes": len(MP4), "name": f"val-clip-{card['id']}.mp4"}
     got += base64.b64decode(first["data"])
     sizes.append(size)
     for n in range(1, first["parts"]):
         part, size = tools_call(client, "board_get", {"path": f"/board/video/{card['id']}?part={n}"})
         got += base64.b64decode(part["data"])
         sizes.append(size)
-    assert got == MP4 and max(sizes) < 540_000
+    assert got == MP4 and max(sizes) < 360_000             # under docs/DESIGN.md's "about 400 KB" an answer
 
     # Image 1 is the poster frame, already on hand; image 2 is a Riot Flickr photo of Veqaj that the Mac
     # helper downloads, crops 5:7 and uploads through the photo-job API it already uses.

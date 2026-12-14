@@ -147,7 +147,7 @@ def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, j
                              "aggregator": False}]
     assert d["marketLine"] == "Trade on everything VALORANT: polymarket.com/esports/valorant"
     assert d["photoSubject"] == "marteen" and d["secondSubject"] == "FNATIC"
-    assert d["video"] == {"bytes": len(MP4), "parts": 2, "partBytes": 384 * 1024, "durationMs": 40780, "w": 1280,
+    assert d["video"] == {"bytes": len(MP4), "parts": 3, "partBytes": 256 * 1024, "durationMs": 40780, "w": 1280,
                           "h": 720}
     # The poster is fetched once (the judge saw it, then it became image 1); the 720p file (not 360p,
     # not 1080p) went to storage and comes back whole, part by part.
@@ -423,8 +423,8 @@ def test_video_part_errors(clipdesk):
     run_tick(clipdesk)
     [d] = clip_drafts(clipdesk)
     assert board.get(clipdesk, "/board/video/999?part=0") == {"error": "Draft 999 not found."}
-    assert board.get(clipdesk, f"/board/video/{d['id']}?part=2") == {
-        "error": "Part 2 is out of range: this video has 2 parts, 0 to 1."}
+    assert board.get(clipdesk, f"/board/video/{d['id']}?part=3") == {
+        "error": "Part 3 is out of range: this video has 3 parts, 0 to 2."}
     assert board.get(clipdesk, f"/board/video/{d['id']}?part=-1")["error"].startswith("Part -1 is out of range")
     assert board.get(clipdesk, f"/board/video/{d['id']}?part=x")["error"].startswith("Part x is out of range")
     assert board.get(clipdesk, "/board/video/abc") == {"error": "Draft ids are numbers."}
@@ -432,7 +432,9 @@ def test_video_part_errors(clipdesk):
     assert small["partBytes"] == 64 * 1024 and small["parts"] == 12
     big = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "0", "kb": "9999"})     # ceiling: 384 KB
     assert big["partBytes"] == 384 * 1024 and len(base64.b64decode(big["data"])) == 384 * 1024
-    assert len(big["data"]) == 512 * 1024                           # base64 of a full part: 512 KiB
+    assert len(big["data"]) == 512 * 1024                           # base64 of a full 384 KB part: 512 KiB
+    default = board.get(clipdesk, f"/board/video/{d['id']}", {"part": "1"})
+    assert default["partBytes"] == 256 * 1024 and len(json.dumps(default)) < 360_000      # about 350 KB answers
     news_draft = board.get(clipdesk, "/board/feed")["drafts"]
     assert all(x.get("hasVideo") is not True for x in news_draft if x.get("lane") != "clips")
 
@@ -692,3 +694,26 @@ def test_an_account_posting_another_game_goes_to_the_back_of_the_judge_queue(cli
     tally = desk_clips.load_tally(clipdesk.store.get(CURSORS, "clips"), clock())
     assert tally["fnatic_jp"]["k"] == 1 and tally["furia"]["o"] == 4
     assert desk_clips.load_tally(clipdesk.store.get(CURSORS, "clips"), clock() + timedelta(hours=49)) == {}
+
+
+def test_a_cut_off_judge_answer_is_paid_for_and_split_in_two(clipdesk, fake, judge, monkeypatch):
+    calls = []
+
+    def cut_off_when_two(api_key, **kw):
+        rows = json.loads(kw["user"][0]["text"].split("\n", 1)[1])
+        calls.append(len(rows))
+        if len(rows) > 1:
+            err = news.claude.ClaudeError("Claude stopped at max_tokens (1040) before finishing the clip_verdicts call")
+            err.meta = {"usd": 0.03}
+            raise err
+        return judge(api_key, **kw)
+
+    monkeypatch.setattr(news.claude, "call_tool", cut_off_when_two)
+    other = video_tweet("2131959024598020401", "Sentinels", "the first @canezerra clutch on the big stage",
+                        media="2131958801939238913", ms=15633, likes=3754)
+    fake.clip_tweets = [MARTEEN, other]
+    run_tick(clipdesk)
+    assert calls == [2, 1, 1] and len(clip_drafts(clipdesk)) == 1
+    spent = {r["purpose"]: r for r in spend_rows_today(clipdesk)}
+    assert spent["clips"]["usd"] == pytest.approx(0.03 + 0.02 + 0.02)
+    assert any("max_tokens" in r["error"] for r in clipdesk.store.query(ERRORS))
