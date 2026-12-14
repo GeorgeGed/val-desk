@@ -57,7 +57,7 @@ AD_ID = "2097975585418924536"         # valohabercisi quoting his own giveaway: 
 RT_ID = "2097915976407040297"         # a retweet: dropped at intake
 REPLY_ID = "2097904499377516840"      # a reply from a non-official account: dropped at intake
 VLR_STALE = "https://www.vlr.gg/755249/pcific-to-part-ways-with-assistant-coach-zaes"
-TWEET = "SOURCES 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+TWEET = "NEW 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
 MARKET_LINE = "Predict roster moves: polymarket.com/esports/valorant/props"
 EMPTY_RSS = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>feed</title>'
              '<link>https://example.invalid/</link></channel></rss>')
@@ -511,7 +511,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
 
     # What the drafting call was told: the roster's names and flags, the opener, the attribution line.
     told = net.claude[1][1]
-    assert told["opener"] == "SOURCES 🚨:" and told["names_with_flags"] == ["FNATIC 🇬🇧", "Veqaj 🇫🇷"]
+    assert told["opener"] == "NEW 🚨:" and told["names_with_flags"] == ["FNATIC 🇬🇧", "Veqaj 🇫🇷"]
     assert told["attribution_line"] == "[@valohabercisi]" and told["source_tier"] == "trusted_report"
 
     # The draft, as stored.
@@ -710,10 +710,10 @@ def test_board_actions_round_trip(net, desk):
 
     assert act({"action": "skip"})["column"] == "skipped"
     assert act({"action": "restore"})["column"] == "unsorted"
-    edited = act({"action": "edit", "caption": "SOURCES 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways.",
+    edited = act({"action": "edit", "caption": "NEW 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways.",
                   "sourceReply": "[@valohabercisi] first", "marketLine": "Predict roster moves: polymarket.com/esports",
                   "include": {"source": False, "market": True}})
-    assert edited["caption"] == "SOURCES 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways."
+    assert edited["caption"] == "NEW 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways."
     assert (edited["sourceReply"], edited["marketLine"]) == ("[@valohabercisi] first",
                                                              "Predict roster moves: polymarket.com/esports")
     assert edited["include"] == {"source": False, "market": True}

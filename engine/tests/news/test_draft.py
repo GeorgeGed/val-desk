@@ -117,6 +117,8 @@ def test_reported_story_from_a_trusted_desk(monkeypatch, n8n_idx):
             "url": "https://x.com/valohabercisi/status/3001", "text": "[LEAK] FNATIC decided to not continue with Veqaj",
             "posted_at": "2026-09-13T14:00:00.000Z"}
     src = {"key": "x:valohabercisi", "kind": "x", "handle": "valohabercisi", "tier": "trusted_report"}
+    # The model still opens with the retired "SOURCES 🚨:": the desk swaps in "NEW 🚨:" without a rewrite call,
+    # and the story still reads as reported ("reportedly", the [@source] line).
     tweet = "SOURCES 🚨: FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
     ans = answer(tweet, kind="DEPARTURE", certainty="confirmed", action="parting ways",
                  evidence_quote="FNATIC decided to not continue with Veqaj", card_kicker="REPORT",
@@ -124,8 +126,12 @@ def test_reported_story_from_a_trusted_desk(monkeypatch, n8n_idx):
     fake = FakeClaude(draft_story=[ans])
     copy, _spend, _errors = run(monkeypatch, n8n_idx, fake, item=item, source=src, verdict=None, known_handles=None)
     assert copy["hold_reason"] == "", copy["checks"]
+    assert fake.tools() == ["draft_story"]
     assert copy["certainty"] == "reported" and copy["label"] == "REPORT"
-    assert copy["source_reply"] == "[@valohabercisi]" and copy["caption"] == tweet
+    assert copy["event"]["opener"] == "NEW 🚨:"
+    assert copy["source_reply"] == "[@valohabercisi]"
+    assert copy["caption"] == "NEW 🚨: FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+    assert 'opener "SOURCES 🚨:" replaced by "NEW 🚨:"' in copy["checks"]
 
 
 def test_redraw_with_a_note_and_the_cap(monkeypatch, n8n_idx):

@@ -1,9 +1,9 @@
 """validate-copy's checks in order (NEWS-PORT §5). OWNER: news builder.
 
-Automatic fixes (safe, noted): bullets become their own lines (withoutBullets), and a flag that no
+Automatic fixes (safe, noted): bullets become their own lines (withoutBullets), a flag that no
 roster row, no background name and no flag written in the post gave is stripped (the live "copy flies
-<flag>" rule; George: strip it, never drop the story). Everything else is a hard problem that the one
-rewrite must fix. Unlike n8n, every failing check is listed (in check order), so the rewrite sees all.
+<flag>" rule; George: strip it, never drop the story), and a retired opener ("SOURCES 🚨:" and the like)
+becomes "NEW 🚨:" (round 2). Everything else is a hard problem that the one rewrite must fix. Unlike n8n, every failing check is listed (in check order), so the rewrite sees all.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from ._jsre import js, js_escape, js_len
-from ._resolve import attribution_for, opener_for
+from ._resolve import RETIRED_OPENER, attribution_for, opener_for, with_opener
 from ._text import ANY_FLAG, norm_copy
 from .types import RosterIndex, Subject
 
@@ -150,6 +150,10 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     fixed, removed = strip_stray_flags(fixed, allowed)
     if removed:
         notes.append("stripped " + " ".join(removed) + ": no roster row or post gave that flag")
+    retired = RETIRED_OPENER.match(fixed.lstrip())
+    if retired and opener == "NEW 🚨:":
+        fixed = with_opener(fixed.lstrip(), opener)
+        notes.append(f'opener "{retired.group(0).strip()}" replaced by "{opener}"')
     tweet = fixed.strip()
 
     _ = idx  # names come in resolved; the index is kept in the signature for callers without them
