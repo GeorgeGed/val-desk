@@ -48,11 +48,48 @@ and `newsMaxAgeHours` is the switch if he wants older news.
 
 **One card per story in a post.** Triage lists a post's other stories, each with `new` (news now, or an earlier
 change listed as context). `news/splits.py` keeps the new ones that have a news kind and name a person, team or
-VCT region the post itself names, at most 5 more (6 cards per post). Each becomes its own item `<key>#<n>` with a
-`focus`; the copy prompt writes only the focus story and never mentions the post's others. Photos follow each
-card's own subject. Each card is deduplicated on its own: a story the board already has joins that card. A list
-of earlier changes around one new announcement ("All 4 RRQ changes: autumn, xavi8k, Faded, pho" quoting RRQ's
-pho post) stays one card, the pho card.
+VCT region the post itself names (up to 9). `splits.group` then decides the cards: one team's roster moves are
+one story however many people they name (see the next paragraph), so a post splits only into other teams' moves
+and other regions' announcements, at most 6 cards per post. Each extra card becomes its own item `<key>#<n>`
+with a `focus`; the copy prompt writes only the focus story and never mentions the post's others. Photos follow
+each card's own subject. Each card is deduplicated on its own: a story the board already has joins that card. A
+list of earlier changes around one new announcement ("All 4 RRQ changes: autumn, xavi8k, Faded, pho" quoting
+RRQ's pho post) stays one card, the pho card.
+
+**One team's moves are one card (live bug, 14 Dec 03:26 UTC).** @2COX1NUT's post about Fire Flux signing the
+REIGNITED roster (five players and Gen1us as head coach) made drafts 264-270 on prod, one near-identical card per
+person, because the triage prompt said each person in a list is a story of its own.
+- In one post: one team's signings, departures, a roster pickup, players plus a coach, or a coaching staff are
+  one card, written from the whole post. The item gets `people` (not a focus, so the post keeps the keys of one
+  story). The writer is told to name every one of them, each with the roster's verified flag, else the flag the
+  post writes beside the name. A name with neither holds the card instead of getting a guessed flag, and anyone
+  left out shows in the draft's checks. Moves by another team, or another region's announcement, still get a
+  card each, and several moves by that other team are one card. The exact post now makes one card (real call):
+  "NEW 🚨: Fire Flux 🇹🇷 have reportedly agreed a deal with the REIGNITED lineup, which will play the TESFED
+  VALORANT tournament. The squad is baha 🇹🇷, deminatiX 🇹🇷, dRKY 🇹🇷, Nyanist 🇹🇷 and b0nasera 🇹🇷, with
+  Gen1us 🇹🇷 as head coach. [@2COX1NUT]"
+- Across posts (one tweet per player): a roster post joins the open card of the same team's moves the same way
+  (in: signing, coach, stand-in, trial; stay: extension, contract; out: departure, bench, inactive, free agent)
+  whose post is within 6 h of it. This happens before any key or model call (`tick._join_roster`); talks
+  (NEGOTIATION) never join.
+  - A post that names nobody new just joins the card's sources ("Joined #N, the card for Fire Flux's moves").
+  - A post that names someone new is written into the card when three things hold: George has not touched the
+    card (copied, edited, moved, in work, redraw pending, scheduled or posted), the post is as sure as the card
+    (a report never goes into a confirmed card), and the new copy would not hold a postable card. The card is
+    rewritten from all its posts so the caption lists everyone (rev + 1, at most 6 rewrites a card), and the
+    reason says "(added dRKY)".
+  - Otherwise the post makes its own card, so a new name is never hidden.
+  - A confirmed post still replaces a "reportedly" card the usual way.
+  - The merged post becomes the card's item, so a later redraw keeps everyone. A name a post only mentions,
+    which the writer already saw and left out, does not cause another rewrite.
+  - Real calls, with RRQ's three welcome posts an hour apart (really 10, 12 and 13 Dec): one card, "NEW 🚨: Rex
+    Regum Qeon 🇮🇩 have signed autumn 🇦🇺, pending Riot approval. The Pacific side also bring in xavi8k 🇵🇭, the
+    2026 VCT Pacific IGL of the Year, and pho 🇺🇸 as assistant coach for 2027."
+- Two flag fixes came out of these runs:
+  - A flag the post writes counts only on the name's own line. In a flag-first list ("🇹🇷 baha\n🇧🇷 dRKY"),
+    baha used to get dRKY's flag.
+  - Two people with one name are also told apart by the person's own X account or full name. RRQ's welcome post
+    ('Kale "Autumn" Dunne ... @autumnfps') gave GE's autumn EDG's Korean coach's 🇰🇷.
 
 **The same story once.** A story the board already has no longer makes a second card in the duplicate column:
 its post joins the existing card's sources (up to 8) and the item records the card (`status: duplicate`,
@@ -80,8 +117,21 @@ by that name, nothing changes.
 
 ## 2. Proof
 
-**Tests.** `cd engine && .venv/bin/python -m pytest -q`: 562 passed, 4 skipped with main 655c71b merged in
-(494 passed, 2 skipped on the lane alone; 457 passed before the lane).
+**Tests.** `cd engine && .venv/bin/python -m pytest -q`: 709 passed, 4 skipped on main 6653b9d plus the
+roster fix (696 before it). Earlier: 562 passed with main 655c71b merged in (494 on the lane alone; 457 before
+the lane).
+Roster fix (14 Dec): in `tests/core/test_desk_lane.py`:
+- the Fire Flux post, one card listing all six;
+- a three-team round-up still split, one card per team;
+- the one-by-one reveal, with a rewrite, then a join without one;
+- a copied card, a departure and a post 7 h later staying apart;
+- a redraw keeping everyone, and a mention alone causing one rewrite only;
+- a report never written into a confirmed card;
+- a round-up's part joining a team's card;
+- a rewrite that would hold a postable card.
+Also: `tests/news/test_splits.py` (the exact post through finish_verdict and `group`), `tests/news/test_draft.py`
+(everyone named, flags checked, no flag holds), `tests/news/test_roster.py` and `test_own_announcement.py` (flags
+on their own line, namesakes by account or name), and the e2e same-story test (a quick join, no model call).
 New: `tests/news/test_splits.py`, `tests/news/test_own_announcement.py` (draft 180 exactly, plus the two
 autumns), and many in `tests/core/test_desk_lane.py` (opener route, freshness and the 24 h sweep, splits, cap of
 6, same story joins its card, no candidate means no haiku call, held and reported cards giving way, a detailed
@@ -147,6 +197,10 @@ cap. The last run costs $0.91 from scratch: triage $0.135 (104 calls), writing $
 (11). No twitterapi.io, Flickr, Liquipedia, Firecrawl or Apify calls. Logs, if wanted:
 `/private/tmp/claude-501/-Users-georgegeddes/b5c35249-eb18-4865-ac1d-80b1171b1756/scratchpad/desk2/r2/after.log`.
 
+**Roster fix spend.** Anthropic $0.40 of the $1 cap: the Fire Flux post three times and the RRQ reveal three
+times, with real triage and drafting calls. twitterapi.io $0.0035 (the Fire Flux post, and RRQ's last 20 posts
+once, to find a real one-by-one reveal). Live board read with board_get only.
+
 ## 3. Deploy notes
 
 - No new env vars or secrets.
@@ -160,6 +214,17 @@ cap. The last run costs $0.91 from scratch: triage $0.135 (104 calls), writing $
   haiku same-story call (about $0.0015) for each post with a candidate card.
 - Data: add Xipto Esports (qualified for VCT Pacific Kickoff) to roster_teams with its flag, and a verified flag
   for Rob Moore (Sentinels) if the buyout card should post.
+- Roster fix:
+  - Fields: newsrecent entries gain `kind` and `org`. Entries written before the deploy have neither, and the
+    desk reads those cards' extras instead. Items may carry `people`. Draft extras may gain `rosterBase`,
+    `rosterPosts`, `rosterNames` and `rosterRefreshes`.
+  - Tick summary counters: `joined`, `rosterJoins` and `rosterRefreshes`.
+  - The triage prompt and schema change (other_stories up to 9).
+  - No new settings, env vars or indexes.
+  - Cost: one Sonnet call (about $0.04 to $0.07) for each later post that adds a name to an untouched card. A
+    post that adds no name costs nothing, and it no longer asks the haiku same-story check either.
+- Data: roster_people still has autumn (Kale Dunne) at GE. Moving him to RRQ lets posts that name RRQ pick him
+  without his account or full name.
 - `skipReason` was already in `BOARD_KEYS` (since fd4f226), so the page's Older filter gets it. Main merged
   into the lane cleanly twice: f6be0b0 (page round 2) as 63344b9, and 655c71b (photos round 2) as 4bfeb62.
 
