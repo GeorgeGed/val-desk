@@ -340,6 +340,14 @@ def claim(store: Any, key: str, now: datetime) -> bool:
     return store.create(CLAIMS, key.replace("/", "_"), {"key": key, "at": iso(now)})
 
 
+def unclaim(store: Any, key: str) -> None:
+    """A draft that failed to write gives its key back, so the next tick tries again."""
+    try:
+        store.delete(CLAIMS, key.replace("/", "_"))
+    except Exception:  # noqa: BLE001 - the original error is the one worth reporting
+        pass
+
+
 def make_draft(t: Any, doc: dict, *, key: str, caption: str, card: dict, winner_side: int | None,
                map_n: int | None, hold: str = "", note: str = "", manual: bool = False) -> int:
     idx = t.idx
@@ -480,8 +488,12 @@ def _announce(t: Any, doc: dict, lp_rows: list | None, lp_note: str, budget: dic
             caption = map_copy(doc, last, t.idx, deciding=True)
         else:
             caption = series_copy(doc, t.idx)
-        draft_id = make_draft(t, doc, key=key, caption=caption, card=series_card(doc, t.idx),
-                              winner_side=doc["winner"], map_n=None, hold=hold, note=note)
+        try:
+            draft_id = make_draft(t, doc, key=key, caption=caption, card=series_card(doc, t.idx),
+                                  winner_side=doc["winner"], map_n=None, hold=hold, note=note)
+        except Exception:
+            unclaim(t.store, key)
+            raise
         announced[key] = draft_id
         made.append(draft_id)
         budget["left"] -= 1
@@ -492,9 +504,13 @@ def _announce(t: Any, doc: dict, lp_rows: list | None, lp_note: str, budget: dic
                 continue
             if not claim(t.store, key, t.now):
                 continue
-            draft_id = make_draft(t, doc, key=key, caption=map_copy(doc, m, t.idx, deciding=False),
-                                  card=map_card(doc, m, t.idx), winner_side=m["winner"], map_n=m["n"],
-                                  note="vlr.gg live map score")
+            try:
+                draft_id = make_draft(t, doc, key=key, caption=map_copy(doc, m, t.idx, deciding=False),
+                                      card=map_card(doc, m, t.idx), winner_side=m["winner"], map_n=m["n"],
+                                      note="vlr.gg live map score")
+            except Exception:
+                unclaim(t.store, key)
+                raise
             announced[key] = draft_id
             made.append(draft_id)
             budget["left"] -= 1
@@ -528,6 +544,8 @@ def _lists(t: Any, st: dict, open_: dict, f: vlr.Fetcher) -> tuple[list[dict], l
             if page is None:
                 continue
             got = vlr.parse_list(page)
+            if not got:
+                t.err("results", f"vlr.gg {path} read as 0 matches: has the page changed?")
             rows += got
             st[at_key] = iso(now)
             polled.append(f"{path} {len(got)}")
@@ -647,8 +665,8 @@ def run(t: Any, *, fetcher: vlr.Fetcher | None = None, lp: LpClient | None = Non
         doc = t.store.get(RESULTS, mid)
         if not doc or doc.get("status") != "final":
             doc = fetch({"id": mid, "url": q["url"], "rowTeams": []})
-        if doc is None:
-            continue
+        if doc is None or doc.get("status") != "final":
+            continue                                       # still being played: ask again next tick
         mine = _stinker(t, doc, str(q.get("stinker") or ""), budget)
         made += mine
         keep = [x for x in keep if x is not q]
@@ -703,7 +721,8 @@ def _stinker(t: Any, doc: dict, nick: str, budget: dict) -> list[int]:
                f"{'to' if verb == 'fell' else 'against'} {with_flag(them['name'], them['flag'])}")
     card = {"kicker": short_event(doc.get("event") or "").upper(), "subject": p["name"].upper(),
             "verdict": f"RATING {p['rating']:.2f}"}
-    hold = "" if flag else f"held: no verified flag for {p['name']}"
+    problem = copy_problem(caption, {p["name"]: flag, me["name"]: me["flag"], them["name"]: them["flag"]})
+    hold = f"held: {problem}" if problem else ""
     draft_id, story_id = new_ids(t.desk)
     subj = person_subject(p, me, idx)
     new = new_draft(draft_id=draft_id, story_id=story_id, now=t.now, lane="stats", column="held" if hold else "unsorted",

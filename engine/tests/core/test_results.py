@@ -332,3 +332,27 @@ def test_the_lane_state_forgets_old_series(rdesk, clock):
     t, note, p = tick(rdesk, Pages(override={"results": "<html></html>", "matches": "<html></html>"}))
     st = rdesk.store.get(CURSORS, results.STATE)
     assert st["open"] == {} and all(v["start"] for v in st["listed"].values())
+
+
+def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch):
+    real = results.make_draft
+    calls = {"n": 0}
+
+    def flaky(t, doc, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("firestore blinked")
+        return real(t, doc, **kw)
+
+    monkeypatch.setattr(results, "make_draft", flaky)
+    with pytest.raises(RuntimeError):                            # the tick's step() records it
+        tick(rdesk)
+    assert lane_drafts(rdesk) == []
+    monkeypatch.setattr(results, "make_draft", real)
+    tick(rdesk)
+    assert "NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸" in [d["caption"] for d in lane_drafts(rdesk)]
+
+
+def test_an_empty_list_page_is_reported(rdesk):
+    t, _, _ = tick(rdesk, Pages(override={"results": "<html><body></body></html>"}))
+    assert any("/matches/results read as 0 matches" in e["error"] for e in t.errors)
