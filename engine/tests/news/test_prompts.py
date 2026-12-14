@@ -64,9 +64,10 @@ def test_triage_verdict_fields():
     jsonschema.validate(ok, prompts.TRIAGE_TOOL["input_schema"])
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], score=101)]}, prompts.TRIAGE_TOOL["input_schema"])
-    six = [dict(ok["verdicts"][0]["other_stories"][0], person=f"p{i}") for i in range(6)]
-    with pytest.raises(jsonschema.ValidationError):        # at most 5 more stories: 6 cards per post
-        jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], other_stories=six)]}, prompts.TRIAGE_TOOL["input_schema"])
+    ten = [dict(ok["verdicts"][0]["other_stories"][0], person=f"p{i}") for i in range(10)]
+    with pytest.raises(jsonschema.ValidationError):        # at most 9 more (one team's list is one card; 6 cards a post)
+        jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], other_stories=ten)]}, prompts.TRIAGE_TOOL["input_schema"])
+    jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], other_stories=ten[:9])]}, prompts.TRIAGE_TOOL["input_schema"])
     assert "RESULT" not in v["properties"]["other_stories"]["items"]["properties"]["kind"]["enum"]
 
 

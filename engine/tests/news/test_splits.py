@@ -19,7 +19,8 @@ def other(**kw):
     return base
 
 
-def test_each_new_move_in_a_list_becomes_its_own_story(seed_idx):
+def test_triage_lists_each_new_move_in_a_list(seed_idx):
+    """Triage lists every new move with its team; the desk then makes one card per team (group)."""
     raw = verdict("x:1", person="autumn", team="RRQ", score=85,
                   other_stories=[other(person="xavi8k"), other(person="Faded", kind="COACH_CHANGE")])
     v = triage.finish_verdict(raw, item("x:1", "x:RRQ", THREE), SRC, seed_idx, 40)
@@ -57,11 +58,14 @@ def test_one_story_per_region_and_at_most_six_cards(seed_idx):
     v = triage.finish_verdict(raw, item("x:1", "x:ValorantEsports", text), SRC, seed_idx, 40)
     assert v["region"] == "americas"
     assert [o["region"] for o in v["others"]] == ["emea", "pacific", "china"]
-    many = [other(person=p) for p in ("a1", "a2", "a3", "a4", "a5", "a6", "a7")]
+    # One team's whole list reaches the desk (players and staff are one card); the desk makes six cards at most.
+    many = [other(person=f"a{n}") for n in range(1, 12)]
     names = "RRQ sign " + ", ".join(o["person"] for o in many)
     v = triage.finish_verdict(verdict("x:2", person="a0", team="RRQ", other_stories=many),
                               item("x:2", "x:RRQ", names + " and a0"), SRC, seed_idx, 40)
-    assert len(v["others"]) == splits.MAX_SPLIT == 5
+    assert len(v["others"]) == splits.MAX_OTHERS == 9 and splits.MAX_SPLIT == 5
+    assert splits.group(v["others"], kind="SIGNING", person="a0", team="Rex Regum Qeon")[1] == [
+        f"a{n}" for n in range(1, 10)]
 
 
 FIRE_FLUX = ("🇹🇷 Fire Flux, TESFED VALORANT turnuvasında mücadele edecek REIGNITED kadrosuyla anlaştı.\n\n"

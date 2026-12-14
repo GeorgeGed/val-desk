@@ -20,6 +20,7 @@ from .market import ROSTER_KINDS
 from .prompts import OTHER_STORY_SCHEMA
 
 MAX_SPLIT = 5           # the story a post leads with and five more: six cards at most from one post
+MAX_OTHERS = 9          # other stories triage may list: one team's players and staff are one card, however many
 SEP = "#"
 KINDS = set(OTHER_STORY_SCHEMA["properties"]["kind"]["enum"])
 # Which way a roster move goes: a team taking people in, keeping them, or letting them go. One team's moves the
@@ -77,7 +78,7 @@ def clean_others(raw: Any, *, text: str, person: Any, team: Any, region: Any) ->
         seen.add(ident)
         out.append({"kind": kind, "person": p or None, "team": t or None, "region": r,
                     "action": str(o.get("action") or "").strip()[:160]})
-        if len(out) >= MAX_SPLIT:
+        if len(out) >= MAX_OTHERS:
             break
     return out
 
