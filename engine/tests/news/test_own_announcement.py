@@ -152,3 +152,27 @@ def test_the_live_redraw_comes_back_new_and_confirmed(monkeypatch, seed_idx):
     assert copy["caption"] == FIXED_COPY and "reportedly" not in copy["caption"]
     assert copy["certainty"] == "confirmed" and copy["label"] == "OFFICIAL"
     assert copy["source_reply"] == "[@teamrrqofficial]"
+
+
+# ── two people with one name (14 Dec replay: "Autumn 🇰🇷 ... arrived from GE") ──
+RRQ_CHANGES = ("All 4 RRQ 🇮🇩 changes:\n\n⬆️ autumn 🇦🇺 (from GE)\n⬆️ xavi8k 🇵🇭 (from GE)\n⬆️ Faded 🇺🇸 (from EG)\n"
+               "⬆️ pho 🇺🇸 (from EG)")
+
+
+def test_the_post_decides_between_two_people_with_one_name(seed_idx):
+    from news.roster import find_person
+    assert find_person("Autumn", seed_idx)["team_code"] == "EDG"               # no post: the first row, as before
+    assert find_person("Autumn", seed_idx, RRQ_CHANGES)["flag"] == "🇦🇺"      # the flag the post writes
+    assert find_person("autumn", seed_idx, "EDG part ways with head coach Autumn")["flag"] == "🇰🇷"   # the team named
+    assert find_person("xavi8k", seed_idx, RRQ_CHANGES)["team_code"] == "GE"   # one person by the name: unchanged
+
+
+def test_background_names_take_the_flag_of_the_right_person(seed_idx):
+    from news._resolve import resolve
+    ev = {"is_news": True, "kind": "COACH_CHANGE", "person": "pho", "team": "RRQ", "action": "assistant coach",
+          "certainty": "confirmed", "evidence_quote": "pho"}
+    out = resolve(ev, body=RRQ_CHANGES, idx=seed_idx, certainty="confirmed", tier="official", lane="x",
+                  source_key="x:teamrrqofficial", author="teamrrqofficial", speaker_team=None, credited=[],
+                  background_names=["Autumn", "xavi8k", "Faded"])
+    assert "autumn 🇦🇺" in out["extra_names_with_flags"]
+    assert not any("🇰🇷" in n for n in out["extra_names_with_flags"])

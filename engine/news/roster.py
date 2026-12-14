@@ -75,8 +75,44 @@ def find_team(name: Any, idx: RosterIndex) -> dict[str, Any] | None:
     return _find(name, idx.get("teams") or [], idx["team_exact"], idx["team_squash"])
 
 
-def find_person(name: Any, idx: RosterIndex) -> dict[str, Any] | None:
+def _namesakes(name: Any, idx: RosterIndex) -> list[dict[str, Any]]:
+    """Every roster person whose handle or alias is exactly this name (two "autumn"s: EDG's Korean coach and
+    GE's Australian player)."""
+    same = idx.get("person_same")
+    if same is None:
+        same = {}
+        for i, row in enumerate(idx.get("people") or []):
+            for n in [row.get("handle"), *(row.get("aliases") or [])]:
+                if n and i not in same.setdefault(norm_flags(n), []):
+                    same[norm_flags(n)].append(i)
+        idx["person_same"] = same
+    rows = idx.get("people") or []
+    return [rows[i] for i in same.get(norm_flags(name), [])]
+
+
+def _team_named(row: dict[str, Any], idx: RosterIndex, body: str) -> bool:
+    code = str(row.get("team_code") or "")
+    if not code:
+        return False
+    team = next((t for t in idx.get("teams") or [] if str(t.get("code") or "") == code), None)
+    names = [code] + ([team.get("name"), *(team.get("aliases") or [])] if team else [])
+    for n in names:
+        if n and js("(?<![\\p{L}\\p{N}_])" + js_escape(str(n)) + "(?![\\p{L}\\p{N}_])", "iu").search(body):
+            return True
+    return False
+
+
+def find_person(name: Any, idx: RosterIndex, body: str = "") -> dict[str, Any] | None:
+    """The roster person by this name. When several share it, the post decides: the flag it writes beside the
+    name, else the team it names (14 Dec replay: RRQ's "autumn 🇦🇺 (from GE)" got EDG's Korean coach Autumn's 🇰🇷)."""
     _ensure(idx)
+    if body:
+        same = _namesakes(name, idx)
+        if len(same) > 1:
+            flag = written_flag(name, body)
+            hit = [r for r in same if flag and r.get("flag") == flag] or [r for r in same if _team_named(r, idx, body)]
+            if len(hit) == 1 or (hit and flag):
+                return hit[0]
     return _find(name, idx.get("people") or [], idx["person_exact"], idx["person_squash"])
 
 
@@ -204,7 +240,7 @@ def resolve_subjects(subjects: list[Subject], idx: RosterIndex, *, post_text: st
                 flag = written_flag(name, post_text)
                 res = {"kind": "team", "name": name, "handle": None, "team_code": None, "flag": flag, "verified": False}
         else:
-            p = find_person(name, idx)
+            p = find_person(name, idx, post_text)
             if not p:
                 tag = split_team_tag(name, idx)
                 if tag:

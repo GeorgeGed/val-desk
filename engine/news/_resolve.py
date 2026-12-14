@@ -155,11 +155,11 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
 
     if ev.get("person"):
         person_name = ev["person"]
-        p = find_person(person_name, idx)
+        p = find_person(person_name, idx, body)
         tagged = split_team_tag(person_name, idx) if not p else None
         if tagged:
             person_name = tagged["handle"]
-            p = find_person(person_name, idx)
+            p = find_person(person_name, idx, body)
             t = tagged["team"]
             cur = resolved["team"]
             same_team = bool(cur) and ((cur.get("code") == t.get("code")) if t.get("code")
@@ -197,7 +197,7 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
     extras: list[str] = []
     for name in background_names or []:
         t = find_team(name, idx)
-        p = find_person(name, idx)
+        p = find_person(name, idx, body)
         flag = (t and t.get("flag")) or (p and p.get("flag_verified") and p.get("flag")) or written_flag(name, body)
         label = t.get("name") if t else (p.get("handle") if p else name)
         if flag and norm_flags(label) not in already and norm_flags(name) not in already:
@@ -206,7 +206,7 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
 
     people: list[dict[str, Any]] = []
     for name in background_names or []:
-        p = find_person(name, idx)
+        p = find_person(name, idx, body)
         if not p or not p.get("flag") or not p.get("flag_verified"):
             continue
         if any(norm_flags(x["handle"]) == norm_flags(p.get("handle")) for x in people):

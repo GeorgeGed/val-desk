@@ -198,3 +198,4 @@ class RosterIndex(TypedDict, total=False):
     person_squash: dict[str, int]   # squash(handle | alias) -> index in people
     team_exact: dict[str, int]      # norm(name | code | alias) -> index in teams
     team_squash: dict[str, int]     # squash(name | code | alias) -> index in teams
+    person_same: dict[str, list[int]]   # norm(handle | alias) -> every person by that name (built on first use)
