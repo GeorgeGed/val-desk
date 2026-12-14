@@ -408,13 +408,16 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
     "typicalViews": (False, lambda v: v is None or _int(v)), "auto": (False, lambda v: v is None or isinstance(v, dict)),
     "tier2": (False, _opt_str),
 }
-# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, the copied/link marks, and
-# a clip's video size and shape (docs/lanes/clips.md).
+# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, the copied/link marks,
+# a clip's video size and shape (docs/lanes/clips.md) and its views (docs/lanes/ROUND2.md contract 3).
 PAGE_TYPE: dict[str, tuple[bool, Any]] = {
     "lane": (True, lambda v: v in ("news", "results", "stats", "clips", "quotes")),
     "copiedAt": (False, _str), "linkLine": (False, _str), "linkAt": (False, _str),
     "skipReason": (False, _str),        # ROUND2 contract 2: why the desk moved a draft to skipped
     "video": (False, lambda v: isinstance(v, dict) and {"bytes", "parts", "partBytes", "durationMs", "w", "h"} <= set(v)),
+    "views": (False, lambda v: _int(v) and v >= 0), "likes": (False, lambda v: _int(v) and v >= 0),
+    "reposts": (False, lambda v: _int(v) and v >= 0), "viewsAt": (False, _str),
+    "viewsPerHour": (False, lambda v: isinstance(v, float) and v >= 0),
 }
 
 

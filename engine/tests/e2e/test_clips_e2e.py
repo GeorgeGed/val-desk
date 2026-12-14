@@ -78,6 +78,7 @@ class ClipNet(base.Net):
                     {"content_type": "video/mp4", "bitrate": 832000, "url": LOW_URL},
                     {"content_type": "video/mp4", "bitrate": 2176000, "url": VIDEO_URL}]}}]}}]
         self.cdn = {VIDEO_URL: MP4, POSTER_URL: poster_jpeg()}
+        self.views = {CLIP_ID: (210000, 4100, 380)}      # what the views lookup answers: views, likes, reposts
 
     def get(self, url, params=None, headers=None, timeout=None, **kw):
         if url.startswith(("https://video.twimg.com/", "https://pbs.twimg.com/")):
@@ -89,6 +90,20 @@ class ClipNet(base.Net):
             self.log.append(("liquipedia", url))
             return Stream(200, json.dumps({"query": {"pages": {}}}).encode())   # no page: no stand-in photo
         return super().get(url, params=params, headers=headers, timeout=timeout, **kw)
+
+    def _x(self, url, params, headers):
+        if url == news.x.TWEETS_URL and set(str(params.get("tweet_ids") or "").split(",")) <= set(self.views):
+            return self._x_views(url, params, headers)
+        return super()._x(url, params, headers)
+
+    def _x_views(self, url, params, headers):
+        """The Clips lane's views lookup (desk/clips.py lookup): at most 50 ids a call, comma-separated."""
+        ids = params["tweet_ids"].split(",")
+        self.log.append(("x_views", params["tweet_ids"]))
+        assert headers.get("X-API-Key") == base.ENV["TWITTERAPI_KEY"] and 1 <= len(ids) <= 50
+        got = [{"type": "tweet", "id": i, "viewCount": self.views[i][0], "likeCount": self.views[i][1],
+                "retweetCount": self.views[i][2]} for i in ids if i in self.views]
+        return FakeResponse(200, {"tweets": got, "status": "success", "msg": "success"})
 
     def _x_clips(self, url, params, headers):
         super()._x_clips(url, params, headers)                     # logs, checks the key, the URL and the size
@@ -217,6 +232,20 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
     assert len([1 for s, _ in net.log if s == "x_clips"]) > n_x
     feed, _ = tools_call(client, "board_get", {"path": "/board/feed"})
     assert len([d for d in feed["drafts"] if d.get("lane") == "clips"]) == 1       # never drafted twice
+    assert not [1 for s, _ in net.log if s == "x_views"]                          # views: every 20 minutes
+
+    # Twenty minutes on, the views are read again in one lookup, and the card shows them (ROUND2 contract 3).
+    first_at = card["viewsAt"]
+    assert card["views"] == 210000 and card["likes"] == 4100 and card["reposts"] == 380
+    net.views[CLIP_ID] = (262000, 5000, 420)
+    net.clock.advance(minutes=11)
+    run_tick(desk)
+    assert [w for s, w in net.log if s == "x_views"] == [CLIP_ID]
+    feed, _ = tools_call(client, "board_get", {"path": "/board/feed", "query": {"lane": "clips"}})
+    [card] = feed["drafts"]
+    base.assert_board_draft(card)
+    assert (card["views"], card["likes"], card["reposts"]) == (262000, 5000, 420)
+    assert card["viewsAt"] > first_at and card["viewsPerHour"] > 0
     for coll, docs in desk.store._data.items():
         for doc_id, data in docs.items():
             base.assert_firestore_safe(data, f"{coll}/{doc_id}")
