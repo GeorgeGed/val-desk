@@ -211,3 +211,17 @@ def test_new_photo_on_a_performer_card_never_lands_the_arena(rdesk, monkeypatch)
     slot2 = after["photos"].get("2") or {}
     assert slot2.get("flickrId") != "900" and slot2.get("src") != "stock" and slot2.get("flickrId") != "7002"
     assert before != "900" and "No unused photos of keiko" in str(after.get("imgMsg"))
+
+
+def test_each_tab_gets_its_own_drafts(rdesk):
+    tick(rdesk)
+    tick(rdesk)
+    run_stats(rdesk)
+    res = board.get(rdesk, "/board/feed", {"lane": "results", "days": "3"})
+    st = board.get(rdesk, "/board/feed", {"lane": "stats", "days": "3"})
+    news = board.get(rdesk, "/board/feed", {"lane": "news", "days": "3"})
+    assert res["drafts"] and {d["lane"] for d in res["drafts"]} == {"results"}
+    assert [d["label"] for d in st["drafts"]] == ["STATS"] and st["drafts"][0]["lane"] == "stats"
+    assert news["drafts"] == []
+    assert {d["lane"] for d in board.get(rdesk, "/board/results")["recent"]} == {"results"}
+    assert [d["lane"] for d in board.get(rdesk, "/board/stats")["recent"]] == ["stats"]
