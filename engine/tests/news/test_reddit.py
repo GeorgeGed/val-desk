@@ -227,19 +227,28 @@ def test_a_full_page_reads_the_next_older_one(monkeypatch, no_sleep):
     assert len(net.calls) == 2 and net.calls[1]["url"].endswith(f"&before={1797215000 - 60 * 24}")
 
 
-def test_the_archive_busy_answer_is_tried_once_more(monkeypatch, no_sleep):
+def test_the_archive_busy_answer_is_tried_twice_more(monkeypatch, no_sleep):
+    # 14 Dec, 03:10 UTC: two quick "Timeout" answers, then the posts five seconds on
     busy = arctic({"data": None, "error": "Timeout. Maybe slow down a bit"}, 422, reset=33)
-    answers = iter([busy, arctic(ARCTIC_VAL)])
+    answers = iter([busy, busy, arctic(ARCTIC_VAL)])
     net = Recorder(lambda c: next(answers))
     monkeypatch.setattr(requests, "get", net)
     out = reddit.collect_reddit([AVAL], now=DEC14, cursors={})
-    assert len(net.calls) == 2 and net.calls[0]["url"] == net.calls[1]["url"] and out["stats"][0]["ok"]
-    assert no_sleep == [reddit.ARCTIC_RETRY_S]
-    net2 = Recorder(lambda c: busy)
-    monkeypatch.setattr(requests, "get", net2)
-    out2 = reddit.collect_reddit([AVAL], now=DEC14, cursors={})
-    assert len(net2.calls) == 2 and out2["stats"][0]["error"] == "Arctic Shift: HTTP 422: Timeout. Maybe slow down a bit"
-    assert "reddit:pause_until" not in out2["cursors"] and "reddit:read:valorant" not in out2["cursors"]
+    assert len(net.calls) == 3 and len({c["url"] for c in net.calls}) == 1 and out["stats"][0]["ok"]
+    assert no_sleep == [5.0, 10.0]
+
+
+def test_an_archive_still_busy_leaves_the_other_subreddit_for_the_next_run(monkeypatch, no_sleep):
+    busy = arctic({"data": None, "error": "Timeout. Maybe slow down a bit"}, 422, reset=33)
+    net = Recorder(lambda c: busy)
+    monkeypatch.setattr(requests, "get", net)
+    out = reddit.collect_reddit([AVC, AVAL], now=DEC14, cursors={})
+    assert len(net.calls) == 3 and all("ValorantCompetitive" in c["url"] for c in net.calls)
+    assert [s["error"] for s in out["stats"]] == ["Arctic Shift: HTTP 422: Timeout. Maybe slow down a bit",
+                                                  "Arctic Shift was busy; read next run"]
+    assert out["errors"] == [{"source": "reddit:ValorantCompetitive",
+                              "error": "Arctic Shift: HTTP 422: Timeout. Maybe slow down a bit"}]
+    assert out["cursors"] == {}                     # no pause, and both windows are kept for the next run
 
 
 def test_a_429_rests_the_lane_as_long_as_the_archive_asks(monkeypatch, no_sleep):

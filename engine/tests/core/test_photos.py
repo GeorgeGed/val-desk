@@ -74,8 +74,15 @@ def test_reject_moves_to_the_next_candidate(desk, fake):
     photojobs.reject(desk, str(d["id"]), "2", None, "blurry")
     stored = get_draft(desk, d["id"])
     assert set(stored["rejected"]) == {"1002", "1003", "1004"}
+    # Every candidate refused: image 2 is an event frame, never nothing (George, 14 Dec 2026).
+    assert (stored["photos"]["2"]["src"], stored["photos"]["2"]["flickrId"]) == ("stock", "900")
+    assert view(desk, d["id"])["imgMsg"] == PHOTO_WAIT        # its bytes are on their way
+    # And when the event frames are refused too, the slot says so and health has a row about it.
+    photojobs.reject(desk, str(d["id"]), "2", str(stored["photos"]["2"]["v"]), "too small")
+    stored = get_draft(desk, d["id"])
     assert not (stored["photos"]["2"] or {}).get("url")
     assert view(desk, d["id"])["imgMsg"].startswith("No usable photo of Boaster left")
+    assert any("has no image 2" in r["error"] for r in desk.store.query("errors", []))
 
 
 def test_new_photo_keeps_old_bytes_until_new_ones_land(desk, fake):

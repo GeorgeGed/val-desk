@@ -15,7 +15,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from ._resolve import opener_for, resolve
+from ._resolve import opener_for, opener_of, resolve
 from ._text import norm_event
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
@@ -187,7 +187,8 @@ def gate_event(ev: dict[str, Any], item: RawItem, *, idx: RosterIndex, cfg: Desk
     hold = ""
     chk = check_event(ev, title=title, body=body, tier=tier, author=author, lane=lane, url=item.get("url"),
                       speaker=speaker, speaker_team=speaker_team, posted_at=item.get("posted_at"), now=now,
-                      blocked=list(cfg.get("blocked") or []), known_handles=known_handles)
+                      blocked=list(cfg.get("blocked") or []), known_handles=known_handles,
+                      official_accounts=cfg.get("official_accounts") or None)
     if chk["outcome"] != "continue":
         hold = chk["reason"]
     if chk.get("certainty_note"):
@@ -259,6 +260,9 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     }
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
+    focus = item.get("focus")
+    if isinstance(focus, dict) and focus:
+        payload["focus"] = {k: focus.get(k) for k in ("kind", "person", "team", "region", "action") if focus.get(k)}
     if note:
         payload["editor_note"] = note
     if previous:
@@ -376,9 +380,6 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     return copy, spend, errors
 
 
-_OPENERS = ("NEW 🚨:", "SOURCES 🚨:", "LEAK 🚨:")
-
-
 def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex,
                cfg: DeskConfig) -> tuple[list[str], list[SpendRow], list[ErrorRow]]:
     """Two alternative captions for an existing draft (each passes the same copy checks, else it is dropped)."""
@@ -388,7 +389,7 @@ def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex
     if not caption:
         return [], spend, [{"source": "claude", "error": "alts: the draft has no caption yet"}]
     title, body = split_title(item)
-    opener = next((o for o in _OPENERS if caption.startswith(o)), "")
+    opener = opener_of(caption)          # an old "SOURCES 🚨:" caption gets "NEW 🚨:" alternatives
     ev = dict(copy.get("event") or {})
     names = list(copy.get("names_with_flags") or [])
     if not names:

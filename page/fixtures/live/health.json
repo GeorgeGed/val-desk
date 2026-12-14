@@ -1,0 +1,232 @@
+{
+ "paused": false,
+ "spentToday": 1.5643,
+ "cap": 10.0,
+ "spend": [
+  {
+   "purpose": "clips",
+   "usd": 0.7599,
+   "n": 137
+  },
+  {
+   "purpose": "draft",
+   "usd": 0.4196,
+   "n": 9
+  },
+  {
+   "purpose": "redraw",
+   "usd": 0.2284,
+   "n": 4
+  },
+  {
+   "purpose": "x",
+   "usd": 0.0652,
+   "n": 197
+  },
+  {
+   "purpose": "triage",
+   "usd": 0.0624,
+   "n": 34
+  },
+  {
+   "purpose": "clips_x",
+   "usd": 0.0288,
+   "n": 31
+  },
+  {
+   "purpose": "flickr",
+   "usd": 0.0,
+   "n": 415
+  }
+ ],
+ "pace": null,
+ "xstream": null,
+ "lastTick": {
+  "minute": 29953546,
+  "fetched": 0,
+  "fresh": 0,
+  "errors": [],
+  "triaged": 0,
+  "drafted": 0,
+  "ms": 11852
+ },
+ "lanes": [
+  {
+   "lane": "cards",
+   "at": "2026-12-14T00:36:01.352Z",
+   "note": "Drew 1 card."
+  },
+  {
+   "lane": "clips",
+   "at": "2026-12-14T01:42:01.176Z",
+   "note": "7 video posts read, 3 new: 3 clips kept, 0 not clips, 5 drafted, 1 the same play as a draft, 13 waiting."
+  },
+  {
+   "lane": "drafts",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "0 drafted, 0 duplicates, 0 waiting."
+  },
+  {
+   "lane": "key_anthropic_api_key",
+   "at": "2026-12-14T01:47:15.835Z",
+   "note": "On: Claude (triage, drafts, redraws, captions)."
+  },
+  {
+   "lane": "key_flickr_key",
+   "at": "2026-12-14T01:47:15.835Z",
+   "note": "On: Flickr photo search."
+  },
+  {
+   "lane": "key_twitterapi_key",
+   "at": "2026-12-14T01:47:15.835Z",
+   "note": "On: X intake and the day plan."
+  },
+  {
+   "lane": "mac_helper",
+   "at": "2026-12-14T01:46:49.482Z",
+   "note": "Asked for jobs: 0 waiting."
+  },
+  {
+   "lane": "queue",
+   "at": "2026-12-14T01:34:00.752Z",
+   "note": "1 board jobs done."
+  },
+  {
+   "lane": "quotes",
+   "at": "2026-12-13T22:45:23.402Z",
+   "note": "Day 2026-12-13: 19 new, 0 updated, 0 unchanged."
+  },
+  {
+   "lane": "repick",
+   "at": "2026-12-14T00:50:00.764Z",
+   "note": "#184: 0 photos replaced."
+  },
+  {
+   "lane": "results",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "0 new cards. 1 live. vlr.gg 1 call. Liquipedia: no relay key (LP_RELAY_KEY), so results run on vlr.gg alone."
+  },
+  {
+   "lane": "rss",
+   "at": "2026-12-14T01:40:01.237Z",
+   "note": "47 items from 3 checks."
+  },
+  {
+   "lane": "stats",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "0 new stats cards. Waiting: Red Bull Home Ground: a series is still being played."
+  },
+  {
+   "lane": "tick",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "Fast sweep: 0 new of 0, 0 judged, 0 drafted."
+  },
+  {
+   "lane": "triage",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "0 judged, 0 news, 0 still waiting."
+  },
+  {
+   "lane": "x_fast",
+   "at": "2026-12-14T01:46:01.428Z",
+   "note": "0 items from 23 checks."
+  },
+  {
+   "lane": "x_full",
+   "at": "2026-12-14T01:40:01.237Z",
+   "note": "0 items from 264 checks."
+  }
+ ],
+ "errors": [
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:32:00.759Z",
+   "error": "liquipedia: paused for 19 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:20:01.400Z",
+   "error": "liquipedia: paused for 30 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:20:01.400Z",
+   "error": "liquipedia: RuntimeError: HTTP 429"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:16:01.490Z",
+   "error": "liquipedia: paused for 5 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:10:01.349Z",
+   "error": "liquipedia: paused for 10 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:10:01.349Z",
+   "error": "liquipedia: paused for 10 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:00:01.302Z",
+   "error": "liquipedia: paused for 19 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T01:00:01.302Z",
+   "error": "liquipedia: paused for 20 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T00:50:00.764Z",
+   "error": "liquipedia: paused for 30 min after a refusal"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T00:50:00.764Z",
+   "error": "liquipedia: RuntimeError: HTTP 429"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T00:48:01.403Z",
+   "error": "liquipedia: RuntimeError: HTTP 429"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T00:42:01.436Z",
+   "error": "liquipedia: RuntimeError: HTTP 429"
+  },
+  {
+   "source": "liquipedia",
+   "at": "2026-12-14T00:42:01.436Z",
+   "error": "liquipedia: RuntimeError: HTTP 429"
+  },
+  {
+   "source": "claude",
+   "at": "2026-12-14T00:36:01.352Z",
+   "error": "draft: Claude stopped at max_tokens (1200) before finishing the rewrite_copy call"
+  },
+  {
+   "source": "x:query5",
+   "at": "2026-12-14T00:00:00.761Z",
+   "error": "HTTP 429 {\"error\":\"Too Many Requests\",\"message\":\"Too Many Requests: rate limit exceeded. See https://twitterapi.io/qps-limits\"}"
+  },
+  {
+   "source": "claude",
+   "at": "2026-12-13T22:45:40.076Z",
+   "error": "draft: HTTP 400 invalid_request_error: tool_choice: type \"tool\" and \"any\" are not supported for this model."
+  },
+  {
+   "source": "claude",
+   "at": "2026-12-13T22:45:40.076Z",
+   "error": "draft: HTTP 400 invalid_request_error: tool_choice: type \"tool\" and \"any\" are not supported for this model."
+  },
+  {
+   "source": "claude",
+   "at": "2026-12-13T22:45:40.076Z",
+   "error": "draft: HTTP 400 invalid_request_error: tool_choice: type \"tool\" and \"any\" are not supported for this model."
+  }
+ ]
+}

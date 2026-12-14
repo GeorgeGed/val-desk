@@ -1,27 +1,42 @@
 """The Clips lane: VALORANT match clips from X, as drafts George can paste with their video.
 
+George, 14 Dec 2026: "ideally we want to be posting the clips that have got the most amount of views".
+So views decide what is drafted, and every young clip draft carries its current views.
+
 Every RUN_EVERY the tick runs this lane (Tick.step "clips", after the news drafts):
   1. X (twitterapi.io advanced search) for posts with a native video:
        league     official VCT and league accounts + Settings "organizerAccounts"
        team       official team accounts (Settings "teamClips")
+       community  fan clip accounts that re-post pro clips (COMMUNITY_ACCOUNTS)
        clip       Settings "clipAccounts"
-       discovery  two keyword searches over the last 24 h, Top order, once an hour
+       discovery  keyword searches over the last 24 h in Top order (viral VALORANT videos, VCT /
+                  Champions / Kickoff event clips, named plays), once an hour
      Account searches pick up where the last run stopped; the first run (or /tick?backfill_h=)
      reads 24 h back.
-  2. Posts become candidates (mp4 3-120 s, not a reply or repost, author not blocked), deduped by
-     post id, by video media id (a repost of the same video on X shares it) and by the original post
-     a repost points at. A post naming another game (CS2, RLCS...) stops here. The rest go to Claude
-     (the desk's draftModel) in batches, each post with its video's poster frame, every account's best
-     first (judge_order): game + evidence (a kept clip must be VALORANT), keep, a score, and the
-     caption with every name in {{braces}}.
-  3. Each kept clip becomes a draft, best score first, at most MAX_DRAFTS a run and MAX_PER_ACCOUNT per
-     account: names get roster flags here (never guessed), dashes, links, hashtags and @s go,
-     "[@source]" goes last. A clip of a play already drafted in the last 48 h (same player, play and
-     opponent, or the same player in a video of the same length) is not drafted again. The mp4 (720p
-     when it fits) is stored under clips/<draft>/<media>.mp4; image 1 is the video's poster frame;
-     image 2 is a Riot Flickr photo of the player or team, filled by the Mac helper through the usual
-     photo jobs.
-  4. Videos older than VIDEO_DAYS are deleted from storage; their drafts say so.
+  2. Views, every REFRESH_EVERY (refresh): one batched lookup (/twitter/tweets, 50 posts a call,
+     paced) reads the current views, likes and reposts of the posts behind the clip drafts under 48 h
+     old and of the posts still waiting. Each keeps viewsAt, a short viewsHistory, viewsPerHour (the
+     climb over the last hour, else the average since the post went up) and rankViews: its views,
+     plus LOOKAHEAD_H hours of its climb while it is under FRESH old.
+  3. Posts become candidates (mp4 3-120 s, not a reply or repost, author not blocked), deduped by
+     post id, by video media id (a repost of the same video on X shares it: the most-viewed post of
+     it is kept) and by the original post a repost points at. A post naming another game (CS2,
+     RLCS...) stops here. A post under JUDGE_SHARE of the views bar (rankViews) waits unjudged and
+     its views are read again; still under it after QUIET_AFTER, it is dropped. The rest go to
+     Claude (the desk's draftModel) in batches, most-viewed first, each post with its video's poster
+     frame, every account's best first (judge_order): game + evidence (a kept clip must be VALORANT),
+     keep, a score, and the caption with every name in {{braces}}.
+  4. Kept clips of the same play (same player, play and opponent, or the same player in a video of
+     the same length) are one card: the most-viewed post is the source, the others are listed. A
+     play already drafted in the last 48 h is not drafted again. A play is drafted once its
+     rankViews pass Settings "clipMinViews", or once it is in the top "clipTopN" kept plays of the
+     last 24 h (and over the JUDGE_SHARE floor); under that it waits, and a later run drafts it if
+     it climbs. At most MAX_DRAFTS a run and MAX_PER_ACCOUNT per account, most-viewed first: names
+     get roster flags here (never guessed), dashes, links, hashtags and @s go, "[@source]" goes
+     last. The mp4 (720p when it fits) is stored under clips/<draft>/<media>.mp4; image 1 is the
+     video's poster frame; image 2 is a Riot Flickr photo of the player or team, filled by the Mac
+     helper through the usual photo jobs.
+  5. Videos older than VIDEO_DAYS are deleted from storage; their drafts say so.
 
 /board/video/<id>?part=N (board_get) hands the mp4 out in base64 parts (video_part below).
 State: cursors/clips (its own doc, so the news intake never races it: cursors, the 48 h tally of
@@ -35,6 +50,7 @@ import io
 import json
 import math
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from typing import Any, Callable
@@ -53,9 +69,10 @@ from . import shrink
 from .drafts import (GENERIC_MARKET, get_draft, get_extras, market_title, mutate_draft, new_draft, new_ids,
                      put_draft, set_extras, slot_with_bytes, source_entry)
 from .images import slot_key
-from .photojobs import lean_choice, ready_slot, record_use
+from .photojobs import assign, event_fallback, lean_choice, ready_slot, record_use
 from .photopick import apply_fields, retry_fields
-from .store import CURSORS, QUEUE
+from .settings import DESK_DEFAULTS
+from .store import CURSORS, DRAFTS, QUEUE
 from .util import first_line, iso, parse_iso, to_int
 from .videos import MAX_PART_BYTES, MIME, PART_BYTES, PREFIX, draft_of, video_key, videos_for
 
@@ -78,14 +95,38 @@ MIN_START_S = 75.0                    # the lane starts only with this much of t
 PER_CLIP_S = 25.0                     # and drafts one more clip only with this much left
 PHOTO_INLINE_S = 30.0                 # below this, image 2 goes to the queue (a pick makes up to 12 searches)
 MAX_PAGES = 3                         # per account search per run
+BACKFILL_PAGES = 8                    # when a search reads more than an hour back (a 24 h read of the team
+                                      # accounts on 13 Dec was 69 video posts: 4 pages)
 JUDGE_MAX = 36                        # clips sent to Claude per run (the time left decides first)
 JUDGE_BATCH = 12
 MAX_DRAFTS = 5                        # drafts per run
 MAX_PER_ACCOUNT = 2                   # drafts per credited account per run; the rest wait for the next run
 MAX_ATTEMPTS = 2                      # downloads per clip before it is given up
-MAX_WAITING = 150                     # posts carried to the next run (a backfill reads 100+)
+MAX_WAITING = 400                     # posts carried to the next run (a 24 h read is 170 posts)
 NOISY_AFTER = 3                       # an account with this many other-game posts in 48 h and nothing kept
                                       # is judged after every other account
+
+# Views (George, 14 Dec 2026: post "the clips that have got the most amount of views").
+REFRESH_EVERY = timedelta(minutes=20)  # views are read again this often (a run lands up to a tick early)
+REFRESH_SLACK = timedelta(minutes=2)
+REFRESH_DRAFTS = timedelta(hours=48)   # clip drafts this young get their views read again
+REFRESH_SKIP = ("skipped", "duplicate")   # clip drafts George skipped keep the views they had
+LOOKUP_BATCH = 50                     # /twitter/tweets takes at most 50 ids a call (docs.twitterapi.io, 14 Dec)
+LOOKUP_GAP_S = 1.0                    # between lookup calls, on top of news.x's own spacing (the key is shared)
+HISTORY_MAX = 12                      # viewsHistory snapshots kept: about 4 h at one every 20 min
+RATE_MIN_GAP = timedelta(minutes=10)  # viewsPerHour needs two snapshots at least this far apart,
+RATE_SPAN = timedelta(minutes=70)     # read over at most about this long
+FRESH = timedelta(hours=6)            # a younger clip is ranked on its views plus LOOKAHEAD_H hours of its climb
+LOOKAHEAD_H = 1.0                     # 14 Dec 2026, 37 posts under 6 h old read twice, 66 min apart: their view rate
+                                      # halved in about 55 min (median decay time 1.3 h). viewsPerHour averages the
+                                      # last hour, a bit above the current rate, so about an hour of it was to come
+JUDGE_SHARE = 0.2                     # under this share of clipMinViews (rankViews) a post waits unjudged
+QUIET_AFTER = timedelta(hours=12)     # ... and is dropped once it is this old and still under it
+SLOW_AFTER = timedelta(hours=3)       # a waiting post older than this has its views read about hourly
+SLOW_EVERY = timedelta(minutes=55)
+GONE_AFTER = 2                        # lookups that succeeded without the post: it was deleted or made private
+MAX_OTHERS = 10                       # other posts of the same play listed on a draft
+MAX_SOURCES = 4                       # source links on a draft: the source, the video's owner, then the others
 
 MIN_VIDEO_MS = 3_000
 MAX_VIDEO_MS = 120_000
@@ -117,21 +158,37 @@ TEAM_ACCOUNTS = {
     "GenG": "Gen.G", "teamrrqofficial": "Rex Regum Qeon", "teamsecret": "Team Secret", "zetadivision": "ZETA DIVISION",
     "GlobalEsportsIn": "Global Esports", "FPX_Esports": "FunPlus Phoenix", "WolvesEsports": "Wolves Esports",
 }
+# Fan clip accounts that re-post pro clips (seen in the round-1 runs, 13-14 Dec 2026). Their posts are judged
+# like any other: plays by pros at official events only. The same play from a team account is one card.
+COMMUNITY_ACCOUNTS = ("VCTScrims", "round_vct", "Esports_stories", "ValorantHQQ")
+# Top-order searches over the last 24 h, once an hour. On 14 Dec "viral" found the most-viewed VALORANT videos
+# from accounts the lane does not follow (FNATIC_JP's 151k marteen ace), "events" the VCT, Champions and Kickoff
+# clip posts, "plays" named plays (HYUNMIN_yt's own 77k 4K).
 DISCOVER_QUERIES = (
     ("viral", "(valorant OR vct OR #VALORANT OR #VCT) filter:native_video min_faves:400 "
               "-filter:replies -filter:retweets"),
-    ("scene", "(ace OR clutch OR 4k OR 1v2 OR 1v3 OR 1v4 OR 1v5 OR vct OR kickoff OR \"home ground\" OR champions "
-              "OR masters OR challengers) (valorant OR vct OR #VALORANT OR #VCT) filter:native_video min_faves:100 "
-              "-filter:replies -filter:retweets"),
+    ("events", "(vct OR #VCT OR kickoff OR #VCTKickoff OR champions OR #VALORANTChampions OR masters OR "
+               "\"home ground\" OR #RedBullHomeGround OR challengers OR \"game changers\") (valorant OR vct OR "
+               "#VALORANT OR #VCT) filter:native_video min_faves:50 -filter:replies -filter:retweets"),
+    ("plays", "(ace OR clutch OR 4k OR 5k OR 1v2 OR 1v3 OR 1v4 OR 1v5 OR collat OR \"what a\") (valorant OR vct OR "
+              "#VALORANT OR #VCT) filter:native_video min_faves:100 -filter:replies -filter:retweets"),
 )
 ACCOUNT_FILTERS = "filter:native_video -filter:replies -filter:retweets"
-GROUP_WEIGHT = {"league": 1.5, "team": 1.25, "clip": 1.25, "discovery": 1.0}
+ACCOUNT_GROUPS = ("league", "team", "community", "clip")
+GROUP_WEIGHT = {"league": 1.5, "team": 1.25, "clip": 1.25, "community": 1.0, "discovery": 1.0}
 ACCOUNT_LABEL = {"league": "official league account", "team": "official team account",
-                 "clip": "clip account George follows", "discovery": "found by search"}
+                 "clip": "clip account George follows",
+                 "community": "fan clip account: it re-posts other accounts' clips, judge the clip itself",
+                 "discovery": "found by search"}
 
 _URL = re.compile(r"https?://\S+", re.I)
 _AT = re.compile(r"(?<![\w@])@(\w{1,15})")
 _MENTION = re.compile(r"(?<![\w@])@(\w{1,15})")
+# Words in a post that say it is VALORANT (unproven_moment): the game, its events and the agent names that
+# are not everyday words.
+_VAL_TEXT = re.compile(r"valorant|\bvct|kickoff|champions|masters|home ?ground|rbhg|challengers|game changers|"
+                       r"ascension|\b(jett|raze|sova|reyna|killjoy|kay/?o|yoru|skye|gekko|cypher|brimstone|neon|"
+                       r"tejo|vyse|waylay)\b", re.I)
 _DASH = re.compile(r"\s*[–—]\s*")
 _BRACES = re.compile(r"\{\{\s*([^{}\n]{1,48}?)\s*\}\}")
 _POSSESSIVE = re.compile(r"^['’]s\b")
@@ -147,7 +204,7 @@ _SIZE = re.compile(r"/(\d{2,5})x(\d{2,5})/")
 _MEDIA_PATH = re.compile(r"/(?:amplify_video|ext_tw_video|tweet_video)/(\d+)/")
 PLAYS = {"ace", "clutch", "multikill", "shot", "round", "win", "moment", "other"}
 
-
+_sleep = time.sleep                   # between lookup calls; tests replace it
 
 
 class ClipError(Exception):
@@ -298,13 +355,20 @@ def pre_score(c: dict, now: datetime) -> float:
     return GROUP_WEIGHT.get(c["group"], 1.0) * math.log1p(eng) / (1.0 + age_h / 8.0)
 
 
+def rank_of(c: dict) -> int:
+    """What a clip is ranked on: rankViews (views, plus the climb of a fresh clip), else its views."""
+    rv = c.get("rankViews")
+    return int(rv) if isinstance(rv, (int, float)) and not isinstance(rv, bool) else _num(c.get("views"))
+
+
 def judge_order(cands: list[dict], now: datetime, last: set[str] | frozenset[str] = frozenset()) -> list[dict]:
-    """Every account's best clip first, then every account's second best, and so on, each round by
-    pre_score: one club posting twenty clips of another game never fills the judge's batch. Posts by
-    the accounts in last (other_game_accounts) come after everyone else's."""
+    """Every account's best clip first, then every account's second best, and so on, each round
+    most-viewed first (rank_of, then pre_score): one club posting twenty clips of another game never
+    fills the judge's batch. Posts by the accounts in last (other_game_accounts) come after everyone
+    else's."""
     def rounds(group: list[dict]) -> list[dict]:
         by_account: dict[str, list[dict]] = {}
-        for c in sorted(group, key=lambda c: pre_score(c, now), reverse=True):
+        for c in sorted(group, key=lambda c: (rank_of(c), pre_score(c, now)), reverse=True):
             by_account.setdefault((c.get("originalAuthor") or c["author"]).lower(), []).append(c)
         queues = list(by_account.values())         # in order of each account's best clip
         out: list[dict] = []
@@ -352,23 +416,229 @@ def pick_variant(variants: list[dict], duration_ms: int) -> dict | None:
     return fits[0] if fits else None
 
 
+def post_ref(c: dict) -> dict:
+    """Another post of a draft's play, as the draft lists it."""
+    return {"author": c["author"], "tweetId": c["tweetId"], "url": c.get("url") or "", "views": _num(c.get("views"))}
+
+
 def dedupe(cands: list[dict], now: datetime) -> list[dict]:
-    """One candidate per video: the original post when it is here, else the best scored."""
+    """One candidate per video: the most-viewed post of it (on a tie the original upload, then the best
+    pre_score). The others are listed in alsoBy (handles) and dupPosts (post_ref)."""
     by_media: dict[str, list[dict]] = {}
     for c in cands:
         by_media.setdefault(c["mediaId"], []).append(c)
     out = []
     for group in by_media.values():
         ids = {c["tweetId"] for c in group}
-        originals = [c for c in group if c["tweetId"] in {x.get("sourceStatusId") for x in group} or
-                     not c.get("sourceStatusId")]
-        pool = originals or group
-        best = max(pool, key=lambda c: (pre_score(c, now), c["tweetId"]))
-        best = dict(best)
-        best["alsoBy"] = sorted({c["author"] for c in group if c["tweetId"] != best["tweetId"]})[:5]
+        pointed_at = {x.get("sourceStatusId") for x in group}
+
+        def key(c: dict) -> tuple:
+            original = c["tweetId"] in pointed_at or not c.get("sourceStatusId")
+            return _num(c.get("views")), original, pre_score(c, now), c["tweetId"]
+
+        best = dict(max(group, key=key))
+        rest = sorted((c for c in group if c["tweetId"] != best["tweetId"]), key=lambda c: -_num(c.get("views")))
+        best["alsoBy"] = sorted({c["author"] for c in rest})[:5]
         best["dupTweetIds"] = sorted(ids - {best["tweetId"]})
+        best["dupPosts"] = [post_ref(c) for c in rest][:5]
         out.append(best)
     return out
+
+
+# ── views ─────────────────────────────────────────────────────────────────────
+def counts_of(t: dict) -> dict:
+    """{views, likes, reposts} of a post as twitterapi.io answers it."""
+    return {"views": _num(t.get("viewCount")), "likes": _num(t.get("likeCount")),
+            "reposts": _num(t.get("retweetCount"))}
+
+
+def per_hour(history: list[dict], posted: datetime | None) -> float | None:
+    """Views an hour now: the climb from the oldest snapshot within RATE_SPAN of the newest (at least
+    RATE_MIN_GAP before it; else the newest such snapshot), or, with no snapshot that far back, the
+    average since the post went up."""
+    pts = [(parse_iso(h.get("at")), to_int(h.get("views"), -1)) for h in history or [] if isinstance(h, dict)]
+    pts = [(t, v) for t, v in pts if t is not None and v >= 0]
+    if not pts:
+        return None
+    t1, v1 = pts[-1]
+    older = [(t, v) for t, v in pts[:-1] if t1 - t >= RATE_MIN_GAP]
+    if older:
+        within = [p for p in older if t1 - p[0] <= RATE_SPAN]
+        t0, v0 = within[0] if within else older[-1]
+        return max(0.0, (v1 - v0) / ((t1 - t0).total_seconds() / 3600.0))
+    if posted is None:
+        return None
+    return v1 / max(0.25, (t1 - posted).total_seconds() / 3600.0)
+
+
+def projected(views: int, vph: float | None, posted: datetime | None, now: datetime) -> int:
+    """rankViews: the views, plus LOOKAHEAD_H hours of the current climb while the clip is under FRESH old.
+    Views on X mostly come in the first hours, so a fast climber is drafted while it is still fresh."""
+    if vph is None or posted is None or now - posted >= FRESH:
+        return int(views)
+    return int(views + vph * LOOKAHEAD_H)
+
+
+def track(prev: dict | None, got: dict, posted: datetime | None, now: datetime) -> dict:
+    """The views fields after one reading (got: counts_of): views, likes, reposts, viewsAt, viewsHistory,
+    viewsPerHour (when known) and rankViews. Views never go down on X: a lower reading keeps the last."""
+    prev = prev or {}
+    hist = [h for h in prev.get("viewsHistory") or [] if isinstance(h, dict) and h.get("at")]
+    last = parse_iso(hist[-1]["at"]) if hist else None
+    if last is not None and now - last < timedelta(minutes=5):
+        hist = hist[:-1]                         # two readings minutes apart: the newer one stands
+    views = max(_num(got.get("views")), _num(prev.get("views")) if prev.get("viewsAt") else 0)
+    hist = (hist + [{"at": iso(now), "views": views}])[-HISTORY_MAX:]
+    vph = per_hour(hist, posted)
+    out = {"views": views, "likes": _num(got.get("likes")) or _num(prev.get("likes")),
+           "reposts": _num(got.get("reposts")) or _num(prev.get("reposts")), "viewsAt": iso(now),
+           "viewsHistory": hist, "rankViews": projected(views, vph, posted, now)}
+    if vph is not None:
+        out["viewsPerHour"] = round(vph, 1)
+    return out
+
+
+def start_tracking(c: dict, now: datetime) -> dict:
+    """A new candidate's views fields, from the search answer that found it."""
+    c.update(track(None, c, parse_iso(c.get("postedAt")), now))
+    return c
+
+
+def views_bar(settings: dict) -> tuple[int, int, int]:
+    """(clipMinViews, clipTopN, floor): the views bar, how many of the day's top plays are drafted under
+    it, and the floor under which a post is neither judged nor drafted."""
+    min_views = max(0, to_int(settings.get("clipMinViews"), DESK_DEFAULTS["clipMinViews"]))
+    top_n = max(0, to_int(settings.get("clipTopN"), DESK_DEFAULTS["clipTopN"]))
+    return min_views, top_n, int(min_views * JUDGE_SHARE)
+
+
+def lookup_page(api_key: str, ids: list[str]) -> tuple[int | None, Any, str]:
+    """One /twitter/tweets call for up to LOOKUP_BATCH post ids: (status, json, error). Tests replace this."""
+    return news_x._get(news_x.TWEETS_URL, api_key, {"tweet_ids": ",".join(ids)}, X_TIMEOUT_S)  # noqa: SLF001
+
+
+def lookup(api_key: str, ids: list[str]) -> tuple[dict[str, dict], list[dict], list[dict], bool]:
+    """Current counts of these posts, LOOKUP_BATCH a call and LOOKUP_GAP_S apart, through news.x's paced and
+    retrying GET: ({id: counts_of}, spend, errors, every call answered). A post missing from an answer was
+    deleted, made private or its account suspended. twitterapi.io bills 15 credits a post returned, at least
+    15 a call; a call that fails is not billed. After a failed call the rest wait for the next refresh."""
+    ids = list(dict.fromkeys(str(i) for i in ids if str(i).isdigit()))
+    out: dict[str, dict] = {}
+    errors: list[dict] = []
+    calls = billed = 0
+    complete = True
+    for i in range(0, len(ids), LOOKUP_BATCH):
+        batch = ids[i:i + LOOKUP_BATCH]
+        if i:
+            _sleep(LOOKUP_GAP_S)
+        status, data, err = lookup_page(api_key, batch)
+        if status != 200:
+            errors.append({"source": "clips_x", "error": f"views lookup: {err or status}"})
+            complete = False
+            break
+        calls += 1
+        got = news_x._tweets_of(data)  # noqa: SLF001
+        billed += max(1, len(got))
+        want = set(batch)
+        for t in got:
+            tid = str(t.get("id") or "")
+            if tid in want:
+                out[tid] = counts_of(t)
+    spend = [{"purpose": "clips_views", "usd": round(billed * news_x.USD_PER_UNIT, 6), "n": calls}] if calls else []
+    return out, spend, errors, complete
+
+
+def refresh_due(row: dict, now: datetime) -> bool:
+    """A waiting post's views are read every refresh while it is under SLOW_AFTER old, then about hourly
+    (views on X come mostly in the first hours; this keeps the lookups cheap)."""
+    c = row.get("cand") or {}
+    seen = parse_iso(c.get("viewsAt"))
+    if seen is None:
+        return True
+    posted = parse_iso(c.get("postedAt"))
+    every = SLOW_EVERY if posted is not None and now - posted >= SLOW_AFTER else REFRESH_EVERY - REFRESH_SLACK
+    return now - seen >= every
+
+
+def _draft_views(got: dict, now: datetime) -> Callable[[dict], dict]:
+    def fn(d: dict) -> dict:
+        fields = track(d, got, parse_iso(d.get("sourcePostedAt")), now)
+        return {**d, **fields}
+    return fn
+
+
+def refresh(tick: Any, x_key: str, drafted: list[dict], waiting: list[dict]) -> dict:
+    """Read the current views of the posts behind the clip drafts under REFRESH_DRAFTS old (not skipped) and
+    of the waiting posts that are due (refresh_due), in one batched lookup, and write them back: on the draft,
+    on its clipseen row (the top-N rank reads it; the dicts in `drafted` are updated in place too) and on the
+    waiting rows (likewise). Returns counts for the health note."""
+    desk, store, now = tick.desk, tick.store, tick.now
+    cutoff = iso(now - REFRESH_DRAFTS)
+    young = [r for r in drafted if str(r.get("at") or "") >= cutoff and to_int(r.get("draftId"), 0)]
+    docs = store.get_many(DRAFTS, list(dict.fromkeys(str(to_int(r["draftId"], 0)) for r in young))) if young else {}
+    want: dict[str, list[tuple[str, Any]]] = {}
+    for r in young:
+        doc = docs.get(str(to_int(r["draftId"], 0))) or {}
+        tid = str((doc.get("clip") or {}).get("tweetId") or r.get("tweetId") or "")
+        if doc and doc.get("column") not in REFRESH_SKIP and tid.isdigit():
+            want.setdefault(tid, []).append(("draft", r))
+    for r in waiting:
+        if refresh_due(r, now) and str(r.get("tweetId") or "").isdigit():
+            want.setdefault(str(r["tweetId"]), []).append(("seen", r))
+    out = {"drafts": 0, "waiting": 0, "gone": 0, "asked": len(want), "failed": False}
+    if not want:
+        return out
+    got, spend, errors, complete = lookup(x_key, list(want))
+    tick.absorb(spend, errors)
+    out["failed"] = not complete and not got
+    for tid, targets in want.items():
+        counts = got.get(tid)
+        for kind, r in targets:
+            if kind == "draft":
+                if counts is None:
+                    continue                     # deleted or not read this time: the draft keeps its last views
+                doc = mutate_draft(desk, to_int(r["draftId"], 0), _draft_views(counts, now))
+                if doc:
+                    r.update({k: doc.get(k) for k in ("views", "rankViews", "viewsAt")})
+                    store.set(SEEN, str(r.get("_id") or f"t{tid}"), {k: v for k, v in r.items() if k != "_id"})
+                    out["drafts"] += 1
+                continue
+            c = r["cand"]
+            if counts is None:
+                if complete:                     # the lookup answered and the post was not in it
+                    r["gone"] = to_int(r.get("gone"), 0) + 1
+                    out["gone"] += 1
+                    store.set(SEEN, f"t{tid}", {k: v for k, v in r.items() if k != "_id"})
+                continue
+            c.update(track(c, counts, parse_iso(c.get("postedAt")), now))
+            r["gone"] = 0
+            store.set(SEEN, f"t{tid}", {k: v for k, v in r.items() if k != "_id"})
+            out["waiting"] += 1
+    return out
+
+
+def top_cut(drafted: list[dict], reps: list[dict], now: datetime, top_n: int) -> int | None:
+    """The rankViews a kept play needs to be among the top_n kept plays of the last 24 h (drafted ones
+    included, read from their clipseen rows); None when top_n is 0. With fewer than top_n plays, 0."""
+    if top_n <= 0:
+        return None
+    floor = iso(now - WINDOW)
+    values = [rank_of(r) for r in drafted if str(r.get("postedAt") or "") >= floor
+              and isinstance(r.get("views"), int)]
+    values += [rank_of(c) for c in reps]
+    values.sort(reverse=True)
+    return values[top_n - 1] if len(values) >= top_n else 0
+
+
+def passes(c: dict, bar: tuple[int, int, int], cut: int | None) -> str:
+    """Why this play is drafted now ("views" over clipMinViews, "top" among the day's top clipTopN), or ""."""
+    min_views, _top_n, floor = bar
+    rv = rank_of(c)
+    if rv >= min_views:
+        return "views"
+    if cut is not None and rv >= max(cut, floor, 1):
+        return "top"
+    return ""
 
 
 # ── the judge (Claude) ────────────────────────────────────────────────────────
@@ -381,7 +651,7 @@ First, is it VALORANT? Team and club accounts post every game they play: Rocket 
 keep is true only for VALORANT esports clips:
 - a play from a pro match: an ace, a clutch, a multi-kill, a big shot, a retake, a round or map win, from VCT, Challengers, Game Changers, qualifiers, Red Bull Home Ground or any tournament or showmatch with pro players
 - a moment of pro players, teams, coaches or casters at a VALORANT event that fans will share: a celebration, a reaction, a walkout, something funny on stage or in the booth
-keep is false for everything else: other games; game updates, agents, maps, skins, bundles, leaks and patch notes; ranked, deathmatch and stream clips of people who are not pro players; memes, edits, AI videos, montages and compilations; roster announcements, trailers, ads, merch, interviews and podcasts; throwbacks (a clip from an event that ended before this week, posted as a memory, a tribute or a "remember when"); anything you cannot tell is real.
+keep is false for everything else: other games; game updates, agents, maps, skins, bundles, leaks and patch notes; ranked, deathmatch, scrim and stream clips, even of pro players (only official events count); memes, edits, AI videos, montages and compilations; roster announcements, trailers, ads, merch, interviews and podcasts; throwbacks (a clip from an event that ended before this week, posted as a memory, a tribute or a "remember when"); anything you cannot tell is real. Fan clip accounts re-post other accounts' clips: judge the clip itself by these rules, whoever posted it.
 
 score, 0 to 100: how well the clip would do on @PolymarketVAL. 85 and up for a famous player or team with an outstanding play or moment at a big event, 70 to 84 for a strong play at an official event, 50 to 69 for a decent clip, below 50 for a weak one or when neither the post nor the frame shows what happens. Likes, reposts and views show how it is doing so far.
 
@@ -744,10 +1014,13 @@ def plan(settings: dict, state: dict, now: datetime, backfill_s: int) -> tuple[l
     out: list[tuple[str, str, str, int]] = []
     groups = {"league": list(LEAGUE_ACCOUNTS) + _settings_handles(settings, "organizerAccounts"),
               "team": list(TEAM_ACCOUNTS) if settings.get("teamClips", True) else [],
+              "community": list(COMMUNITY_ACCOUNTS),
               "clip": _settings_handles(settings, "clipAccounts")}
     for group, handles in groups.items():
-        for q in account_queries(handles, since_s(group)):
-            out.append((group, q, "Latest", MAX_PAGES))
+        start = since_s(group)
+        pages = MAX_PAGES if now.timestamp() - start <= 3600 else BACKFILL_PAGES
+        for q in account_queries(handles, start):
+            out.append((group, q, "Latest", pages))
     discover = backfill_s > 0 or _due(state.get("lastDiscover"), now, DISCOVER_EVERY)
     if discover:
         for _name, q in DISCOVER_QUERIES:
@@ -768,6 +1041,47 @@ def _mark(store: Any, c: dict, now: datetime, status: str, **extra: Any) -> None
     store.set(SEEN, f"m{c['mediaId']}", {"kind": "media", "tweetId": c["tweetId"], "at": iso(now), "state": status})
     for dup in c.get("dupTweetIds") or []:
         store.set(SEEN, f"t{dup}", {"kind": "repost", "tweetId": dup, "of": c["tweetId"], "at": iso(now)})
+
+
+def _wait(store: Any, c: dict, now: datetime, verdict: dict | None = None, attempts: int = 0, gone: int = 0) -> None:
+    """A post carried to the next run: unjudged (no verdict) or kept and waiting for its views or a slot."""
+    extra: dict[str, Any] = {"cand": c}
+    if verdict is not None:
+        extra.update(verdict={k: verdict[k] for k in verdict if k != "attempts"}, attempts=int(attempts or 0))
+    if gone:
+        extra["gone"] = int(gone)
+    _mark(store, c, now, "waiting", **extra)
+
+
+def same_clip(a: tuple[dict, dict], b: tuple[dict, dict]) -> bool:
+    """Two kept posts show the same play: the same play_key, or the same player in a video of the same length
+    posted by two accounts (see same_play)."""
+    (c1, v1), (c2, v2) = a, b
+    key = play_key(v1)
+    if key and key == play_key(v2):
+        return True
+    p1, p2 = (v1.get("player") or "").strip().lower(), (v2.get("player") or "").strip().lower()
+    return bool(p1) and p1 == p2 and c1["author"].lower() != c2["author"].lower() and \
+        abs(_num(c1.get("durationMs")) - _num(c2.get("durationMs"))) <= DUP_MS
+
+
+def play_groups(ready: list[tuple[dict, dict]]) -> list[list[tuple[dict, dict]]]:
+    """Kept posts grouped by play, each group most-viewed first (on a tie the original upload, then the
+    judge's score): the first is the card's source, the rest are listed on it. Groups come out in order of
+    their best rankViews."""
+    def views_first(cv: tuple[dict, dict]) -> tuple:
+        c, v = cv
+        return _num(c.get("views")), not c.get("originalAuthor"), to_int(v.get("score"), 0), rank_of(c)
+
+    groups: list[list[tuple[dict, dict]]] = []
+    for cv in sorted(ready, key=views_first, reverse=True):
+        home = next((g for g in groups if any(same_clip(cv, x) for x in g)), None)
+        if home is None:
+            groups.append([cv])
+        else:
+            home.append(cv)
+    groups.sort(key=lambda g: (max(rank_of(c) for c, _ in g), to_int(g[0][1].get("score"), 0)), reverse=True)
+    return groups
 
 
 def run(tick: Any) -> None:
@@ -802,17 +1116,28 @@ def run(tick: Any) -> None:
         down = f"Failed: X searches ({_brief(errors[0]['error'])}). "
     stamp = iso(now)
     since = dict(state.get("since") or {})
-    for group in ("league", "team", "clip"):
+    for group in ACCOUNT_GROUPS:
         if group not in failed:
             since[group] = stamp
     patch: dict[str, Any] = {"lastRun": stamp, "since": since}
     if discover and "discovery" not in failed:
         patch["lastDiscover"] = stamp
+    refresh_now = backfill_s > 0 or _due(state.get("lastRefresh"), now, REFRESH_EVERY - REFRESH_SLACK)
+    if refresh_now:
+        patch["lastRefresh"] = stamp
     _save_state(store, patch)
 
     blocked = {str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []}
+    bar = views_bar(settings)
+    floor = bar[2]
     stats = {"posts": len(found), "new": 0, "kept": 0, "drafted": 0, "same": 0, "waiting": 0, "failed": 0,
-             "rejected": 0, "unjudged": 0}
+             "rejected": 0, "unjudged": 0, "under": 0, "low": 0, "quiet": 0}
+    drafted = store.query(SEEN, [("status", "==", "drafted")], limit=1000)
+    waiting = [r for r in store.query(SEEN, [("status", "==", "waiting")], limit=MAX_WAITING)
+               if isinstance(r.get("cand"), dict)]
+    if refresh_now:                              # views of the young drafts and the waiting posts
+        tick.lanes["clips_views"] = _views_note(refresh(tick, x_key, drafted, waiting))
+
     parsed: dict[str, dict] = {}
     for group, t in found:
         c, _why = candidate(t, group)
@@ -829,7 +1154,7 @@ def run(tick: Any) -> None:
     seen = store.get_many(SEEN, list(dict.fromkeys(ids))) if ids else {}
     fresh = [c for c in cands if f"t{c['tweetId']}" not in seen and f"m{c['mediaId']}" not in seen
              and not (c.get("sourceStatusId") and f"t{c['sourceStatusId']}" in seen)]
-    fresh = dedupe(fresh, now)
+    fresh = [start_tracking(c, now) for c in dedupe(fresh, now)]
     stats["new"] = len(fresh)
     tally = load_tally(state, now)
     for c in [c for c in fresh if _OTHER_GAMES.search(c.get("text") or "")]:
@@ -838,18 +1163,42 @@ def run(tick: Any) -> None:
         stats["rejected"] += 1
         fresh.remove(c)
 
-    waiting = [r for r in store.query(SEEN, [("status", "==", "waiting")], limit=MAX_WAITING) if r.get("cand")]
-    ready: list[tuple[dict, dict]] = []          # (candidate, verdict) to draft
+    ready: list[tuple[dict, dict]] = []          # (candidate, verdict): kept clips
     unjudged: list[dict] = []
+    gone: dict[str, int] = {}                    # lookups in a row that did not find the post
     for r in waiting:
         c = r["cand"]
-        if usable(c, now, blocked):
-            _mark(store, c, now, "expired", why=usable(c, now, blocked))
-        elif isinstance(r.get("verdict"), dict):
+        why = usable(c, now, blocked)
+        if not why and to_int(r.get("gone"), 0) >= GONE_AFTER:
+            why = "the post is gone: deleted, made private or its account suspended"
+        if why:
+            _mark(store, c, now, "expired", why=why, views=_num(c.get("views")))
+            continue
+        if r.get("gone"):
+            gone[c["tweetId"]] = to_int(r["gone"], 0)
+        if isinstance(r.get("verdict"), dict):
             ready.append((c, {**r["verdict"], "attempts": to_int(r.get("attempts"), 0)}))
         else:
             unjudged.append(c)
-    queue = judge_order(unjudged + fresh, now, other_game_accounts(tally))
+
+    # A post under the floor is not worth a Claude call yet: it waits, its views are read again, and it is
+    # dropped if it is still under the floor after QUIET_AFTER.
+    fresh_ids = {c["tweetId"] for c in fresh}
+    pending: list[dict] = []
+    for c in unjudged + fresh:
+        if rank_of(c) >= floor:
+            pending.append(c)
+            continue
+        posted = parse_iso(c.get("postedAt")) or now
+        if now - posted >= QUIET_AFTER:
+            _mark(store, c, now, "quiet", views=_num(c.get("views")),
+                  why=f"{rank_of(c):,} views after {int(QUIET_AFTER.total_seconds() // 3600)} h, under {floor:,}")
+            stats["quiet"] += 1
+        else:
+            if c["tweetId"] in fresh_ids:
+                _wait(store, c, now)
+            stats["low"] += 1
+    queue = judge_order(pending, now, other_game_accounts(tally))
     to_judge, overflow = queue[:JUDGE_MAX], queue[JUDGE_MAX:]
     mentions = mention_names(desk.people)
     model = str(settings.get("draftModel") or "claude-sonnet-5-5")
@@ -875,36 +1224,43 @@ def run(tick: Any) -> None:
                 ready.append((c, {**v, "attempts": 0}))
             else:
                 stats["rejected"] += 1
-                _mark(store, c, now, "rejected", why=v["why"], score=v["score"], game=v.get("game") or "")
+                _mark(store, c, now, "rejected", why=v["why"], score=v["score"], game=v.get("game") or "",
+                      views=_num(c.get("views")))
                 if (v.get("game") or "").upper() != "VALORANT":
                     count(tally, c["author"], "o", now)
     for c in overflow[:MAX_WAITING]:
-        _mark(store, c, now, "waiting", cand=c)
+        _wait(store, c, now, gone=gone.get(c["tweetId"], 0))
     stats["unjudged"] = len(overflow[:MAX_WAITING])
 
-    ready.sort(key=lambda cv: (cv[1].get("score") or 0, GROUP_WEIGHT.get(cv[0]["group"], 1.0), pre_score(cv[0], now)),
-               reverse=True)
+    # One card per play, most-viewed post first; drafted once over the views bar or among the day's top plays.
     cutoff = iso(now - DUP_WINDOW)
-    recent = [r for r in store.query(SEEN, [("status", "==", "drafted")], limit=1000) if str(r.get("at") or "") >= cutoff]
+    recent = [r for r in drafted if str(r.get("at") or "") >= cutoff]
+    groups = [(g, next((s for s in (same_play(x, y, recent) for x, y in g) if s), None)) for g in play_groups(ready)]
+    cut = top_cut(drafted, [max((c for c, _ in g), key=rank_of) for g, same in groups if not same], now, bar[1])
     made = 0
     per_account: dict[str, int] = {}
-    for c, v in ready:
+    for g, same in groups:
+        c, v = g[0]
+        best = max((x for x, _ in g), key=rank_of)
         account = (c.get("originalAuthor") or c["author"]).lower()
-        same = same_play(c, v, recent)
         if same:
-            _mark(store, c, now, "same", sameAs=same, why=f"the same play as draft {same}", score=v.get("score"))
-            mutate_draft(desk, same, _also_by(c["author"]))
-            count(tally, c["author"], "k", now)
-            stats["same"] += 1
+            for x, y in g:
+                _mark(store, x, now, "same", sameAs=same, why=f"the same play as draft {same}", score=y.get("score"),
+                      views=_num(x.get("views")))
+                count(tally, x["author"], "k", now)
+                stats["same"] += 1
+            mutate_draft(desk, same, _add_others([x for x, _ in g]))
             continue
-        if (made >= MAX_DRAFTS or per_account.get(account, 0) >= MAX_PER_ACCOUNT or tick.time_left() < PER_CLIP_S
-                or tick.meter.over()):
-            _mark(store, c, now, "waiting", cand=c, verdict={k: v[k] for k in v if k != "attempts"},
-                  attempts=v.get("attempts", 0))
-            stats["waiting"] += 1
+        rule = passes(best, bar, cut)
+        capped = (made >= MAX_DRAFTS or per_account.get(account, 0) >= MAX_PER_ACCOUNT
+                  or tick.time_left() < PER_CLIP_S or tick.meter.over())
+        if not rule or capped:
+            for x, y in g:
+                _wait(store, x, now, verdict=y, attempts=y.get("attempts", 0), gone=gone.get(x["tweetId"], 0))
+            stats["under" if not rule else "waiting"] += 1
             continue
         try:
-            draft_id = make_draft(tick, c, v, posters)
+            draft_id = make_draft(tick, c, v, posters, others=[x for x, _ in g[1:]], rule=rule, rank=rank_of(best))
         except Exception as exc:  # noqa: BLE001 - one clip's trouble never costs the others; it tries again
             text = str(exc) if isinstance(exc, ClipError) else desk.error_text(exc)
             tick.err("clips", f"@{c['author']} {c['tweetId']}: {text}")
@@ -913,9 +1269,10 @@ def run(tick: Any) -> None:
                 _mark(store, c, now, "failed", why=text[:200])
                 stats["failed"] += 1
             else:
-                _mark(store, c, now, "waiting", cand=c, verdict={k: v[k] for k in v if k != "attempts"},
-                      attempts=tries)
+                _wait(store, c, now, verdict=v, attempts=tries, gone=gone.get(c["tweetId"], 0))
                 stats["waiting"] += 1
+            for x, y in g[1:]:                   # the rest of the play waits: one of them may be drafted next run
+                _wait(store, x, now, verdict=y, attempts=y.get("attempts", 0), gone=gone.get(x["tweetId"], 0))
             continue
         made += 1
         per_account[account] = per_account.get(account, 0) + 1
@@ -923,10 +1280,16 @@ def run(tick: Any) -> None:
         stats["drafted"] += 1
         row = _seen_row(c, now, "drafted", draftId=draft_id, player=(v.get("player") or "").lower(),
                         playKey=play_key(v), score=v.get("score"), storedAt=iso(now),
-                        videoKey=video_key(draft_id, c["mediaId"]))
+                        videoKey=video_key(draft_id, c["mediaId"]), views=_num(c.get("views")),
+                        rankViews=rank_of(best), viewsAt=c.get("viewsAt") or iso(now))
         recent.append(row)
         _mark(store, c, now, "drafted", **{k: row[k] for k in ("draftId", "player", "playKey", "score", "storedAt",
-                                                               "videoKey")})
+                                                               "videoKey", "views", "rankViews", "viewsAt")})
+        for x, y in g[1:]:
+            _mark(store, x, now, "same", sameAs=draft_id, why=f"the same play as draft {draft_id}",
+                  score=y.get("score"), views=_num(x.get("views")))
+            count(tally, x["author"], "k", now)
+            stats["same"] += 1
     _save_state(store, {"tally": tally})
     tick.summary["clips"] = stats["drafted"]
     if down.startswith("Failed: Claude") and judged:
@@ -944,10 +1307,23 @@ def _brief(error: str) -> str:
 def _note(s: dict, discover: bool) -> str:
     out = f"{s['posts']} video posts read{' (with search)' if discover else ''}, {s['new']} new: "
     out += f"{s['kept']} clips kept, {s['rejected']} not clips, {s['drafted']} drafted"
-    for key, word in (("same", "the same play as a draft"), ("waiting", "waiting"), ("unjudged", "not judged yet"),
+    for key, word in (("same", "the same play as a draft"), ("under", "under the views bar"), ("waiting", "waiting"),
+                      ("low", "too few views"), ("unjudged", "not judged yet"), ("quiet", "dropped"),
                       ("failed", "failed")):
         if s[key]:
             out += f", {s[key]} {word}"
+    return out + "."
+
+
+def _views_note(r: dict) -> str:
+    """The clips_views health row: what the last refresh read."""
+    if r.get("failed"):
+        return "Failed: the views lookup did not answer; the cards keep their last views."
+    if not r.get("asked"):
+        return "No clip drafts or waiting clips to read views for."
+    out = f"Views read for {r['drafts']} clip drafts and {r['waiting']} waiting clips"
+    if r.get("gone"):
+        out += f"; {r['gone']} posts were not found"
     return out + "."
 
 
@@ -962,24 +1338,75 @@ def play_key(v: dict) -> str:
 
 def same_play(c: dict, v: dict, recent: list[dict]) -> int | None:
     """The draft this clip repeats: the same play (play_key), or the same player in a video of the same
-    length (another account's upload of the same cut). Different uploads have different media ids, so the
-    media-id dedupe never sees these."""
+    length from another account (its upload of the same cut). Different uploads have different media ids, so
+    the media-id dedupe never sees these. One account's own posts of a player are different plays: on 14 Dec
+    2026 three new FNATIC Minny clips were held back as a day-old Minny round of the same length."""
     key, player = play_key(v), (v.get("player") or "").strip().lower()
     for r in recent:
         if key and r.get("playKey") == key:
             return to_int(r.get("draftId"), 0) or None
-        if player and r.get("player") == player and \
-                abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
+        if player and r.get("player") == player and str(r.get("author") or "").lower() != c["author"].lower() \
+                and abs(to_int(r.get("durationMs"), -10**9) - c["durationMs"]) <= DUP_MS:
             return to_int(r.get("draftId"), 0) or None
     return None
 
 
-def _also_by(author: str) -> Callable[[dict], dict]:
+def others_of(c: dict, others: list[dict]) -> list[dict]:
+    """The other posts of a draft's play (post_ref), most-viewed first: the same-play posts (others) and the
+    reposts of the same video (dupPosts), without the source itself."""
+    refs: dict[str, dict] = {}
+    for ref in [post_ref(o) for o in others] + [r for r in c.get("dupPosts") or [] if isinstance(r, dict)]:
+        if ref.get("tweetId") and ref["tweetId"] != c["tweetId"]:
+            refs.setdefault(str(ref["tweetId"]), ref)
+    return sorted(refs.values(), key=lambda r: -_num(r.get("views")))[:MAX_OTHERS]
+
+
+def _listed(doc: dict, refs: list[dict]) -> dict:
+    """The draft with these other posts of its play listed: clip.others (with their views), clip.alsoBy (handles)
+    and, while there is room (MAX_SOURCES), its source links, one per account."""
+    clip = dict(doc.get("clip") or {})
+    have = {str(r.get("tweetId")): r for r in clip.get("others") or [] if isinstance(r, dict)}
+    for ref in refs:
+        if str(ref["tweetId"]) != str(clip.get("tweetId")):
+            have[str(ref["tweetId"])] = ref
+    clip["others"] = sorted(have.values(), key=lambda r: -_num(r.get("views")))[:MAX_OTHERS]
+    clip["alsoBy"] = sorted(set(clip.get("alsoBy") or []) | {r["author"] for r in refs if r.get("author")})[:12]
+    sources = [s for s in doc.get("sources") or [] if isinstance(s, dict)]
+    linked = {str(s.get("who") or "").lower() for s in sources}       # one link per account
+    for ref in clip["others"]:
+        if len(sources) >= MAX_SOURCES:
+            break
+        if ref.get("url") and ref["author"].lower() not in linked:
+            sources.append(source_entry(ref["author"], "x", ref["url"], aggregator=True))
+            linked.add(ref["author"].lower())
+    return {**doc, "clip": clip, "sources": sources}
+
+
+def _add_others(posts: list[dict]) -> Callable[[dict], dict]:
+    """mutate_draft: list more posts of a drafted play on its draft (the first post stays the source)."""
+    refs = [post_ref(p) for p in posts]
+
     def fn(d: dict) -> dict:
-        clip = dict(d.get("clip") or {})
-        clip["alsoBy"] = sorted(set(clip.get("alsoBy") or []) | {author})[:12]
-        return {**d, "clip": clip}
+        return _listed(d, refs)
     return fn
+
+
+def unproven_moment(c: dict, v: dict, mentions: dict[str, str]) -> str:
+    """A hold reason for a kept clip that shows no play (a celebration, a walkout, a reaction) when neither the
+    post nor its account says VALORANT, else "". Clubs post the same moments for every game they play; on 14 Dec
+    2026 the judge kept two Gentle Mates Rocket League posts (a title celebration and a walkout) as Red Bull
+    Home Ground moments, though the rules say a stage or a celebration is not evidence. Plays show the HUD."""
+    if str(v.get("play") or "").lower() not in ("moment", "other", ""):
+        return ""
+    if c.get("group") == "league" or any("valorant" in str(a or "").lower()
+                                         for a in (c.get("author"), c.get("originalAuthor"))):
+        return ""
+    text = c.get("text") or ""
+    if _VAL_TEXT.search(text):
+        return ""
+    if any(not str(mentions.get(h.lower()) or "(team)").endswith("(team)") for h in _MENTION.findall(text)):
+        return ""                                # it names a VALORANT player, coach or caster from the roster
+    return "Check it is VALORANT: the clip shows no play and the post does not say VALORANT."
 
 
 def _subject_names(v: dict, subjects: list[dict], idx: Any) -> tuple[str, str]:
@@ -991,9 +1418,11 @@ def _subject_names(v: dict, subjects: list[dict], idx: Any) -> tuple[str, str]:
     return str(primary), str(team_name if team_name and team_name != primary else "")
 
 
-def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = None) -> int:
+def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = None, others: list[dict] | None = None,
+               rule: str = "", rank: int | None = None) -> int:
     """Download, store and draft one kept clip. Raises ClipError before anything is written.
-    posters: frames the judge already downloaded (poster url -> bytes)."""
+    posters: frames the judge already downloaded (poster url -> bytes). others: other posts of the same play,
+    listed on the draft. rule: why it was drafted now ("views" over the bar, "top" among the day's top plays)."""
     desk, now = tick.desk, tick.now
     variant = pick_variant(c["variants"], c["durationMs"])
     if variant is None:
@@ -1003,6 +1432,7 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
         raise ClipError("the video file is not an mp4")
     credit = c.get("originalAuthor") or c["author"]
     caption, body, subjects, hold = render_caption(v.get("caption") or "", tick.idx, credit)
+    hold = hold or unproven_moment(c, v, mention_names(desk.people))
     draft_id, story_id = new_ids(desk)
     key = video_key(draft_id, c["mediaId"])
     videos_for(desk).put(key, data, MIME)
@@ -1027,6 +1457,11 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
     clip_meta = {k: c.get(k) for k in ("tweetId", "mediaId", "author", "group", "likes", "reposts", "views",
                                        "followers", "sourceStatusId", "originalAuthor", "alsoBy")}
     clip_meta.update({k: v.get(k) for k in ("event", "player", "team", "opponent", "play", "why")})
+    clip_meta.update(rule=rule, rankViews=int(rank if rank is not None else rank_of(c)))
+    counts = {k: c[k] for k in ("views", "likes", "reposts", "viewsAt", "viewsHistory", "viewsPerHour", "rankViews")
+              if c.get(k) is not None}
+    if "viewsAt" not in counts:                  # a candidate that never had its views tracked
+        counts = track(None, c, parse_iso(c.get("postedAt")), now)
     doc = new_draft(
         draft_id=draft_id, story_id=story_id, now=now, lane=LANE, via="x", column=column, category="clip",
         format="clip",
@@ -1036,10 +1471,11 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
         photoSubject=primary, secondSubject=second, sources=sources, sourcePostedAt=c.get("postedAt"),
         detectedAt=iso(now), itemKey=f"clip:{c['tweetId']}", sourceKey=f"x:{c['author']}", eventKind="CLIP",
         certainty="confirmed", subjects=subjects, duplicateOf=None, imgMsg=poster_msg,
-        photos={"1": poster_slot, "2": None}, hasVideo=True, clip=clip_meta,
+        photos={"1": poster_slot, "2": None}, hasVideo=True, clip=clip_meta, **counts,
         video={"key": key, "bytes": len(data), "mime": MIME, "durationMs": c["durationMs"], "w": variant["w"],
                "h": variant["h"], "bitrate": variant["bitrate"], "mediaId": c["mediaId"], "tweetId": c["tweetId"],
                "storedAt": iso(now), "deletedAt": None})
+    doc = _listed(doc, others_of(c, others or []))
     cand = {k: val for k, val in c.items() if k != "variants"}
     put_draft(desk, doc, {"clip": cand, "verdict": v, "copy": {"caption": caption, "raw": v.get("caption")},
                           "candidates": [], "photoNotes": []})
@@ -1052,11 +1488,15 @@ def _second_photo(tick: Any, doc: dict) -> None:
     desk = tick.desk
     who = doc.get("photoSubject") or doc.get("secondSubject") or ""
     api_key = desk.key("FLICKR_KEY")
-    if not who:
-        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": d.get("imgMsg") or "No player or team to find a photo of."})
-        return
-    if not api_key:
-        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": "No photo: FLICKR_KEY is not set."})
+    if not who or not api_key:
+        # No one to look for (or no Flickr key): image 2 is an event frame, never nothing (George, 14 Dec 2026).
+        event = event_fallback(desk, doc, "2", tick.idx)
+        if event is not None:
+            assign(desk, doc["id"], "2", event)
+            record_use(desk, event, "story second", doc.get("subjects") or [], tick.now, draft=doc["id"])
+            return
+        msg = "No player or team to find a photo of." if not who else "No photo: FLICKR_KEY is not set."
+        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": d.get("imgMsg") or msg})
         return
     if tick.time_left() < PHOTO_INLINE_S:
         qid = f"newphoto-{doc['id']}-2"
@@ -1102,7 +1542,13 @@ def _second_photo(tick: Any, doc: dict) -> None:
         apply_fields(d, retry_fields(d, pick, tick.now))      # Flickr paused: tick.retry_photos fills image 2
         return d
 
-    mutate_draft(desk, doc["id"], fn)
+    stored = mutate_draft(desk, doc["id"], fn) or doc
     set_extras(desk, doc["id"], {"candidates": rest[:40], "photoNotes": notes})
     lane.shown(choice)
     lane.note_use(record_use(desk, choice, "story second", doc.get("subjects") or [], tick.now, draft=doc["id"]))
+    if choice is None:                  # nothing passed for them: an event frame (a Flickr pause re-picks it)
+        event = event_fallback(desk, stored, "2", tick.idx)
+        if event is not None:
+            assign(desk, doc["id"], "2", event)
+            lane.note_use(record_use(desk, event, "story second", doc.get("subjects") or [], tick.now,
+                                     draft=doc["id"]))

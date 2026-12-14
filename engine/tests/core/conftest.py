@@ -21,6 +21,7 @@ import news.reddit
 import news.riotnews
 import news.roster
 import news.rss
+import news.samestory
 import news.triage
 import news.vlrforum
 import news.x
@@ -76,9 +77,12 @@ class FakeNews:
         self.photo_n = 0
         self.no_photos = False
         self.copies: dict[str, dict] = {}     # item key -> fields merged into write_draft's copy
+        self.same: dict[str, int] = {}        # item key -> the card id the same-story check names
         self.clip_tweets: list[dict] = []    # what the Clips lane's X searches find (tests/core/test_clips.py)
         self.clip_files: dict[str, bytes] = {}
         self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
+        self.clip_views: dict[str, dict] = {}   # tweet id -> {views, likes, reposts} the views lookup answers
+        self.lookup_statuses: list[int] = []    # failed answers of the views lookup before the 200s
 
     # the Clips lane's network (desk/clips.py): no X search finds a video unless a test adds one
     def clip_search(self, api_key, query, query_type, cursor=""):
@@ -88,6 +92,24 @@ class FakeNews:
             status = self.clip_statuses.pop(0)
             return status, None, f"HTTP {status}"
         return 200, {"tweets": [dict(t) for t in self.clip_tweets], "has_next_page": False, "next_cursor": ""}, ""
+
+    def clip_lookup(self, api_key, ids):
+        """/twitter/tweets: the posts in clip_views (a test's current counts), else the ones the searches find."""
+        self.calls["clip_lookup"].append(list(ids))
+        assert len(ids) <= desk_clips.LOOKUP_BATCH
+        if self.lookup_statuses:
+            status = self.lookup_statuses.pop(0)
+            return status, None, f"HTTP {status}"
+        tweets = []
+        found = {str(t.get("id")): t for t in self.clip_tweets}
+        for tid in ids:
+            if tid in self.clip_views:
+                v = self.clip_views[tid]
+                tweets.append({"id": tid, "viewCount": v.get("views", 0), "likeCount": v.get("likes", 0),
+                               "retweetCount": v.get("reposts", 0)})
+            elif tid in found:
+                tweets.append(dict(found[tid]))
+        return 200, {"tweets": tweets, "status": "success"}, ""
 
     def clip_bytes(self, url, max_bytes):
         self.calls["clip_bytes"].append(url)
@@ -136,7 +158,7 @@ class FakeNews:
         self._boom(f"collect_{kind}")
         return {"items": list(self.source_items[kind]), "stats": [], "spend": [], "errors": [], "cursors": {kind: "1"}}
 
-    def collect_vlrforum(self, sources, *, now, cursors, timeout=20.0, max_threads=8):
+    def collect_vlrforum(self, sources, *, now, cursors, timeout=20.0, max_threads=8, max_age_hours=24):
         return self._source("vlrforum", sources)
 
     def collect_reddit(self, sources, *, now, cursors, timeout=20.0, max_age_hours=26.0):
@@ -172,7 +194,8 @@ class FakeNews:
     def write_draft(self, api_key, item, *, verdict, idx, cfg, source, note="", previous=None, related=None,
                     known_handles=None, now=None):
         self.calls["write_draft"].append({"key": item.get("key"), "note": note, "previous": previous,
-                                          "known_handles": known_handles, "now": now})
+                                          "known_handles": known_handles, "now": now, "focus": item.get("focus"),
+                                          "official": cfg.get("official_accounts")})
         self._boom("write_draft")
         verdict = verdict or {}
         subjects = verdict.get("subjects") or [{"kind": "person", "name": "Boaster", "handle": "Boaster"}]
@@ -187,6 +210,14 @@ class FakeNews:
                 "hold_reason": "No flag for this player" if "HOLD" in text else ""}
         copy.update(self.copies.get(item.get("key") or "", {}))
         return copy, [{"purpose": "draft", "usd": self.usd, "n": 1}], []
+
+    # same story (news/samestory.py): no match unless a test names one
+    def same_story(self, api_key, item, *, verdict, cards, cfg):
+        self.calls["same_story"].append({"key": item.get("key"), "cards": [c["id"] for c in cards]})
+        self._boom("same_story")
+        match = self.same.get(item.get("key") or "")
+        return (match if match in {c["id"] for c in cards} else None), "fake", \
+            [{"purpose": "same", "usd": self.usd, "n": 1}], []
 
     def write_alts(self, api_key, copy, item, *, idx, cfg):
         self.calls["write_alts"].append(copy.get("caption"))
@@ -277,7 +308,7 @@ def fake(monkeypatch) -> FakeNews:
                        (news.vlrforum, ("collect_vlrforum",)), (news.reddit, ("collect_reddit",)),
                        (news.riotnews, ("collect_riot",)), (news.lptransfers, ("collect_lptransfers",)),
                        (news.prefilter, ("prefilter",)), (news.triage, ("triage_items",)),
-                       (news.draft, ("write_draft", "write_alts")),
+                       (news.draft, ("write_draft", "write_alts")), (news.samestory, ("same_story",)),
                        (news.eventkey, ("dedupe_keys", "event_key", "is_follow_up", "dedupe_parts",
                                         "dedupe_decision")),
                        (news.photos, ("pick_photos", "search_player_photos", "photo_by_id")),
@@ -285,8 +316,11 @@ def fake(monkeypatch) -> FakeNews:
         for name in names:
             monkeypatch.setattr(mod, name, getattr(f, name))
     monkeypatch.setattr(news.photos, "STAGE_PHOTOS", [dict(p) for p in STAGE])
+    monkeypatch.setattr(news.photos, "EVENT_PHOTOS", [])     # the tests own their stock list
     monkeypatch.setattr(desk_clips, "search", f.clip_search)
     monkeypatch.setattr(desk_clips, "fetch_bytes", f.clip_bytes)
+    monkeypatch.setattr(desk_clips, "lookup_page", f.clip_lookup)
+    monkeypatch.setattr(desk_clips, "_sleep", lambda s: f.calls["clip_sleep"].append(s))
     return f
 
 

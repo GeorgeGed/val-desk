@@ -124,8 +124,8 @@ def test_seen_threads_are_not_read_again(monkeypatch):
 def test_only_threads_of_the_last_day_are_read(monkeypatch, seen):
     net = site()
     monkeypatch.setattr(requests, "get", net)
-    monkeypatch.setattr(vlrforum, "MAX_AGE_HOURS", 1)              # 794362 was posted 33 minutes ago, the others 2 and 5 h
-    out = vlrforum.collect_vlrforum([SRC], now=NOW, cursors={"vlrforum:seen": seen} if seen else {})
+    # the tick passes the desk's newsMaxAgeHours; 794362 was posted 33 minutes ago, the others 2 and 5 h
+    out = vlrforum.collect_vlrforum([SRC], now=NOW, cursors={"vlrforum:seen": seen} if seen else {}, max_age_hours=1)
     assert [i["key"] for i in out["items"]] == ["vlrforum:794362"]
 
 

@@ -35,7 +35,7 @@ LIST_URL = "https://www.vlr.gg/forums/?sort=new"
 BASE = "https://www.vlr.gg"
 MAX_THREADS = 8                 # thread pages read per run
 PAGE_GAP_S = 1.0                # between thread pages
-MAX_AGE_HOURS = 24              # threads posted in the last day (the prefilter calls older ones stale)
+MAX_AGE_HOURS = 24              # default age bar; the tick passes the desk's newsMaxAgeHours (older is stale)
 SEEN_MAX = 300
 BODY_MAX = 2000
 SKIP_FORUMS = {"off-topic", "site-feedback"}
@@ -168,7 +168,8 @@ def _seen(cursors: dict[str, str]) -> list[int]:
 
 
 def collect_vlrforum(sources: list[SourceRec], *, now: datetime, cursors: dict[str, str],
-                     timeout: float = 20.0, max_threads: int = MAX_THREADS) -> CollectResult:
+                     timeout: float = 20.0, max_threads: int = MAX_THREADS,
+                     max_age_hours: float = MAX_AGE_HOURS) -> CollectResult:
     srcs = [s for s in sources or [] if source_kind(s) == "vlrforum" and source_on(s)]
     result: CollectResult = {"items": [], "stats": [], "spend": [], "errors": [], "cursors": dict(cursors or {})}
     if not srcs:
@@ -194,7 +195,7 @@ def collect_vlrforum(sources: list[SourceRec], *, now: datetime, cursors: dict[s
     for t in threads:
         if t["id"] in seen_set or not t["forum"] or t["forum"] in SKIP_FORUMS or not news_like(t["title"]):
             continue
-        if t["posted"] and now - t["posted"] > timedelta(hours=MAX_AGE_HOURS):
+        if t["posted"] and now - t["posted"] > timedelta(hours=max_age_hours):
             continue
         wanted.append(t)
     wanted.sort(key=lambda t: t["id"])               # oldest first: a capped run leaves the newest for next time

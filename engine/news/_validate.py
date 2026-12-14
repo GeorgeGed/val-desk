@@ -67,6 +67,53 @@ def _no_flags(x: Any) -> str:
     return re.sub(r"\s+", " ", _FLAG_PAIRS.sub("", norm_event(x))).strip()
 
 
+def _flat(x: Any) -> str:
+    return _NOT_LN.sub("", norm_event(x or ""))
+
+
+def own_handle(handle: Any, name: Any) -> bool:
+    """@XiptoEsports is Xipto Esports' own handle, @FNATICval FNATIC's (gate 18's rule)."""
+    a, b = _flat(handle), _flat(name)
+    return len(b) >= 3 and (a == b or _OWN_SUFFIX.sub("", a, count=1) == b)
+
+
+def account_is_about(acct: dict[str, Any] | None, handle: Any, *, person: Any, teams: list[Any]) -> bool:
+    """The account speaks for the story: a league or Riot account for any story, a team's account for a story
+    at that team, a player's or staff member's account for their own move."""
+    if not acct:
+        return False
+    kind = acct.get("kind")
+    if kind == "league":
+        return True
+
+    def same(names: list[Any], x: Any) -> bool:
+        fx = _flat(x)
+        return len(fx) >= 2 and (any(_flat(n) == fx for n in names if n) or own_handle(handle, x))
+
+    if kind == "team":
+        return any(t and same([acct.get("team"), *(acct.get("names") or [])], t) for t in teams)
+    if kind == "person":
+        return bool(person) and same([acct.get("person"), *(acct.get("names") or [])], person)
+    return False
+
+
+def own_announcement(ev: dict[str, Any], text: str, q: dict[str, Any] | None, *, author: str | None,
+                     official_accounts: dict[str, dict] | None) -> bool:
+    """The claim is in the quoted post, and the quoted account is the story's own: the team's, the person's
+    (their own move) or a league's. Draft 180 (13-14 Dec 2026): RRQ's "Please welcome Mike "pho" Panza as RRQ
+    VALORANT's new Assistant Coach for 2027", quoted by @RocketBullets, went out as "reportedly" twice."""
+    if not q or not official_accounts or norm_event(q["author"]) == norm_event(author or ""):
+        return False
+    if ev.get("kind") in ("GAME_UPDATE", "RESULT", "NONE"):
+        return False
+    evid = norm_event(ev.get("evidence_quote") or "")
+    if not evid or evid not in norm_event(text[q["index"]:]):
+        return False
+    acct = official_accounts.get(str(q["author"]).lower())
+    return account_is_about(acct, q["author"], person=ev.get("person"),
+                            teams=[ev.get("team"), ev.get("destination_team")])
+
+
 def find_quote(body: str) -> dict[str, Any] | None:
     m = QUOTE_LINE.search(body or "")
     if not m:
@@ -77,7 +124,10 @@ def find_quote(body: str) -> dict[str, Any] | None:
 def check_event(ev_in: dict[str, Any], *, title: str, body: str, tier: str | None, author: str | None,
                 lane: str | None, url: str | None, speaker: str | None, speaker_team: str | None,
                 posted_at: str | None, now: datetime, blocked: list[str] | None = None,
-                known_handles: list[str] | None = None, quoted_post_max_age_days: float = 7) -> dict[str, Any]:
+                known_handles: list[str] | None = None, quoted_post_max_age_days: float = 7,
+                official_accounts: dict[str, dict] | None = None) -> dict[str, Any]:
+    """official_accounts (desk/newslane.py): accounts whose own post is an announcement (teams, staff, players,
+    leagues). A post that quotes the story's own team, person or league for its claim is confirmed (round 2)."""
     ev = dict(ev_in or {})
     out: dict[str, Any] = {"outcome": "continue", "reason": None, "event": ev, "certainty": ev.get("certainty"),
                            "certainty_note": None, "credited_sources": [], "source_handle": None, "source_url": None,
@@ -153,9 +203,13 @@ def check_event(ev_in: dict[str, Any], *, title: str, body: str, tier: str | Non
     if certainty == "confirmed" and tier != "official" and not official_relay:
         certainty = "reported"
         out["certainty_note"] = "downgraded to reported: source is not an official account"
+    q = find_quote(text)
+    if (tier != "official" and not out.get("rumour") and certainty in ("reported", "confirmed")
+            and own_announcement(ev, text, q, author=author, official_accounts=official_accounts)):
+        certainty = "confirmed"
+        out["certainty_note"] = f"@{q['author']}'s own announcement, quoted by @{author}"  # type: ignore[index]
     out["certainty"] = certainty
     # 14-16
-    q = find_quote(text)
     out["quote"] = q
     own_text = text[: q["index"]] if q else text
     out["own_text"] = own_text

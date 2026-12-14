@@ -57,7 +57,7 @@ AD_ID = "2097975585418924536"         # valohabercisi quoting his own giveaway: 
 RT_ID = "2097915976407040297"         # a retweet: dropped at intake
 REPLY_ID = "2097904499377516840"      # a reply from a non-official account: dropped at intake
 VLR_STALE = "https://www.vlr.gg/755249/pcific-to-part-ways-with-assistant-coach-zaes"
-TWEET = "SOURCES 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+TWEET = "NEW 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
 MARKET_LINE = "Predict roster moves: polymarket.com/esports/valorant/props"
 EMPTY_RSS = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>feed</title>'
              '<link>https://example.invalid/</link></channel></rss>')
@@ -157,7 +157,7 @@ def verdict_for(post: dict) -> dict:
                  category="roster", score=82, reason="A trusted desk reports FNATIC and Veqaj are parting ways.")
     elif "BBL" in text and "OFFICIAL" in text:
         v.update(is_news=True, reject_reason="none", kind="LFT", certainty="confirmed", team="BBL",
-                 category="roster", score=48, reason="BBL let their players talk to other teams; minor.")
+                 category="roster", score=30, reason="BBL let their players talk to other teams; minor.")
     return v
 
 
@@ -209,6 +209,7 @@ class Net:
                       "https://www.valorant4jp.com/feeds/posts/default": EMPTY_RSS}
         self.photos = [PHOTO_A, PHOTO_B, PHOTO_C]
         self.action = "parting ways"
+        self.same = 0                   # the card id the same-story check names (0: none)
 
     def count(self, service: str, what: str = "") -> int:
         return sum(1 for s, w in self.log if s == service and what in w)
@@ -280,6 +281,10 @@ class Net:
             return claude_answer(tool, {"verdicts": [verdict_for(p) for p in user["posts"]]}, model=body["model"])
         if tool == "draft_story":
             return claude_answer(tool, draft_for(user, self.action), model=body["model"])
+        if tool == "same_story":            # news/samestory.py: no card is the same story unless a test says so
+            ids = [c["id"] for c in user["cards"]]
+            match = self.same if self.same in ids else 0
+            return claude_answer(tool, {"match": match, "reason": "test answer"}, model=body["model"])
         raise AssertionError(f"unexpected Claude tool {tool}")
 
 
@@ -405,12 +410,16 @@ DRAFT_TYPE: dict[str, tuple[bool, Any]] = {          # field -> (required in api
     "typicalViews": (False, lambda v: v is None or _int(v)), "auto": (False, lambda v: v is None or isinstance(v, dict)),
     "tier2": (False, _opt_str),
 }
-# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, the copied/link marks, and
-# a clip's video size and shape (docs/lanes/clips.md).
+# What the desk page adds on top of api.ts's Draft (docs/lanes/page.md): its tab, the copied/link marks,
+# a clip's video size and shape (docs/lanes/clips.md) and its views (docs/lanes/ROUND2.md contract 3).
 PAGE_TYPE: dict[str, tuple[bool, Any]] = {
     "lane": (True, lambda v: v in ("news", "results", "stats", "clips", "quotes")),
     "copiedAt": (False, _str), "linkLine": (False, _str), "linkAt": (False, _str),
+    "skipReason": (False, _str),        # ROUND2 contract 2: why the desk moved a draft to skipped
     "video": (False, lambda v: isinstance(v, dict) and {"bytes", "parts", "partBytes", "durationMs", "w", "h"} <= set(v)),
+    "views": (False, lambda v: _int(v) and v >= 0), "likes": (False, lambda v: _int(v) and v >= 0),
+    "reposts": (False, lambda v: _int(v) and v >= 0), "viewsAt": (False, _str),
+    "viewsPerHour": (False, lambda v: isinstance(v, float) and v >= 0),
 }
 
 
@@ -513,7 +522,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
 
     # What the drafting call was told: the roster's names and flags, the opener, the attribution line.
     told = net.claude[1][1]
-    assert told["opener"] == "SOURCES 🚨:" and told["names_with_flags"] == ["FNATIC 🇬🇧", "Veqaj 🇫🇷"]
+    assert told["opener"] == "NEW 🚨:" and told["names_with_flags"] == ["FNATIC 🇬🇧", "Veqaj 🇫🇷"]
     assert told["attribution_line"] == "[@valohabercisi]" and told["source_tier"] == "trusted_report"
 
     # The draft, as stored.
@@ -538,7 +547,8 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert uses == [("story", PHOTO_A["id"], "veqaj"), ("story second", PHOTO_B["id"], "veqaj")]
     # The lead: a lean draft in skipped that says why.
     lead = get_draft(desk, items[f"x:{BBL_ID}"]["draftId"])
-    assert lead["column"] == "skipped" and lead["holdReason"].startswith("Lead only: scored 5/10")
+    assert lead["column"] == "skipped"
+    assert lead["holdReason"].startswith("Lead only: scored 3/10, under the drafting bar of 4/10.")
 
     # The board's view through the real MCP tool: the board's Draft type, field for field.
     d = feed_draft(draft_id)
@@ -712,10 +722,10 @@ def test_board_actions_round_trip(net, desk):
 
     assert act({"action": "skip"})["column"] == "skipped"
     assert act({"action": "restore"})["column"] == "unsorted"
-    edited = act({"action": "edit", "caption": "SOURCES 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways.",
+    edited = act({"action": "edit", "caption": "NEW 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways.",
                   "sourceReply": "[@valohabercisi] first", "marketLine": "Predict roster moves: polymarket.com/esports",
                   "include": {"source": False, "market": True}})
-    assert edited["caption"] == "SOURCES 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways."
+    assert edited["caption"] == "NEW 🚨: FNATIC 🇬🇧 and Veqaj 🇫🇷 are set to part ways."
     assert (edited["sourceReply"], edited["marketLine"]) == ("[@valohabercisi] first",
                                                              "Predict roster moves: polymarket.com/esports")
     assert edited["include"] == {"source": False, "market": True}
@@ -733,18 +743,23 @@ def test_board_actions_round_trip(net, desk):
     assert "error" in post(path, {"action": "schedule", "at": iso(T1 - timedelta(hours=1))})
 
 
-@pytest.mark.parametrize("action, tools", [
+@pytest.mark.parametrize("action, same, tools", [
     # The story's key is kind:DEPARTURE|veqaj|<day>, which the verdict alone also gives: caught before drafting.
-    ("parting ways", [["triage_posts"]]),
-    # The story's key is roster_out|veqaj|<fortnight>. Before the draft only the verdict is known, so today its
-    # key is kind:DEPARTURE and misses; the draft's own dedupe_keys catch it, one drafting call later.
-    ("parted ways", [["triage_posts"], ["triage_posts", "draft_story"]]),
+    ("parting ways", False, ["triage_posts"]),
+    # The story's key is roster_out|veqaj|<fortnight>. Before the draft only the verdict is known, so its key is
+    # kind:DEPARTURE and misses. The same-story check (haiku, the cards that share Veqaj or FNATIC) catches it
+    # before drafting...
+    ("parted ways", True, ["triage_posts", "same_story"]),
+    # ...and when it does not, the draft's own dedupe_keys do, one drafting call later.
+    ("parted ways", False, ["triage_posts", "same_story", "draft_story"]),
 ])
-def test_same_story_from_another_desk_is_a_duplicate(net, desk, action, tools):
+def test_same_story_from_another_desk_joins_the_card(net, desk, action, same, tools):
+    """Round 2: the same story from another source makes no second card. Its post joins the card's sources."""
     net.action = action
     draft_id = first_tick(desk)
     key = get_draft(desk, draft_id)["eventKey"]
     assert key.startswith("roster_out|veqaj|" if action == "parted ways" else "kind:DEPARTURE|veqaj|"), key
+    net.same = draft_id if same else 0
     lion = next(t for t in fixture("x_search_page.json")["tweets"] if t["author"]["userName"] == "LionEsportsGG")
     net.clock.advance(minutes=2)
     net.tweets.append(tweet(lion, "2098063333333333333", "[SOURCES] FNATIC are set to part ways with Veqaj",
@@ -752,13 +767,21 @@ def test_same_story_from_another_desk_is_a_duplicate(net, desk, action, tools):
     calls = len(net.claude)
     s2 = run_tick(desk)
     assert (s2["fresh"], s2["drafted"], s2["duplicates"]) == (1, 0, 1), s2
-    assert [tool for tool, _ in net.claude[calls:]] in tools
-    dup_id = rows(desk, ITEMS)["x:2098063333333333333"]["draftId"]
-    dup = get_draft(desk, dup_id)
-    assert dup["column"] == "duplicate" and dup["duplicateOf"] == draft_id
-    assert dup["holdReason"].startswith(f"Same story as #{draft_id}")
-    assert dup["storyId"] != get_draft(desk, draft_id)["storyId"] and not dup["needsPhotos"]
-    assert [d["id"] for d in get("/board/feed")["drafts"] if d["column"] == "unsorted"] == [draft_id]
+    assert [tool for tool, _ in net.claude[calls:]] == tools
+    if "same_story" in tools:
+        asked = next(user for tool, user in net.claude[calls:] if tool == "same_story")
+        assert [c["id"] for c in asked["cards"]] == [draft_id]
+        assert asked["post"]["post"] == "[SOURCES] FNATIC are set to part ways with Veqaj"
+    item = rows(desk, ITEMS)["x:2098063333333333333"]
+    assert item["status"] == "duplicate" and item["draftId"] == draft_id
+    assert item["reason"].startswith(f"Same story as #{draft_id}")
+    card = get_draft(desk, draft_id)
+    assert [(s["who"], s["url"]) for s in card["sources"]] == [
+        ("valohabercisi", f"https://x.com/valohabercisi/status/{LEAK_ID}"),
+        ("LionEsportsGG", "https://x.com/LionEsportsGG/status/2098063333333333333")]
+    feed = get("/board/feed")["drafts"]
+    assert [d["id"] for d in feed if d["column"] == "unsorted"] == [draft_id]
+    assert not [d for d in feed if d["column"] == "duplicate"]
     assert len([s for s in rows(desk, STORIES).values() if not s.get("alias")]) == 1
 
 

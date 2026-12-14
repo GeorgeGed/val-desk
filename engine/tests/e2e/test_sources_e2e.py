@@ -136,12 +136,12 @@ def test_one_tick_reads_every_new_source(desk, net):
     assert all(status == "skipped" and reason.startswith("stale") for status, reason in forum.values())
     assert items["vlrforum:799536"]["item"]["text"].endswith("[an X post by @LeviatanGG from 30 Oct 2025]")
 
-    # Riot: the article on both sites is stored once; the prefilter leaves out Game Changers and what is
-    # over a day old (the 36 h the module reads back only matters when the desk was down)
+    # Riot: the article on both sites is stored once; the prefilter leaves out what is older than the desk's
+    # newsMaxAgeHours (12 h; the 36 h the module reads back only matters when the desk was down)
     riot = sorted((v["item"]["posted_at"], v["status"], v["reason"]) for k, v in items.items() if k.startswith("riot:"))
     assert riot == [("2026-12-11T02:30:00.000Z", "skipped", "stale: 36h old"),
                     ("2026-12-11T04:00:00.000Z", "skipped", "stale: 34h old"),
-                    ("2026-12-11T18:00:00.000Z", "skipped", "Game Changers excluded")]
+                    ("2026-12-11T18:00:00.000Z", "skipped", "stale: 20h old")]
 
     # Liquipedia: xavi8k's move cites RRQ's post, which the X sweep read in the same tick
     moves = {k: v for k, v in items.items() if k.startswith("lptransfers:")}
@@ -159,9 +159,10 @@ def test_one_tick_reads_every_new_source(desk, net):
     shots = {doc["photos"]["1"]["url"], doc["photos"]["2"]["url"]}
     assert shots == {AAAAY_1["url_k"], AAAAY_2["url_k"]}
 
-    # Reddit through Arctic Shift: the day's 13 kept posts; the prefilter sends all but two "questions" to triage
+    # Reddit through Arctic Shift: the 9 kept posts of the desk's newsMaxAgeHours (12 h; the module reads 24 h
+    # alone); the prefilter sends all but two "questions" to triage
     reddit_items = {k: v for k, v in items.items() if k.startswith("reddit:")}
-    assert len(reddit_items) == 13 and net.count("arctic") == 3              # r/ValorantCompetitive: 2 pages
+    assert len(reddit_items) == 9 and net.count("arctic") == 2               # one page from each subreddit
     assert items["reddit:1ykbdm5"]["item"]["title"] == "Riot not to continue with Ender [News]"
     assert items["reddit:1ykbdm5"]["status"] != "skipped"
     assert sorted(k for k, v in reddit_items.items() if v["status"] == "skipped") == ["reddit:1yjxg96", "reddit:1yk1yjc"]
@@ -169,7 +170,7 @@ def test_one_tick_reads_every_new_source(desk, net):
     notes = {r["lane"]: r["note"] for r in health["lanes"]}
     assert notes["vlrforum"] == "2 items from 1 checks." and notes["riot"] == "3 items from 2 checks."
     assert notes["birthdays"] == "1 birthday card on 2026-12-12: AAAAY."
-    assert notes["reddit"] == "13 items from 2 checks."
+    assert notes["reddit"] == "9 items from 2 checks."
 
     # Two minutes later nothing is read again but X's fast sweep
     net.clock.advance(minutes=2)

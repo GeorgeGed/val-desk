@@ -6,7 +6,7 @@ Two routes, chosen by a source row's "route" (default "arctic"):
   considerate rate ("a couple requests per second" is fine); a 429 says when to come back (X-RateLimit-Reset)
   and the lane rests until then. Each run asks for r/ValorantCompetitive's posts of the last REREAD_HOURS
   (scores grow there: the archive refreshes them a few hours in) and r/VALORANT's since the last read, 25 a
-  page (it refuses 100 when busy), reaching back FIRST_HOURS after a gap.
+  page (it refuses 100 when busy), reaching back FIRST_HOURS (or the desk's newsMaxAgeHours, if less) after a gap.
   Reddit itself refuses the desk from Cloud Run, from the relay (Cloudflare) and from the Mac (14 Dec), so
   this is the route that works without a Reddit account.
 - "reddit": Reddit's own JSON listings (www.reddit.com/r/<sub>/<listing>.json), through the relay when it is
@@ -52,7 +52,8 @@ ARCTIC_FIELDS = ("id,title,selftext,url,created_utc,link_flair_text,score,num_co
 ARCTIC_LIMIT = 25               # 100 is refused when the archive is busy ("Timeout. Maybe slow down a bit", 14 Dec)
 ARCTIC_PAGES = 6                # per subreddit per run, when a page comes back full (a day of r/VALORANT)
 ARCTIC_GAP_S = 1.0              # between two requests to the archive
-ARCTIC_RETRY_S = 5.0            # one retry per run after the archive's "Timeout" answer
+ARCTIC_RETRIES_S = (5.0, 10.0)  # waits before a 2nd and 3rd try after the archive's "Timeout" answer, which comes
+                                # and goes within seconds (14 Dec: 422, 422, then 200 five seconds on)
 ARCTIC_REST_MIN_S = 60          # the shortest rest after a 429
 REREAD_HOURS = 6                # each run re-reads this much, so a post's score can pass the bar
 FIRST_HOURS = 24                # with no read yet, or after a longer gap
@@ -193,11 +194,16 @@ def _rest_s(r: requests.Response) -> int:
         return ARCTIC_REST_MIN_S
 
 
+def _busy(body: Any) -> bool:
+    """The archive's "Timeout. Maybe slow down a bit" answer (HTTP 422): busy for a moment, not refusing the desk."""
+    return isinstance(body, dict) and "timeout" in str(body.get("error") or "").lower()
+
+
 def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: dict[str, str], timeout: float,
-                 first: bool) -> tuple[list[dict], int, str]:
+                 first: bool, max_age_hours: float = FIRST_HOURS) -> tuple[list[dict], int, str]:
     """Arctic Shift, newest first, from the window start: (posts, seconds to rest after a 429, error)."""
     sub = str(src["handle"])
-    floor = now - timedelta(hours=FIRST_HOURS)
+    floor = now - timedelta(hours=min(FIRST_HOURS, max_age_hours))
     try:
         last = datetime.fromisoformat(str(cursors.get(f"reddit:read:{sub.lower()}")).replace("Z", "+00:00"))
     except ValueError:
@@ -206,7 +212,7 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
     start = max(floor, last - reread) if last else floor
     posts: list[dict] = []
     before: int | None = None
-    retried = False
+    tries = 0
     page = 0
     while page < ARCTIC_PAGES:
         if page or not first:
@@ -223,9 +229,9 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
         except ValueError:
             return posts, 0, f"Arctic Shift: HTTP {r.status_code}, not JSON"
         data = body.get("data") if isinstance(body, dict) else None
-        if r.status_code == 422 and not retried and "timeout" in str((body or {}).get("error") or "").lower():
-            retried = True                          # the archive is busy: once more, a little later
-            _sleep(ARCTIC_RETRY_S)
+        if r.status_code == 422 and tries < len(ARCTIC_RETRIES_S) and _busy(body):
+            _sleep(ARCTIC_RETRIES_S[tries])         # the archive is busy: again, a little later
+            tries += 1
             continue
         if r.status_code != 200 or not isinstance(data, list):
             why = str((body or {}).get("error") or "") if isinstance(body, dict) else ""
@@ -269,7 +275,8 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
             posts, refused, error = _read_reddit(src, rules, timeout)
             rest_s = PAUSE_MIN * 60 if refused else 0
         else:
-            posts, rest_s, error = _read_arctic(src, rules, now, result["cursors"], timeout, first=asked == 0)
+            posts, rest_s, error = _read_arctic(src, rules, now, result["cursors"], timeout, first=asked == 0,
+                                                max_age_hours=max_age_hours)
             refused = "Arctic Shift asked the desk to slow down (HTTP 429)" if rest_s else ""
             asked += 1
         if refused:
@@ -298,4 +305,10 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
             result["cursors"][f"reddit:read:{str(src['handle']).lower()}"] = at
         stat.update(ok=not error, items=len(rows))
         result["items"].extend(rows)
+        if route != "reddit" and "HTTP 422" in error and "timeout" in error.lower():
+            for rest in srcs[n + 1:]:                    # still busy: ask for the others next run, not now
+                result["stats"].append({"key": rest.get("key") or rest.get("id") or f"reddit:{rest['handle']}",
+                                        "ok": False, "at": at, "items": 0,
+                                        "error": "Arctic Shift was busy; read next run"})
+            break
     return result

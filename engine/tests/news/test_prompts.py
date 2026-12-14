@@ -14,15 +14,29 @@ N8N = pathlib.Path("/Users/georgegeddes/valbot-n8n/prompts")
 
 @pytest.mark.skipif(not N8N.exists(), reason="the n8n repo is not on this machine")
 def test_rules_are_verbatim_from_the_n8n_prompts():
-    assert prompts.EXTRACT_EVENT_MD == (N8N / "extract-event.md").read_text()
-    assert prompts.WRITE_COPY_MD == (N8N / "write-copy.md").read_text()
+    assert prompts.N8N_EXTRACT_EVENT_MD == (N8N / "extract-event.md").read_text()
+    assert prompts.N8N_WRITE_COPY_MD == (N8N / "write-copy.md").read_text()
     schema = json.loads((N8N / "extract-event.schema.json").read_text())["schema"]  # OpenAI json_schema wrapper
     assert prompts.EVENT_PROPERTIES == schema["properties"] and prompts.EVENT_REQUIRED == schema["required"]
 
 
+def test_the_desk_changes_george_s_rules_only_by_its_listed_edits():
+    for name, n8n, live in (("extract-event.md", prompts.N8N_EXTRACT_EVENT_MD, prompts.EXTRACT_EVENT_MD),
+                            ("write-copy.md", prompts.N8N_WRITE_COPY_MD, prompts.WRITE_COPY_MD)):
+        out = n8n
+        for old, new in prompts.DESK_EDITS[name]:
+            assert n8n.count(old) == 1
+            out = out.replace(old, new)
+        assert out == live and live != n8n
+
+
 def test_openers_and_house_rules_are_in_the_draft_prompt():
-    for opener in ("NEW 🚨:", "SOURCES 🚨:", "LEAK 🚨:"):
+    for opener in ("NEW 🚨:", "LEAK 🚨:"):
         assert opener in prompts.DRAFT_SYSTEM
+    # Round 2: "Remove sources from your vocabulary." No prompt offers SOURCES as an opener any more.
+    for system in (prompts.DRAFT_SYSTEM, prompts.TRIAGE_SYSTEM):
+        assert "SOURCES 🚨" not in system
+    assert "Never open with SOURCES" in prompts.DRAFT_SYSTEM
     assert "# Part 1: the event" in prompts.DRAFT_SYSTEM and "# Part 2: the tweet and the card" in prompts.DRAFT_SYSTEM
     assert prompts.WRITE_COPY_MD in prompts.DRAFT_SYSTEM
     assert prompts.JSON_LINE not in prompts.DRAFT_SYSTEM and prompts.JSON_LINE not in prompts.TRIAGE_SYSTEM
@@ -39,14 +53,21 @@ def test_tool_schemas_are_valid_and_forced_by_name():
 def test_triage_verdict_fields():
     v = prompts.TRIAGE_VERDICT_SCHEMA
     assert set(v["required"]) == {"key", "is_news", "reject_reason", "kind", "certainty", "person", "team",
-                                  "category", "score", "reason"}
+                                  "category", "region", "score", "other_stories", "reason"}
     assert v["properties"]["score"]["minimum"] == 0 and v["properties"]["score"]["maximum"] == 100
     assert v["properties"]["category"]["enum"] == prompts.NEWS_CATEGORIES
     ok = {"verdicts": [{"key": "x:1", "is_news": True, "reject_reason": "none", "kind": "SIGNING", "certainty": "confirmed",
-                        "person": "Boaster", "team": "FNATIC", "category": "roster", "score": 88, "reason": "signing"}]}
+                        "person": "pho", "team": "RRQ", "category": "roster", "region": None, "score": 88,
+                        "other_stories": [{"kind": "SIGNING", "person": "autumn", "team": "RRQ", "region": None,
+                                           "action": "joins from Global Esports", "new": False}],
+                        "reason": "signing"}]}
     jsonschema.validate(ok, prompts.TRIAGE_TOOL["input_schema"])
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], score=101)]}, prompts.TRIAGE_TOOL["input_schema"])
+    six = [dict(ok["verdicts"][0]["other_stories"][0], person=f"p{i}") for i in range(6)]
+    with pytest.raises(jsonschema.ValidationError):        # at most 5 more stories: 6 cards per post
+        jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], other_stories=six)]}, prompts.TRIAGE_TOOL["input_schema"])
+    assert "RESULT" not in v["properties"]["other_stories"]["items"]["properties"]["kind"]["enum"]
 
 
 def test_draft_tool_carries_the_event_fields_and_the_copy():

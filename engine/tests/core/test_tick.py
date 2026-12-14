@@ -76,9 +76,12 @@ def test_held_duplicate_and_lead_columns(desk, fake):
         by_col.setdefault(d["column"], []).append(d)
     assert len(by_col["unsorted"]) == 1 and len(by_col["held"]) == 1
     assert by_col["held"][0]["holdReason"] == "No flag for this player"
-    [dup] = by_col["duplicate"]
+    # Round 2: the same story again makes no card; its post joins the card's sources.
+    assert "duplicate" not in by_col
     original = by_col["unsorted"][0]
-    assert dup["storyId"] != original["storyId"] and dup["holdReason"].startswith(f"Same story as #{original['id']}")
+    dup = desk.store.get(ITEMS, "x:2")
+    assert dup["status"] == "duplicate" and dup["draftId"] == original["id"]
+    assert dup["reason"].startswith(f"Same story as #{original['id']}")
     [lead] = by_col["skipped"]
     assert lead["holdReason"].startswith("Lead only: scored 3/10") and lead["caption"] == "Small tweak to agent X"
     assert desk.store.get(ITEMS, "x:5")["status"] == "rejected"
@@ -293,9 +296,10 @@ def test_the_copys_own_dedupe_keys_decide(desk, fake):
     fake.copies = {"x:1": {"event_key": "roster_in|boaster|99", "dedupe_keys": ["roster_in|boaster|99"]},
                    "x:2": {"dedupe_keys": ["roster_in|boaster|99", "roster_in|boaster|98"]}}
     run_tick(desk)
-    by_col = {d["column"]: d for d in feed(desk)}
-    assert set(by_col) == {"unsorted", "duplicate"}
-    assert by_col["duplicate"]["holdReason"].startswith(f"Same story as #{by_col['unsorted']['id']}")
+    [card] = feed(desk)
+    dup = desk.store.get(ITEMS, "x:2")
+    assert dup["status"] == "duplicate" and dup["reason"].startswith(f"Same story as #{card['id']}")
+    assert dup["foldedCaption"].startswith("NEW 🚨: Boaster joins Fnatic")     # the copy written, kept on the item
     assert len(fake.calls["write_draft"]) == 2         # the verdict alone did not match; the copy did
 
 

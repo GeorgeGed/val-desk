@@ -38,18 +38,19 @@
       <input type="search" class="pt-input" id="q" placeholder="Find a word, a name, a source" aria-label="Find">
       <div class="pt-segbar" role="group" aria-label="Show" id="show">
         <button class="pt-seg" data-v="todo" aria-pressed="true">To post <span class="n" data-n="todo"></span></button>
+        <button class="pt-seg" data-v="older" aria-pressed="false" hidden title="Still to post, but the original post is more than 24 hours old">Older <span class="n" data-n="older"></span></button>
         <button class="pt-seg" data-v="posted" aria-pressed="false">Posted <span class="n" data-n="posted"></span></button>
         <button class="pt-seg" data-v="skipped" aria-pressed="false">Skipped <span class="n" data-n="skipped"></span></button>
       </div>
       <div class="pt-segbar" role="group" aria-label="Sort" id="sort">
-        <button class="pt-seg" data-v="event" aria-pressed="true">Latest</button>
-        <button class="pt-seg" data-v="arrived" aria-pressed="false">Arrived</button>
+        <button class="pt-seg" type="button" data-v="event" aria-pressed="true">Latest</button>
+        <button class="pt-seg" type="button" data-v="arrived" aria-pressed="false">Arrived</button>
       </div>
-      <div class="pt-segbar" role="group" aria-label="Width" id="size">
-        <button class="pt-seg" data-v="300" aria-pressed="false">Narrow</button>
-        <button class="pt-seg" data-v="340" aria-pressed="true">Medium</button>
-        <button class="pt-seg" data-v="460" aria-pressed="false">Wide</button>
-        <button class="pt-seg" data-v="99999" aria-pressed="false">One</button>
+      <div class="pt-segbar" role="group" aria-label="Card width" id="size">
+        <button class="pt-seg" type="button" data-v="narrow" aria-pressed="false">Narrow</button>
+        <button class="pt-seg" type="button" data-v="medium" aria-pressed="true">Medium</button>
+        <button class="pt-seg" type="button" data-v="wide" aria-pressed="false">Wide</button>
+        <button class="pt-seg" type="button" data-v="one" aria-pressed="false">One</button>
       </div>
       <span class="count" id="count"></span>
     </div>
@@ -58,5 +59,6 @@
   </main>
 </div>
 
+<button class="newpill" id="newpill" type="button" hidden></button>
 <div id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1"></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>
