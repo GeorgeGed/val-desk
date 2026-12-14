@@ -17,6 +17,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from news import copycheck as news_copycheck
 from news import draft as news_draft
 from news import eventkey as news_eventkey
 from news import market as news_market
@@ -1016,16 +1017,17 @@ class Tick:
     @staticmethod
     def _yields(card: dict | None, certainty: str = "") -> dict | None:
         """The card when a better version of its story may replace it, else None. George has not touched it
-        (edited, moved or marked in work), and it is held (a version that can be posted replaces it), or it says
-        "reportedly" and this post is the confirmed news (drafts 181 and 182, 13 Dec: the confirmed post must not
-        fold into the report)."""
+        (edited, moved or marked in work), and it is held (a version that can be posted replaces it), or its copy
+        says "reportedly" and this post is the confirmed news (drafts 181 and 182, 13 Dec: the confirmed post must
+        not fold into the report). A report whose copy does not hedge (THESPIKE's write-up of Riot's draw show)
+        keeps the story: a bare "the bracket is set" from the league adds only its source."""
         if not card or card.get("edited") or card.get("moved") or card.get("inWorkSince"):
             return None
         if card.get("column") == "held":
             return card
         if (card.get("column") == "unsorted" and certainty == "confirmed"
-                and card.get("certainty") in ("reported", "rumour")):
-            return card
+                and card.get("certainty") in ("reported", "rumour") and news_copycheck.hedged(card.get("caption"))):
+            return card              # a report the card words as one: the confirmed news says it better
         return None
 
     def _replace(self, old: dict, draft_id: int) -> None:
@@ -1112,8 +1114,9 @@ class Tick:
         verdict = verdict or {}
         fields = self._copy_fields(copy, verdict, item)
         column = "held" if fields["holdReason"] else "unsorted"
-        if column == "held" and fields["eventKind"] == "RESULT":
-            column = "skipped"                  # a match result: the Results tab posts these
+        if column == "held" and (fields["eventKind"] == "RESULT" or fields["holdReason"].startswith("not news")):
+            column = "skipped"                  # a match result (the Results tab posts these), or the writer
+            #                                     found no news in the post: nothing for George to fix in Held
         ek = ""
         if dedupe:
             ek = event_key or str(copy.get("event_key") or "")
@@ -1379,6 +1382,8 @@ class Tick:
         doc.update(status="duplicate", draftId=card_id, reason=why[:400])
         if copy and copy.get("caption"):
             doc["foldedCaption"] = str(copy["caption"])[:600]
+        if copy and copy.get("hold_reason"):
+            doc["foldedHold"] = str(copy["hold_reason"])[:300]
         self.store.set(ITEMS, doc["key"], doc)
         self.summary["duplicates"] += 1
 

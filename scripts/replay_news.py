@@ -210,7 +210,8 @@ def report(res: dict, live: bool) -> dict:
         rows.append(row)
     # Round 2: the same story again makes no card; the item joins the card (its sources) and says which.
     folded = [{"key": r.get("key"), "author": (r.get("item") or {}).get("author"), "card": r.get("draftId"),
-               "reason": r.get("reason"), "text": str((r.get("item") or {}).get("text") or "")[:160]}
+               "reason": r.get("reason"), "text": str((r.get("item") or {}).get("text") or "")[:160],
+               "caption": r.get("foldedCaption") or "", "hold": r.get("foldedHold") or ""}
               for r in items if r.get("status") == "duplicate"]
     split = [r.get("key") for r in items if r.get("parent")]
     by_purpose: Counter = Counter()
@@ -249,7 +250,9 @@ def show(out: dict) -> None:
     if out.get("folded"):
         print(f"Joined a card already made ({len(out['folded'])}):")
         for f in out["folded"]:
-            print(f"  {f['key']} @{f['author']} -> #{f['card']}: {str(f['reason'] or '')[:110]}")
+            written = f" (written, then held: {f['hold'][:80]})" if f.get("hold") else \
+                (" (written first)" if f.get("caption") else "")
+            print(f"  {f['key']} @{f['author']} -> #{f['card']}: {str(f['reason'] or '')[:110]}{written}")
     print("Spend:", out.get("spend"), "calls", out.get("calls"), "total", out.get("spendTotal"))
 
 

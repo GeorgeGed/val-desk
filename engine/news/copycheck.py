@@ -36,6 +36,11 @@ _DASH = re.compile("[–—]")
 _LINK = js("https?:\\/\\/", "i")
 _WRAPPER = js("@\\w+\\s+(reports?|posted|says|writes)\\s*:", "i")
 _HEDGED = js("\\b(reportedly|according to reports|reports say|sources say|rumou?red|allegedly)\\b", "i")
+
+
+def hedged(text: str) -> bool:
+    """The copy words its claim as a report ("reportedly", "according to reports", ...)."""
+    return bool(_HEDGED.search(str(text or "")))
 _REPORTED_WORDS = js("\\b(reportedly|set to|according to reports|reports say|are expected to|is expected to|leak|leaks|leaked|datamined|could|may|might|appears to|seems to|according to the vct database|database shows)\\b", "i")
 _IF = js("\\bif\\b", "i")
 _MAYBE = js("\\b(could|might|may)\\b", "i")

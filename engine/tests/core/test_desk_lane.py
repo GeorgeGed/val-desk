@@ -316,6 +316,35 @@ def test_the_confirmed_news_replaces_a_report_nobody_touched(desk, fake, clock):
     assert [c["key"] for c in fake.calls["write_draft"]] == ["x:1", "x:2", "x:3"]
 
 
+def test_a_report_that_does_not_hedge_keeps_its_card(desk, fake, clock):
+    """14 Dec replay: THESPIKE's write-up of Riot's draw show (a "reported" card that never says "reportedly")
+    gave way to vct_emea's bare "THE BERLIN KICKOFF UPPER BRACKET IS SET". The richer card stays."""
+    from desk.tick import run_tick
+    fake.x_items = [fake.item(1, "Riot revealed the EMEA Kickoff matchups: Fnatic vs BBL, Heretics vs Barca",
+                              author="THESPIKE")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "certainty": "reported", "subjects": [], "region": "emea"}}
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=10)
+    fake.x_items = [fake.item(2, "THE BERLIN KICKOFF UPPER BRACKET IS SET", author="vct_emea")]
+    fake.verdicts["x:2"] = {"kind": "STATEMENT", "certainty": "confirmed", "subjects": [], "region": "emea"}
+    fake.same = {"x:2": card["id"]}
+    run_tick(desk)
+    assert [d["id"] for d in board.get(desk, "/board/feed")["drafts"]] == [card["id"]]
+    row = _items(desk)["x:2"]
+    assert (row["status"], row["draftId"]) == ("duplicate", card["id"])
+    assert [c["key"] for c in fake.calls["write_draft"]] == ["x:1"]       # nothing to fix: no drafting call
+
+
+def test_a_post_the_writer_finds_no_news_in_goes_to_skipped_not_held(desk, fake):
+    from desk.tick import run_tick
+    fake.x_items = [fake.item(1, "Top 3 rookies of the year are in", author="VALO2ASIA")]
+    fake.copies = {"x:1": {"kind": "NONE", "caption": "", "hold_reason": "not news: vague_no_event"}}
+    run_tick(desk)
+    [d] = [get_draft(desk, x["id"]) for x in board.get(desk, "/board/feed")["drafts"]]
+    assert d["column"] == "skipped" and d["holdReason"] == "not news: vague_no_event"
+
+
 def _quote(n, author, quoted_n, quoted_author, own, claim):
     item = {"key": f"x:{n}", "lane": "x", "source_key": f"x:{author}", "author": author,
             "url": f"https://x.com/{author}/status/{n}",
