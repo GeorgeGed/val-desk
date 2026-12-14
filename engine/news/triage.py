@@ -24,7 +24,7 @@ from .claude import ClaudeError, call_tool
 from .prefilter import split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
-from .roster import resolve_subjects
+from .roster import find_person, find_team, resolve_subjects, team_names_of
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
 BATCH = 15
@@ -116,6 +116,78 @@ _BRACKET = re.compile(
     re.I)
 
 
+# George, 14 Dec 2026: "only famous lineups". A match the post presents as a first, a debut, a streak or a record is
+# news only for a famous team or star player: T1 with TenZ, Sacy's debut as T1's coach, LOUD's first win with its new
+# roster. Kickoff brings dozens of new rosters' first wins, and the rest are match_chatter. Seeds, standings,
+# qualifying and titles are not firsts: they stay news for every team. The setting famousTeams adds teams by name.
+FAMOUS_TEAM_CODES = frozenset({"SEN", "LOUD", "100T", "NRG", "G2", "C9", "LEV", "FNC", "TH", "VIT", "KC", "NAVI", "TL",
+                               "PRX", "DRX", "T1", "GEN", "ZETA", "EDG", "BLG", "FPX"})
+FAMOUS_PEOPLE = frozenset({"tenz", "aspas", "demon1", "yay", "scream", "derke", "boaster", "chronicle", "less", "sacy",
+                           "f0rsaken", "jinggg", "something", "alfajer", "zekken", "kingg", "saadhak", "nats", "asuna",
+                           "zellsis", "mako", "buzz", "t3xture", "meteor"})
+# Spellings safe to look for in a post's own words ("T1 AND TENZ HAVE WON A GAME"); "yay", "Less" and "something" are
+# words too, so they count only as the story's person.
+_STAR_WORDS = re.compile(r"\b(?:tenz|aspas|demon1|derke|boaster|sacy|f0rsaken|jinggg|alfajer|zekken|kingg|saadhak|"
+                         r"zellsis|t3xture)\b", re.I)
+_FIRST = re.compile(
+    r"\bfirst\s+(?:win|victory|loss|defeat|game|match|series|map)\b|\bfor\s+the\s+first\s+time\b"
+    r"|\bfirst\s+time\s+(?:in|since)\b|\bdebut\w*|\b(?:win(?:ning)?|unbeaten|losing)\s+(?:streak|run)\b|\bstreak\b"
+    r"|\bunbeaten\b|\bundefeated\b|\brecord\b|\bha(?:ve|s)\s+(?:finally\s+)?won\s+(?:a|their\s+first)\s+(?:game|map|match|series)\b"
+    r"|\bsince\s+(?:\w+\s+){0,2}(?:19|20)\d\d\b"
+    r"|\bestrei\w*|\bestren\w*|\bprimeir[ao]\s+(?:vit[oó]ria|partida|mapa|jogo|s[eé]rie)\b|\bprimera\s+victoria\b"
+    r"|\bpela\s+primeira\s+vez\b|\bpor\s+primera\s+vez\b|\binvict\w*|\brecorde\b|\br[eé]cord\b|\bracha\b"
+    r"|\bdesde\s+(?:\w+\s+){0,2}(?:19|20)\d\d\b|\bpremi[eè]re\s+victoire\b|\bilk\s+(?:galibiyet|ma[cç])\w*"
+    r"|初勝利|初白星|初戦|初陣|デビュー|連勝|連敗|첫\s*승|데뷔|연승",
+    re.I)
+_MATCH = re.compile(
+    r"\b(?:won|wins?|winning|beat(?:s|en)?|defeat\w*|lost|loses?|losing|loss|victor\w*|sweep\w*|swept|maps?|series"
+    r"|games?|match(?:es)?|venc\w*|vit[oó]ria|derrota\w*|partidas?|partidos?|jogos?|mapas?|gan[aóo]\w*|victoire|"
+    r"d[eé]faite|galibiyet\w*|ma[cç])\b|\b\d{1,2}\s*[-–:]\s*\d{1,2}\b|勝利|白星|敗北|試合|勝ち|負け|撃破|승리|경기",
+    re.I)
+# Standings, seeds and group wins are George's news for every team (the news-page rules), firsts or not.
+_SEEDS = re.compile(r"\bseed(?:s|ed|ing)?\b|\bstandings\b|\bbye\b|\b(?:won|wins|tops?|topped)\s+(?:the\s+|their\s+)?group\b"
+                    r"|\bfinish(?:es|ed|ing)?\s+(?:at\s+the\s+)?(?:top|first|1st)\b|順位|classifica\w*|clasificaci\w*", re.I)
+
+
+def first_in_a_match(text: str) -> bool:
+    """A post that presents a match as a first, a debut, a streak or a record, and is not a seed, a table, a
+    qualification or a title (those are news for every team)."""
+    t = text or ""
+    return bool(_FIRST.search(t) and _MATCH.search(t) and not _SEEDS.search(t) and not _QUALIFY.search(t))
+
+
+def famous_lineup(person: Any, team: Any, text: str, idx: RosterIndex, extra_teams: Any = ()) -> bool:
+    """The story's team or person is famous (FAMOUS_TEAM_CODES, FAMOUS_PEOPLE, the setting famousTeams), or the post
+    names a famous team or star (Xipto beating Paper Rex for the first time involves a famous lineup)."""
+    extra = {str(x).strip().lower() for x in extra_teams or [] if str(x).strip()}
+    p = str(person or "").strip().lstrip("@")
+    t = str(team or "").strip()
+    if p and p.lower() in FAMOUS_PEOPLE:
+        return True
+    prow = find_person(p, idx) if p else None
+    if prow and str(prow.get("team_code") or "").upper() in FAMOUS_TEAM_CODES:
+        return True
+    trow = find_team(t, idx) if t else None
+    if trow and str(trow.get("code") or "").upper() in FAMOUS_TEAM_CODES:
+        return True
+    names = {t.lower()} | ({n.lower() for n in team_names_of(trow)} if trow else set())
+    if extra and names & extra:
+        return True
+    body = text or ""
+    if _STAR_WORDS.search(body):
+        return True
+    for row in (idx or {}).get("teams") or []:
+        code = str(row.get("code") or "").upper()
+        if code not in FAMOUS_TEAM_CODES and str(row.get("name") or "").lower() not in extra:
+            continue
+        for n in team_names_of(row):
+            n = str(n)
+            flags = 0 if len(n) <= 4 else re.I      # "TH", "KC", "LOUD": as written; "Sentinels", "Paper Rex": any case
+            if re.search(r"(?<![\w])" + re.escape(n) + r"(?![\w])", body, flags):
+                return True
+    return False
+
+
 def table_only(text: str, raw: dict[str, Any]) -> bool:
     """A REPORT naming no person, team or region whose few words only say a table is out."""
     if raw.get("person") or raw.get("team") or raw.get("region") or not _TABLE.search(text or ""):
@@ -144,7 +216,7 @@ def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
 
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
                    min_score: int, official_accounts: dict[str, dict] | None = None,
-                   aggregator_news: bool = True) -> Verdict:
+                   aggregator_news: bool = True, famous_teams: Any = ()) -> Verdict:
     """The model's verdict plus the deterministic rules."""
     title, body = split_title(item)
     text = "\n".join([title or "", body])
@@ -196,6 +268,11 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if is_news and tier in ("signal", "discovery") and not relays_report(text) and score >= min_score:
         score = max(0, min_score - 1)
         notes.append(f"{tier} source: a lead, not a source (score capped below {min_score})")
+    if (aggregator_news and is_news and kind == "REPORT" and (raw.get("person") or raw.get("team"))
+            and first_in_a_match(text)
+            and not famous_lineup(raw.get("person"), raw.get("team"), text, idx, famous_teams)):
+        is_news, reject = False, "match_chatter"
+        notes.append("a first or a streak for a lineup that is not famous (George: only famous lineups)")
     if aggregator_news and is_news and kind == "REPORT" and table_only(text, raw):
         is_news, reject = False, "vague_no_event"
         notes.append("only says a table is out (the table is an image): nothing for a card to say")
@@ -286,5 +363,6 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
                 errors.append({"source": "claude", "error": f"triage gave no verdict for {it.get('key')}"})
                 continue
             verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score,
-                                           cfg.get("official_accounts") or None, aggregator_news=wide))
+                                           cfg.get("official_accounts") or None, aggregator_news=wide,
+                                           famous_teams=cfg.get("famous_teams") or ()))
     return verdicts, spend, errors

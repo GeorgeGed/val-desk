@@ -217,4 +217,5 @@ def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
         "blocked": [str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []],
         "account_handle": settings.get("accountHandle") or "PolymarketVAL",
         "aggregator_news": bool(settings.get("aggregatorNews", DESK_DEFAULTS["aggregatorNews"])),
+        "famous_teams": [str(t) for t in settings.get("famousTeams") or [] if str(t).strip()],
     }

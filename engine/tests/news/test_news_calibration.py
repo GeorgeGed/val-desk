@@ -208,3 +208,62 @@ def test_a_standings_post_is_one_card_however_many_teams_it_names(seed_idx):
     v = triage.finish_verdict(two, item("x:4", "x:hotspawnval", text), src, seed_idx, 40)
     assert v["is_news"] and [o["team"] for o in v["others"]] == ["LOUD"]
 
+
+
+# ── George, 14 Dec 2026: "only famous lineups" ─────────────────────────────────────────────────────────────────────
+def _first(idx, text, team=None, person=None, kind="REPORT", **kw):
+    src = {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report"}
+    raw = verdict("x:1", kind=kind, category="other", score=50, team=team, person=person, region=None)
+    return triage.finish_verdict(raw, item("x:1", "x:RocketBullets", text), src, idx, 40, **kw)
+
+
+@pytest.mark.parametrize("text,team,person,kind", [
+    ("T1 🇰🇷 AND TENZ 🇨🇦 HAVE WON A GAME", "T1", None, "RESULT"),
+    ("Sacy's debut as T1's coach ends in defeat", None, "Sacy", "REPORT"),
+    ("🧑🏻‍🦲❌ Sacy estreia com DERROTA como novo TREINADOR da T1", "T1", "Sacy", "RESULT"),
+    ("LOUD win their first match with the new roster", "LOUD", None, "RESULT"),
+    ("aspas wins his first match with MIBR", "MIBR", "aspas", "REPORT"),
+    ("Xipto Esports beat Paper Rex for the first time", "Xipto Esports", None, "REPORT"),
+    ("ZETA DIVISION、新体制で初勝利！", "ZETA DIVISION", None, "REPORT"),
+], ids=["t1-tenz", "sacy", "sacy-pt", "loud", "aspas-star", "famous-opponent", "zeta-ja"])
+def test_a_first_for_a_famous_lineup_is_news(text, team, person, kind, seed_idx):
+    v = _first(seed_idx, text, team=team, person=person, kind=kind)
+    assert v["is_news"] and v["kind"] == "REPORT"
+
+
+@pytest.mark.parametrize("text,team,kind", [
+    ("2GAME Esports win their first game with the new roster", "2GAME Esports", "RESULT"),
+    ("DetonatioN FocusMe's new lineup wins its first match of the season", "DetonatioN FocusMe", "REPORT"),
+    ("DFM、新体制で初勝利！", "DetonatioN FocusMe", "REPORT"),
+    ("Mix My Miks are on a five-game winning streak", "Mix My Miks", "REPORT"),
+    ("Galatasaray ilk galibiyetini aldı! 2-0", "Galatasaray", "REPORT"),
+], ids=["2game", "dfm", "dfm-ja", "streak", "tr"])
+def test_a_first_for_any_other_lineup_is_match_chatter(text, team, kind, seed_idx):
+    v = _first(seed_idx, text, team=team, kind=kind)
+    assert not v["is_news"] and v["reject_reason"] == "match_chatter" and v["score"] <= 19
+    assert "only famous lineups" in v["reason"]
+    # The setting famousTeams makes a team famous.
+    assert _first(seed_idx, text, team=team, kind=kind, famous_teams=[team])["is_news"]
+    # With the news-page rules off, round 2 is unchanged: a first called a result is chatter, a report stays news.
+    assert _first(seed_idx, text, team=team, kind=kind, aggregator_news=False)["is_news"] is (kind == "REPORT")
+
+
+def test_seeds_qualifying_and_non_match_firsts_stay_news_for_every_team(seed_idx):
+    for text, team in (("2GAME Esports secure the 1st seed for the first time", "2GAME Esports"),
+                       ("Mix My Miks finish top of Group A with a 3-0 record", "Mix My Miks"),
+                       ("Xipto Esports qualify for VCT Pacific Kickoff for the first time", "Xipto Esports"),
+                       ("2GAME Esports sign their first ever Japanese player", "2GAME Esports")):
+        assert _first(seed_idx, text, team=team)["is_news"], text
+    # A first about an event, with no team or person, is not a lineup's story.
+    assert _first(seed_idx, "VCT Pacific comes to India for the first time, with matches in Mumbai")["is_news"]
+
+
+def test_the_triage_prompt_says_famous_lineups_only():
+    assert "Firsts and streaks count only for a famous lineup" in TRIAGE_SYSTEM
+    assert "a new or famous lineup" not in TRIAGE_SYSTEM
+
+
+def test_the_desk_config_carries_famous_teams():
+    from desk.settings import desk_config
+    cfg = desk_config({"famousTeams": ["MIBR", " "], "aggregatorNews": True}, 0.0)
+    assert cfg["famous_teams"] == ["MIBR"]
