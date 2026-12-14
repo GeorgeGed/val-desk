@@ -1,6 +1,8 @@
 """prefilter.py: code/prefilter.js cases, plus blocked accounts (NEWS-PORT §3)."""
 from __future__ import annotations
 
+import pytest
+
 from datetime import datetime, timezone
 
 from news.prefilter import prefilter
@@ -91,3 +93,19 @@ def test_a_title_debut_record_or_streak_line_then_a_question_is_a_report():
     assert pf("Did you know this Yoru interaction?\n\nWhen Yoru's TP is destroyed while activating Gatecrash, you "
               "won't TP anywhere.")[1] == "question without a report"
     assert pf("Who will be the champions this year?")[1] == "question without a report"
+
+
+# xall lane (14 Dec 2026): League of Legends and PUBG Mobile leagues the other-game rule did not know. Triage called
+# the first one a VALORANT departure (score 80) and the PMGC post a report.
+OTHER_LEAGUES = [
+    "🚨 LEVIATÁN deixa o CBLOL, LOS vira equipe parceira e KaBuM! assume vaga de convidada",
+    "[OFFICIAL] Disguised 🇺🇸 reveal their roster for the 2027 #LCS season, as announced by the organization",
+    "İstanbul'da gerçekleşen PMGC 2026 için yerimizi aldık. Tüm Türk takımlarına tekrardan başarılar dileriz! 🇹🇷",
+    "Jelly has formed a new BGMI team called Team OK after leaving Team Apex Gaming.",
+]
+
+
+@pytest.mark.parametrize("text", OTHER_LEAGUES, ids=[t[:24] for t in OTHER_LEAGUES])
+def test_other_games_leagues_are_other_games_unless_valorant_is_named(text):
+    assert pf(text)[1] == "other game"
+    assert pf(text + " O time de VALORANT segue na VCT Americas.")[1] != "other game"

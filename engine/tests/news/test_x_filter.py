@@ -124,3 +124,13 @@ def test_a_move_in_another_game_needs_valorant_named_from_an_outlet_not_from_an_
     assert x.passes_filter({"filter": "valorant"}, text)          # an org account: triage tells the games apart
     assert x.passes_filter({"filter": "valorant_only"}, text + " #VALORANT")
     assert x.passes_filter({}, text)
+
+
+def test_game_changers_alone_is_not_valorant_from_an_outlet():
+    """Sheep Esports, 10 Dec 2026: League of Legends has a Game Changers scene too."""
+    lol = ("[OFFICIAL] Team Vitality 🇫🇷 shut down their League of Legends Game Changers project, Rising Bees, after "
+           "more than three years")
+    assert not x.passes_filter({"filter": "valorant_only"}, lol)
+    assert x.passes_filter({"filter": "valorant"}, lol)                                  # org accounts unchanged
+    assert x.passes_filter({"filter": "valorant_only"}, "#VCTGameChangers Championship: the bracket is out")
+    assert x.OUTLET_VALORANT.pattern != x.ORG_VALORANT.pattern and "changers" not in x.OUTLET_VALORANT.pattern

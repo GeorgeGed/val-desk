@@ -65,6 +65,9 @@ _RT = re.compile(r"^RT @[A-Za-z0-9_]+")
 # roster words and all but one were League of Legends or BGMI moves ("Head Coach GrabbZ parts ways with Fnatic").
 ORG_VALORANT = re.compile(r"valorant|\bvct\b|#vct\w*|\bval\b|#\w*val\w*|\bvlr\b|\bvcl\b|game\s*changers|"
                           r"\brbhg\b|red\s*bull\s*home\s*ground|\bchampions\s+tour\b|\bradiant\b", re.I)
+# An all-games outlet's post must name VALORANT itself: "Game Changers" alone is not enough, because League of Legends
+# has a Game Changers scene too (Sheep Esports, 10 Dec: Delicate's retirement, Vitality's Rising Bees).
+OUTLET_VALORANT = re.compile(ORG_VALORANT.pattern.replace(r"game\s*changers|", ""), re.I)
 ORG_ROSTER = re.compile(r"\bwelcome\b|\bjoin(s|ed|ing)\b|\bsign(s|ed|ing)\b|\bpart(s|ed|ing)?\s+ways\b|\bfarewell\b|"
                         r"\bleav(e|es|ing)\b|\bstep(s|ped|ping)?\s+(down|away|back)\b|\bbench(ed)?\b|\binactive\b|"
                         r"\bfree\s+agen|\bcontract\b|\bnew\s+(igl|coach|head\s+coach|player|member|era)\b|"
@@ -77,7 +80,7 @@ def passes_filter(src: SourceRec | dict[str, Any], text: str) -> bool:
     for a tweet from a "valorant_only" news outlet (Sheep Esports, TalkEsport...) that does not name VALORANT."""
     kind = str(src.get("filter") or "")
     if kind == "valorant_only":
-        return bool(ORG_VALORANT.search(text or ""))
+        return bool(OUTLET_VALORANT.search(text or ""))
     if kind != "valorant":
         return True
     return bool(ORG_VALORANT.search(text or "") or ORG_ROSTER.search(text or ""))
