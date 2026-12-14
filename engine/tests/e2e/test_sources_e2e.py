@@ -153,7 +153,7 @@ def test_one_tick_reads_every_new_source(desk, net):
 
     # The birthday card: n8n's words, two photos of the player
     [card] = [d for d in board.get(desk, "/board/feed")["drafts"] if d["caption"].startswith("🎂")]
-    assert card["caption"] == "🎂 FunPlus Phoenix 🇨🇳's AAAAY 🇨🇳 turns 24 today"
+    assert card["caption"] == "🎂 Dragon Ranger Gaming 🇨🇳's AAAAY 🇨🇳 turns 24 today"   # DRG since 2 Dec 2026
     doc = get_draft(desk, card["id"])
     assert doc["via"] == "birthday" and doc["photoSubject"] == "AAAAY"
     shots = {doc["photos"]["1"]["url"], doc["photos"]["2"]["url"]}

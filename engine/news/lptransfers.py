@@ -9,8 +9,10 @@ minutes (cursor "lptransfers:pause_until").
 
 Each player on a row becomes one item (a row naming two players is two moves), worded the way n8n's VAL 10
 worded them ("pho has joined Rex Regum Qeon as assistant coach on 13 December 2026."), with the post it
-cites. Only moves that touch the desk are kept: a partner team on either side, or a player the roster
-knows; Game Changers teams and streamer or creator roles are left out. When the cited post is a tweet,
+cites. Only moves that touch the desk are kept: a rostered team on either side, or a player the roster
+knows; Game Changers teams and streamer or creator roles are left out. Rostered means any roster_teams tier:
+since 14 Dec 2026 the 2027 Kickoff qualifiers and contenders count too, on purpose (their moves are VCT news);
+only results.covered asks for a partner (news/roster.is_partner). When the cited post is a tweet,
 the item's time is the tweet's own (its id carries it) and echo_of names it, so a move the desk already read
 on X is not read twice. Tier "official": the portal lists announced moves, each with its reference.
 """

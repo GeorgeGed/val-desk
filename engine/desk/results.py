@@ -38,7 +38,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from news import photos as news_photos
-from news.roster import find_person, find_team
+from news.roster import find_person, find_team, is_partner
 
 from . import graphics, vlr
 from .drafts import GENERIC_MARKET, board_draft, market_title, mutate_draft, new_draft, new_ids, put_draft, set_extras, \
@@ -158,7 +158,8 @@ def covered(event: str, teams: list[str], settings: dict, idx: Any) -> tuple[boo
     if settings.get("tierFilter", True) or NEVER.search(str(event or "")):
         return False, None
     famous = {str(x).strip().lower() for x in settings.get("famousTeams") or [] if str(x).strip()}
-    known = [t for t in teams if t and (team_row(t, idx) or t.strip().lower() in famous)]
+    # partners only: Kickoff qualifiers and contenders are on the roster for news, not for tier-2 results
+    known = [t for t in teams if t and (is_partner(team_row(t, idx)) or t.strip().lower() in famous)]
     if len(teams) == 2 and len(known) == 2:
         return True, str(event or "")
     return False, None
@@ -231,16 +232,28 @@ def best_player(players: list[dict], team: int) -> dict | None:
     return side[0] if side else None
 
 
-def face_of(players: list[dict], team: int, code: str, idx: Any) -> dict | None:
-    """Who fronts a team's photo: its best-rated player that the roster already lists at this team, so the
-    picture shows this team's shirt (VAL 30: "the winning team's active squad"). Off-season signings have
-    no Riot photo in their new kit yet, so they come after; with no such player, the best-rated one."""
+SIGNING_DAYS = 75      # a signing's Riot photos show the old kit until the new season's first event
+
+
+def new_signing(row: dict, now: datetime | None) -> bool:
+    """The roster row joined its team less than SIGNING_DAYS ago ("joined", Liquipedia's join date, on the rows
+    the 14 Dec 2026 roster check moved or added): no Riot photo in this team's kit yet."""
+    joined = parse_iso(row.get("joined"))
+    return bool(joined and now and now - joined < timedelta(days=SIGNING_DAYS))
+
+
+def face_of(players: list[dict], team: int, code: str, idx: Any, now: datetime | None = None) -> dict | None:
+    """Who fronts a team's photo: its best-rated player that the roster lists at this team from before the
+    off-season, so the picture shows this team's shirt (VAL 30: "the winning team's active squad"). Off-season
+    signings have no Riot photo in their new kit yet, so they come after, whether the roster still has them at
+    their old team or already at this one (joined less than SIGNING_DAYS ago); with no such player, the
+    best-rated one."""
     side = [p for p in players or [] if p.get("team") == team and p.get("rating") is not None and p.get("name")]
     side.sort(key=lambda p: (-(p.get("rating") or 0), -(p.get("acs") or 0), str(p.get("name")).lower()))
     for p in side:
         row = find_person(p["name"], idx)
         if row and str(row.get("handle") or "").lower() == p["name"].lower() and code and \
-                str(row.get("team_code") or "").upper() == code.upper():
+                str(row.get("team_code") or "").upper() == code.upper() and not new_signing(row, now):
             return p
     return side[0] if side else None
 
@@ -366,7 +379,7 @@ def make_draft(t: Any, doc: dict, *, key: str, caption: str, card: dict, winner_
         players = (m or {}).get("players") or players
     k = winner_side if winner_side is not None else 0
     w, l = _side(doc, k, idx), _side(doc, 1 - k, idx)
-    pw, pl = face_of(players, k, w["code"], idx), face_of(players, 1 - k, l["code"], idx)
+    pw, pl = face_of(players, k, w["code"], idx, t.now), face_of(players, 1 - k, l["code"], idx, t.now)
     sw = [person_subject(pw, w, idx)] if pw else []
     sl = [person_subject(pl, l, idx)] if pl else []
     subjects = sw + sl + [team_subject(w), team_subject(l)]
