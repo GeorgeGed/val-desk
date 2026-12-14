@@ -227,6 +227,8 @@ def test_a_pick_made_again_replaces_what_stood_in_for_flickr_only():
     assert not upgrades({"src": "liquipedia", "url": "https://liquipedia.net/a.jpg"}, lp)
     assert not upgrades({"src": "flickr", "flickrId": "44", "url": "https://x/44_k.jpg"}, riot), "a Riot photo stays"
     assert not upgrades(stage, {"src": "stock", "card_type": "stage", "flickr_id": "55348491838"})
+    lift = {"src": "flickr", "flickrId": "52367433551", "cardType": "group", "url": "https://x/52367433551_k.jpg"}
+    assert upgrades(lift, riot), "a trophy lift that stood in (draft 184 under a 429: LOUD 2022 for LEVIATÁN)"
 
 
 # ── admin re-pick and cards with no subject (coordinator, 14 Dec) ───────────────────────────────────────────
