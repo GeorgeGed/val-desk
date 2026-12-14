@@ -53,7 +53,7 @@ from . import shrink
 from .drafts import (GENERIC_MARKET, get_draft, get_extras, market_title, mutate_draft, new_draft, new_ids,
                      put_draft, set_extras, slot_with_bytes, source_entry)
 from .images import slot_key
-from .photojobs import lean_choice, ready_slot, record_use
+from .photojobs import assign, event_fallback, lean_choice, ready_slot, record_use
 from .photopick import apply_fields, retry_fields
 from .store import CURSORS, QUEUE
 from .util import first_line, iso, parse_iso, to_int
@@ -1052,11 +1052,15 @@ def _second_photo(tick: Any, doc: dict) -> None:
     desk = tick.desk
     who = doc.get("photoSubject") or doc.get("secondSubject") or ""
     api_key = desk.key("FLICKR_KEY")
-    if not who:
-        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": d.get("imgMsg") or "No player or team to find a photo of."})
-        return
-    if not api_key:
-        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": "No photo: FLICKR_KEY is not set."})
+    if not who or not api_key:
+        # No one to look for (or no Flickr key): image 2 is an event frame, never nothing (George, 14 Dec 2026).
+        event = event_fallback(desk, doc, "2", tick.idx)
+        if event is not None:
+            assign(desk, doc["id"], "2", event)
+            record_use(desk, event, "story second", doc.get("subjects") or [], tick.now, draft=doc["id"])
+            return
+        msg = "No player or team to find a photo of." if not who else "No photo: FLICKR_KEY is not set."
+        mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": d.get("imgMsg") or msg})
         return
     if tick.time_left() < PHOTO_INLINE_S:
         qid = f"newphoto-{doc['id']}-2"
@@ -1102,7 +1106,13 @@ def _second_photo(tick: Any, doc: dict) -> None:
         apply_fields(d, retry_fields(d, pick, tick.now))      # Flickr paused: tick.retry_photos fills image 2
         return d
 
-    mutate_draft(desk, doc["id"], fn)
+    stored = mutate_draft(desk, doc["id"], fn) or doc
     set_extras(desk, doc["id"], {"candidates": rest[:40], "photoNotes": notes})
     lane.shown(choice)
     lane.note_use(record_use(desk, choice, "story second", doc.get("subjects") or [], tick.now, draft=doc["id"]))
+    if choice is None:                  # nothing passed for them: an event frame (a Flickr pause re-picks it)
+        event = event_fallback(desk, stored, "2", tick.idx)
+        if event is not None:
+            assign(desk, doc["id"], "2", event)
+            lane.note_use(record_use(desk, event, "story second", doc.get("subjects") or [], tick.now,
+                                     draft=doc["id"]))

@@ -19,6 +19,12 @@ those same Riot photos ("Xipto Canady at VCT Pacific Stage 2 2026.jpg").
 Liquipedia's terms ask for a real User-Agent, gzip, one request every two seconds and caching. One lookup
 is two requests however many people it covers (pages, then image URLs, 50 titles each); answers are cached
 by the caller for 14 days, and a failed lookup is never cached.
+
+Through the relay (photos lane, round 2): Liquipedia refused Cloud Run with 429 on 14 Dec 2026, so when
+RELAY_URL and RELAY_KEY are set every request goes through the val-desk-relay Worker on Cloudflare
+(news/relay.py), which sends the same User-Agent and asks for gzip. The pacing and the 30-minute pause
+after a 429 or 403 are unchanged, and one clock paces every Liquipedia request this process makes (the
+API and the photo downloads of desk/photofetch.py alike).
 """
 from __future__ import annotations
 
@@ -34,6 +40,7 @@ from typing import Any, Callable
 
 import requests
 
+from . import relay
 from .types import PhotoChoice
 
 API = "https://liquipedia.net/valorant/api.php"
@@ -53,6 +60,27 @@ def refused_pause_left() -> float:
 
 def clear_refused_pause() -> None:
     _refused_until["t"] = 0.0
+
+
+def note_refusal(status: int) -> None:
+    """Liquipedia answered `status`: a 429 or 403 starts the 30-minute pause (photo downloads report here too)."""
+    if int(status or 0) in (403, 429):
+        _refused_until["t"] = time.monotonic() + REFUSED_COOLDOWN_S
+
+
+_shared_last = {"t": None}
+
+
+def pace_shared(sleep: Callable[[float], None] | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+    """Wait until PAUSE_S after this process's last real Liquipedia request, then count this one."""
+    last = _shared_last["t"]
+    if last is not None:
+        wait = last + PAUSE_S - clock()
+        if wait > 0:
+            (sleep or _sleep)(wait)
+    _shared_last["t"] = clock()
+
+
 CACHE_DAYS = 14
 MIN_WIDTH = 480
 MAX_TITLES = 50
@@ -204,7 +232,14 @@ class Liquipedia:
 
     @staticmethod
     def _http(url: str) -> bytes:
-        r = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}, timeout=TIMEOUT_S)
+        pace_shared()
+        if relay.relay_on():
+            r = relay.relay_get(url, timeout=TIMEOUT_S, headers={"Accept": "application/json"})
+            refused = relay.relay_error(r)
+            if refused:             # the relay's own answer, not Liquipedia's: never starts the pause
+                raise RuntimeError(f"relay refused ({r.status_code}): {refused}")
+        else:
+            r = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}, timeout=TIMEOUT_S)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         body = r.content

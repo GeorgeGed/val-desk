@@ -66,6 +66,7 @@ def rdesk(env, clock, monkeypatch) -> Desk:
     photos = Photos()
     monkeypatch.setattr(news.photos, "pick_photos", photos.pick_photos)
     monkeypatch.setattr(news.photos, "STAGE_PHOTOS", [dict(p) for p in STAGE])
+    monkeypatch.setattr(news.photos, "EVENT_PHOTOS", [])     # the tests own their stock list
     clock.t = SF_DONE
     d = Desk(MemoryStore(), MemoryImages(), env, clock=clock)
     d.test_photos = photos  # type: ignore[attr-defined]
