@@ -18,6 +18,7 @@ import requests
 
 import app as engine_app
 import news.claude
+import news.lpphotos
 import news.photos
 import news.x
 from desk.context import Desk
@@ -48,7 +49,7 @@ class Stream:
 
     def __init__(self, status: int, body: bytes) -> None:
         self.status_code = status
-        self._body = body
+        self._body = self.content = body
         self.headers = {"content-length": str(len(body)), "content-type": "video/mp4"}
 
     def iter_content(self, chunk_size: int = 1):
@@ -84,6 +85,9 @@ class ClipNet(base.Net):
             assert kw.get("stream") is True and timeout
             body = self.cdn.get(url)
             return Stream(200, body) if body is not None else Stream(404, b"")
+        if url.startswith(news.lpphotos.API):                         # the photos lane's stand-in lookup
+            self.log.append(("liquipedia", url))
+            return Stream(200, json.dumps({"query": {"pages": {}}}).encode())   # no page: no stand-in photo
         return super().get(url, params=params, headers=headers, timeout=timeout, **kw)
 
     def _x_clips(self, url, params, headers):
@@ -192,7 +196,12 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
     jobs, malformed = engine.jobs()
     assert malformed == 0
     mine = {j.slot: j for j in jobs if j.draft == str(card["id"])}
-    assert set(mine) == {"2"} and mine["2"].url == base.PHOTO_A["url_k"]
+    # The Veqaj news card drafted in the same tick holds PHOTO_A and PHOTO_B: the photos lane never shows a
+    # frame twice on the desk (desk/photopick.py), so the clip gets the next photo Veqaj passes in, PHOTO_C.
+    on_desk = {(s or {}).get("url") for d in desk.store.query("drafts") if d["id"] != card["id"]
+               for s in (d.get("photos") or {}).values()}
+    assert {base.PHOTO_A["url_k"], base.PHOTO_B["url_k"]} <= on_desk
+    assert set(mine) == {"2"} and mine["2"].url == base.PHOTO_C["url_k"]
     assert engine.upload(mine["2"], "thumb", base.THUMB_JPEG) == "ok"
     assert engine.upload(mine["2"], "full", base.FULL_JPEG) == "ok"
     assert base.image(f"/board/img/{card['id']}/2") == (base.FULL_JPEG, "image/jpeg")

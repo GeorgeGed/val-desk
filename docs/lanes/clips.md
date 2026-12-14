@@ -9,7 +9,8 @@ Code:
 - `engine/desk/clips.py` (new): the lane.
 - `engine/desk/videos.py` (new): video storage.
 - Hooks:
-  - `engine/desk/tick.py`: one step.
+  - `engine/desk/tick.py`: one step, plus two clip rules in the photos lane's re-pick and New photo:
+    image 1 is never picked again, and image 2 asks for the player first.
   - `engine/desk/board.py`: the `video/<id>` route, and redraws refused.
   - `engine/desk/drafts.py`: `board_draft` takes `hasVideo` and `video` from the draft.
   - `engine/desk/settings.py`: two defaults.
@@ -69,9 +70,15 @@ tick left, and it checks the tick's time and the spend cap between steps.
    - **Video.** The best mp4 variant at 2.5 Mbps or less (720p) and at most 24 MiB is downloaded from
      `video.twimg.com`. It is stored at `clips/<draft id>/<media id>.mp4`.
    - **Image 1** is the poster frame: the thumbnail X made for the video, at `pbs.twimg.com`.
-   - **Image 2** is a Riot Flickr photo of the player, or of the team, found through `news.photos.pick_photos`
-     while the tick has 15 s or more to spare. Otherwise it is the usual `newphoto-<id>-2` job, which the Mac
-     helper fills. A photo of the team is preferred over the arena fallback.
+   - **Image 2** is a Riot Flickr photo of the player, or of the team. It is picked through the photos lane's
+     `PhotoLane` (`desk/photopick.py`), so it follows the same rules as a news card: rotation, never a frame
+     already on the desk, and Liquipedia stand-ins.
+     - It is picked in the run itself while the tick has 30 s or more to spare. Otherwise it is the usual
+       `newphoto-<id>-2` job, which the Mac helper fills.
+     - A photo of the team is preferred over the arena fallback.
+     - A pick that Flickr paused (HTTP 429) is made again by `retry_photos` once the pause is over, at most 3
+       times, and only for image 2.
+     - Neither that retry nor the admin re-pick (`/board/repick`, even with `force`) ever touches image 1.
 5. **Prune**, hourly.
    - A video older than 3 days is deleted from storage. Its draft keeps the text, gets `hasVideo: false`, and
      its image message says the video was cleared.
@@ -148,8 +155,8 @@ The extras doc keeps the candidate, the verdict, and Claude's raw caption.
 
 ```
 cd ~/val-desk-wt/clips/engine
-~/val-desk/engine/.venv/bin/python -m pytest -q                      # everything: 406 passed, 2 skipped
-~/val-desk/engine/.venv/bin/python -m pytest -q tests/core/test_clips.py tests/e2e/test_clips_e2e.py   # the lane: 39
+~/val-desk/engine/.venv/bin/python -m pytest -q                      # everything: 455 passed, 2 skipped
+~/val-desk/engine/.venv/bin/python -m pytest -q tests/core/test_clips.py tests/e2e/test_clips_e2e.py   # the lane: 41
 ```
 
 About the 2 skips:
@@ -158,14 +165,15 @@ About the 2 skips:
   against `~/val-board` and it passes.
 - The live smoke test needs `LIVE=1`.
 
-Main 927cd55 on its own gives 367 passed and 2 skipped. This branch adds 39 tests.
+Main 1a254fb on its own gives 414 passed and 2 skipped. This branch adds 41 tests.
 
 The e2e test runs a whole tick over MCP HTTP with fakes for X, the CDN and Claude. The checks:
 
 - **The card:** it reads the card from the feed and checks its shape against the board's Draft type.
 - **The video:** it saves the video part by part through `board_get` and checks it byte for byte, both joined
   as bytes and joined as text the way the page does it.
-- **The images:** image 1 is the poster; the Mac helper's job for image 2 is checked.
+- **The images:** image 1 is the poster. The Mac helper's job for image 2 is the next unused Veqaj photo,
+  because the Veqaj news card drafted in the same tick holds the first two.
 - **Storage:** every Firestore write is checked as Firestore-safe.
 
 GCS code (`GcsVideos`) is tested against a fake bucket. Nothing touched the real bucket.
@@ -188,7 +196,9 @@ There were six runs, each fixing what the previous one showed:
 | 4 | the shared Flickr key answered 429 every time, so image 2 was the arena on all 8 drafts | none; no more Flickr calls in local runs |
 | 5 | one batch was cut at max_tokens | the budget is 400 + 320 per clip, and a cut-off batch is split |
 
-The final run used the merged branch and no Flickr key. The 24 h backfill read 143 video posts: 131 new,
+The final run (14 Dec 00:30 UTC) used no Flickr key. It ran on the branch after the first merge with main
+(the page and news lanes). The results and photos merges came later, so only the suite covers them. The 24 h
+backfill read 143 video posts: 131 new,
 8 kept, 33 rejected, 5 drafted, 3 the same play as a draft, and 90 not judged yet. The next run made 5 more
 drafts, with no errors.
 
@@ -266,7 +276,7 @@ Spent while building, 13-14 Dec:
   - `news/claude.py`: `user` may be a list of content blocks; the insist retry adds a block.
   - `drafts.py`, `board.py`, `tick.py`, `settings.py` and `app.py`: the hooks above.
   - The two test fakes.
-- **Merges with main.** Main was merged twice.
+- **Merges with main.** Main was merged three times.
   - **0a5227d**, the page and news lanes, had four conflicts, all resolved:
     - `board.py`: both routes kept.
     - `drafts.py`: `hasVideo` and `video` from the draft; `lane` from `page_fields`.
@@ -276,12 +286,16 @@ Spent while building, 13-14 Dec:
     After it, clip drafts store `via: "x"`, and the lane relies on news.x's 429 retries instead of its own.
   - **927cd55**, the results and stats lanes, had one conflict, in `tick.py`. Both imports are kept, and the
     order is `cards` then `clips`.
+  - **1a254fb**, the photos lane, had no textual conflicts. Two things were fixed after it:
+    - Image 2 now goes through `PhotoLane` instead of calling `pick_photos` directly.
+    - In `tick.py`, `_pick_again` and `do_newphoto` now leave a clip's image 1 alone and ask for the player
+      first for image 2.
 
 ## 8. Known gaps
 
 - **X only.** Twitch clips are not read.
-- **Image 2 without Flickr.** The Flickr key is shared with the live desk and answered 429 in testing. With
-  no Flickr answer, image 2 falls back to the arena or the team, or waits for the Mac helper.
+- **Image 2 without Flickr.** The Flickr key is shared with the live desk and answered 429 in testing. Until
+  the pause is over, image 2 is the arena or the team; the retry then replaces it.
 - **Rosters out of date.** In the off-season the roster can be stale. For example, marteen's photo from 2026
   shows his M8 team.
 - **One match, several cards.** The end of FNATIC against LOUD gave 4 cards (1, 7, 8, 9). They are different

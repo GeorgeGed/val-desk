@@ -507,7 +507,8 @@ class Tick:
         self.absorb(spend, errors)
         self.absorb([], lane.errors())
         pick = pick or {}
-        if per_slot:
+        clip = str(doc.get("lane") or "") == desk_clips.LANE     # image 2 is a clip's only photo: the player first
+        if per_slot or clip:
             order = [pick.get("slot1"), pick.get("slot2")]
         else:
             order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
@@ -1154,12 +1155,13 @@ class Tick:
         pool = [c for c in [pick.get("slot1"), pick.get("slot2")] + list(pick.get("candidates") or [])
                 if isinstance(c, dict)]
         changed = 0
-        for slot_no in ("1", "2"):
+        clip = str(doc.get("lane") or "") == desk_clips.LANE     # image 1 is the video's frame: never re-picked
+        for slot_no in (("2",) if clip else ("1", "2")):
             cur = photos.get(slot_no)
             other = photos.get("2" if slot_no == "1" else "1")
             if force and isinstance(cur, dict) and str(cur.get("src") or "") in ("user", "quote"):
                 continue
-            want = pick.get("slot1" if slot_no == "1" else "slot2")
+            want = pick.get("slot1" if slot_no == "1" or clip else "slot2")
             ok = (lambda c: isinstance(c, dict)) if force else (lambda c, cur=cur: upgrades(cur, c))
             first = [want] if isinstance(want, dict) else []
             c = next((c for c in first + pool if ok(c) and not (frame_ids(c) & (skip | frame_ids(other)))

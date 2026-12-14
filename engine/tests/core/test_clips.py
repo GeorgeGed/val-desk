@@ -646,8 +646,9 @@ def test_judge_order_takes_every_account_before_anyone_s_second_clip():
 def test_image_two_is_the_team_photo_when_only_the_arena_passed_for_the_player(clipdesk, fake, monkeypatch):
     real = fake.pick_photos
 
-    def arena_first(*a, **kw):
-        pick, spend, errors = real(*a, **kw)
+    def arena_first(api_key, *, subjects, primary, second, uses, now, idx, max_searches=12, item_key=""):
+        pick, spend, errors = real(api_key, subjects=subjects, primary=primary, second=second, uses=uses, now=now,
+                                   idx=idx, max_searches=max_searches, item_key=item_key)
         pick["slot1"] = {**pick["slot1"], "card_type": "stage", "title": "VALORANT Masters London arena"}
         pick["notes"] = ["no Riot photo of marteen passed the identity rules, so image 1 is the arena"]
         return pick, spend, errors
@@ -759,3 +760,55 @@ def test_failed_x_searches_are_not_counted_as_spend(clipdesk, fake):
     run_tick(clipdesk)
     assert "clips_x" not in {r["purpose"] for r in spend_rows_today(clipdesk)}
     assert lanes(clipdesk)["clips"].startswith("Failed: X searches (HTTP 401).")
+
+
+# ── the photos lane's re-picks (desk/photopick.py, Tick._pick_again) ─────────
+def _arena(n: int) -> dict:
+    return {"src": "stock", "card_type": "stage", "flickr_id": f"5534780{n}", "key": f"stage-{n}",
+            "url": f"https://live.staticflickr.com/65535/5534780{n}_k.jpg", "subject": "marteen"}
+
+
+def test_flickr_paused_image_two_is_picked_again_and_the_poster_never_moves(clipdesk, fake, clock, monkeypatch):
+    from tests.core.conftest import choice
+    answers = [(_arena(1), _arena(2), True), (choice(51, "marteen"), choice(52, "FNATIC"), False)]
+    calls = []
+
+    def pick(api_key, *, subjects, primary, second, uses, now, idx, max_searches=12, item_key="", **kw):
+        s1, s2, paused = answers[min(len(calls), len(answers) - 1)]
+        calls.append(primary)
+        return {"slot1": s1, "slot2": s2, "candidates": [choice(60 + len(calls), "marteen")], "notes": [],
+                "paused": paused}, [], []
+
+    monkeypatch.setattr(news.photos, "pick_photos", pick)
+    monkeypatch.setattr(news.photos, "flickr_paused", lambda: False)
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    doc = get_draft(clipdesk, d["id"])
+    poster = doc["photos"]["1"]
+    assert poster["src"] == "video" and doc["photos"]["2"]["src"] == "stock" and doc["photoRetryAt"]
+    clock.advance(minutes=7)                                        # Flickr's pause is over: tick.retry_photos
+    run_tick(clipdesk)
+    doc = get_draft(clipdesk, d["id"])
+    assert calls == ["marteen", "marteen"] and "photoRetryAt" not in doc
+    assert doc["photos"]["1"] == poster                             # the video's frame stays image 1
+    assert doc["photos"]["2"]["flickrId"] == "51"                   # the player's photo, not the team's
+    board.post(clipdesk, "/board/repick", {"drafts": [d["id"]], "force": True})   # the admin re-pick
+    answers.append((choice(71, "marteen"), choice(72, "FNATIC"), False))
+    run_tick(clipdesk)
+    doc = get_draft(clipdesk, d["id"])
+    assert doc["photos"]["1"] == poster and doc["photos"]["2"]["flickrId"] == "71"
+
+
+def test_new_photo_on_a_clip_asks_for_the_player_first(clipdesk, fake, monkeypatch):
+    from tests.core.conftest import choice
+    monkeypatch.setattr(desk_clips, "PHOTO_INLINE_S", 10_000.0)     # image 2 goes to the queue
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+
+    def pick(api_key, *, subjects, primary, second, uses, now, idx, max_searches=12, item_key="", **kw):
+        return {"slot1": choice(81, primary), "slot2": choice(82, second), "candidates": [], "notes": []}, [], []
+
+    monkeypatch.setattr(news.photos, "pick_photos", pick)
+    run_tick(clipdesk)                                              # the queued newphoto-<id>-2 job
+    doc = get_draft(clipdesk, d["id"])
+    assert doc["photos"]["2"]["flickrId"] == "81" and doc["photos"]["1"]["src"] == "video"

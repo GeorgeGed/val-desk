@@ -50,10 +50,11 @@ from news._util import parse_when
 from news.copycheck import first_person_word, without_bullets
 
 from . import shrink
-from .drafts import (GENERIC_MARKET, get_draft, market_title, mutate_draft, new_draft, new_ids, put_draft,
-                     set_extras, slot_with_bytes, source_entry)
+from .drafts import (GENERIC_MARKET, get_draft, get_extras, market_title, mutate_draft, new_draft, new_ids,
+                     put_draft, set_extras, slot_with_bytes, source_entry)
 from .images import slot_key
 from .photojobs import lean_choice, ready_slot, record_use
+from .photopick import apply_fields, retry_fields
 from .store import CURSORS, QUEUE
 from .util import first_line, iso, parse_iso, to_int
 from .videos import MAX_PART_BYTES, MIME, PART_BYTES, PREFIX, draft_of, video_key, videos_for
@@ -75,7 +76,7 @@ KEYED_PLAYS = {"ace", "clutch", "multikill", "shot"}  # same player, play and op
 
 MIN_START_S = 75.0                    # the lane starts only with this much of the tick's 240 s left
 PER_CLIP_S = 25.0                     # and drafts one more clip only with this much left
-PHOTO_INLINE_S = 15.0                 # below this, image 2 goes to the queue for the next tick
+PHOTO_INLINE_S = 30.0                 # below this, image 2 goes to the queue (a pick makes up to 12 searches)
 MAX_PAGES = 3                         # per account search per run
 JUDGE_MAX = 36                        # clips sent to Claude per run (the time left decides first)
 JUDGE_BATCH = 12
@@ -95,7 +96,6 @@ X_TIMEOUT_S = 20.0
 HTTP_TIMEOUT = (5.0, 30.0)
 UA = "Mozilla/5.0 (compatible; val-desk-clips/1.0)"
 MAX_QUERY_CHARS = 480                 # the API refuses queries over 512 characters
-PHOTO_SEARCHES = 8
 FRAME_PX = 1024                       # the judge sees each video's poster frame at most this wide
 JUDGE_TOKENS = (400, 320)             # the judge's max_tokens: base + per clip (Sonnet 5.5 may write text first)
 FRAME_WORKERS = 6
@@ -1066,13 +1066,13 @@ def _second_photo(tick: Any, doc: dict) -> None:
         mutate_draft(desk, doc["id"], lambda d: {**d, "pending": {**(d.get("pending") or {}), "newphoto": ["2"]},
                                                  "imgMsg": f"Looking for a photo of {who}."})
         return
+    lane = tick.photo_lane()                  # the photos lane's rules: rotation, the visible desk, Liquipedia
+    extras = get_extras(desk, doc["id"]) or {}
+    item = {"text": str((extras.get("clip") or {}).get("text") or "")}
     try:
-        pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
-                                                      primary=doc.get("photoSubject") or "",
-                                                      second=doc.get("secondSubject") or "", uses=tick.uses(),
-                                                      now=tick.now, idx=tick.idx, max_searches=PHOTO_SEARCHES,
-                                                      item_key=doc.get("itemKey") or "")
+        pick, spend, errors = lane.pick(api_key, doc, extras.get("copy"), item, uses=tick.uses(), idx=tick.idx)
         tick.absorb(spend, errors)
+        tick.absorb([], lane.errors())
     except Exception as exc:  # noqa: BLE001 - the clip stays; New photo can try again
         text = tick.err("photos", exc)
         mutate_draft(desk, doc["id"], lambda d: {**d, "imgMsg": f"No photo yet: {text}"[:200]})
@@ -1099,8 +1099,10 @@ def _second_photo(tick: Any, doc: dict) -> None:
         elif not d.get("imgMsg"):
             d["imgMsg"] = f"No photo found for {who}." + (f" {notes[0]}" if notes else "")
         d["photos"] = photos
+        apply_fields(d, retry_fields(d, pick, tick.now))      # Flickr paused: tick.retry_photos fills image 2
         return d
 
     mutate_draft(desk, doc["id"], fn)
     set_extras(desk, doc["id"], {"candidates": rest[:40], "photoNotes": notes})
-    record_use(desk, choice, "clip", doc.get("subjects") or [], tick.now)
+    lane.shown(choice)
+    lane.note_use(record_use(desk, choice, "story second", doc.get("subjects") or [], tick.now, draft=doc["id"]))
