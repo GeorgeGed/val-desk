@@ -150,3 +150,11 @@ With one hour, the run's last draft (TcK, 10,122 views and 21,133 with the hour)
 1. Is 30,000 views the right bar? On Home Ground day it drafts 11 plays; quiet days get their best 5.
 2. Moments (walkouts, celebrations, reactions): keep them, with the ones that never say VALORANT held
    for you to check, or post plays only?
+
+## George's answers (14 Dec 2026)
+
+1. "30k is fine": `clipMinViews` stays 30,000 and `clipTopN` 5.
+2. "keep it to plays": no walkouts, celebrations or reactions. The judge gets a plays-only prompt
+   (`JUDGE_SYSTEM_PLAYS`) and a kept clip whose play is "moment" is rejected with "a moment, not a play
+   (plays only)", including clips judged earlier and still waiting under the bar. The new setting
+   `clipMoments` (default false, through `/board/settings`) brings moments back, with the held check above.

@@ -84,6 +84,7 @@ class FakeJudge:
                         "why": "skin showcase, not a clip"}
         self.frames: list[list[bytes]] = []          # per call: the JPEG frames sent, in order
         self.by_text: dict[str, dict] = {}                # a verdict for one post, by its text
+        self.systems: list[str] = []                      # per call: the system prompt
 
     def __call__(self, api_key, *, model, system, user, tool, max_tokens, timeout=90.0, retries=1):
         assert tool["name"] == "clip_verdicts" and "{{" in system and api_key == "sk-ant-test-key-123456"
@@ -95,6 +96,7 @@ class FakeJudge:
         assert all(f[:2] == b"\xff\xd8" for f in frames)
         self.calls.append(rows)
         self.frames.append(frames)
+        self.systems.append(system)
         out = [{"n": r["n"], **(self.by_text.get(r["text"]) or self.by_author.get(r["author"], self.default))}
                for r in rows]
         return {"clips": out}, {"usd": 0.02, "input_tokens": 1000, "output_tokens": 300, "model": model}
@@ -226,6 +228,7 @@ def test_backfill_reads_a_day_back_at_once(clipdesk, fake, clock):
 
 
 def test_reposts_of_the_same_video_make_one_draft_crediting_the_uploader(clipdesk, fake, judge):
+    board.post(clipdesk, "/board/settings", {"clipMoments": True})       # the MVP clips are moments
     original = video_tweet("2131751028605214912", "lukxo019", "Campeão e MVP do Radiant International 2026",
                            media="2131750900000000000", ms=47771, likes=11514)
     repost = video_tweet("2131752668099952756", "PoderValorant", "Radiant Invitational 2026 >>> VCT Champions",
@@ -1127,6 +1130,7 @@ def test_a_kept_moment_that_never_says_valorant_is_held_for_george():
 
 
 def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypatch):
+    board.post(clipdesk, "/board/settings", {"clipMoments": True})
     walkout = video_tweet("2131990000000000041", "gentlemates", "We are unstoppable !", media="2131990000000000042",
                           ms=30000, views=52905)
     fake.clip_tweets = [walkout]
@@ -1141,6 +1145,47 @@ def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypa
     run_tick(clipdesk)
     [d] = clip_drafts(clipdesk)
     assert d["column"] == "held" and d["holdReason"].startswith("Check it is VALORANT")
+
+
+def test_plays_only_by_default_a_kept_moment_is_rejected(clipdesk, fake, judge):
+    """George, 14 Dec 2026: "keep it to plays". The judge is told so, and a moment it keeps anyway is rejected."""
+    walkout = video_tweet("2131990000000000051", "FNATIC", "Walking out at Red Bull Home Ground #VALORANT",
+                          media="2131990000000000052", ms=30000, views=90000)
+    fake.clip_tweets = [walkout]
+    judge.by_author = {"@FNATIC": ace_for("", play="moment", caption="{{FNATIC}} walk out at Red Bull Home Ground")}
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == []
+    assert judge.systems and all(sys == desk_clips.JUDGE_SYSTEM_PLAYS for sys in judge.systems)
+    row = clipdesk.store.get(desk_clips.SEEN, f"t{walkout['id']}")
+    assert row["status"] == "rejected" and row["why"] == desk_clips.PLAYS_ONLY_WHY
+
+
+def test_a_moment_waiting_under_the_bar_from_before_plays_only_is_rejected(clipdesk, fake, judge, clock):
+    board.post(clipdesk, "/board/settings", {"clipMinViews": 50000, "clipTopN": 0, "clipMoments": True})
+    post = video_tweet("2131990000000000061", "FNATIC", "Celebration #VALORANT", media="2131990000000000062",
+                       ms=25000, at=OLD, views=20000)
+    fake.clip_tweets = [post]
+    judge.by_author = {"@FNATIC": ace_for("", play="moment", caption="{{FNATIC}} celebrate the win")}
+    run_tick(clipdesk)
+    assert judge.systems == [desk_clips.JUDGE_SYSTEM]                       # moments on: the moment rule is in
+    assert clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")["status"] == "waiting"
+
+    board.post(clipdesk, "/board/settings", {"clipMoments": False})
+    fake.clip_tweets = []
+    fake.clip_views[post["id"]] = {"views": 80000, "likes": 3000, "reposts": 300}
+    clock.advance(hours=1)
+    run_tick(clipdesk)
+    assert clip_drafts(clipdesk) == [] and len(judge.calls) == 1             # its old verdict is not drafted
+    row = clipdesk.store.get(desk_clips.SEEN, f"t{post['id']}")
+    assert row["status"] == "rejected" and row["why"] == desk_clips.PLAYS_ONLY_WHY
+
+
+def test_the_plays_only_prompt_drops_the_moment_rule():
+    plays, full = desk_clips.JUDGE_SYSTEM_PLAYS, desk_clips.JUDGE_SYSTEM
+    for old, new in desk_clips._JUDGE_PLAYS_ONLY:                            # noqa: SLF001
+        assert old in full and old not in plays and new in plays
+    assert "a walkout, something funny" not in plays and "moments that show no play" in plays
+    assert desk_clips.judge_system(False) == plays and desk_clips.judge_system(True) == full
 
 
 def test_other_posts_are_listed_with_one_source_link_per_account():

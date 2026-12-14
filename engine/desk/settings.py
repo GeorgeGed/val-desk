@@ -70,6 +70,9 @@ DESK_DEFAULTS: dict[str, Any] = {
     # clipTopN most-viewed kept plays of the last 24 h. Posts under a fifth of clipMinViews are not judged.
     "clipMinViews": 30000,
     "clipTopN": 5,
+    # George 14 Dec 2026, "keep it to plays": walkouts, celebrations and reactions are not drafted. True brings
+    # them back (the ones that never say VALORANT then wait in Held, as before).
+    "clipMoments": False,
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}

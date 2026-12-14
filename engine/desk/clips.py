@@ -669,6 +669,26 @@ Examples of the voice:
 
 For kept clips also give player (the main player as in the caption, or ""), team (their team, or ""), opponent (or ""), event (as the post or the frame names it, or ""), and play: ace, clutch, multikill, shot, round, win, moment or other. For every clip give why, in three to eight words."""
 
+# Plays only (George, 14 Dec 2026: "keep it to plays"): the judge keeps no walkouts, celebrations or reactions.
+# The clipMoments setting brings JUDGE_SYSTEM's moment rule back.
+_JUDGE_PLAYS_ONLY = (
+    ("\n- a moment of pro players, teams, coaches or casters at a VALORANT event that fans will share: a celebration, "
+     "a reaction, a walkout, something funny on stage or in the booth", ""),
+    ("keep is false for everything else: other games; ",
+     "keep is false for everything else: moments that show no play (walkouts, celebrations, trophy lifts, reactions, "
+     "anything on stage, in the booth or in the crowd); other games; "),
+    ("an outstanding play or moment at a big event", "an outstanding play at a big event"),
+    ("round, win, moment or other.", "round, win or other."),
+)
+JUDGE_SYSTEM_PLAYS = JUDGE_SYSTEM
+for _old, _new in _JUDGE_PLAYS_ONLY:
+    JUDGE_SYSTEM_PLAYS = JUDGE_SYSTEM_PLAYS.replace(_old, _new)
+PLAYS_ONLY_WHY = "a moment, not a play (plays only)"
+
+
+def judge_system(moments: bool) -> str:
+    return JUDGE_SYSTEM if moments else JUDGE_SYSTEM_PLAYS
+
 JUDGE_TOOL = {
     "name": "clip_verdicts",
     "description": "Your verdict on every clip you were given, by its n.",
@@ -767,16 +787,19 @@ def judge_content(rows: list[dict], cands: list[dict], posters: dict[str, bytes]
 
 
 def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
-          posters: dict[str, bytes] | None = None, now: datetime | None = None) -> tuple[dict[str, dict], list, list]:
+          posters: dict[str, bytes] | None = None, now: datetime | None = None,
+          moments: bool = False) -> tuple[dict[str, dict], list, list]:
     """{tweetId: verdict} for the clips Claude answered for, spend rows, error rows.
-    posters {url: bytes}: frames already downloaded; the rest are fetched here and added to it."""
+    posters {url: bytes}: frames already downloaded; the rest are fetched here and added to it.
+    moments: keep walkouts, celebrations and reactions too (the clipMoments setting); off, they are rejected."""
     posters = {} if posters is None else posters
     fetch_posters(cands, posters)
     rows = [judge_input(i + 1, c, mentions) for i, c in enumerate(cands)]
     user = judge_content(rows, cands, posters, now)
     try:
-        ans, meta = news_claude.call_tool(api_key, model=model, system=JUDGE_SYSTEM, user=user, tool=JUDGE_TOOL,
-                                          max_tokens=JUDGE_TOKENS[0] + JUDGE_TOKENS[1] * len(cands), timeout=120.0)
+        ans, meta = news_claude.call_tool(api_key, model=model, system=judge_system(moments), user=user,
+                                          tool=JUDGE_TOOL, max_tokens=JUDGE_TOKENS[0] + JUDGE_TOKENS[1] * len(cands),
+                                          timeout=120.0)
     except news_claude.ClaudeError as exc:
         paid = getattr(exc, "meta", None) or {}           # a cut-off answer is still billed
         spend = [{"purpose": "clips", "usd": float(paid.get("usd") or 0.0), "n": len(cands)}] if paid else []
@@ -785,7 +808,7 @@ def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
             half = len(cands) // 2
             out: dict[str, dict] = {}
             for part in (cands[:half], cands[half:]):
-                got, more, errs = judge(api_key, model, part, mentions, posters, now)
+                got, more, errs = judge(api_key, model, part, mentions, posters, now, moments)
                 out.update(got)
                 spend += more
                 error += errs
@@ -803,10 +826,13 @@ def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
         caption = str(v.get("caption") or "").strip()
         game = str(v.get("game") or "").strip()
         why = str(v.get("why") or "").strip()[:120]
+        moment = play == "moment" and not moments                # plays only: a kept moment is rejected
         if v.get("keep") and game.upper() != "VALORANT":       # a kept clip must name what shows it is VALORANT
             why = f"not clearly VALORANT: {str(v.get('evidence') or '').strip()[:80]}".rstrip(": ")
+        elif v.get("keep") and moment:
+            why = PLAYS_ONLY_WHY
         out[cands[n - 1]["tweetId"]] = {
-            "keep": bool(v.get("keep")) and bool(caption) and game.upper() == "VALORANT",
+            "keep": bool(v.get("keep")) and bool(caption) and game.upper() == "VALORANT" and not moment,
             "game": game[:12], "evidence": str(v.get("evidence") or "").strip()[:120],
             "score": max(0, min(100, to_int(v.get("score"), 0))),
             "caption": caption[:600], "player": str(v.get("player") or "").strip()[:48],
@@ -1128,6 +1154,7 @@ def run(tick: Any) -> None:
     _save_state(store, patch)
 
     blocked = {str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []}
+    moments = bool(settings.get("clipMoments"))     # off: plays only (George, 14 Dec 2026)
     bar = views_bar(settings)
     floor = bar[2]
     stats = {"posts": len(found), "new": 0, "kept": 0, "drafted": 0, "same": 0, "waiting": 0, "failed": 0,
@@ -1176,8 +1203,14 @@ def run(tick: Any) -> None:
             continue
         if r.get("gone"):
             gone[c["tweetId"]] = to_int(r["gone"], 0)
-        if isinstance(r.get("verdict"), dict):
-            ready.append((c, {**r["verdict"], "attempts": to_int(r.get("attempts"), 0)}))
+        verdict = r.get("verdict")
+        if isinstance(verdict, dict) and not moments and str(verdict.get("play") or "").lower() == "moment":
+            _mark(store, c, now, "rejected", why=PLAYS_ONLY_WHY, score=verdict.get("score"),
+                  game=verdict.get("game") or "", views=_num(c.get("views")))      # kept before plays only
+            stats["rejected"] += 1
+            continue
+        if isinstance(verdict, dict):
+            ready.append((c, {**verdict, "attempts": to_int(r.get("attempts"), 0)}))
         else:
             unjudged.append(c)
 
@@ -1209,7 +1242,7 @@ def run(tick: Any) -> None:
         if tick.time_left() < MIN_START_S / 2 or tick.meter.over():
             overflow = batch + overflow
             continue
-        verdicts, spend, errors = judge(claude_key, model, batch, mentions, posters, now)
+        verdicts, spend, errors = judge(claude_key, model, batch, mentions, posters, now, moments)
         tick.absorb(spend, errors)
         judged += len(verdicts)
         if errors and not verdicts and not down:
