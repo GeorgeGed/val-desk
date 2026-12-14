@@ -567,3 +567,77 @@ def test_check_command_reports_ready_without_showing_secrets(desk, engine, capsy
     assert "result  ready" in printed
     assert "GET /photos/jobs answered: 0 job(s)" in printed
     assert TOKEN not in printed and FLICKR_KEY not in printed
+
+
+# --------------------------------------------------------------------------- Liquipedia (photos lane, 13 Dec 2026)
+
+def _liquipedia(desk: Path, flickr, monkeypatch) -> str:
+    """The fake Flickr server, reached as "localhost", stands in for liquipedia.net."""
+    (desk / "config.json").write_text(json.dumps({"engine_url": json.loads((desk / "config.json").read_text())["engine_url"],
+                                                  "allowed_hosts": ["127.0.0.1", "localhost"]}))
+    monkeypatch.setattr(ph, "LIQUIPEDIA_HOSTS", ("localhost",))
+    monkeypatch.setattr(ph, "LIQUIPEDIA_GAP_S", 0.0)
+    return flickr.base.replace("127.0.0.1", "localhost")
+
+
+def test_liquipedia_is_allowed_by_default_and_has_its_own_family():
+    assert ph.host_allowed("https://liquipedia.net/commons/images/3/3a/Xipto_Canady.jpg", ph.ALLOWED_HOSTS)
+    assert ph.host_family("https://liquipedia.net/commons/images/3/3a/Xipto_Canady.jpg") == "liquipedia"
+    assert ph.host_family("https://live.staticflickr.com/65535/55335073920_abcdef1234_k.jpg") == "flickr"
+    assert not ph.host_allowed("https://liquipedia.net.example.com/x.jpg", ph.ALLOWED_HOSTS)
+
+
+def test_a_liquipedia_photo_is_cropped_and_never_walks_get_sizes(desk, engine, flickr, monkeypatch):
+    lp = _liquipedia(desk, flickr, monkeypatch)
+    path = "/commons/images/3/3a/Xipto_Canady_at_VCT_Pacific_Stage_2_2026.jpg"
+    flickr.files[path] = SOLO.read_bytes()
+    gone = "/commons/images/0/00/Gone_player.jpg"
+    engine.jobs = [job(30, 1, lp + path, subject="canady", src="liquipedia"),
+                   job(31, 1, lp + gone, subject="gone", src="liquipedia")]
+
+    assert run(desk) == 0
+
+    assert [u["kind"] for u in engine.uploads if u["draft"] == "30"] == ["thumb", "full"]
+    assert [r["draft"] for r in engine.rejects] == ["31"]
+    assert "Liquipedia answered HTTP 404" in engine.rejects[0]["body"]["reason"]
+    assert not flickr.api_calls, "a Liquipedia file has no Flickr sizes to walk"
+
+
+def test_liquipedia_refusals_never_cool_flickr_down(desk, engine, flickr, monkeypatch):
+    lp = _liquipedia(desk, flickr, monkeypatch)
+    monkeypatch.delenv("FLICKR_KEY")
+    paths = [f"/commons/images/a/a{i}/Player_{i}.jpg" for i in range(6)]
+    for path in paths:
+        flickr.status[path] = 429
+    flickr.files[K] = SOLO.read_bytes()
+    engine.jobs = [job(40 + i, 1, lp + path) for i, path in enumerate(paths)] + [job(12, 1, flickr.base + K)]
+
+    assert run(desk) == 0
+
+    state = json.loads((desk / "state.json").read_text())
+    assert state["lp_until"] > time.time() and "cdn_until" not in state
+    assert len([p for p in flickr.cdn if p.startswith("/commons/")]) == 5, "the sixth waits for the cooldown"
+    assert [u["kind"] for u in engine.uploads if u["draft"] == "12"] == ["thumb", "full"]
+
+
+def test_liquipedia_is_paced_at_two_seconds_without_slowing_flickr(tmp_path, monkeypatch):
+    clock, slept = [100.0], []
+
+    class Clock:
+        @staticmethod
+        def monotonic():
+            return clock[0]
+
+        @staticmethod
+        def sleep(s):
+            slept.append(round(s, 2))
+            clock[0] += s
+
+        time = staticmethod(time.time)
+
+    monkeypatch.setattr(ph, "time", Clock)
+    import logging
+    f = ph.Flickr(ph.Config(engine_url="https://example.invalid"), ph.SourceCache(tmp_path), {}, logging.getLogger("t"))
+    for family in ("liquipedia", "flickr", "liquipedia", "flickr"):
+        f._pace(family)
+    assert slept == [ph.LIQUIPEDIA_GAP_S]

@@ -62,7 +62,12 @@ GCP_PROJECT = "valbot-desk"
 INGEST_SECRET = "val-desk-ingest-token"
 FLICKR_SECRET = "flickr-api-key"
 FLICKR_API = "https://api.flickr.com/services/rest/"
-ALLOWED_HOSTS = ("staticflickr.com", "flickr.com")
+ALLOWED_HOSTS = ("staticflickr.com", "flickr.com", "liquipedia.net")
+# A person's own VALORANT Liquipedia photo is the engine's fallback before any arena frame (photos lane,
+# 13 Dec 2026). Liquipedia asks for one request every two seconds, and its refusals are its own: they
+# never cool Flickr down, and Flickr's never stop Liquipedia.
+LIQUIPEDIA_HOSTS = ("liquipedia.net",)
+LIQUIPEDIA_GAP_S = 2.1
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 USER_AGENT = "val-desk-photo-helper/1.0"
 
@@ -610,9 +615,22 @@ class SourceCache:
                 return
 
 
-def _cooldown_note(until: float) -> str:
-    return (f"Flickr's CDN refused this Mac {CDN_STREAK} times in a row; no downloads until "
+def _cooldown_note(until: float, family: str = "flickr") -> str:
+    who = "Liquipedia" if family == "liquipedia" else "Flickr's CDN"
+    return (f"{who} refused this Mac {CDN_STREAK} times in a row; no downloads until "
             f"{datetime.fromtimestamp(until).strftime('%H:%M')}")
+
+
+def host_family(url: str) -> str:
+    """Whose servers a URL is on, for pacing and cooldowns: "liquipedia" or "flickr"."""
+    try:
+        host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return "flickr"
+    return "liquipedia" if any(host == h or host.endswith("." + h) for h in LIQUIPEDIA_HOSTS) else "flickr"
+
+
+_STATE_UNTIL = {"flickr": "cdn_until", "liquipedia": "lp_until"}
 
 
 class Flickr:
@@ -622,29 +640,47 @@ class Flickr:
         self.cache = cache
         self.state = state
         self.log = log
-        self._last = 0.0
-        self._refusals = 0
+        self._last: dict[str, float] = {}
+        self._refusals = 0              # Flickr's streak (kept by this name: the tests read it)
+        self._streak: dict[str, int] = {}
         self._key = ""
         self._key_error = ""
-        try:
-            until = float(state.get("cdn_until") or 0)
-        except (TypeError, ValueError):
-            until = 0.0
-        self.blocked = _cooldown_note(until) if until > time.time() else ""
+        self.cooling: dict[str, str] = {}
+        for family, field in _STATE_UNTIL.items():
+            try:
+                until = float(state.get(field) or 0)
+            except (TypeError, ValueError):
+                until = 0.0
+            if until > time.time():
+                self.cooling[family] = _cooldown_note(until, family)
 
-    def _pace(self) -> None:
-        gap = time.monotonic() - self._last
-        if gap < FLICKR_GAP_S:
-            time.sleep(FLICKR_GAP_S - gap)
-        self._last = time.monotonic()
+    @property
+    def blocked(self) -> str:
+        """Flickr's cooldown note ("" when Flickr may be asked)."""
+        return self.cooling.get("flickr", "")
 
-    def _refused(self) -> None:
-        self._refusals += 1
-        if self._refusals >= CDN_STREAK and not self.blocked:
+    def _pace(self, family: str = "flickr") -> None:
+        need = LIQUIPEDIA_GAP_S if family == "liquipedia" else FLICKR_GAP_S
+        gap = time.monotonic() - self._last.get(family, 0.0)
+        if gap < need:
+            time.sleep(need - gap)
+        self._last[family] = time.monotonic()
+
+    def _refused(self, family: str = "flickr") -> None:
+        streak = self._streak.get(family, 0) + 1
+        self._streak[family] = streak
+        if family == "flickr":
+            self._refusals = streak
+        if streak >= CDN_STREAK and not self.cooling.get(family):
             until = time.time() + CDN_COOLDOWN_S
-            self.state["cdn_until"] = until
-            self.blocked = _cooldown_note(until)
-            self.log.info(f"flickr  {self.blocked}")
+            self.state[_STATE_UNTIL[family]] = until
+            self.cooling[family] = _cooldown_note(until, family)
+            self.log.info(f"{family:<7} {self.cooling[family]}")
+
+    def _served(self, family: str) -> None:
+        self._streak[family] = 0
+        if family == "flickr":
+            self._refusals = 0
 
     def get(self, url: str) -> Fetched:
         """One download. Never retried here: the throttle is per URL, so the walk asks for another.
@@ -652,7 +688,8 @@ class Flickr:
         Through requests when it is installed (the quote bot's venv has it). On 13 Dec 2026
         live.staticflickr.com answered every urllib download from this Mac with 429, whatever the
         headers, while the same URL came down 200 through requests and through curl."""
-        self._pace()
+        family = host_family(url)
+        self._pace(family)
         try:
             import requests
         except ImportError:
@@ -668,17 +705,18 @@ class Flickr:
                     return Fetched(None, None, f"redirected away from Flickr ({host})")
                 if response.status_code != 200:
                     if response.status_code in REFUSED:
-                        self._refused()
+                        self._refused(family)
                     return Fetched(response.status_code, None, f"HTTP {response.status_code}")
                 body = _read_capped_iter(response.iter_content(256 * 1024))
         except (requests.RequestException, OSError, ValueError) as exc:
             return Fetched(None, None, _short(exc))
         if not _looks_like_image(body):
             return Fetched(200, None, "not an image")
-        self._refusals = 0
+        self._served(family)
         return Fetched(200, body, "200")
 
     def _get_urllib(self, url: str) -> Fetched:
+        family = host_family(url)
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "image/*"})
         try:
             with FOLLOW_REDIRECTS.open(request, timeout=DOWNLOAD_TIMEOUT_S) as response:
@@ -692,13 +730,13 @@ class Flickr:
         except urllib.error.HTTPError as exc:
             exc.close()
             if exc.code in REFUSED:
-                self._refused()
+                self._refused(family)
             return Fetched(exc.code, None, f"HTTP {exc.code}")
         except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
             return Fetched(None, None, _short(exc))
         if not _looks_like_image(body):
             return Fetched(200, None, "not an image")
-        self._refusals = 0
+        self._served(family)
         return Fetched(200, body, "200")
 
     def key(self) -> str:
@@ -743,13 +781,18 @@ class Flickr:
         hit = self.cache.get(job.url)
         if hit:
             return hit, "cached"
-        if self.blocked:
-            raise Transient(self.blocked, waiting=True)
+        family = host_family(job.url)
+        if self.cooling.get(family):
+            raise Transient(self.cooling[family], waiting=True)
         first = self.get(job.url)
         if first.body is not None:
             return self.cache.put(job.url, first.body), size_name(job.url)
         if first.status is None or first.status == 200:
             raise Transient(first.note)   # the network, or not an image: try again next run
+        if family == "liquipedia":        # one file, one size: nothing to walk
+            if first.status in GONE:
+                raise Gone(f"Liquipedia answered {first.note} for this photo")
+            raise Transient(f"Liquipedia answered {first.note}")
         tried = [f"{size_name(job.url)} {first.note}"]
         photo_id = job.flickr_id or flickr_id(job.url)
         if not photo_id:
