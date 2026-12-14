@@ -21,3 +21,12 @@ def engine_http():
 
     with TestClient(engine_app.app) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def _no_x_pacing(monkeypatch):
+    """news.x spaces twitterapi.io requests 0.25 s apart; fake answers come at once, so tests skip the spacing
+    (tests/news/test_x.py checks it on its own)."""
+    from news import x
+
+    monkeypatch.setattr(x, "MIN_GAP_S", 0.0)

@@ -28,6 +28,14 @@ HOLE_TRIES = 3                  # a page-capped stretch that makes no progress 3
 HOLES_PER_SWEEP = 4             # page-capped stretches re-read per full sweep, oldest first
 UNTIL_CHARS = 22                # " until_time:" + 10 digits, for the hole queries
 RETRY_WAITS = (5, 10)           # a 503 is not charged; retry twice, then leave the watermark alone
+# twitterapi.io allows 20 requests a second per account, every client of the key together, and sends no
+# rate headers; over it, a 429 that clears within seconds (twitterapi.io/qps-limits). The 00:00 UTC full
+# sweep of 14 Dec met one on 1 of its 10 queries (27 handles). The desk now spaces its own requests and
+# retries a 429 after 1, 2 and 4 s (or the Retry-After it sends, up to 10 s); a query that still fails
+# leaves its handles' watermarks alone, so the next sweep reads the gap.
+RATE_WAITS = (1, 2, 4)
+RETRY_AFTER_MAX_S = 10.0
+MIN_GAP_S = 0.25                # at most 4 requests a second from the desk
 
 # The Riot and league accounts plus every trusted_report account (NEWS-PORT §1, priority='fast').
 FAST_HANDLES = (
@@ -37,8 +45,10 @@ FAST_HANDLES = (
 ).split()
 
 _sleep = time.sleep
+_pace_sleep = time.sleep
 _clock = time.monotonic
 _wall = time.time
+_last_request = {"at": float("-inf")}
 
 _MEDIA_HOST = re.compile(r"^https://pbs\.twimg\.com/")
 _LARGE = re.compile(r"^https://pbs\.twimg\.com/media/[^?]+$")
@@ -133,8 +143,8 @@ def pages_for(since: int, now_s: int, until: int | None = None) -> int:
 def _read(api_key: str, query: str, max_pages: int, timeout: float) -> dict[str, Any]:
     """One search, newest first, up to max_pages pages of 20.
     {pages, calls, tweets, failed, stop (402), capped, oldest (unix s of the oldest post read)}."""
-    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "stop": "", "capped": False,
-                           "oldest": None}
+    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "status": None, "stop": "",
+                           "capped": False, "oldest": None}
     cursor = ""
     for page_no in range(max_pages):
         status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout)
@@ -143,6 +153,7 @@ def _read(api_key: str, query: str, max_pages: int, timeout: float) -> dict[str,
             break
         if status != 200 or not isinstance(data, dict):
             out["failed"] = err or f"HTTP {status}"
+            out["status"] = status
             break
         out["calls"] += 1
         got = _tweets_of(data)
@@ -265,10 +276,29 @@ def normalize_x(pages: list[dict[str, Any]], sources: list[SourceRec]) -> list[R
     return rows
 
 
+def _pace() -> None:
+    """Space requests at least MIN_GAP_S apart."""
+    wait = MIN_GAP_S - (_clock() - _last_request["at"])
+    if wait > 0:
+        _pace_sleep(wait)
+    _last_request["at"] = _clock()
+
+
+def _retry_after(r: Any, default: float) -> float:
+    raw = (getattr(r, "headers", None) or {}).get("Retry-After")
+    try:
+        return max(0.0, min(float(raw), RETRY_AFTER_MAX_S))
+    except (TypeError, ValueError):
+        return float(default)
+
+
 def _get(url: str, api_key: str, params: dict[str, Any], timeout: float) -> tuple[int | None, Any, str]:
-    """(status, json, error). Retries a 503 after 5 s, then 10 s. Never retries a 402."""
+    """(status, json, error). Retries a 429 (too many requests a second) after 1, 2 and 4 s or its
+    Retry-After, and a 503 after 5 s, then 10 s. Never retries a 402."""
     waits = list(RETRY_WAITS)
+    rate_waits = list(RATE_WAITS)
     while True:
+        _pace()
         try:
             r = requests.get(url, headers={"X-API-Key": api_key}, params=params, timeout=timeout)
         except requests.RequestException as e:
@@ -279,6 +309,9 @@ def _get(url: str, api_key: str, params: dict[str, Any], timeout: float) -> tupl
             except ValueError:
                 return 200, None, "response was not JSON"
         err = scrub(f"HTTP {r.status_code} {r.text[:160]}", api_key)
+        if r.status_code == 429 and rate_waits:
+            _sleep(_retry_after(r, rate_waits.pop(0)))
+            continue
         if r.status_code == 503 and waits:
             _sleep(waits.pop(0))
             continue
@@ -352,7 +385,9 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
             stop_reason = got["stop"]
             result["errors"].append({"source": "x", "error": stop_reason})
         elif failed:
-            result["errors"].append({"source": f"x:query{bi + 1}", "error": failed})
+            result["errors"].append({"source": f"x:query{bi + 1}",
+                                     "error": f"{failed} ({len(handles)} handles keep their watermarks; the next "
+                                              f"sweep reads the gap)"})
         if got["capped"]:
             result["errors"].append({"source": f"x:query{bi + 1}",
                                      "error": f"page cap hit: {max_pages} pages of 20; the older posts in the window "
@@ -422,7 +457,7 @@ def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s
             for h in pack:
                 key = _hole_key(h)
                 if got["failed"]:
-                    cursors[key] = f"{since}:{until}:{tries + 1}"
+                    cursors[key] = f"{since}:{until}:{tries + (0 if got['status'] == 429 else 1)}"
                 elif not got["capped"]:
                     cursors.pop(key, None)
                 elif got["oldest"] is not None and since < got["oldest"] < until:
