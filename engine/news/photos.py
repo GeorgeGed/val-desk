@@ -666,11 +666,24 @@ def _num(v: Any) -> int:
         return 0
 
 
+# Flickr's API answered 429: nothing more is asked of it from this process for five minutes (the key is
+# shared with the Quote Desk, and Flickr allows 3,600 calls an hour across all of them).
+THROTTLE_COOLDOWN_S = 300.0
+_throttled_until = 0.0
+
+
 def _call(api_key: str, params: dict[str, str], timeout: float) -> dict[str, Any]:
     """One REST call; a failure comes back as {"stat": "fail", "message": ...} (the key scrubbed)."""
+    global _throttled_until
+    if time.time() < _throttled_until:
+        return {"stat": "fail", "message": "Flickr asked for a pause (HTTP 429); not asked again yet",
+                "throttled": True}
     query = {**params, "api_key": api_key, "format": "json", "nojsoncallback": "1"}
     try:
         r = requests.get(FLICKR_REST, params=query, timeout=timeout)
+        if r.status_code == 429:
+            _throttled_until = time.time() + THROTTLE_COOLDOWN_S
+            return {"stat": "fail", "message": "HTTP 429", "throttled": True}
         if r.status_code != 200:
             return {"stat": "fail", "message": f"HTTP {r.status_code}"}
         data = r.json()
@@ -721,13 +734,19 @@ class _Searcher:
         self.gap_s = gap_s
         self.errors: list[ErrorRow] = []
         self.plan: list[tuple[str, str, str]] = []      # every query sent, in order
+        self.throttled = False                          # Flickr answered 429: nothing more this pick
 
     def _one(self, text: str, owner: str, gap: float, mode: str = "text") -> dict[str, Any]:
+        if self.throttled:
+            return {"stat": "fail", "message": "skipped: Flickr asked for a pause", "throttled": True}
         if self.calls and gap:
             _sleep(gap)
         self.calls += 1
         params = tag_params(text, owner) if mode == "tags" else search_params(text, owner)
         r = _call(self.api_key, params, self.timeout)
+        if r.get("throttled"):
+            self.throttled = True
+            self.left = 0
         if r.get("stat") != "ok":
             what = f"tags {text!r}" if mode == "tags" else repr(text)
             self.errors.append({"source": "flickr", "error": f"search {OWNERS.get(owner, owner)} for {what}: "
@@ -743,7 +762,7 @@ class _Searcher:
         plan = list(queries)[:max(0, self.left)]
         self.left -= len(plan)
         responses = [self._one(t, o, self.gap_s, m) for m, t, o in plan]
-        if retry and plan and flickr_refused(responses):
+        if retry and plan and flickr_refused(responses) and not self.throttled:
             again = [i for i, r in enumerate(responses) if r.get("stat") != "ok"] or list(range(len(plan)))
             again = again[:self.left]  # the retry counts against the same cap (Flickr allows 3,600 calls an hour)
             self.left -= len(again)
@@ -1079,6 +1098,11 @@ def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[
             continue
         if homonym_conflict(x.caption, x.tags, person, idx, own_team_names):
             continue
+        # A handle the roster does not know is anybody's: Riot's caption naming "Surf" alone is a Surf, not
+        # necessarily ours (draft 182 found XERXIA's 2022 Surf for a Xipto story). Such a frame must name the
+        # story's team; Riot's own player tag keeps the fixture check below (n8n's Kachoww case).
+        if person.get("unrostered") and team and not x.tag_only and not names_team(x):
+            continue
         x.matchup = matchup_of(x.raw_description)
         matched.append(x)
 
@@ -1328,9 +1352,9 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             out += rotate_photos(got, history, lambda c, s=p["handle"].lower(): s, now)
         return out
 
-    def moments() -> list[PhotoChoice]:
+    def moments(team: dict[str, Any] | None = None) -> list[PhotoChoice]:
         """A team's own trophy lifts; for a story with no one in it, the iconic moments it fits."""
-        team = story.team
+        team = team or story.team
         if team:
             subject = "team:" + str(team["name"]).lower()
             return [{**m, "subject": subject} for m in team_moments([team["name"], team.get("code"),
@@ -1353,8 +1377,10 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         pool = group + named + lp + lifts
     ranked = rotate_photos(pool, history, lambda c: c.get("subject") or story.subject, now)
     rotated = [c for c in ranked if not avoided(c)]
-    stage_all = stage_rows(item_key, story.subject)
-    stage_free = [c for c in rotate_photos(stage_all, history, lambda c: "stage", now) if not avoided(c)] or stage_all
+    stage_all = rotate_photos(stage_rows(item_key, story.subject), history, lambda c: "stage", now)
+    # Four arena frames serve every story that has nothing else: the ones off the desk first, and when all
+    # four are on it, still two different ones.
+    stage_free = [c for c in stage_all if not avoided(c)] + [c for c in stage_all if avoided(c)]
     if rotated:
         slot1 = rotated[0]
     elif ranked:
@@ -1368,7 +1394,9 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
 
     # 3. Image 2: never the same frame, never the same subject's same shoot.
     def differs(c: dict[str, Any]) -> bool:
-        if not slot1 or not c or avoided(c) or _key_of(c) == _key_of(slot1) or c.get("url") == slot1.get("url"):
+        if not slot1 or not c or _key_of(c) == _key_of(slot1) or c.get("url") == slot1.get("url"):
+            return False
+        if avoided(c) and c.get("card_type") != "stage":
             return False
         if c.get("src") == "liquipedia" and norm(c.get("subject")) == norm(slot1.get("subject")):
             # Liquipedia's editors upload Riot's own frames: the person's file is another picture only when
@@ -1400,7 +1428,11 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         people = ([story.person] if story.person else []) + ([other.person] if other and other.person else []) + \
             (story.background if had_person else named_people)
         yield liquipedia(people)
-        yield moments()
+        if not had_person:
+            yield moments()
+        elif other is not None and other.team:
+            # A person story shows a trophy lift only when the copy chose the team as its second image.
+            yield moments(other.team)
         yield stage_free
 
     slot2 = None

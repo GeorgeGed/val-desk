@@ -8,3 +8,6 @@ artifact/build/
 .DS_Store
 node_modules/
 *.log
+
+# photos lane: dry-run picks and helper crops (never committed)
+proof/

@@ -368,3 +368,44 @@ def test_a_failed_liquipedia_lookup_is_never_cached():
     got = lp.lookup_choices([{"handle": "canady", "unrostered": True}], {"name": "Xipto Esports"}, client=client,
                             cache_get=cached.get, cache_put=lambda k, v: cached.__setitem__(k, v))
     assert got == [] and cached == {} and client.errors and "timed out" in client.errors[0]
+
+
+def test_an_unknown_handle_in_another_teams_caption_is_not_our_player(monkeypatch, idx):
+    # Draft 182: Riot's 2022 "Surf of XERXIA" for a Xipto story. Liquipedia's file names Xipto: that one.
+    xerxia = photo("52331265318", GLOBAL, "Surf of XERXIA Esports poses during VALORANT Champions 2022 Features Day",
+                   "2022-08-27", w=1365, h=2048)
+    monkeypatch.setattr(requests, "get", TagFlickr(by_text={"Surf": [xerxia]}))
+    subs = [{"kind": "team", "name": "Xipto Esports", "flag": "🇹🇭", "verified": False, "handle": None, "team_code": None}]
+    pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Xipto Esports", second="", uses=[], now=NOW, idx=idx,
+                                background=["Surf"],
+                                lp_lookup=lambda people, team: [lp_choice("Surf", "Xipto Surf at VCT Pacific Stage 2 2026.jpg")])
+    assert pick["slot1"]["src"] == "liquipedia" and "52331265318" not in [c.get("flickr_id") for c in pick["candidates"]]
+
+
+def test_with_every_arena_frame_on_the_desk_two_different_ones_still(monkeypatch, idx):
+    monkeypatch.setattr(requests, "get", TagFlickr())
+    every = {p["flickr_id"] for p in ph.STAGE_PHOTOS}
+    pick, _, _ = ph.pick_photos("fk", subjects=[], primary="", second="", uses=[], now=NOW, idx=idx, item_key="x:184",
+                                avoid=every)
+    assert pick["slot1"]["card_type"] == pick["slot2"]["card_type"] == "stage"
+    assert pick["slot1"]["flickr_id"] != pick["slot2"]["flickr_id"]
+
+
+def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx):
+    monkeypatch.setattr(ph, "_throttled_until", 0.0)
+    calls = []
+
+    def throttled(url, params=None, headers=None, timeout=None, **kw):
+        calls.append(dict(params))
+        return FakeResponse(429, None, text="Too Many Requests")
+
+    monkeypatch.setattr(requests, "get", throttled)
+    subs = resolve_subjects([{"kind": "person", "name": "Veqaj"}, {"kind": "team", "name": "FNATIC"}], idx)
+    pick, spend, errors = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="FNATIC", uses=[], now=NOW, idx=idx)
+    assert len(calls) == 1 and spend[0]["n"] == 1, "no retry, no second subject, no team: Flickr asked for a pause"
+    assert [e["error"] for e in errors] == ["search valorantesports for 'Veqaj': HTTP 429"]
+    # Nothing from Flickr: the arena, then FNATIC's own trophy lift (the copy chose FNATIC as image 2).
+    assert pick["slot1"]["card_type"] == "stage" and pick["slot2"]["moment"]["teams"][0] == "FNATIC"
+    pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="", uses=[], now=NOW, idx=idx)
+    assert pick["slot2"]["card_type"] == "stage", "no second subject: no trophy lift on a player's card"
+    assert len(calls) == 1, "the next story inside five minutes asks nothing"
