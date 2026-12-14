@@ -101,7 +101,11 @@ def _get(desk: Desk, segs: list[str], q: dict) -> dict:
     if route == "lib" and segs[2:3] == ["player"] and len(segs) == 3:
         return library.player(desk, q)
     if route == "results":
-        return {"queue": [], "recent": [], "last": None, "lastPoll": None}
+        from . import results as results_lane
+        return results_lane.board_results(desk)
+    if route == "stats":
+        from . import results as results_lane
+        return results_lane.board_results(desk, lane="stats")
     if route == "tier2":
         return {"stories": [], "results": [], "flagAt": int(desk.settings().get("t2FlagScore") or 8)}
     if route == "perf":
@@ -235,7 +239,12 @@ def _post(desk: Desk, segs: list[str], body: Any) -> dict:
         desk.store.set(SETTINGS, PLAYBOOK_DOC, {"notes": notes[:20000], "at": iso(desk.now())})
         return {"ok": True, "notes": notes[:20000], "playbook": None}
     if route == "results":
-        return {"error": "Result posts are off in this beta."}
+        from . import results as results_lane
+        b = body if isinstance(body, dict) else {}
+        try:
+            return results_lane.queue_post(desk, str(b.get("url") or ""), str(b.get("stinker") or ""))
+        except ValueError as exc:
+            raise BoardError(str(exc)) from None
     if route == "sources":
         return toggle_source(desk, body)
     if route == "settings":
@@ -431,12 +440,13 @@ def upload_photo(desk: Desk, draft_id: int, slot: str, body: Any) -> dict:
 
 def new_photo(desk: Desk, draft_id: int, slot: str) -> dict:
     doc = _need(desk, draft_id)
-    nxt = next_candidate(desk, doc)
+    nxt = next_candidate(desk, doc, slot)
     if nxt:
         new = assign(desk, draft_id, slot, nxt)
         waiting = bool(slot_wants(((new or {}).get("photos") or {}).get(slot)))
         return {"ok": True, "pending": waiting}
-    who = (doc.get("secondSubject") if slot == "2" else "") or doc.get("photoSubject") or ""
+    who = (doc.get("slotSubjects") or {}).get(slot) or (doc.get("secondSubject") if slot == "2" else "") \
+        or doc.get("photoSubject") or ""
     if not who or not desk.key("FLICKR_KEY"):
         msg = f"No unused photos of {who} left." if who else "No unused photos left."
         mutate_draft(desk, draft_id, lambda d: {**d, "imgMsg": msg})

@@ -25,7 +25,10 @@ from news import rss as news_rss
 from news import triage as news_triage
 from news import x as news_x
 
+from . import graphics
 from . import newslane
+from . import results as results_lane
+from . import stats as stats_lane
 from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, find_stories, get_draft, get_extras, market_title, mutate_draft,
                      new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
@@ -33,6 +36,7 @@ from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import assign, excluded_ids, lean_choice, ready_slot, recent_uses, record_use
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
+from .store import DRAFTS as DRAFTS_COLL
 from .util import epoch_minute, first_line, iso, london_day, parse_iso
 
 LOCK = "tick"
@@ -151,9 +155,12 @@ class Tick:
         if problem:
             self.err("roster", problem)
         self.step("queue", self.process_queue)
+        self.step("results", self.results)
+        self.step("stats", self.stats)
         self.step("intake", self.intake)
         self.step("triage", self.triage)
         self.step("drafts", self.draft_ready)
+        self.step("cards", self.cards)
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:
@@ -186,6 +193,39 @@ class Tick:
             "triaged": s["triaged"], "drafted": s["drafted"], "errors": s["errors"], "paused": s["paused"],
             "full": s["full"], "queue": s["queue"],
             "errorSources": sorted({e["source"] for e in self.errors})[:10]})
+
+    # ── results, stats and their cards (desk/results.py, desk/stats.py, desk/graphics.py) ──
+    def results(self) -> None:
+        self.lanes["results"] = results_lane.run(self)
+
+    def stats(self) -> None:
+        self.lanes["stats"] = stats_lane.run(self)
+
+    def cards(self) -> None:
+        """Draw any result/stats card whose photo arrived without an upload (a picked or uploaded image,
+        a stage photo already in the bucket) or whose words changed."""
+        since = iso(self.now - timedelta(hours=6))
+        drawn = 0
+        for d in self.store.query(DRAFTS_COLL, [("updatedAt", ">", since)]):
+            cards = d.get("cards") or {}
+            if not cards or self.time_left() < 20:
+                continue
+            for slot_no in ("1", "2"):
+                spec, slot = cards.get(slot_no), (d.get("photos") or {}).get(slot_no) or {}
+                if not spec or not (slot.get("has") or {}).get("full"):
+                    continue
+                made = slot.get("card") or {}
+                keys = slot.get("keys") or {}
+                if made.get("v") == slot.get("v") and made.get("hash") == graphics.spec_hash(spec) \
+                        and keys.get("full") == made.get("full") and keys.get("thumb") == made.get("thumb"):
+                    continue
+                note = graphics.compose_slot(self.desk, int(d["id"]), slot_no)
+                if note:
+                    self.err("cards", f"draft {d['id']} slot {slot_no}: {note}")
+                else:
+                    drawn += 1
+        if drawn:
+            self.lanes["cards"] = f"Drew {drawn} card{'s' if drawn != 1 else ''}."
 
     # ── queued board work ─────────────────────────────────────────────────
     def process_queue(self) -> None:
@@ -436,22 +476,31 @@ class Tick:
         if not doc:
             return
         slot = str(e.get("slot") or "1")
-        who = (doc.get("secondSubject") if slot == "2" else "") or doc.get("photoSubject") or ""
+        per_slot = str((doc.get("slotSubjects") or {}).get(slot) or "")   # results/stats: one person per slot
+        who = per_slot or (doc.get("secondSubject") if slot == "2" else "") or doc.get("photoSubject") or ""
         api_key = self.desk.key("FLICKR_KEY")
         if not api_key:
             raise RuntimeError("FLICKR_KEY is not set.")
         pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
-                                                      primary=doc.get("photoSubject") or "",
-                                                      second=doc.get("secondSubject") or "", uses=self.uses(),
-                                                      now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "")
+                                                      primary=per_slot or doc.get("photoSubject") or "",
+                                                      second="" if per_slot else doc.get("secondSubject") or "",
+                                                      uses=self.uses(), now=self.now, idx=self.idx,
+                                                      item_key=doc.get("itemKey") or "")
         self.absorb(spend, errors)
         pick = pick or {}
-        order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
+        if per_slot:
+            order = [pick.get("slot1"), pick.get("slot2")]
+        else:
+            order = [pick.get("slot2"), pick.get("slot1")] if slot == "2" else [pick.get("slot1"), pick.get("slot2")]
         skip = excluded_ids(doc)
+        card = (doc.get("cards") or {}).get(slot) or {}
+        performer = doc.get("lane") == "stats" and bool(card) and card.get("kind") != "chart"
         pool, seen = [], set()
         for c in order + list(pick.get("candidates") or []):
             if not isinstance(c, dict):
                 continue
+            if performer and not stats_lane.own_photo(c):
+                continue                                    # a performer card is the player's own photo
             cid = str(c.get("flickr_id") or c.get("key") or c.get("url") or "")
             if not cid or cid in skip or cid in seen:
                 continue
@@ -459,7 +508,12 @@ class Tick:
             pool.append(c)
         if pool:
             assign(self.desk, doc["id"], slot, pool[0])
-            set_extras(self.desk, doc["id"], {"candidates": [lean_choice(c) for c in pool[1:41]]})
+            rest = [lean_choice(c) for c in pool[1:41]]
+            if per_slot:
+                per = dict(get_extras(self.desk, doc["id"]).get("slotCandidates") or {})
+                set_extras(self.desk, doc["id"], {"slotCandidates": {**per, slot: rest}})
+            else:
+                set_extras(self.desk, doc["id"], {"candidates": rest})
             record_use(self.desk, pool[0], "story second" if slot == "2" else "story", doc.get("subjects") or [],
                        self.now)
         else:

@@ -43,8 +43,9 @@ def library(desk: Desk) -> dict:
                       "roster": players.get(str(t.get("code") or ""), [])})
     stock = [{"key": str(p.get("key")), "label": str(p.get("label") or p.get("key")),
               "category": str(p.get("category") or "misc")} for p in stage_photos()]
-    return {"teams": teams, "events": [], "results": [], "markets": [], "stock": stock, "vrs": "",
-            "at": iso(desk.now())}
+    from .results import library_results
+    return {"teams": teams, "events": [], "results": library_results(desk, desk.now()), "markets": [], "stock": stock,
+            "vrs": "", "at": iso(desk.now())}
 
 
 def _tile(p: dict) -> dict:

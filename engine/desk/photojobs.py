@@ -123,9 +123,22 @@ def excluded_ids(doc: dict) -> set[str]:
     return out
 
 
-def next_candidate(desk: Desk, doc: dict) -> dict | None:
-    """The best stored candidate not yet shown, used or refused for this draft; it leaves the list."""
+def next_candidate(desk: Desk, doc: dict, slot: str | None = None) -> dict | None:
+    """The best stored candidate not yet shown, used or refused for this draft; it leaves the list.
+    Drafts whose two slots show two different people (results, stats) keep one list per slot
+    (draftx.slotCandidates), so slot 2 never falls back to slot 1's person."""
     extras = get_extras(desk, doc["id"])
+    per_slot = extras.get("slotCandidates") if isinstance(extras.get("slotCandidates"), dict) else None
+    if per_slot is not None and slot in ("1", "2"):
+        cands = [c for c in (per_slot.get(slot) or []) if isinstance(c, dict)]
+        skip = excluded_ids(doc)
+        for i, c in enumerate(cands):
+            if choice_id(c) and choice_id(c) not in skip:
+                set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: cands[i + 1:]}})
+                return c
+        if cands:
+            set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: []}})
+        return None
     cands = [c for c in (extras.get("candidates") or []) if isinstance(c, dict)]
     skip = excluded_ids(doc)
     for i, c in enumerate(cands):
@@ -314,6 +327,12 @@ def upload(desk: Desk, job_id: str, slot: str, kind: str, v: str | None, data: b
         return 409, {"error": "Stale photo version: the slot has moved on."}
     if stored.get("src") == "stock" and stored.get("key") and kind == "full" and not stock_keys(desk, stored["key"]):
         _mark_stock(desk, stored["key"], "full", gcs)
+    if (new.get("cards") or {}).get(slot):
+        from .graphics import compose_slot       # results/stats: draw the card on the photo that just landed
+        note = compose_slot(desk, draft_id, slot)
+        if note and kind == "full":
+            mutate_draft(desk, draft_id, lambda d: {**d, "imgMsg": note[:200]})
+        new = get_draft(desk, draft_id) or new
     return 200, {"ok": True, "imgV": str(new.get("imgV")), "key": gcs}
 
 
@@ -389,7 +408,7 @@ def reject(desk: Desk, job_id: str, slot: str, v: str | None, reason: str) -> tu
         return d
 
     doc = mutate_draft(desk, draft_id, fn_draft) or doc
-    nxt = next_candidate(desk, doc)
+    nxt = next_candidate(desk, doc, slot)
     who = cur.get("subject") or doc.get("photoSubject") or "this subject"
     msg = "" if nxt else f"No usable photo of {who} left: the Mac helper turned down {len(doc.get('rejected') or [])}."
     new = assign(desk, draft_id, slot, nxt, msg=msg)
