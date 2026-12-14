@@ -54,7 +54,8 @@ def post_payload(item: RawItem, verdict: dict[str, Any] | None) -> dict[str, Any
                                       "region": v.get("region")}}
     focus = item.get("focus")
     if isinstance(focus, dict) and focus:
-        out["focus"] = {k: focus.get(k) for k in ("kind", "person", "team", "region", "action") if focus.get(k)}
+        out["focus"] = {k: focus.get(k) for k in ("kind", "person", "people", "team", "region", "action")
+                        if focus.get(k)}
     return out
 
 

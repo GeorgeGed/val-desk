@@ -75,3 +75,12 @@ def test_market_line():
     assert market_line("update", "GAME_UPDATE") == ("Trade on everything VALORANT: polymarket.com/esports/valorant",
                                                     "https://polymarket.com/esports/valorant")
     assert market_line("drama", "REPORT")[0].startswith("Trade on everything VALORANT")
+
+
+def test_a_written_flag_is_on_the_name_s_own_line():
+    """14 Dec: in a list written flag first, the flag after a line break is the next person's, never this one's."""
+    from news.roster import written_flag
+    listing = "🇹🇷 baha\n🇧🇷 dRKY\nNyanist\n🇹🇷 b0nasera"
+    assert [written_flag(n, listing) for n in ("baha", "dRKY", "Nyanist", "b0nasera")] == ["🇹🇷", "🇧🇷", None, "🇹🇷"]
+    assert written_flag("autumn", "⬆️ autumn 🇦🇺 (from GE)\n⬆️ xavi8k 🇵🇭 (from GE)") == "🇦🇺"
+    assert written_flag("Fire Flux", "🇹🇷 Fire Flux, TESFED") == "🇹🇷"

@@ -72,7 +72,10 @@ CLOCKS: dict[str, tuple[int, str]] = {
 SOURCE_MIN_LEFT_S = 60.0                # a due source waits for the next tick when less time than this is left
 PRUNE_EVERY = timedelta(hours=1)
 OLD_SWEEP_EVERY = timedelta(minutes=30)
-MAX_SOURCES = 8             # a card lists at most this many sources, the first post first
+MAX_SOURCES = 8                    # a card lists at most this many sources, the first post first
+ROSTER_WINDOW = timedelta(hours=6)  # one team's moves posted this close together are one card
+ROSTER_LIVE = ("unsorted", "held", "scheduled", "posted")
+ROSTER_REFRESH_MAX = 6             # rewrites of one card as later posts join it
 STATE_DOC = "state"
 CATEGORIES = {"roster", "official", "drama", "update", "other", "market", "quote", "result", "schedule", "stat",
               "stats", "meme", "clip"}
@@ -896,14 +899,28 @@ class Tick:
 
     def _split(self, doc: dict, verdict: dict) -> int:
         """A post that carries several stories becomes one item per story (news/splits.py): "<key>#<n>" with
-        the story in `focus`, and the post's own item gets its main story's focus. Returns the items made."""
+        the story in `focus`, and the post's own item gets its main story's focus. One team's moves are one story
+        (news_splits.group: Fire Flux's six cards, 14 Dec), so only another team or region splits. Returns the
+        items made."""
         others = [o for o in verdict.get("others") or [] if isinstance(o, dict) and o.get("kind")]
-        others = others[:news_splits.MAX_SPLIT]
         key = str(doc.get("key") or "")
         if not others or news_splits.SEP in key:
             return 0
+        subjects = [s for s in verdict.get("subjects") or [] if isinstance(s, dict)]
+        person = next((s.get("name") for s in subjects if s.get("kind") == "person"), None)
+        team = next((s.get("name") for s in subjects if s.get("kind") == "team"), None)
+        others, members = news_splits.group(others, kind=verdict.get("kind"), person=person, team=team,
+                                            same=lambda a, b: newslane.same_org(a, b, self.idx))
+        others = others[:news_splits.MAX_SPLIT]
         item = doc.get("item") or {}
-        doc["item"] = {**item, "focus": news_splits.focus_of(verdict)}
+        if members:
+            self.summary["joined"] = int(self.summary.get("joined") or 0) + len(members)
+            # The writer names everyone (news/draft.py card_people); `people` is no focus, so the post's own keys
+            # stay those of one story.
+            doc["item"] = {**item, "people": list(dict.fromkeys(([person] if person else []) + members))}
+        if not others:
+            return 0                       # one team's moves: one card, written from the whole post
+        doc["item"] = {**doc["item"], "focus": news_splits.focus_of(verdict, people=members)}
         made = 0
         for n, other in enumerate(others, 1):
             child = news_splits.child_item(item, other, n)
@@ -969,6 +986,8 @@ class Tick:
         source = self.by_key.get(item.get("source_key") or "")
         key = self.claude_key()
         certainty = str(verdict.get("certainty") or "")
+        if self._join_roster(doc, verdict, certainty):
+            return                              # one team's moves, posted one by one: one card
         outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [], certainty,
                                          item=item)
         weak = None              # the story's card, when the version this post makes may replace it
@@ -1289,7 +1308,7 @@ class Tick:
                 try:
                     newslane.remember_card(self.desk, doc, now=self.now, idx=self.idx, names=newslane.names_of(
                         fields["subjects"], team=team, region=str((verdict or {}).get("region") or ""),
-                        focus=item.get("focus"), idx=self.idx))
+                        focus=item.get("focus"), idx=self.idx), org=newslane.org_of(verdict, item))
                 except Exception as exc:  # noqa: BLE001 - the card stands; only the same-story list misses it
                     self.err("dedupe", exc)
         self._photos_for(doc, copy, item)
@@ -1502,12 +1521,154 @@ class Tick:
             self.err("dedupe", exc)
             return False
 
-    def _fold(self, doc: dict, match: dict, copy: dict | None = None) -> None:
+    # ── one team's moves, posted one by one (14 Dec: one tweet per player is typical) ──
+    def _join_roster(self, doc: dict, verdict: dict, certainty: str) -> bool:
+        """A roster post joins the open card of the same team's moves the same way from the last few hours instead
+        of making a card of its own. A post that only repeats the card's names just joins it. One that names
+        someone new joins a card George has not touched (copied, edited, moved, in work, redrawing, scheduled or
+        posted) and that is as sure as the post, and the caption is written again to list everyone. If he has the
+        card, the post is a report and the card is confirmed (or the other way round), or the new version cannot be
+        posted, the post makes its own card. A confirmed post never joins a card that words it as a report: it
+        replaces that card the usual way."""
+        item = doc.get("item") or {}
+        found = self._roster_card(item, verdict)
+        if found is None:
+            return False
+        card, adds = found
+        confirmed = certainty == "confirmed"
+        if confirmed and card.get("certainty") != "confirmed" and news_copycheck.hedged(card.get("caption")):
+            return False
+        if adds and (confirmed != (card.get("certainty") == "confirmed") or not self._untouched(card)
+                     or not self._refresh_roster(card, doc)):
+            return False
+        org = newslane.org_of(verdict, item)
+        self._fold(doc, {"draftId": card["id"], "title": card.get("title") or card.get("headline") or ""},
+                   why=f"Joined #{card['id']}, the card for {org}'s moves"
+                       + (f" (added {', '.join(adds[:6])})" if adds else ""))
+        self.summary["rosterJoins"] = int(self.summary.get("rosterJoins") or 0) + 1
+        return True
+
+    def _roster_card(self, item: dict, verdict: dict) -> tuple[dict, list[str]] | None:
+        """(the card of the same team's moves the same way, posted within ROSTER_WINDOW of this post and still
+        live, the people this post names that its caption does not), or None."""
+        way = news_splits.direction(verdict.get("kind"))
+        org = newslane.org_of(verdict, item)
+        if not way or not org:
+            return None
+        posted = parse_iso(item.get("posted_at")) or self.now
+        src = news_splits.parent_key(str(item.get("key") or ""))
+        try:
+            entries = newslane.recent_cards(self.desk, self.now, self.idx)
+        except Exception as exc:  # noqa: BLE001 - never blocks a draft
+            self.err("dedupe", exc)
+            return None
+        for e in sorted(entries, key=lambda e: str(e.get("at") or ""), reverse=True):
+            when = parse_iso(e.get("post")) or parse_iso(e.get("at"))
+            if e.get("src") == src or when is None or abs(posted - when) > ROSTER_WINDOW:
+                continue
+            if (e.get("kind") and news_splits.direction(e["kind"]) != way) or \
+                    (e.get("org") and not newslane.same_org(e["org"], org, self.idx)):
+                continue
+            card = self._card({"draftId": e.get("id")})
+            if (not card or card.get("column") not in ROSTER_LIVE or desk_lane(card) != newslane.LANE
+                    or news_splits.direction(card.get("eventKind")) != way):
+                continue
+            if not e.get("org"):           # a card listed before the list kept teams: read its verdict
+                extras = get_extras(self.desk, card["id"])
+                if not newslane.same_org(newslane.org_of(extras.get("verdict"), extras.get("item")), org, self.idx):
+                    continue
+            adds = news_splits.missing_people(news_splits.post_people(item, verdict), str(card.get("caption") or ""))
+            if adds:
+                # A name the post only mentions, which the writer already had and left out, is no reason to write
+                # the card again; a name the post is about always is.
+                about = {n.lower() for n in news_splits.post_people(item, verdict, flagged=False)}
+                seen = {str(n).lower() for n in get_extras(self.desk, card["id"]).get("rosterNames") or []}
+                adds = [n for n in adds if n.lower() in about or n.lower() not in seen]
+            return card, adds
+        return None
+
+    @staticmethod
+    def _untouched(card: dict | None) -> bool:
+        """George has not copied, edited, moved, scheduled, posted, started work on or asked to redraw the card."""
+        return bool(card) and card.get("column") in ("unsorted", "held") and not any(
+            card.get(k) for k in ("edited", "moved", "inWorkSince", "copiedAt", "linkLine")) and not any(
+            (card.get("pending") or {}).values())
+
+    def _refresh_roster(self, card: dict, doc: dict) -> bool:
+        """Write the card again from its own post and every later post that joined it, so the caption lists
+        everyone. Only while George has not touched it, and a card that can be posted never turns into a held one.
+        The merged post becomes the card's post, so a redraw keeps everyone; the first post stays in rosterBase.
+        True when the new caption is on the card."""
+        key = self.claude_key()
+        extras = get_extras(self.desk, card["id"])
+        base = extras.get("rosterBase") or extras.get("item")
+        if not key or not isinstance(base, dict) or not str(base.get("text") or "").strip():
+            return False
+        if int(extras.get("rosterRefreshes") or 0) >= ROSTER_REFRESH_MAX:
+            return False
+        item = doc.get("item") or {}
+        focus = item.get("focus") if isinstance(item.get("focus"), dict) else {}
+        verdict = extras.get("verdict") or {}
+        mentioned = news_splits.post_people(item, doc.get("verdict") or {})
+        later = [p for p in extras.get("rosterPosts") or [] if isinstance(p, dict)]
+        later.append({"author": str(item.get("author") or ""), "text": str(item.get("text") or "")[:1500],
+                      "url": str(item.get("url") or ""), "posted_at": str(item.get("posted_at") or ""),
+                      "people": news_splits.post_people(item, doc.get("verdict") or {}, flagged=False),
+                      # a round-up's part about this team: the rest of that post is other teams' news
+                      "about": f"only its part about {focus['team']}'s moves counts here" if focus.get("team") else ""})
+        merged = {**base, "text": str(base.get("text") or "") + "".join(
+            f"\n\nLater post by @{p['author']}" + (f" ({p['about']})" if p.get("about") else "") + f": {p['text']}"
+            for p in later)}
+        everyone = _union(news_draft.card_people(base) or news_splits.post_people(base, verdict, flagged=False),
+                          *[p.get("people") or [] for p in later])
+        merged["people"] = everyone
+        self.check_cap()
+        copy, spend, errors = self.write(key, merged, verdict=verdict,
+                                         source=self.by_key.get(base.get("source_key") or ""))
+        self.absorb(spend, errors)
+        copy = copy or {}
+        if not str(copy.get("caption") or "").strip():
+            return False
+        fields = self._copy_fields(copy, verdict, merged)
+        keep = {k: fields[k] for k in ("caption", "captionAlts", "headline", "title", "label", "holdReason",
+                                       "subjects", "certainty", "rumor")}
+
+        applied = {"yes": False}
+
+        def fn(d: dict) -> dict | None:
+            applied["yes"] = False          # a transaction may run this again: the last run decides
+            if not self._untouched(d) or (keep["holdReason"] and d.get("column") != "held"):
+                return None
+            d.update(keep)
+            if not keep["holdReason"]:
+                d["column"] = "unsorted"
+            d["rev"] = int(d.get("rev") or 1) + 1
+            applied["yes"] = True
+            return d
+
+        after = mutate_draft(self.desk, card["id"], fn) or {}
+        if not applied["yes"]:
+            return False
+        names = _union(extras.get("rosterNames") or [], everyone, mentioned)
+        set_extras(self.desk, card["id"], {"copy": copy, "item": merged, "rosterBase": base, "rosterPosts": later,
+                                           "rosterNames": names[:40],
+                                           "rosterRefreshes": int(extras.get("rosterRefreshes") or 0) + 1})
+        org = newslane.org_of(verdict, base)
+        try:
+            newslane.remember_card(self.desk, after, now=self.now, idx=self.idx, org=org, names=newslane.names_of(
+                after.get("subjects"), team=org, region=str(verdict.get("region") or ""), focus=base.get("focus"),
+                idx=self.idx))
+        except Exception as exc:  # noqa: BLE001 - the card stands; only the same-story list misses the names
+            self.err("dedupe", exc)
+        self.summary["rosterRefreshes"] = int(self.summary.get("rosterRefreshes") or 0) + 1
+        return True
+
+    def _fold(self, doc: dict, match: dict, copy: dict | None = None, why: str = "") -> None:
         """The same story as a card the desk already has: this post joins that card's sources and no new card is
         made (round 2: "sometimes you're posting the same tweet twice"). The item records which card it joined."""
         item = doc.get("item") or {}
         card_id = match.get("draftId")
-        why = f"Same story as #{card_id}: {match.get('title') or match.get('eventKey') or ''}".strip()
+        why = why or f"Same story as #{card_id}: {match.get('title') or match.get('eventKey') or ''}".strip()
         add = self._sources(item, copy, self.by_key.get(item.get("source_key") or ""))
 
         def fn(d: dict) -> dict | None:
@@ -1586,6 +1747,17 @@ class Tick:
         self.store.set(CURSORS, STATE_DOC, {**latest, "lastPrune": iso(self.now)})
         if n:
             self.lanes["prune"] = f"Removed {n} old rows."
+
+
+def _union(*lists: Any) -> list[str]:
+    """The names of several lists, each once (case aside), in order."""
+    out: list[str] = []
+    for names in lists:
+        for n in names or []:
+            n = str(n or "").strip()
+            if n and n.lower() not in {x.lower() for x in out}:
+                out.append(n)
+    return out
 
 
 def _strip(row: dict) -> dict:

@@ -155,3 +155,75 @@ def test_alternative_captions_pass_the_same_checks(monkeypatch, n8n_idx):
     assert alts == [alt_ok] and spend[0]["purpose"] == "alts"
     assert errors and errors[0]["error"].startswith("alts: dropped one caption")
     assert fake.calls[0]["user"]["current_tweet"] == GOOD
+
+
+# ── one team's moves for several people (14 Dec: drafts 264-270, Fire Flux's six cards) ──
+FF_POST = ("🇹🇷 Fire Flux, TESFED VALORANT turnuvasında mücadele edecek REIGNITED kadrosuyla anlaştı.\n\n"
+           "🇹🇷 baha\n🇹🇷 deminatiX\n🇹🇷 dRKY\n🇹🇷 Nyanist\n🇹🇷 b0nasera\n\n🇹🇷 Gen1us (HC)\n\n"
+           "🔗 @kuulvibes https://t.co/V92WYyo3gZ")
+FF_SRC = {"key": "x:2COX1NUT", "kind": "x", "handle": "2COX1NUT", "tier": "trusted_report"}
+FF_SIX = ["baha", "deminatiX", "dRKY", "Nyanist", "b0nasera", "Gen1us"]
+FF_ITEM = {"key": "x:2132233956409881012", "lane": "x", "source_key": "x:2COX1NUT", "author": "2COX1NUT",
+           "url": "https://x.com/2COX1NUT/status/2132233956409881012", "text": FF_POST,
+           "posted_at": "2026-12-13T21:59:24.000Z", "media": [], "people": FF_SIX}
+FF_VERDICT = {"key": FF_ITEM["key"], "is_news": True, "reject_reason": "none", "category": "roster",
+              "kind": "SIGNING", "certainty": "reported", "rumor": False, "score": 60, "reason": "roster pickup",
+              "subjects": [{"kind": "person", "name": "baha"}, {"kind": "team", "name": "Fire Flux"}]}
+FF_TWEET = ("NEW 🚨: Fire Flux 🇹🇷 have reportedly signed the REIGNITED roster for the TESFED Turkey Cup.\n\n"
+            "The roster is baha 🇹🇷, deminatiX 🇹🇷, dRKY 🇹🇷, Nyanist 🇹🇷 and b0nasera 🇹🇷, with Gen1us 🇹🇷 as "
+            "head coach.\n\n[@2COX1NUT]")
+
+
+def ff_answer(tweet=FF_TWEET):
+    return answer(tweet, kind="SIGNING", person="baha", person_role="player", team="Fire Flux",
+                  action="signed with the REIGNITED roster", certainty="reported",
+                  evidence_quote="Fire Flux, TESFED VALORANT turnuvasında mücadele edecek REIGNITED kadrosuyla anlaştı",
+                  background_names=["deminatiX", "dRKY"], card_subject="FIRE FLUX", photo_subject="baha",
+                  second_subject="Fire Flux", label="REPORT", card_kicker="REPORT")
+
+
+def test_one_team_s_roster_card_names_everyone_with_their_flags(monkeypatch, n8n_idx):
+    fake = FakeClaude(draft_story=[ff_answer()])
+    copy, _spend, errors = run(monkeypatch, n8n_idx, fake, item=FF_ITEM, verdict=FF_VERDICT, source=FF_SRC,
+                               known_handles=["2COX1NUT", "kuulvibes"],
+                               now=datetime(2026, 12, 14, 3, 26, tzinfo=timezone.utc))
+    sent = fake.calls[0]["user"]
+    assert sent["people"] == [f"{n} 🇹🇷" for n in FF_SIX] and sent["people_note"] == draft.PEOPLE_NOTE
+    assert sent["names_with_flags"] == ["Fire Flux 🇹🇷", "baha 🇹🇷"]
+    assert sent["extra_names_with_flags"] == [f"{n} 🇹🇷" for n in FF_SIX[1:]]
+    assert errors == [] and fake.tools() == ["draft_story"], copy["checks"]
+    assert copy["caption"] == FF_TWEET and copy["hold_reason"] == "", copy["checks"]
+    # One person's card is told nothing new: its request is the same as before.
+    fake = FakeClaude(draft_story=[answer()])
+    run(monkeypatch, n8n_idx, fake)
+    assert "people" not in fake.calls[0]["user"] and fake.calls[0]["user"]["extra_names_with_flags"] == []
+    assert draft.card_people({"people": ["baha"]}) == [] and draft.card_people({"focus": {"people": ["a", "b"]}}) == [
+        "a", "b"]
+
+
+def test_a_roster_name_without_its_flag_is_rewritten_and_one_with_no_flag_holds(monkeypatch, n8n_idx):
+    no_flag = FF_TWEET.replace("dRKY 🇹🇷", "dRKY")
+    fake = FakeClaude(draft_story=[ff_answer(no_flag)], rewrite_copy=[{"tweet": no_flag, "card_kicker": "REPORT",
+                                                                     "card_subject": "FIRE FLUX", "card_verdict": "",
+                                                                     "headline": "", "title": ""}])
+    copy, _spend, _errors = run(monkeypatch, n8n_idx, fake, item=FF_ITEM, verdict=FF_VERDICT, source=FF_SRC,
+                                known_handles=["2COX1NUT"], now=datetime(2026, 12, 14, 3, 26, tzinfo=timezone.utc))
+    told = fake.calls[1]["user"]
+    assert '"dRKY" is missing its flag' in told["problems"]
+    assert told["people"] == [f"{n} 🇹🇷" for n in FF_SIX] and "dRKY 🇹🇷" in told["extra_names_with_flags"]
+    assert copy["hold_reason"].startswith("copy still fails after one rewrite")
+    # The post gives Nyanist no flag and the roster has none: never guessed, so a card naming him holds.
+    post = FF_POST.replace("🇹🇷 Nyanist", "Nyanist")
+    tweet = FF_TWEET.replace("Nyanist 🇹🇷", "Nyanist")
+    fake = FakeClaude(draft_story=[ff_answer(tweet)])
+    copy, _spend, _errors = run(monkeypatch, n8n_idx, fake, item={**FF_ITEM, "text": post}, verdict=FF_VERDICT,
+                                source=FF_SRC, known_handles=["2COX1NUT"],
+                                now=datetime(2026, 12, 14, 3, 26, tzinfo=timezone.utc))
+    assert "Nyanist" in fake.calls[0]["user"]["people"]
+    assert "Nyanist" not in " ".join(fake.calls[0]["user"]["extra_names_with_flags"])
+    assert copy["hold_reason"] == "Nyanist has no verified flag in roster_people and the post writes none"
+    # A card that leaves someone out says so in its checks.
+    fake = FakeClaude(draft_story=[ff_answer(FF_TWEET.replace("dRKY 🇹🇷, ", ""))])
+    copy, _spend, _errors = run(monkeypatch, n8n_idx, fake, item=FF_ITEM, verdict=FF_VERDICT, source=FF_SRC,
+                                known_handles=["2COX1NUT"], now=datetime(2026, 12, 14, 3, 26, tzinfo=timezone.utc))
+    assert "people left out: dRKY" in copy["checks"] and copy["hold_reason"] == ""

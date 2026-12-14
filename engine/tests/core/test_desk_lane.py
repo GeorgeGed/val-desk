@@ -153,31 +153,72 @@ def _person(name):
 RRQ = {"kind": "team", "name": "RRQ"}
 
 
-def _other(person, kind="SIGNING"):
-    return {"kind": kind, "person": person, "team": "RRQ", "region": None, "action": f"{person} joins RRQ",
-            "subjects": [_person(person), RRQ]}
+def _other(person, kind="SIGNING", team="RRQ"):
+    return {"kind": kind, "person": person, "team": team, "region": None, "action": f"{person} joins {team}",
+            "subjects": [_person(person), {"kind": "team", "name": team}]}
 
 
-def test_a_post_with_several_moves_makes_one_card_per_move(desk, fake):
+# The post behind drafts 264-270 (14 Dec, 03:26 UTC): one roster pickup became six cards on prod.
+FIRE_FLUX = ("🇹🇷 Fire Flux, TESFED VALORANT turnuvasında mücadele edecek REIGNITED kadrosuyla anlaştı.\n\n"
+             "🇹🇷 baha\n🇹🇷 deminatiX\n🇹🇷 dRKY\n🇹🇷 Nyanist\n🇹🇷 b0nasera\n\n🇹🇷 Gen1us (HC)\n\n"
+             "🔗 @kuulvibes https://t.co/V92WYyo3gZ")
+FIRE_FLUX_SIX = ["baha", "deminatiX", "dRKY", "Nyanist", "b0nasera", "Gen1us"]
+
+
+def _fire_flux_verdict():
+    """What triage made of the post on prod (tests/news/test_splits.py runs it through finish_verdict): baha, and
+    five other stories at the same team."""
+    def sub(name, kind="person"):
+        return {"kind": kind, "name": name, "handle": name if kind == "person" else None, "flag": "🇹🇷"}
+    team = sub("Fire Flux", "team")
+    others = [{"kind": "COACH_CHANGE" if p == "Gen1us" else "SIGNING", "person": p, "team": "Fire Flux",
+               "region": None, "action": f"{p} joins Fire Flux", "subjects": [sub(p), team]}
+              for p in FIRE_FLUX_SIX[1:]]
+    return {"kind": "SIGNING", "certainty": "reported", "score": 60, "subjects": [sub("baha"), team],
+            "others": others, "region": None}
+
+
+def test_one_team_s_roster_post_is_one_card_listing_everyone(desk, fake):
+    """Drafts 264-270: @2COX1NUT's post about Fire Flux signing REIGNITED (five players and a head coach) made one
+    card per person on prod. It is one story: one card, written from the whole post, one write and no split."""
     from desk.tick import run_tick
-    fake.x_items = [fake.item(1, "RRQ welcome autumn, xavi8k and Faded for 2027", author="teamrrqofficial")]
-    fake.verdicts = {"x:1": {"subjects": [_person("autumn"), RRQ],
-                             "others": [_other("xavi8k"), _other("Faded", "COACH_CHANGE")]}}
+    v = _fire_flux_verdict()
+    assert [o["person"] for o in v["others"]] == FIRE_FLUX_SIX[1:]          # triage still lists every person
+    fake.x_items = [fake.item(2132233956409881012, FIRE_FLUX, author="2COX1NUT",
+                              posted_at="2026-12-13T21:59:24.000Z")]
+    fake.verdicts = {"x:2132233956409881012": v}
+    fake.copies = {"x:2132233956409881012": {"caption": "NEW 🚨: Fire Flux 🇹🇷 have reportedly signed the REIGNITED "
+                   "roster: baha 🇹🇷, deminatiX 🇹🇷, dRKY 🇹🇷, Nyanist 🇹🇷 and b0nasera 🇹🇷, with Gen1us 🇹🇷 as head coach."}}
     s = run_tick(desk)
-    assert s["drafted"] == 3 and s["split"] == 2
+    assert (s["drafted"], s.get("split", 0), s["joined"]) == (1, 0, 5)
+    [call] = fake.calls["write_draft"]
+    assert call["focus"] is None and call["text"] == FIRE_FLUX          # the writer sees the whole post...
+    assert call["people"] == FIRE_FLUX_SIX                              # ...and is told to name all six
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    assert all(name in card["caption"] for name in FIRE_FLUX_SIX)
+    assert not [k for k in _items(desk) if "#" in k]
+
+
+def test_a_round_up_of_three_teams_moves_still_makes_a_card_per_team(desk, fake):
+    """Different teams are different stories: one card each, and one team's two moves stay one card."""
+    from desk.tick import run_tick
+    text = ("Transfer round-up: Boaster joins FNATIC's staff, Derke and Chronicle leave Team Vitality, "
+            "and Leo signs with BBL Esports")
+    fake.x_items = [fake.item(1, text, author="RocketBullets")]
+    fake.verdicts = {"x:1": {"subjects": [_person("Boaster"), {"kind": "team", "name": "FNATIC"}],
+                             "kind": "COACH_CHANGE",
+                             "others": [_other("Derke", "DEPARTURE", "Team Vitality"),
+                                        _other("Chronicle", "DEPARTURE", "Team Vitality"),
+                                        _other("Leo", "SIGNING", "BBL Esports")]}}
+    s = run_tick(desk)
+    assert (s["drafted"], s["split"], s.get("joined", 0)) == (3, 2, 0)
     calls = {c["key"]: c["focus"] for c in fake.calls["write_draft"]}
-    assert calls == {"x:1": {"kind": "SIGNING", "person": "autumn", "team": "RRQ"},
-                     "x:1#1": {"kind": "SIGNING", "person": "xavi8k", "team": "RRQ", "action": "xavi8k joins RRQ"},
-                     "x:1#2": {"kind": "COACH_CHANGE", "person": "Faded", "team": "RRQ", "action": "Faded joins RRQ"}}
-    cards = sorted(board.get(desk, "/board/feed")["drafts"], key=lambda d: d["id"])
-    assert [(c["photoSubject"], c["column"]) for c in cards] == [("autumn", "unsorted"), ("xavi8k", "unsorted"),
-                                                                ("Faded", "unsorted")]
-    assert [p["primary"] for p in fake.calls["pick_photos"]] == ["autumn", "xavi8k", "Faded"]   # photos follow
-    items = _items(desk)
-    assert items["x:1#2"]["parent"] == "x:1" and items["x:1#2"]["verdict"]["kind"] == "COACH_CHANGE"
-    assert {get_draft(desk, c["id"])["sourcePostedAt"] for c in cards} == {"2026-12-13T11:58:00.000Z"}
-    # The post's own cards share RRQ but are never compared with each other.
-    assert fake.calls["same_story"] == []
+    assert calls == {
+        "x:1": {"kind": "COACH_CHANGE", "person": "Boaster", "team": "FNATIC"},
+        "x:1#1": {"kind": "DEPARTURE", "team": "Team Vitality", "action": "Derke joins Team Vitality",
+                  "people": ["Derke", "Chronicle"]},
+        "x:1#2": {"kind": "SIGNING", "person": "Leo", "team": "BBL Esports", "action": "Leo joins BBL Esports"}}
+    assert fake.calls["same_story"] == []          # a post's own cards are never compared with each other
 
 
 def test_each_story_of_a_post_is_deduped_on_its_own(desk, fake, clock):
@@ -187,26 +228,192 @@ def test_each_story_of_a_post_is_deduped_on_its_own(desk, fake, clock):
     run_tick(desk)
     [xavi] = board.get(desk, "/board/feed")["drafts"]
     clock.advance(minutes=4)
-    fake.x_items = [fake.item(2, "RRQ welcome autumn and xavi8k for 2027", author="teamrrqofficial")]
-    fake.verdicts["x:2"] = {"subjects": [_person("autumn"), RRQ], "others": [_other("xavi8k")]}
+    fake.x_items = [fake.item(2, "Done deals: Boaster to FNATIC, xavi8k to RRQ", author="RocketBullets")]
+    fake.verdicts["x:2"] = {"subjects": [_person("Boaster"), {"kind": "team", "name": "FNATIC"}],
+                            "others": [_other("xavi8k")]}
     run_tick(desk)
     items = _items(desk)
     assert items["x:2"]["status"] == "drafted"
     assert items["x:2#1"]["status"] == "duplicate" and items["x:2#1"]["draftId"] == xavi["id"]
     assert [c["key"] for c in fake.calls["write_draft"]] == ["x:1", "x:2"]       # the copy cost no call
-    assert {s["who"] for s in get_draft(desk, xavi["id"])["sources"]} == {"RocketBullets", "teamrrqofficial"}
+    assert {s["who"] for s in get_draft(desk, xavi["id"])["sources"]} == {"RocketBullets"}
 
 
 def test_at_most_six_cards_from_one_post_and_only_from_real_news(desk, fake):
     from desk.tick import run_tick
-    names = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]
-    fake.x_items = [fake.item(1, "RRQ sign " + ", ".join(names)), fake.item(2, "RRQ maybe sign p8 and p9")]
-    fake.verdicts = {"x:1": {"subjects": [_person("p0"), RRQ], "others": [_other(n) for n in names]},
-                     "x:2": {"subjects": [_person("p8"), RRQ], "others": [_other("p9")], "score": 30}}
+    teams = ["T1", "T2", "T3", "T4", "T5", "T6", "T7"]
+    fake.x_items = [fake.item(1, "Done deals: " + ", ".join(f"p{i} to {t}" for i, t in enumerate(teams, 1))),
+                    fake.item(2, "RRQ maybe sign p8, and T9 sign p9")]
+    fake.verdicts = {"x:1": {"subjects": [_person("p0"), RRQ],
+                             "others": [_other(f"p{i}", team=t) for i, t in enumerate(teams, 1)]},
+                     "x:2": {"subjects": [_person("p8"), RRQ], "others": [_other("p9", team="T9")], "score": 30}}
     run_tick(desk)
     keys = sorted(k for k in _items(desk) if k.startswith("x:1"))
     assert keys == ["x:1", "x:1#1", "x:1#2", "x:1#3", "x:1#4", "x:1#5"]
     assert not [k for k in _items(desk) if k.startswith("x:2#")]       # a lead is not split
+
+
+# ── one team's moves posted one by one (14 Dec: "one tweet per player is typical") ──
+FF = {"kind": "team", "name": "Fire Flux"}
+
+
+def _ff_post(fake, n, name, author="FireFluxGG", posted="2026-12-13T21:00:00.000Z", kind="SIGNING", **kw):
+    fake.x_items = [fake.item(n, f"Welcome {name} 🇹🇷 to Fire Flux!", author=author, posted_at=posted)]
+    fake.verdicts[f"x:{n}"] = {"kind": kind, "subjects": [_person(name), FF], **kw}
+
+
+def test_one_team_s_signings_posted_one_by_one_make_one_card_that_lists_everyone(desk, fake, clock):
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=30)
+    _ff_post(fake, 2, "deminatiX", posted="2026-12-13T21:30:00.000Z")
+    fake.copies["x:1"] = {"caption": "NEW 🚨: Fire Flux 🇹🇷 have signed baha 🇹🇷 and deminatiX 🇹🇷."}
+    s = run_tick(desk)
+    # No second card: the post joined the card, and the card was written again from both posts.
+    assert [d["id"] for d in board.get(desk, "/board/feed")["drafts"]] == [card["id"]]
+    assert (s["drafted"], s["duplicates"], s["rosterJoins"], s["rosterRefreshes"]) == (0, 1, 1, 1)
+    first, again = fake.calls["write_draft"]
+    assert again["key"] == "x:1" and again["text"] == ("Welcome baha 🇹🇷 to Fire Flux!\n\nLater post by @FireFluxGG: "
+                                                       "Welcome deminatiX 🇹🇷 to Fire Flux!")
+    assert first["people"] is None and again["people"] == ["baha", "deminatiX"]
+    now = get_draft(desk, card["id"])
+    assert now["caption"] == "NEW 🚨: Fire Flux 🇹🇷 have signed baha 🇹🇷 and deminatiX 🇹🇷." and now["rev"] == 2
+    assert [x["who"] for x in now["sources"]] == ["FireFluxGG"]       # one account: one source
+    row = _items(desk)["x:2"]
+    assert (row["status"], row["draftId"]) == ("duplicate", card["id"])
+    assert row["reason"] == f"Joined #{card['id']}, the card for Fire Flux's moves (added deminatiX)"
+    # A third post that names nobody new joins without a rewrite; the card keeps every later post for the next one.
+    clock.advance(minutes=30)
+    fake.x_items = [fake.item(3, "Fire Flux sign baha and deminatiX for TESFED", author="RocketBullets",
+                              posted_at="2026-12-13T22:00:00.000Z")]
+    fake.verdicts["x:3"] = {"kind": "SIGNING", "subjects": [_person("baha"), FF]}
+    s = run_tick(desk)
+    assert (s["drafted"], s["rosterJoins"], s.get("rosterRefreshes", 0)) == (0, 1, 0)
+    assert len(fake.calls["write_draft"]) == 2 and fake.calls["same_story"] == []
+    assert [x["who"] for x in get_draft(desk, card["id"])["sources"]] == ["FireFluxGG", "RocketBullets"]
+    assert len(get_extras(desk, card["id"])["rosterPosts"]) == 1
+
+
+def test_a_card_george_has_taken_gets_no_new_names_and_other_moves_stay_apart(desk, fake, clock):
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    board.post(desk, f"/board/draft/{card['id']}", {"action": "copied"})
+    clock.advance(minutes=20)
+    _ff_post(fake, 2, "dRKY", posted="2026-12-13T21:20:00.000Z")
+    s = run_tick(desk)
+    assert s["drafted"] == 1 and not s.get("rosterJoins")             # he has the card: dRKY gets a card
+    assert get_draft(desk, card["id"])["rev"] == 1
+    # A departure is the other way, and seven hours later is another day's news: neither joins.
+    clock.advance(minutes=20)
+    _ff_post(fake, 3, "Nyanist", posted="2026-12-13T21:40:00.000Z", kind="DEPARTURE")
+    _ = run_tick(desk)
+    clock.advance(hours=7)
+    _ff_post(fake, 4, "b0nasera", posted="2026-12-14T04:41:00.000Z")
+    _ = run_tick(desk)
+    rows = _items(desk)
+    assert [rows[f"x:{n}"]["status"] for n in (2, 3, 4)] == ["drafted", "drafted", "drafted"]
+
+
+def test_a_refreshed_card_keeps_everyone_through_a_redraw_and_mentions_alone_write_once(desk, fake, clock):
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=15)
+    # Triage says the post is about baha again; it only mentions dRKY beside a flag.
+    fake.x_items = [fake.item(2, "Fire Flux 🇹🇷 sign baha 🇹🇷, who reunites with dRKY 🇹🇷", author="RocketBullets",
+                              posted_at="2026-12-13T21:15:00.000Z")]
+    fake.verdicts["x:2"] = {"kind": "SIGNING", "subjects": [_person("baha"), FF]}
+    s = run_tick(desk)
+    assert (s["rosterJoins"], s["rosterRefreshes"]) == (1, 1)          # dRKY might be news: written once
+    ex = get_extras(desk, card["id"])
+    assert ex["rosterBase"]["text"] == "Welcome baha 🇹🇷 to Fire Flux!"
+    assert ex["item"]["text"].startswith("Welcome baha 🇹🇷 to Fire Flux!\n\nLater post by @RocketBullets: ")
+    assert ex["rosterNames"] == ["baha", "dRKY"]                     # never "Flux": a word of the team's name
+    # The writer left dRKY out (the fake's caption is the first line). Another mention is not written again...
+    clock.advance(minutes=15)
+    fake.x_items = [fake.item(3, "baha 🇹🇷 and dRKY 🇹🇷 together again at Fire Flux", author="valo2asia",
+                              posted_at="2026-12-13T21:30:00.000Z")]
+    fake.verdicts["x:3"] = {"kind": "SIGNING", "subjects": [_person("baha"), FF]}
+    s = run_tick(desk)
+    assert (s["rosterJoins"], s.get("rosterRefreshes", 0)) == (1, 0) and len(fake.calls["write_draft"]) == 2
+    # ...but a post about dRKY is.
+    clock.advance(minutes=15)
+    _ff_post(fake, 4, "dRKY", posted="2026-12-13T21:45:00.000Z")
+    s = run_tick(desk)
+    assert (s["rosterJoins"], s["rosterRefreshes"]) == (1, 1)
+    # A redraw George asks for writes from every post, not the first one alone.
+    board.post(desk, f"/board/draft/{card['id']}", {"action": "redraw", "note": "shorter"})
+    calls = len(fake.calls["write_draft"])
+    run_tick(desk)
+    redraw = fake.calls["write_draft"][calls]
+    assert redraw["note"] == "shorter" and "Later post by @FireFluxGG: Welcome dRKY" in redraw["text"]
+    # While a redraw is waiting the card is his: a new name makes its own card.
+    board.post(desk, f"/board/draft/{card['id']}", {"action": "redraw", "note": "again"})
+    assert not desk_tick_untouched(get_draft(desk, card["id"]))
+
+
+def desk_tick_untouched(card):
+    from desk.tick import Tick
+    return Tick._untouched(card)
+
+
+def test_a_report_never_goes_into_a_confirmed_card(desk, fake, clock):
+    """Fire Flux's own "Welcome baha" is a fact; a reporter's "dRKY is also joining" is not. Written into one
+    caption the report would read as confirmed (confirmed copy may not say "reportedly"), so it gets its own
+    card; a report that names nobody new just joins."""
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha", certainty="confirmed")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=20)
+    _ff_post(fake, 2, "baha", author="RocketBullets", posted="2026-12-13T21:20:00.000Z", certainty="reported")
+    s = run_tick(desk)
+    assert (s["rosterJoins"], s["drafted"]) == (1, 0)
+    clock.advance(minutes=20)
+    _ff_post(fake, 3, "dRKY", author="RocketBullets", posted="2026-12-13T21:40:00.000Z", certainty="reported")
+    s = run_tick(desk)
+    assert s["drafted"] == 1 and not s.get("rosterJoins") and not s.get("rosterRefreshes")
+    assert get_draft(desk, card["id"])["rev"] == 1
+
+
+def test_a_round_up_s_part_joins_a_team_s_card_with_only_that_team_s_part(desk, fake, clock):
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=30)
+    text = "Done deals: dRKY and Nyanist to Fire Flux, Leo to BBL Esports"
+    fake.x_items = [fake.item(2, text, author="RocketBullets", posted_at="2026-12-13T21:30:00.000Z")]
+    fake.verdicts["x:2"] = {"kind": "SIGNING", "subjects": [_person("Leo"), {"kind": "team", "name": "BBL Esports"}],
+                            "others": [_other("dRKY", team="Fire Flux"), _other("Nyanist", team="Fire Flux")]}
+    s = run_tick(desk)
+    # Leo is BBL's story: a card of its own. Fire Flux's part joins Fire Flux's card, which is written again.
+    assert (s["drafted"], s["split"], s["rosterJoins"], s["rosterRefreshes"]) == (1, 1, 1, 1)
+    again = next(c for c in fake.calls["write_draft"] if c["key"] == "x:1" and c["text"] != "Welcome baha 🇹🇷 to Fire Flux!")
+    assert again["text"].endswith("Later post by @RocketBullets (only its part about Fire Flux's moves counts here): "
+                                  + text)
+    assert again["people"] == ["baha", "dRKY", "Nyanist"]                # never Leo: BBL's story
+    assert _items(desk)["x:2#1"]["draftId"] == card["id"]
+
+
+def test_a_new_name_that_would_hold_a_postable_card_makes_its_own_card(desk, fake, clock):
+    from desk.tick import run_tick
+    _ff_post(fake, 1, "baha")
+    run_tick(desk)
+    [card] = board.get(desk, "/board/feed")["drafts"]
+    clock.advance(minutes=10)
+    _ff_post(fake, 2, "Nyanist", posted="2026-12-13T21:10:00.000Z")
+    fake.copies["x:1"] = {"hold_reason": "Nyanist has no verified flag"}
+    s = run_tick(desk)
+    assert s["drafted"] == 1 and not s.get("rosterJoins") and not s.get("rosterRefreshes")
+    assert [c["key"] for c in fake.calls["write_draft"]] == ["x:1", "x:1", "x:2"]   # tried, then its own card
+    now = get_draft(desk, card["id"])
+    assert (now["column"], now["rev"], now["holdReason"]) == ("unsorted", 1, "")
 
 
 # ── the same story in other words, and the same tweet twice ───────────────────

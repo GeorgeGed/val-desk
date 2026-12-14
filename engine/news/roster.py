@@ -104,16 +104,28 @@ def _team_named(row: dict[str, Any], idx: RosterIndex, body: str) -> bool:
 
 def find_person(name: Any, idx: RosterIndex, body: str = "") -> dict[str, Any] | None:
     """The roster person by this name. When several share it, the post decides: the flag it writes beside the
-    name, else the team it names (14 Dec replay: RRQ's "autumn 🇦🇺 (from GE)" got EDG's Korean coach Autumn's 🇰🇷)."""
+    name, else the team it names (14 Dec replay: RRQ's "autumn 🇦🇺 (from GE)" got EDG's Korean coach Autumn's 🇰🇷),
+    else the person's own X account or full name (RRQ's welcome post: 'Kale "Autumn" Dunne ... @autumnfps')."""
     _ensure(idx)
     if body:
         same = _namesakes(name, idx)
         if len(same) > 1:
             flag = written_flag(name, body)
-            hit = [r for r in same if flag and r.get("flag") == flag] or [r for r in same if _team_named(r, idx, body)]
+            hit = ([r for r in same if flag and r.get("flag") == flag] or [r for r in same if _team_named(r, idx, body)]
+                   or [r for r in same if _self_named(r, body)])
             if len(hit) == 1 or (hit and flag):
                 return hit[0]
     return _find(name, idx.get("people") or [], idx["person_exact"], idx["person_squash"])
+
+
+def _self_named(row: dict[str, Any], body: str) -> bool:
+    """The post tags the person's X account, or writes their first and last name."""
+    handle = str(row.get("twitter") or "").lstrip("@")
+    if handle and js("@" + js_escape(handle) + "(?![\\p{L}\\p{N}_])", "iu").search(body):
+        return True
+    words = [w for w in str(row.get("real_name") or "").split() if len(w) >= 2]
+    return len(words) >= 2 and all(js("(?<![\\p{L}\\p{N}_])" + js_escape(w) + "(?![\\p{L}\\p{N}_])", "iu").search(body)
+                                   for w in (words[0], words[-1]))
 
 
 def split_team_tag(name: Any, idx: RosterIndex) -> dict[str, Any] | None:
@@ -132,14 +144,16 @@ _FLAGS = "((?:[\\u{1F1E6}-\\u{1F1FF}]{2})+)"
 
 
 def written_flag(name: Any, body: str) -> str | None:
-    """The flag the post writes right beside a name (the first one only), resolve-flags writtenFlag."""
+    """The flag the post writes right beside a name (the first one only), resolve-flags writtenFlag. Beside means
+    on the same line: in a list written flag first ("🇹🇷 baha\n🇧🇷 dRKY") the flag after a name's line break is the
+    next person's (14 Dec: a roster card names everyone in such a list)."""
     if not name:
         return None
     n = js_escape(str(name))
     for src in (
-        "(?:^|[^\\p{L}\\p{N}_])" + n + "\\s*" + _FLAGS,
+        "(?:^|[^\\p{L}\\p{N}_])" + n + "[ \\t]*" + _FLAGS,
         _FLAGS + n + "(?![\\p{L}\\p{N}_])",
-        "(?:^|\\n|[(/:,&]\\s*)" + _FLAGS + "\\s+" + n + "(?![\\p{L}\\p{N}_])",
+        "(?:^|\\n|[(/:,&]\\s*)" + _FLAGS + "[ \\t]+" + n + "(?![\\p{L}\\p{N}_])",
     ):
         m = js(src, "iu").search(body or "")
         if m:
