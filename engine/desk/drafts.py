@@ -239,16 +239,20 @@ DESK_LANES = ("news", "results", "stats", "clips", "quotes")
 _LANE_ALIASES = {"quote": "quotes", "result": "results", "stat": "stats", "clip": "clips"}
 
 
+def lane_name(value: Any) -> str:
+    """One of DESK_LANES from a stored or asked-for lane (quote, result, stat, clip allowed), else ""."""
+    raw = str(value or "").strip().lower()
+    return raw if raw in DESK_LANES else _LANE_ALIASES.get(raw, "")
+
+
 def desk_lane(doc: dict) -> str:
     """The page tab a draft belongs in: news | results | stats | clips | quotes.
 
     The data lanes write it into the stored `lane`. Older drafts keep their source lane there
     (x | rss | manual | lead | quote), so they are read from `category`, video and format instead."""
-    raw = str(doc.get("lane") or "").strip().lower()
-    if raw in DESK_LANES:
-        return raw
-    if raw in _LANE_ALIASES:
-        return _LANE_ALIASES[raw]
+    named = lane_name(doc.get("lane"))
+    if named:
+        return named
     category = str(doc.get("category") or "").strip().lower()
     if doc.get("hasVideo") or category in ("clip", "clips"):
         return "clips"

@@ -1,15 +1,19 @@
-"""What the desk page needs from the engine (docs/lanes/page.md): `lane` on every feed row, the
-"copied" and "link" marks, and photos as JSON through board_get (/board/img64)."""
+"""What the desk page needs from the engine (docs/lanes/page.md): `lane` on every feed row, one feed
+per lane (/board/feed?lane=), the "copied" and "link" marks, and photos as JSON through board_get
+(/board/img64)."""
 from __future__ import annotations
 
 import base64
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 import app as engine_app
-from desk import board
-from desk.drafts import DESK_LANES, desk_lane, get_draft, slot_with_bytes
+from desk import board, feed as desk_feed
+from desk.drafts import DESK_LANES, desk_lane, get_draft, lane_name, slot_with_bytes
+from desk.util import compact_json
 
 from .conftest import JPEG, make_draft
 from .test_http import call, payload
@@ -219,3 +223,103 @@ def test_img64_and_marks_through_the_connector(client, desk):
     assert out["ok"] is True and out["draft"]["copiedAt"] and out["draft"]["lane"] == "news"
     feed = payload(call(client, "board_get", {"path": "/board/feed", "query": {"days": "2"}}))
     assert {r["lane"] for r in feed["drafts"]} == {"news"}
+
+
+# ── one feed per lane ─────────────────────────────────────────────────────────
+def two_per_lane(desk) -> dict[str, list[int]]:
+    """Two unsorted drafts in every tab."""
+    kinds = (("news", {}), ("results", {"lane": "results"}), ("stats", {"lane": "stats"}),
+             ("clips", {"lane": "clips"}), ("quotes", {"category": "quote"}))
+    return {lane: [make_draft(desk, **fields)["id"] for _ in range(2)] for lane, fields in kinds}
+
+
+def test_lane_names():
+    assert [lane_name(v) for v in ("news", "Quotes", "quote", "result", "stat", "clip")] == [
+        "news", "quotes", "quotes", "results", "stats", "clips"]
+    assert lane_name("x") == lane_name("") == lane_name(None) == ""
+
+
+def test_lane_feed_sends_one_lane_and_says_which(desk):
+    ids = two_per_lane(desk)
+    for lane, want in ids.items():
+        out = board.get(desk, "/board/feed", {"days": "2", "lane": lane})
+        assert out["lane"] == lane
+        assert sorted(d["id"] for d in out["drafts"]) == sorted(want)
+        assert {d["lane"] for d in out["drafts"]} == {lane}
+        assert out["counts"]["unsorted"] == 2 and sum(out["counts"].values()) == 2
+        assert "trimmed" not in out
+
+
+def test_feed_without_a_lane_is_unchanged(desk):
+    ids = two_per_lane(desk)
+    out = board.get(desk, "/board/feed", {"days": "2"})
+    assert "lane" not in out
+    assert sorted(d["id"] for d in out["drafts"]) == sorted(i for v in ids.values() for i in v)
+    assert out == desk_feed.build_feed(desk, 2, desk.settings())
+    assert board.get(desk, "/board/feed?days=2&lane=") is out          # a blank lane is the whole feed
+
+
+def test_lane_feed_names_and_unknown_lanes(desk):
+    make_draft(desk, category="quote")
+    assert board.get(desk, "/board/feed", {"lane": "quote"})["lane"] == "quotes"
+    assert board.get(desk, "/board/feed?lane=%20Quotes%20")["lane"] == "quotes"
+    assert board.get(desk, "/board/feed", {"lane": "memes"}) == {
+        "error": "Unknown lane: memes. Lanes: news, results, stats, clips, quotes."}
+
+
+def test_quotes_cannot_push_the_news_out(desk, monkeypatch):
+    news = [make_draft(desk, caption="y" * 450)["id"] for _ in range(3)]
+    for _ in range(40):
+        make_draft(desk, category="quote", caption="x" * 400)
+    monkeypatch.setattr(desk_feed, "BUDGET_BYTES", 15_000)
+    monkeypatch.setattr(desk_feed, "PER_COLUMN_FIRST", 3)
+    whole = board.get(desk, "/board/feed", {"days": "2"})
+    assert whole["trimmed"] > 0 and not set(news) & {d["id"] for d in whole["drafts"]}    # the old way
+    one = board.get(desk, "/board/feed", {"days": "2", "lane": "news"})
+    assert sorted(d["id"] for d in one["drafts"]) == sorted(news) and "trimmed" not in one
+    quotes = board.get(desk, "/board/feed", {"days": "2", "lane": "quotes"})
+    assert 0 < quotes["trimmed"] == 40 - len(quotes["drafts"])
+    assert len(compact_json(quotes).encode("utf-8")) <= 15_000 + 300        # the budget holds per lane
+
+
+def test_lane_feeds_share_one_read_of_the_drafts(desk, monkeypatch):
+    two_per_lane(desk)
+    reads: list[int] = []
+    real = desk_feed._rows
+    monkeypatch.setattr(desk_feed, "_rows", lambda d, days: reads.append(days) or real(d, days))
+    for lane in DESK_LANES:
+        board.get(desk, "/board/feed", {"days": "2", "lane": lane})
+    assert reads == [2]
+    first = board.get(desk, "/board/feed", {"days": "2", "lane": "news"})
+    assert board.get(desk, "/board/feed", {"days": "2", "lane": "news"}) is first      # cached until a change
+    make_draft(desk)
+    assert len(board.get(desk, "/board/feed", {"days": "2", "lane": "news"})["drafts"]) == 3
+    assert reads == [2, 2]
+    board.get(desk, "/board/feed", {"days": "2"})                                       # the whole feed reads alone
+    assert reads == [2, 2, 2]
+
+
+def test_lane_feeds_asked_together_read_once(desk, monkeypatch):
+    two_per_lane(desk)
+    reads: list[int] = []
+    real = desk_feed._rows
+
+    def slow(d, days):
+        reads.append(days)
+        time.sleep(0.05)
+        return real(d, days)
+
+    monkeypatch.setattr(desk_feed, "_rows", slow)
+    with ThreadPoolExecutor(len(DESK_LANES)) as pool:
+        outs = list(pool.map(lambda lane: board.get(desk, "/board/feed", {"days": "2", "lane": lane}), DESK_LANES))
+    assert reads == [2]
+    assert [o["lane"] for o in outs] == list(DESK_LANES)
+    assert all(len(o["drafts"]) == 2 for o in outs)
+
+
+def test_lane_feed_through_the_connector(client, desk):
+    two_per_lane(desk)
+    out = payload(call(client, "board_get", {"path": "/board/feed", "query": {"days": "2", "lane": "stats"}}))
+    assert out["lane"] == "stats" and len(out["drafts"]) == 2
+    out = payload(call(client, "board_get", {"path": "/board/feed?days=2&lane=clips"}))
+    assert out["lane"] == "clips" and {d["lane"] for d in out["drafts"]} == {"clips"}
