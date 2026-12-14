@@ -224,7 +224,8 @@ def test_the_same_story_in_other_words_joins_the_card(desk, fake, clock):
     fake.x_items = [fake.item(2, "Xipto Esports qualified for VCT Pacific Kickoff 2027 by winning the SEA Qualifier",
                               author="valo2asia")]
     # A person among the subjects: no team-day key, and another kind: no event key in common either.
-    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": [_person("Surf"), {"kind": "team", "name": "Xipto Esports"}]}
+    fake.verdicts["x:2"] = {"kind": "REPORT", "certainty": "reported",
+                            "subjects": [_person("Surf"), {"kind": "team", "name": "Xipto Esports"}]}
     fake.same = {"x:2": card["id"]}
     s = run_tick(desk)
     assert fake.calls["same_story"] == [{"key": "x:2", "cards": [card["id"]]}]
@@ -265,7 +266,10 @@ def test_a_held_card_gives_way_and_a_late_confirmation_is_a_follow_up(desk, fake
     assert new["column"] == "unsorted"
     old = get_draft(desk, held["id"])
     assert old["column"] == "duplicate" and old["duplicateOf"] == new["id"]
-    # Seven hours later the league confirms it: a follow-up card, not a copy.
+    assert old["holdReason"] == f"Same story as #{new['id']}, which can be posted as it is"
+    assert [x["who"] for x in get_draft(desk, new["id"])["sources"]] == ["valo2asia", "RocketBullets"]
+    # George posts it. Seven hours later the league confirms it: a follow-up card, not a copy.
+    board.post(desk, f"/board/draft/{new['id']}", {"action": "posted"})
     clock.advance(hours=7)
     fake.x_items = [fake.item(3, "OFFICIAL: Xipto Esports are in VCT Pacific Kickoff", author="vctpacific",
                               posted_at=iso(clock()))]
@@ -275,6 +279,41 @@ def test_a_held_card_gives_way_and_a_late_confirmation_is_a_follow_up(desk, fake
     run_tick(desk)
     follow = get_draft(desk, _items(desk)["x:3"]["draftId"])
     assert follow["kind"] == "update" and follow["followupOf"] == new["id"] and follow["column"] == "unsorted"
+
+
+def test_the_confirmed_news_replaces_a_report_nobody_touched(desk, fake, clock):
+    """Drafts 181 and 182: the report came first, then the confirmed news. The board keeps the confirmed card."""
+    from desk.tick import run_tick
+    fake.x_items = [fake.item(1, "Xipto Esports are reportedly back in VCT Pacific", author="RocketBullets"),
+                    fake.item(2, "FNATIC are reportedly signing Boaster", author="RocketBullets")]
+    fake.verdicts = {"x:1": {"kind": "SIGNING", "certainty": "reported", "subjects": XIPTO},
+                     "x:2": {"kind": "SIGNING", "certainty": "reported",
+                             "subjects": [_person("Boaster"), {"kind": "team", "name": "FNATIC"}]}}
+    run_tick(desk)
+    report = get_draft(desk, _items(desk)["x:1"]["draftId"])
+    edited = get_draft(desk, _items(desk)["x:2"]["draftId"])
+    board.post(desk, f"/board/draft/{edited['id']}", {"action": "edit", "caption": "NEW 🚨: FNATIC are signing Boaster"})
+    clock.advance(minutes=30)
+    fake.x_items = [fake.item(3, "Xipto Esports qualified for VCT Pacific Kickoff 2027 by winning the SEA Qualifier",
+                              author="valo2asia"),
+                    fake.item(4, "Boaster joins FNATIC", author="FNATIC")]
+    fake.verdicts["x:3"] = {"kind": "REPORT", "certainty": "confirmed",
+                            "subjects": [_person("Surf"), {"kind": "team", "name": "Xipto Esports"}]}
+    fake.verdicts["x:4"] = {"kind": "STATEMENT", "certainty": "confirmed",
+                            "subjects": [_person("Leo"), {"kind": "team", "name": "FNATIC"}]}
+    fake.same = {"x:3": report["id"], "x:4": edited["id"]}
+    run_tick(desk)
+    confirmed = get_draft(desk, _items(desk)["x:3"]["draftId"])
+    assert confirmed["column"] == "unsorted" and confirmed["certainty"] == "confirmed"
+    old = get_draft(desk, report["id"])
+    assert old["column"] == "duplicate" and old["duplicateOf"] == confirmed["id"]
+    assert old["holdReason"] == f"Same story as #{confirmed['id']}, now confirmed"
+    assert [x["who"] for x in confirmed["sources"]] == ["valo2asia", "RocketBullets"]
+    # A card George edited stays: the confirmed post joins it.
+    row = _items(desk)["x:4"]
+    assert (row["status"], row["draftId"]) == ("duplicate", edited["id"])
+    assert get_draft(desk, edited["id"])["column"] == "unsorted"
+    assert [c["key"] for c in fake.calls["write_draft"]] == ["x:1", "x:2", "x:3"]
 
 
 def _quote(n, author, quoted_n, quoted_author, own, claim):
@@ -336,3 +375,23 @@ def test_the_news_cfg_carries_the_accounts_that_make_a_quote_official(desk, fake
     assert acc["teamrrqofficial"] == {"kind": "team", "team": "RRQ", "person": None, "names": ["RRQ", "Rex Regum Qeon"]}
     assert acc["phofps"]["kind"] == "person" and acc["phofps"]["person"] == "pho"
     assert acc["valorant"]["kind"] == "league"
+
+
+def test_the_recent_cards_list_starts_from_the_drafts_after_a_deploy(desk, fake, clock):
+    """The first card after a deploy (no "newsrecent" doc yet) still sees the cards made before it."""
+    from desk import newslane
+    from desk.tick import run_tick
+    before = make_draft(desk, lane="news", caption="NEW 🚨: Xipto Esports 🇹🇭 are reportedly back in VCT Pacific.",
+                        title="Xipto Esports back in VCT Pacific", subjects=XIPTO, itemKey="x:181")
+    make_draft(desk, lane="news", via="lead", column="skipped", caption="a lead", subjects=XIPTO)
+    make_draft(desk, lane="quote", category="quote", caption="a quote card", subjects=XIPTO)
+    old = make_draft(desk, lane="news", caption="NEW 🚨: an old card", subjects=XIPTO)
+    desk.store.mutate(DRAFTS, str(old["id"]), lambda d: {**d, "createdAt": iso(clock() - timedelta(hours=49))})
+    assert desk.store.get("cache", newslane.RECENT_DOC) is None
+    fake.x_items = [fake.item(1, "FNATIC sign Boaster", author="RocketBullets")]
+    run_tick(desk)                       # an "update"-free, candidate-free story: no same-story call before it
+    [new] = [d for d in desk.store.query(DRAFTS, []) if d.get("itemKey") == "x:1"]
+    cards = newslane.recent_cards(desk, clock(), None)
+    assert [c["id"] for c in cards] == [before["id"], new["id"]]
+    assert cards[0]["names"] == ["b:xipto", "reg:pacific"] and cards[0]["src"] == "x:181"
+    assert cards[0]["text"] == "Xipto Esports 🇹🇭 are reportedly back in VCT Pacific."

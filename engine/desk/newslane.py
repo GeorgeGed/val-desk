@@ -475,9 +475,12 @@ def _fresh(entries: list[dict], now: datetime) -> list[dict]:
     return sorted(keep, key=lambda e: str(e.get("at") or ""))[-RECENT_MAX:]
 
 
-def remember_card(desk: Desk, doc: dict, *, names: list[str], now: datetime) -> None:
-    """Add a news card the desk just made to the last 48 hours' list (one cache doc, read once per tick)."""
+def remember_card(desk: Desk, doc: dict, *, names: list[str], now: datetime, idx: Any = None) -> None:
+    """Add a news card the desk just made to the last 48 hours' list (one cache doc). The first card after a
+    deploy builds the list from the drafts first, so the cards made before it are in it too."""
     entry = card_entry(doc, names=names)
+    if desk.store.get(CACHE, RECENT_DOC) is None:
+        recent_cards(desk, now, idx)
 
     def fn(cur: dict | None) -> dict:
         entries = [e for e in (cur or {}).get("cards") or [] if int(e.get("id") or 0) != entry["id"]]

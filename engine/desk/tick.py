@@ -437,7 +437,7 @@ class Tick:
         mine_locked = doc.get("column") in ("scheduled", "posted") or bool(doc.get("moved"))
         if other_locked and mine_locked:
             return None, None                      # George kept both: leave them
-        if not other_locked and self._weak(other) and not fields.get("holdReason"):
+        if not other_locked and self._yields(other) and not fields.get("holdReason"):
             return None, other                     # the other card is held; this version can be posted
         if other_locked or (not mine_locked and int(other["id"]) < int(doc["id"])):
             return other, None                     # this draft is the copy
@@ -835,19 +835,21 @@ class Tick:
         verdict = doc.get("verdict") or {}
         source = self.by_key.get(item.get("source_key") or "")
         key = self.claude_key()
-        outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [],
-                                         verdict.get("certainty") or "", item=item)
-        if outcome == "duplicate" and not self._weak(self._card(story)):
-            self._fold(doc, self._as_match(story))                  # costs no drafting call
-            return
+        certainty = str(verdict.get("certainty") or "")
+        outcome, story, _ = self._dedupe(verdict.get("kind") or "", verdict.get("subjects") or [], certainty,
+                                         item=item)
+        weak = None              # the story's card, when the version this post makes may replace it
         if outcome == "duplicate":
-            outcome, story = "new", None     # the story's card is held: this post may make a postable one
+            weak = self._yields(self._card(story), certainty)
+            if weak is None:
+                self._fold(doc, self._as_match(story))              # costs no drafting call
+                return
+            outcome, story = "new", None
         follow = story if outcome == "update" else None
-        same_held = None
-        if outcome == "new":
+        if outcome == "new" and weak is None:
             card = self._same_story(item, verdict)                  # one haiku call, only with a candidate
-            if card is not None and self._weak(card):
-                same_held = card             # held and untouched: a version that can be posted replaces it
+            if card is not None and self._yields(card, certainty):
+                weak = card
             elif card is not None and self._confirms(card, verdict):
                 follow = {"draftId": card["id"], "storyId": card.get("storyId"), "title": card.get("title") or ""}
             elif card is not None:
@@ -868,31 +870,31 @@ class Tick:
             self.store.set(ITEMS, r["_id"], doc)
             return
         copy = copy or {}
+        certainty2 = str(copy.get("certainty") or certainty)
         outcome2, story2, key2 = self._dedupe(copy.get("kind") or verdict.get("kind") or "",
-                                              copy.get("subjects") or verdict.get("subjects") or [],
-                                              copy.get("certainty") or verdict.get("certainty") or "", copy,
-                                              item=item)
-        replaces = None
+                                              copy.get("subjects") or verdict.get("subjects") or [], certainty2,
+                                              copy, item=item)
         if outcome2 == "duplicate" and not (follow and (story2 or {}).get("storyId") == follow.get("storyId")):
-            held = self._weak(self._card(story2))
-            if not held or copy.get("hold_reason"):
-                self._fold(doc, self._as_match(story2), copy)
+            card2 = self._card(story2)
+            if weak is None or (card2 or {}).get("id") != weak.get("id"):
+                weak = self._yields(card2, certainty2)
+                if weak is None:
+                    self._fold(doc, self._as_match(story2), copy)
+                    return
+            outcome2, story2, key2 = "new", None, ""
+        replaces = None
+        if weak is not None:
+            if copy.get("hold_reason") or not self._yields(weak, certainty2):
+                self._fold(doc, {"draftId": weak["id"], "title": weak.get("title") or weak.get("headline") or ""},
+                           copy)                 # this version is no better: it joins the card instead
                 return
-            replaces, outcome2, story2, key2 = held, "new", None, ""
-        if replaces is None and same_held is not None:
-            if copy.get("hold_reason"):
-                self._fold(doc, {"draftId": same_held["id"], "title": same_held.get("title") or ""}, copy)
-                return
-            replaces = same_held
+            replaces = weak
         follow = story2 if outcome2 == "update" else follow
         draft_id = self._store_draft(item, copy, verdict, lane=item.get("lane") or "x",
                                      sources=self._sources(item, copy, source), follow=follow,
                                      detected=doc.get("detectedAt"), dedupe=True, event_key=key2)
         if replaces:
-            why = f"Same story as #{draft_id}, which can be posted as it is"[:400]
-            mutate_draft(self.desk, replaces["id"], lambda d: {**d, "column": "duplicate", "duplicateOf": draft_id,
-                                                               "holdReason": why})
-            self.summary["duplicates"] += 1
+            self._replace(replaces, draft_id)
         doc.update(status="drafted", draftId=draft_id)
         self.store.set(ITEMS, r["_id"], doc)
         if item.get("source_key"):
@@ -1012,13 +1014,44 @@ class Tick:
         return card
 
     @staticmethod
-    def _weak(card: dict | None) -> dict | None:
-        """The card when it is held and George has not touched it (edited, moved or marked in work): a version
-        that can be posted may replace it. Else None."""
-        if (card and card.get("column") == "held" and not card.get("edited") and not card.get("moved")
-                and not card.get("inWorkSince")):
+    def _yields(card: dict | None, certainty: str = "") -> dict | None:
+        """The card when a better version of its story may replace it, else None. George has not touched it
+        (edited, moved or marked in work), and it is held (a version that can be posted replaces it), or it says
+        "reportedly" and this post is the confirmed news (drafts 181 and 182, 13 Dec: the confirmed post must not
+        fold into the report)."""
+        if not card or card.get("edited") or card.get("moved") or card.get("inWorkSince"):
+            return None
+        if card.get("column") == "held":
+            return card
+        if (card.get("column") == "unsorted" and certainty == "confirmed"
+                and card.get("certainty") in ("reported", "rumour")):
             return card
         return None
+
+    def _replace(self, old: dict, draft_id: int) -> None:
+        """The new card takes over the story: the old one moves to duplicate and its sources join the new card."""
+        why = (f"Same story as #{draft_id}, now confirmed" if old.get("column") == "unsorted"
+               else f"Same story as #{draft_id}, which can be posted as it is")[:400]
+
+        def fn(d: dict) -> dict | None:
+            if d.get("edited") or d.get("moved") or d.get("inWorkSince") or d.get("column") not in ("held", "unsorted"):
+                return None
+            return {**d, "column": "duplicate", "duplicateOf": draft_id, "holdReason": why}
+
+        after = mutate_draft(self.desk, old["id"], fn) or {}
+        if after.get("duplicateOf") != draft_id:
+            return
+        extra = [s for s in after.get("sources") or [] if isinstance(s, dict)]
+
+        def merge(d: dict) -> dict | None:
+            have = [s for s in d.get("sources") or [] if isinstance(s, dict)]
+            seen = {str(s.get("who") or "").lower() for s in have} | {str(s.get("url") or "").lower() for s in have}
+            new = [s for s in extra if str(s.get("who") or "").lower() not in seen
+                   and str(s.get("url") or "").lower() not in seen]
+            return {**d, "sources": (have + new)[:MAX_SOURCES]} if new else None
+
+        mutate_draft(self.desk, draft_id, merge)
+        self.summary["duplicates"] += 1
 
     def _as_match(self, story: dict | None) -> dict:
         card = self._card(story)
@@ -1119,8 +1152,8 @@ class Tick:
                                  news_kind=fields["eventKind"], now=self.now, team=team)
             if fields["eventKind"] not in newslane.NO_ALIAS_KINDS:
                 try:
-                    newslane.remember_card(self.desk, doc, now=self.now, names=newslane.names_of(
-                        fields["subjects"], team=team, region=str(verdict.get("region") or ""),
+                    newslane.remember_card(self.desk, doc, now=self.now, idx=self.idx, names=newslane.names_of(
+                        fields["subjects"], team=team, region=str((verdict or {}).get("region") or ""),
                         focus=item.get("focus"), idx=self.idx))
                 except Exception as exc:  # noqa: BLE001 - the card stands; only the same-story list misses it
                     self.err("dedupe", exc)
