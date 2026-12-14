@@ -29,7 +29,7 @@ from .triage import category_for
 from .types import DeskConfig, DraftCopy, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
 DRAFT_MAX_TOKENS = 3000
-REWRITE_MAX_TOKENS = 1200
+REWRITE_MAX_TOKENS = 2500          # Sonnet 5.5 answers in auto mode and may write before calling the tool
 EXEC_ROLE = re.compile(r"^(ceo|owner|co-owner|founder|general manager|gm|director|president|chairman)$", re.I)
 _BANNED_REASON = re.compile(r"^copy (repeats a phrase|is a close paraphrase|is written in the first person)")
 _RUMOR_LABEL = re.compile(r"\brumou?r\b", re.I)
@@ -406,7 +406,7 @@ def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex
     }
     budget = _Budget(cfg)
     out = _call(api_key, budget, spend, errors, "alts", model=cfg.get("draft_model") or "claude-sonnet-5-5",
-                system=DRAFT_SYSTEM, user=json.dumps(payload, ensure_ascii=False), tool=ALTS_TOOL, max_tokens=1500)
+                system=DRAFT_SYSTEM, user=json.dumps(payload, ensure_ascii=False), tool=ALTS_TOOL, max_tokens=2500)
     if out is None:
         return [], spend, errors
     alts: list[str] = []
