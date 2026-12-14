@@ -162,3 +162,88 @@ def test_a_story_about_two_teams_gets_no_team_day_key(clock):
     assert newslane.team_day_keys(final, "QT DIG∞", clock(), lookup=False) == []
     same_club = [{"kind": "team", "name": "XIPTO ESPORTS"}]
     assert newslane.team_day_keys(same_club, "Xipto Esports", clock(), lookup=False)
+
+
+def test_story_keys_without_a_subject_are_dropped():
+    keys = ["kind:REPORT||20800", "kind:REPORT||20800|t:fnatic", "roster_in|boaster|7",
+            "GAME_UPDATE||announced|1485", "GAME_UPDATE|operation nightfall||announced|1485"]
+    assert newslane.keyed(keys) == ["roster_in|boaster|7", "GAME_UPDATE|operation nightfall||announced|1485"]
+
+
+PACIFIC = "VCT PACIFIC BRACKET HAS BEEN REVEALED\n\nFirst Matches:\nQT DIG∞ 🇯🇵 vs GEN.G 🇰🇷\nLCQ Winner vs Xipto Esports 🇹🇭\n\nPredictions?"
+
+
+def test_region_announcement_keys(clock):
+    now = clock()
+    key = lambda text, author="RocketBullets": newslane.comp_day_keys(text, author, [], now, lookup=False)  # noqa: E731
+    day = int(now.timestamp() // 86400)
+    assert key(PACIFIC) == [f"compday|pacific|main|bracket|{day}"]
+    assert key("The opening round draw for VCT Pacific Kickoff 2027: Xipto Esports await the LCQ winner.",
+               "VALO2ASIA") == [f"compday|pacific|main|bracket|{day}"]
+    assert key("The matchups for the Berlin Kickoff upper bracket are locked in", "vct_emea") == \
+        [f"compday|emea|main|bracket|{day}"]
+    assert key("The 4 Team in Pacific LCQ:\nMeatZn\nKryon Esports") == [f"compday|pacific|lcq|field|{day}"]
+    assert key("The brackets for #VCTAmericas, #VCTEMEA and #VCTPacific Kickoff are set", "ValorantEsports") == []
+    assert key("Red Bull Home Ground semifinals: FNATIC vs LOUD", "Sheep_VALORANT") == []
+    assert newslane.comp_day_keys(PACIFIC, "RocketBullets", XIPTO, now) == []      # about one team: team-day keys
+
+
+def test_one_card_per_region_announcement_a_day(desk, fake):
+    """13 Dec: the VCT Kickoff brackets came from Riot, the leagues and three reporters; the replay made
+    eleven cards of them and folded four into an unrelated Red Bull Home Ground card."""
+    fake.x_items = [fake.item(1, PACIFIC, author="RocketBullets"),
+                    fake.item(2, "The opening round draw for VCT Pacific Kickoff 2027 has been set: QT DIG∞ face Gen.G",
+                              author="VALO2ASIA"),
+                    fake.item(3, "The full draw for #VCTEMEA Kickoff is here", author="vct_emea"),
+                    fake.item(4, "Red Bull Home Ground semifinals are set: FNATIC vs LOUD, Sentinels vs G2",
+                              author="Sheep_VALORANT")]
+    fake.verdicts = {f"x:{n}": {"kind": "REPORT", "subjects": [], "score": 90 - n} for n in range(1, 5)}
+    fake.copies = {f"x:{n}": {"kind": "REPORT", "subjects": []} for n in range(1, 5)}
+    run_tick(desk)
+    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
+    assert cols == {"x:1": "unsorted", "x:2": "duplicate", "x:3": "unsorted", "x:4": "unsorted"}
+
+
+def test_a_held_card_gives_way_to_a_version_that_can_be_posted(desk, fake, clock):
+    """13 Dec replay: the first Xipto Esports post (no team name in its text) was held, and the five posts
+    that named the team all became its duplicates, so the story never reached the board."""
+    fake.x_items = [fake.item(1, "HOLD The perfect road to Kickoff", author="vctpacific")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": XIPTO, "score": 74}}
+    run_tick(desk)
+    [held] = feed(desk)
+    assert held["column"] == "held"
+    fake.x_items.append(fake.item(2, "Xipto Esports are heading to VCT Pacific Kickoff", author="Sheep_VALORANT"))
+    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": XIPTO_LOWER, "score": 68}
+    run_tick(desk, clock() + timedelta(minutes=2))
+    fake.x_items.append(fake.item(3, "XIPTO ESPORTS ARE BACK IN VCT PACIFIC", author="RocketBullets"))
+    fake.verdicts["x:3"] = {"kind": "SIGNING", "subjects": XIPTO, "score": 65}
+    run_tick(desk, clock() + timedelta(minutes=4))
+    by_item = {d["itemKey"]: d for d in stored(desk).values()}
+    good = by_item["x:2"]
+    assert good["column"] == "unsorted"
+    assert by_item["x:1"]["column"] == "duplicate" and by_item["x:1"]["duplicateOf"] == good["id"]
+    assert by_item["x:3"]["column"] == "duplicate" and by_item["x:3"]["duplicateOf"] == good["id"]
+
+
+def test_a_card_george_edited_is_kept_even_when_held(desk, fake, clock):
+    fake.x_items = [fake.item(1, "HOLD Xipto Esports qualify", author="vctpacific")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": XIPTO}}
+    run_tick(desk)
+    [held] = feed(desk)
+    board.post(desk, f"/board/draft/{held['id']}", {"action": "edit", "caption": "NEW 🚨: Xipto Esports qualify for Kickoff"})
+    fake.x_items.append(fake.item(2, "Xipto Esports are heading to Kickoff", author="Sheep_VALORANT"))
+    fake.verdicts["x:2"] = {"kind": "REPORT", "subjects": XIPTO_LOWER}
+    run_tick(desk, clock() + timedelta(minutes=2))
+    by_item = {d["itemKey"]: d for d in stored(desk).values()}
+    assert by_item["x:1"]["column"] == "held"
+    assert by_item["x:2"]["column"] == "duplicate" and by_item["x:2"]["duplicateOf"] == held["id"]
+
+
+def test_a_match_result_goes_to_the_side_not_to_held(desk, fake):
+    fake.x_items = [fake.item(1, "FNATIC swept LOUD 2-0", author="erafps")]
+    fake.verdicts = {"x:1": {"kind": "REPORT", "subjects": [{"kind": "team", "name": "FNATIC"}]}}
+    fake.copies = {"x:1": {"kind": "RESULT", "hold_reason": "a match result: the Results tab posts these"}}
+    run_tick(desk)
+    [d] = stored(desk).values()
+    assert d["column"] == "skipped" and d["holdReason"].startswith("a match result")
+    assert not [s for s in desk.store.query(STORIES, []) if s.get("draftId") == d["id"]]   # pulls no story into it

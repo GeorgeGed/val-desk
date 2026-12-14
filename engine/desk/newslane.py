@@ -2,7 +2,9 @@
 
 - the 24 h safety sweep schedule and the 24 h stale cutoff,
 - which X accounts count as sources the desk knows (NEWS-PORT §4 gate 18),
-- story alias keys: one team-level story per team per day, whatever event kind each post got,
+- story alias keys: one team-level story per team per day, whatever event kind each post got, and one
+  announcement per VCT region and event per day (brackets, draws, schedules),
+- no story key without a subject (a subject-less key joined unrelated stories),
 - the redraw path's dedupe, and
 - photo subjects: the main subject, a second one, and the background people of a report.
 
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -29,6 +32,8 @@ STALE_HOURS = 24.0          # an RSS article or post older than this is skipped 
 SAFETY_HOURS = 6.0          # default gap between 24 h safety sweeps (setting xSafetyHours, 0 = off)
 DATA = Path(__file__).resolve().parent.parent / "data"
 TEAMDAY = "teamday|"
+COMPDAY = "compday|"
+NO_ALIAS_KINDS = ("", "NONE", "RESULT")   # not news, or the results lane's: such cards hold no story keys
 
 _accounts: list[dict] | None = None
 
@@ -118,6 +123,78 @@ def team_day_keys(subjects: list | None, team: str, now: datetime, *, lookup: bo
     day = int(now.timestamp() // 86400)
     days = (day, day - 1) if lookup else (day,)
     return [f"{TEAMDAY}{c}|{d}" for c in _clubs(rows, team, idx) for d in days]
+
+
+def keyed(keys: list[str] | None) -> list[str]:
+    """Story keys that name a subject. With no person, team or game subject a key reads "kind:REPORT||20800",
+    and every subject-less story of the day shared it: in the 13 Dec replay four VCT Kickoff brackets and the
+    Pacific LCQ field all became copies of the Red Bull Home Ground semifinal line-up."""
+    out = []
+    for k in keys or []:
+        parts = str(k or "").split("|")
+        if len(parts) > 2 and parts[1].strip():
+            out.append(str(k))
+    return out
+
+
+# ── one announcement per VCT region and event per day ─────────────────────────
+_REGIONS = (("americas", re.compile(r"(?:\b|vct)(?:americas)\b|\bs[ãa]o paulo\b", re.I)),
+            ("emea", re.compile(r"(?:\b|vct)emea\b|\bberlin\b", re.I)),
+            ("pacific", re.compile(r"(?:\b|vct)pacific\b|\bbangkok\b", re.I)),
+            ("china", re.compile(r"(?:\b|vct)(?:china|cn)\b", re.I)))
+# League accounts whose posts are about their own region (the post may only say "Berlin Kickoff").
+_REGION_HANDLES = {"vct_emea": "emea", "vctemea": "emea", "valesportsna": "americas", "vctamericas": "americas",
+                   "vct_americas": "americas", "vctpacific": "pacific", "vct_pacific": "pacific", "vctcn": "china",
+                   "vct_cn": "china", "valorantesportscn": "china"}
+# Within a region: the Last Chance Qualifier or the main event ("LCQ winner" is a bracket slot, not the LCQ),
+# and what was announced. A post can be several: the first type that matches wins.
+_LCQ = re.compile(r"\b(lcq|last chance(?: qualifier)?)\b(?!\s+(?:winner|team|spot|slot|qualifier winner))", re.I)
+_TYPES = (("bracket", re.compile(r"\b(brackets?|draw|seed(s|ed|ing)?|groups?|match-?ups?|first matches|"
+                                 r"opening (round|matches|match))\b", re.I)),
+          ("field", re.compile(r"\b(teams? (at|in|for|competing|heading|qualified|confirmed)|line-?ups?|field|"
+                               r"participants|invited)\b", re.I)),
+          ("schedule", re.compile(r"\b(schedules?|scheduled|dates?|begins?|starts?|kicks? off|runs? from)\b", re.I)),
+          ("venue", re.compile(r"\b(venue|tickets?|arena|host city|hosted in)\b", re.I)))
+
+
+def comp_day_keys(text: str, author: str, subjects: list | None, now: datetime, *, lookup: bool = True,
+                  idx: Any = None, team: str = "") -> list[str]:
+    """compday|<region>|<lcq or main>|<bracket|field|schedule|venue>|<UTC day> for an announcement about one
+    VCT region (its bracket or draw, the teams in it, its dates, its venue) that is not about one team or a
+    person. The 13 Dec Kickoff bracket reveals came from Riot, the leagues and three reporters and made eleven
+    cards in the replay. A post naming two or more regions (a round-up) gets no key."""
+    rows = [s for s in subjects or [] if isinstance(s, dict)]
+    if any(s.get("kind") == "person" for s in rows) or _clubs(rows, team, idx):
+        return []
+    body = str(text or "")
+    kind = next((name for name, rx in _TYPES if rx.search(body)), "")
+    if not kind:
+        return []
+    regions = {name for name, rx in _REGIONS if rx.search(body)}
+    if not regions:
+        handle = str(author or "").lstrip("@").lower()
+        regions = {_REGION_HANDLES[handle]} if handle in _REGION_HANDLES else set()
+    if len(regions) != 1:
+        return []
+    region = next(iter(regions))
+    part = "lcq" if _LCQ.search(body) else "main"
+    day = int(now.timestamp() // 86400)
+    days = (day, day - 1) if lookup else (day,)
+    return [f"{COMPDAY}{region}|{part}|{kind}|{d}" for d in days]
+
+
+def alias_keys(kind: str, subjects: list | None, team: str, item: dict | None, now: datetime, *,
+               lookup: bool = True, idx: Any = None) -> list[str]:
+    """Every alias key of a story: the team-day keys, else the region-day keys. None for cards that are not
+    news or are a match result (they would pull later real stories into them)."""
+    if lookup is False and str(kind or "") in NO_ALIAS_KINDS:
+        return []
+    keys = team_day_keys(subjects, team, now, lookup=lookup, idx=idx)
+    if keys:
+        return keys
+    it = item or {}
+    return comp_day_keys(str(it.get("text") or ""), str(it.get("author") or ""), subjects, now, lookup=lookup,
+                         idx=idx, team=team)
 
 
 def put_aliases(desk: Desk, *, story_id: int, draft_id: int, keys: list[str], certainty: str, title: str,

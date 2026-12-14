@@ -64,10 +64,17 @@ def post_payload(item: RawItem, src: SourceRec | None) -> dict[str, Any]:
 
 # A result that sends a team to (or out of) a VCT event, or wins it a title, is news on this desk
 # (13 Dec 2026: Xipto Esports and QT DIG∞ qualifying for VCT Pacific Kickoff were rejected as chatter).
-_QUALIFY = re.compile(r"\b(qualif(?:y|ies|ied|ication)\b|eliminated from|knocked out of|out of (?:contention|the running)|"
-                      r"(?:headed|heading|going|through|off|advance[sd]?) to (?:the )?#?(?:vct|kickoff|masters|champions|lcq|"
-                      r"last chance|ascension)|(?:won|wins?|claim(?:s|ed)?|lift(?:s|ed)?) the (?:title|trophy|event|tournament)|"
-                      r"crowned|champions of|secure[sd]? (?:a |their |the )?(?:spot|place|slot|ticket))", re.I)
+# Going through to a stage inside an event (playoffs, a final) stays a match result for the results lane.
+_VCT_EVENT = (r"(?:the\s+)?#?(?:vct\w*|valorant\s+champions|kick-?off|masters|champions|ascension|lcq|last\s+chance|"
+              r"pacific|emea|americas|china)\b")
+_QUALIFY = re.compile(
+    r"\bqualif(?:y|ies|ied|ying|ication)\b[^.!?\n]{0,40}?\b(?:for|to|at)\s+" + _VCT_EVENT
+    + r"|\b(?:eliminated\s+from|knocked\s+out\s+of|out\s+of|no\s+longer\s+qualify\s+for)\s+" + _VCT_EVENT
+    + r"|\b(?:headed|heading|going|through|off|advance[sd]?|on\s+their\s+way)\s+(?:to|at)\s+" + _VCT_EVENT
+    + r"|\b(?:secure[sd]?|book(?:s|ed)?|clinch(?:es|ed)?|earn(?:s|ed)?)\s+(?:a|their|the)\s+(?:spot|place|slot|ticket|berth)"
+      r"\s+(?:at|in|for|to)\s+" + _VCT_EVENT
+    + r"|\b(?:won|wins?|claim(?:s|ed)?|lift(?:s|ed)?)\s+the\s+(?:\w+\s+){0,3}?(?:title|trophy)\b|\bcrowned\b",
+    re.I)
 
 
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,

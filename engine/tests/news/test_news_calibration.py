@@ -42,6 +42,7 @@ QUALIFIED = [
                          "SEA Qualifier Final!"),
     ("x:VALO2ASIA", "🇹🇭 XIPTO ESPORTS QUALIFY FOR VCT PACIFIC KICKOFF 2027!"),
     ("x:RocketBullets", "LEVIATÁN 🇦🇷 won the title at the Radiant Invitational"),
+    ("x:Sacy", "T1 🇰🇷 can no longer qualify for Champions"),
 ]
 
 
@@ -56,7 +57,11 @@ def test_a_qualification_result_is_a_report_not_chatter(source_key, text, seed_i
 def test_a_plain_score_stays_with_the_results_lane(seed_idx):
     src = {"key": "x:erafps", "kind": "x", "handle": "erafps", "tier": "trusted_report"}
     for text in ("G2 Esports 🇺🇸 takes map 2 from Sentinels 🇺🇸\n\n1-1.",
-                 "G2 🇺🇸 DEFEAT SENTINELS 🇺🇸\n\n❌10-13 Bind\n✅13-7 Summit\n✅13-3 Lotus"):
+                 "G2 🇺🇸 DEFEAT SENTINELS 🇺🇸\n\n❌10-13 Bind\n✅13-7 Summit\n✅13-3 Lotus",
+                 # 13 Dec replay: Red Bull Home Ground semifinals came back as news cards
+                 "FNATIC 🇬🇧 DEFEAT LOUD 🇧🇷\n✅13-8 Lotus\n✅14-12 Sunset\nTHEY ARE GOING TO GRAND FINALS OF RED BULL HOME GROUND",
+                 "LOUD have been knocked out of Red Bull Home Ground after a 2-0 loss to FNATIC",
+                 "G2 Esports advance to the Grand Final after beating Sentinels 2-1"):
         v = triage.finish_verdict(verdict("x:1", kind="RESULT", category="other"), item("x:1", "x:erafps", text), src,
                                   seed_idx, 55)
         assert not v["is_news"] and v["reject_reason"] == "match_chatter"
@@ -66,4 +71,5 @@ def test_the_prompts_carry_the_calibration():
     for needle in ("Qualifying and going out", "Tournament announcements", "Statements:", "LFT c0m",
                    "Still not news on this desk"):
         assert needle in TRIAGE_SYSTEM
-    assert "must not reject them" in DRAFT_SYSTEM
+    assert "must not reject them" in DRAFT_SYSTEM and "is a RESULT" in DRAFT_SYSTEM
+    assert "Red Bull Home Ground and other off-season events included" in TRIAGE_SYSTEM
