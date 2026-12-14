@@ -85,8 +85,20 @@ def known_handles(recs: list[dict], idx: Any = None) -> list[str]:
 
 
 # ── one story per team per day ────────────────────────────────────────────────
+_ORG_TAIL = re.compile(r"(?:e?sports?|gaming|club)$")
+
+
+def _squash(name: str) -> str:
+    """"Xipto Esports", "XIPTO ESPORTS" and the handle "XiptoEsports" all give "xipto"."""
+    flat = re.sub(r"[^0-9a-z\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af∞]", "",
+                  norm_event(name or ""))
+    short = _ORG_TAIL.sub("", flat)
+    return short if len(short) >= 2 else flat
+
+
 def _club_id(name: str, idx: Any) -> str:
-    """One id per club whatever the spelling: the roster's team name when it knows the club, else the bare name."""
+    """One id per club whatever the spelling: the roster's team name when it knows the club, else the squashed
+    name."""
     if idx is not None:
         try:
             row = find_team(name, idx)
@@ -94,19 +106,26 @@ def _club_id(name: str, idx: Any) -> str:
                 return "r:" + str(row["name"]).lower()
         except Exception:  # noqa: BLE001 - a bare index: fall back to the words
             pass
-    return "b:" + (bare_club(name) or norm_event(name) or "")
+    return "b:" + _squash(name)
 
 
 def _clubs(subjects: list | None, team: str = "", idx: Any = None) -> list[str]:
-    """Every spelling of the one club a team-level story is about; [] when it names two or more clubs
-    (a final, a bracket, a matchup), so those never fold a later story about one of the teams into them."""
+    """Every spelling of the one club a team-level story is about. The story's own team (the copy's
+    event.team) decides when there is one: "Xipto Esports qualify after beating Sharper" is about Xipto.
+    Without it, [] when the subjects name two or more clubs (a final, a bracket, a matchup), so those never
+    fold a later story about one of the teams into them."""
     rows = [s for s in subjects or [] if isinstance(s, dict)]
-    names = [str(n) for n in [s.get("name") for s in rows if s.get("kind") == "team"] + [team] if n and str(n).strip()]
-    if len({_club_id(n, idx) for n in names}) != 1:
-        return []
+    named = [str(n) for n in [s.get("name") for s in rows if s.get("kind") == "team"] if n and str(n).strip()]
+    if str(team or "").strip():
+        own = _club_id(team, idx)
+        names = [team] + [n for n in named if _club_id(n, idx) == own]
+    else:
+        names = named
+        if len({_club_id(n, idx) for n in names}) != 1:
+            return []
     clubs: list[str] = []
     for n in names:
-        for c in (norm_event(n or ""), bare_club(n or "")):
+        for c in (norm_event(n or ""), bare_club(n or ""), _squash(n or "")):
             if c and len(c) >= 2 and c not in clubs:
                 clubs.append(c)
     return clubs
@@ -148,12 +167,15 @@ _REGION_HANDLES = {"vct_emea": "emea", "vctemea": "emea", "valesportsna": "ameri
                    "vct_cn": "china", "valorantesportscn": "china"}
 # Within a region: the Last Chance Qualifier or the main event ("LCQ winner" is a bracket slot, not the LCQ),
 # and what was announced. A post can be several: the first type that matches wins.
-_LCQ = re.compile(r"\b(lcq|last chance(?: qualifier)?)\b(?!\s+(?:winner|team|spot|slot|qualifier winner))", re.I)
+_LCQ = re.compile(r"(?<![/\w])(?<!vs )(?<!vs\. )(lcq|last chance(?: qualifier)?)\b(?!/)"
+                  r"(?!\s+(?:winner|team|spot|slot|qualifier winner|vs\b))", re.I)
 _TYPES = (("bracket", re.compile(r"\b(brackets?|draw|seed(s|ed|ing)?|groups?|match-?ups?|first matches|"
                                  r"opening (round|matches|match))\b", re.I)),
-          ("field", re.compile(r"\b(teams? (at|in|for|competing|heading|qualified|confirmed)|line-?ups?|field|"
-                               r"participants|invited)\b", re.I)),
-          ("schedule", re.compile(r"\b(schedules?|scheduled|dates?|begins?|starts?|kicks? off|runs? from)\b", re.I)),
+          ("field", re.compile(r"\b(teams? (at|in|for|competing|heading|qualified|confirmed|will|taking part)|"
+                               r"these teams|line-?ups?|field|participants|invited)\b", re.I)),
+          ("schedule", re.compile(r"\b(schedules?|scheduled|dates?|begins?|starts?|kicks? off|runs? from|"
+                                  r"(from )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}"
+                                  r"(st|nd|rd|th)?( ?(-|–|to) ?\d{1,2})?)\b", re.I)),
           ("venue", re.compile(r"\b(venue|tickets?|arena|host city|hosted in)\b", re.I)))
 
 
@@ -183,18 +205,33 @@ def comp_day_keys(text: str, author: str, subjects: list | None, now: datetime, 
     return [f"{COMPDAY}{region}|{part}|{kind}|{d}" for d in days]
 
 
+_QUOTING = re.compile(r"\n\nQuoting @")
+_URL = re.compile(r"https?://\S+")
+
+
+def text_keys(item: dict | None) -> list[str]:
+    """text|<hash> of the post's own words: the same text posted twice (RocketBullets deleted and reposted its
+    Rob Moore post 51 s apart on 13 Dec) or copied word for word by another account is one story, whatever
+    subjects each draft got."""
+    own = _QUOTING.split(str((item or {}).get("text") or ""), maxsplit=1)[0]
+    words = re.sub(r"[^0-9a-z]+", " ", _URL.sub(" ", own.lower())).strip()
+    if len(words) < 40:
+        return []
+    return ["text|" + hashlib.sha1(words.encode()).hexdigest()[:16]]
+
+
 def alias_keys(kind: str, subjects: list | None, team: str, item: dict | None, now: datetime, *,
                lookup: bool = True, idx: Any = None) -> list[str]:
-    """Every alias key of a story: the team-day keys, else the region-day keys. None for cards that are not
-    news or are a match result (they would pull later real stories into them)."""
+    """Every alias key of a story: the team-day keys, else the region-day keys, and the post's text key.
+    None for cards that are not news or are a match result (they would pull later real stories into them)."""
     if lookup is False and str(kind or "") in NO_ALIAS_KINDS:
         return []
     keys = team_day_keys(subjects, team, now, lookup=lookup, idx=idx)
-    if keys:
-        return keys
-    it = item or {}
-    return comp_day_keys(str(it.get("text") or ""), str(it.get("author") or ""), subjects, now, lookup=lookup,
-                         idx=idx, team=team)
+    if not keys:
+        it = item or {}
+        keys = comp_day_keys(str(it.get("text") or ""), str(it.get("author") or ""), subjects, now, lookup=lookup,
+                             idx=idx, team=team)
+    return keys + text_keys(item)
 
 
 def put_aliases(desk: Desk, *, story_id: int, draft_id: int, keys: list[str], certainty: str, title: str,

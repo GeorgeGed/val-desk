@@ -156,12 +156,30 @@ def test_team_day_keys_skip_person_stories(clock):
     assert any(k.startswith("teamday|xipto esports|") for k in keys) and any(k.startswith("teamday|xipto|") for k in keys)
 
 
-def test_a_story_about_two_teams_gets_no_team_day_key(clock):
+def test_team_day_keys_follow_the_story_s_own_team(clock):
     final = [{"kind": "team", "name": "QT DIG∞"}, {"kind": "team", "name": "Murash Gaming"}]
-    assert newslane.team_day_keys(final, "", clock()) == []
-    assert newslane.team_day_keys(final, "QT DIG∞", clock(), lookup=False) == []
-    same_club = [{"kind": "team", "name": "XIPTO ESPORTS"}]
-    assert newslane.team_day_keys(same_club, "Xipto Esports", clock(), lookup=False)
+    assert newslane.team_day_keys(final, "", clock()) == [], "two clubs and no team of its own: no key"
+    day = int(clock().timestamp() // 86400)
+    # "Xipto Esports qualify after beating Sharper": the copy's own team decides
+    beat = [{"kind": "team", "name": "XIPTO ESPORTS"}, {"kind": "team", "name": "Sharper Esports"}]
+    keys = newslane.team_day_keys(beat, "Xipto Esports", clock(), lookup=False)
+    assert f"teamday|xipto|{day}" in keys and not any("sharper" in k for k in keys)
+    # the league wrote the handle (13 Dec replay: "XiptoEsports"); the squashed spelling still meets
+    assert f"teamday|xipto|{day}" in newslane.team_day_keys([], "XiptoEsports", clock(), lookup=False)
+
+
+def test_the_same_text_twice_is_one_story(desk, fake):
+    """13 Dec: RocketBullets deleted and reposted its Rob Moore post 51 s apart; the replay drafted both
+    because the two drafts named different people first."""
+    text = ("For anyone curious, 2023 was the MOST EXPENSIVE year for Sentinels: \"The most expensive roster was "
+            "2023, because we paid buyouts\" - Rob Moore https://t.co/{}")
+    fake.x_items = [fake.item(1, text.format("8i6IFDcSI3"), author="RocketBullets"),
+                    fake.item(2, text.format("1zuwCtf2ej"), author="RocketBullets")]
+    fake.verdicts = {"x:1": {"kind": "STATEMENT", "subjects": [{"kind": "person", "name": "brawk"}], "score": 70},
+                     "x:2": {"kind": "STATEMENT", "subjects": [{"kind": "person", "name": "Rob Moore"}], "score": 60}}
+    run_tick(desk)
+    cols = {d["itemKey"]: d["column"] for d in stored(desk).values()}
+    assert cols == {"x:1": "unsorted", "x:2": "duplicate"}
 
 
 def test_story_keys_without_a_subject_are_dropped():
@@ -183,6 +201,13 @@ def test_region_announcement_keys(clock):
     assert key("The matchups for the Berlin Kickoff upper bracket are locked in", "vct_emea") == \
         [f"compday|emea|main|bracket|{day}"]
     assert key("The 4 Team in Pacific LCQ:\nMeatZn\nKryon Esports") == [f"compday|pacific|lcq|field|{day}"]
+    # 13 Dec replay: VALO2ASIA's draw names "XIP/LCQ" as a bracket slot; the league's LCQ post says "these teams"
+    assert key("🏆 The official opening matchups for VCT Pacific Kickoff 2027:\n- 🇹🇭 Xipto Esports vs. LCQ winner\n"
+               "- 🇹🇭 FULL SENSE vs. XIP/LCQ", "VALO2ASIA") == [f"compday|pacific|main|bracket|{day}"]
+    assert key("One last chance to make it to #VCTPacific Kickoff in Bangkok\n\nThese teams will be battling it out "
+               "in the Pacific Kickoff LCQ from December 17-20!", "vctpacific") == [f"compday|pacific|lcq|field|{day}"]
+    assert key("The VCT EMEA Berlin Kickoff will begin on January 14th.", "vct_emea") == \
+        [f"compday|emea|main|schedule|{day}"]
     assert key("The brackets for #VCTAmericas, #VCTEMEA and #VCTPacific Kickoff are set", "ValorantEsports") == []
     assert key("Red Bull Home Ground semifinals: FNATIC vs LOUD", "Sheep_VALORANT") == []
     assert newslane.comp_day_keys(PACIFIC, "RocketBullets", XIPTO, now) == []      # about one team: team-day keys
