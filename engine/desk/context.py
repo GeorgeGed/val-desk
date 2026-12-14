@@ -20,8 +20,8 @@ from .util import error_text, scrub, utcnow
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Env names (DESIGN.md "Env"). Values are never logged or returned.
-SECRET_NAMES = ("PATH_TOKEN", "INGEST_TOKEN", "ANTHROPIC_API_KEY", "TWITTERAPI_KEY", "FLICKR_KEY")
-PLAIN_NAMES = ("BUCKET", "GOOGLE_CLOUD_PROJECT")
+SECRET_NAMES = ("PATH_TOKEN", "INGEST_TOKEN", "ANTHROPIC_API_KEY", "TWITTERAPI_KEY", "FLICKR_KEY", "LP_RELAY_KEY")
+PLAIN_NAMES = ("BUCKET", "GOOGLE_CLOUD_PROJECT", "LP_RELAY_URL")
 LANE_KEYS = {"ANTHROPIC_API_KEY": "Claude (triage, drafts, redraws, captions)",
              "TWITTERAPI_KEY": "X intake and the day plan",
              "FLICKR_KEY": "Flickr photo search"}

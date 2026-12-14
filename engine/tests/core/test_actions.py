@@ -143,7 +143,8 @@ def test_compose(desk):
 def test_small_writes(desk):
     assert board.post(desk, "/board/login", {"email": "g@example.com", "password": "x"}) == {"token": "val-desk"}
     assert board.post(desk, "/board/trimall") == {"ok": True, "queued": 0, "waiting": 0}
-    assert board.post(desk, "/board/results", {"url": "https://www.vlr.gg/1/a"}) == {"error": "Result posts are off in this beta."}
+    assert board.post(desk, "/board/results", {"url": "https://www.vlr.gg/1/a"}) == {"ok": True, "queued": True}
+    assert "error" in board.post(desk, "/board/results", {"url": "https://example.com/1/a"})
     assert board.post(desk, "/board/tier2", {"storyId": 1}) == {"ok": False, "note": "Tier 2 is off in this beta."}
     assert board.post(desk, "/board/playbook", {"notes": "n"}) == {"ok": True, "notes": "n", "playbook": None}
     assert "error" in board.post(desk, "/board/playbook", {})

@@ -14,6 +14,8 @@ COPY app.py ./
 COPY desk/ desk/
 COPY news/ news/
 COPY data/ data/
+# Card fonts (copied in by scripts/deploy.sh, never committed) and the white logo for desk/graphics.py.
+COPY assets/ assets/
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin desk
 USER desk

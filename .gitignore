@@ -8,3 +8,6 @@ artifact/build/
 .DS_Store
 node_modules/
 *.log
+
+# Tungsten and Proxima Nova are commercial fonts: copied in at deploy (scripts/deploy.sh), never committed.
+engine/assets/fonts/

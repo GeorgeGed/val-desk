@@ -7,3 +7,4 @@ tests
 requirements-dev.txt
 *.pyc
 .DS_Store
+tools
