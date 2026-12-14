@@ -203,7 +203,7 @@ def export(desk: Desk, out: Path, seen: set[str]) -> list[dict]:
             spec = (d.get("cards") or {}).get(s)
             lines.append(f"- slot {s}: {slot.get('subject') or '-'} · {slot.get('title') or slot.get('key') or '-'}"
                          f" · {'card ' + json.dumps(spec, ensure_ascii=False) if spec else 'clean photo'}"
-                         f" · {'drawn' if (slot.get('card') or {}).get('v') == slot.get('v') and spec else ''}")
+                         f" · {'drawn' if slot.get('card') and slot['card'].get('v') == slot.get('v') and spec else ''}")
         lines.append(f"- sources: {', '.join(s.get('url') or s.get('who') for s in d.get('sources') or [])}")
         if d.get("resultNote"):
             lines.append(f"- check: {d['resultNote']}")

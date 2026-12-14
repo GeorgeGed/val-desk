@@ -102,6 +102,9 @@ def _get(desk: Desk, segs: list[str], q: dict) -> dict:
     if route == "results":
         from . import results as results_lane
         return results_lane.board_results(desk)
+    if route == "stats":
+        from . import results as results_lane
+        return results_lane.board_results(desk, lane="stats")
     if route == "tier2":
         return {"stories": [], "results": [], "flagAt": int(desk.settings().get("t2FlagScore") or 8)}
     if route == "perf":

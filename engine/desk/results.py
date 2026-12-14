@@ -742,11 +742,12 @@ def queue_post(desk: Any, url: str, stinker: str = "") -> dict:
     return {"ok": True, "queued": True}
 
 
-def board_results(desk: Any) -> dict:
+def board_results(desk: Any, lane: str = LANE) -> dict:
+    """GET /board/results (and /board/stats): the board's queue and the last 48 hours of the lane's drafts."""
     st = desk.store.get(CURSORS, STATE) or {}
     settings = desk.settings()
     since = iso(desk.now() - timedelta(hours=48))
-    rows = [d for d in desk.store.query(DRAFTS, [("createdAt", ">=", since)]) if d.get("lane") == LANE]
+    rows = [d for d in desk.store.query(DRAFTS, [("createdAt", ">=", since)]) if d.get("lane") == lane]
     rows.sort(key=lambda d: str(d.get("createdAt") or ""), reverse=True)
     recent = [board_draft(d, settings, True) for d in rows[:40]]
     queue = [{"url": q.get("url") or "", "since": q.get("since") or "", "manual": bool(q.get("manual"))}
