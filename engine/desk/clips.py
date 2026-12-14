@@ -195,11 +195,11 @@ def fetch(api_key: str, plan: list[tuple[str, str, str, int]]) -> tuple[list[tup
         cursor = ""
         for _ in range(max(1, pages)):
             status, data, err = search(api_key, query, qtype, cursor)    # paced; retries a 429 (news.x._get)
-            calls += 1
-            if status != 200:
+            if status != 200:                                           # not billed, as news.x counts it
                 errors.append({"source": "clips_x", "error": f"{group} search: {err or status}"})
                 failed.add(group)
                 break
+            calls += 1
             got = news_x._tweets_of(data)  # noqa: SLF001
             tweets += len(got)
             found += [(group, t) for t in got]

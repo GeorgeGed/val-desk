@@ -752,3 +752,10 @@ def test_the_health_note_says_failed_when_x_or_the_judge_is_down(clipdesk, fake,
                     "0 not clips, 0 drafted, 1 not judged yet.")
     assert any("not supported for this model" in r["error"] for r in clipdesk.store.query(ERRORS))
     assert len(clip_drafts(clipdesk)) == 0
+
+
+def test_failed_x_searches_are_not_counted_as_spend(clipdesk, fake):
+    fake.clip_statuses = [401] * 20
+    run_tick(clipdesk)
+    assert "clips_x" not in {r["purpose"] for r in spend_rows_today(clipdesk)}
+    assert lanes(clipdesk)["clips"].startswith("Failed: X searches (HTTP 401).")
