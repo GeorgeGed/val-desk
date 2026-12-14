@@ -1110,3 +1110,33 @@ def test_a_day_back_reads_more_pages_than_ten_minutes_back():
     state = {"since": since, "lastDiscover": desk_clips.iso(now - timedelta(minutes=10))}
     searches, discover = desk_clips.plan({"teamClips": True}, state, now, 0)
     assert not discover and all(pages == desk_clips.MAX_PAGES for *_, pages in searches)
+
+
+def test_a_kept_moment_that_never_says_valorant_is_held_for_george():
+    """14 Dec 2026: two Gentle Mates Rocket League posts (a title celebration, a walkout) were kept as VALORANT."""
+    mentions = desk_clips.mention_names([{"handle": "marteen", "twitter": "imthemarteen", "role": "player"}])
+    trio = {"author": "gentlemates", "group": "team", "text": "Notre premier titre inter avec ce trio 🩷"}
+    moment = {"play": "moment"}
+    assert desk_clips.unproven_moment(trio, moment, mentions).startswith("Check it is VALORANT")
+    assert desk_clips.unproven_moment({**trio, "text": "We are unstoppable ! @FNATIC"}, moment, mentions)
+    for ok in ({**trio, "text": "Champions run starts here #VCT"}, {**trio, "group": "league"},
+               {**trio, "author": "G2VALORANT"}, {**trio, "text": "@imthemarteen walks out"}):
+        assert desk_clips.unproven_moment(ok, moment, mentions) == ""
+    assert desk_clips.unproven_moment(trio, {"play": "ace"}, mentions) == ""          # a play shows the HUD
+
+
+def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypatch):
+    walkout = video_tweet("2131990000000000041", "gentlemates", "We are unstoppable !", media="2131990000000000042",
+                          ms=30000, views=52905)
+    fake.clip_tweets = [walkout]
+
+    def team_search_only(api_key, query, query_type, cursor=""):           # found by the team accounts' search
+        status, data, err = fake.clip_search(api_key, query, query_type, cursor)
+        return status, (data if "from:gentlemates" in query else {**data, "tweets": []}), err
+
+    monkeypatch.setattr(desk_clips, "search", team_search_only)
+    judge.by_author = {"@gentlemates": ace_for("", team="Gentle Mates", play="moment",
+                                               caption="{{Gentle Mates}} walk out at Red Bull Home Ground")}
+    run_tick(clipdesk)
+    [d] = clip_drafts(clipdesk)
+    assert d["column"] == "held" and d["holdReason"].startswith("Check it is VALORANT")

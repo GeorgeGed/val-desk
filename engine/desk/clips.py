@@ -182,6 +182,9 @@ ACCOUNT_LABEL = {"league": "official league account", "team": "official team acc
 _URL = re.compile(r"https?://\S+", re.I)
 _AT = re.compile(r"(?<![\w@])@(\w{1,15})")
 _MENTION = re.compile(r"(?<![\w@])@(\w{1,15})")
+# Words in a post that say it is VALORANT (unproven_moment).
+_VAL_TEXT = re.compile(r"valorant|\bvct|kickoff|champions|masters|home ?ground|rbhg|challengers|game changers|"
+                       r"ascension", re.I)
 _DASH = re.compile(r"\s*[–—]\s*")
 _BRACES = re.compile(r"\{\{\s*([^{}\n]{1,48}?)\s*\}\}")
 _POSSESSIVE = re.compile(r"^['’]s\b")
@@ -1381,6 +1384,24 @@ def _add_others(posts: list[dict]) -> Callable[[dict], dict]:
     return fn
 
 
+def unproven_moment(c: dict, v: dict, mentions: dict[str, str]) -> str:
+    """A hold reason for a kept clip that shows no play (a celebration, a walkout, a reaction) when neither the
+    post nor its account says VALORANT, else "". Clubs post the same moments for every game they play; on 14 Dec
+    2026 the judge kept two Gentle Mates Rocket League posts (a title celebration and a walkout) as Red Bull
+    Home Ground moments, though the rules say a stage or a celebration is not evidence. Plays show the HUD."""
+    if str(v.get("play") or "").lower() not in ("moment", "other", ""):
+        return ""
+    if c.get("group") == "league" or any("valorant" in str(a or "").lower()
+                                         for a in (c.get("author"), c.get("originalAuthor"))):
+        return ""
+    text = c.get("text") or ""
+    if _VAL_TEXT.search(text):
+        return ""
+    if any(not str(mentions.get(h.lower()) or "(team)").endswith("(team)") for h in _MENTION.findall(text)):
+        return ""                                # it names a VALORANT player, coach or caster from the roster
+    return "Check it is VALORANT: the clip shows no play and the post does not say VALORANT."
+
+
 def _subject_names(v: dict, subjects: list[dict], idx: Any) -> tuple[str, str]:
     """(photoSubject, secondSubject): the player, else the team; then the team."""
     person = next((s for s in subjects if s.get("kind") == "person"), None)
@@ -1404,6 +1425,7 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
         raise ClipError("the video file is not an mp4")
     credit = c.get("originalAuthor") or c["author"]
     caption, body, subjects, hold = render_caption(v.get("caption") or "", tick.idx, credit)
+    hold = hold or unproven_moment(c, v, mention_names(desk.people))
     draft_id, story_id = new_ids(desk)
     key = video_key(draft_id, c["mediaId"])
     videos_for(desk).put(key, data, MIME)
