@@ -1,0 +1,62 @@
+<nav class="pt-sidebar" aria-label="Desk">
+  <div class="pt-halftone"></div>
+  <div class="brand">
+    <div class="mark">VAL Board</div>
+    <div class="brandline">Live desk · 24/7</div>
+  </div>
+  <div class="navcap">Desk</div>
+  <div class="pt-sidenav" id="lanenav"></div>
+  <div class="pt-sidebar-foot">
+    @PolymarketVAL
+    <div class="cap" id="foot">London time</div>
+  </div>
+</nav>
+
+<div class="shell">
+  <header class="pt-app-topbar">
+    <span class="route" id="route">News</span>
+    <button class="health" id="health" type="button" aria-expanded="false" aria-controls="healthbox"
+      data-level="unknown"><span class="pt-live-dot" data-level="unknown"></span><span class="htext">Connecting to VAL Desk</span></button>
+    <span class="sync" id="sync"></span>
+  </header>
+
+  <main class="pt-app-content">
+    <div class="lanetabs" id="lanetabs" role="group" aria-label="Lane"></div>
+
+    <div class="pagehead">
+      <div>
+        <p class="pt-eyebrow" id="eyebrow">VALORANT</p>
+        <h1 id="title">News</h1>
+        <ul class="tally" id="tally"></ul>
+      </div>
+    </div>
+
+    <section class="healthbox" id="healthbox" hidden aria-label="Desk health"></section>
+    <div id="notices"></div>
+
+    <div class="bars" id="bars">
+      <input type="search" class="pt-input" id="q" placeholder="Find a word, a name, a source" aria-label="Find">
+      <div class="pt-segbar" role="group" aria-label="Show" id="show">
+        <button class="pt-seg" data-v="todo" aria-pressed="true">To post <span class="n" data-n="todo"></span></button>
+        <button class="pt-seg" data-v="posted" aria-pressed="false">Posted <span class="n" data-n="posted"></span></button>
+        <button class="pt-seg" data-v="skipped" aria-pressed="false">Skipped <span class="n" data-n="skipped"></span></button>
+      </div>
+      <div class="pt-segbar" role="group" aria-label="Sort" id="sort">
+        <button class="pt-seg" data-v="event" aria-pressed="true">Latest</button>
+        <button class="pt-seg" data-v="arrived" aria-pressed="false">Arrived</button>
+      </div>
+      <div class="pt-segbar" role="group" aria-label="Width" id="size">
+        <button class="pt-seg" data-v="300" aria-pressed="false">Narrow</button>
+        <button class="pt-seg" data-v="340" aria-pressed="true">Medium</button>
+        <button class="pt-seg" data-v="460" aria-pressed="false">Wide</button>
+        <button class="pt-seg" data-v="99999" aria-pressed="false">One</button>
+      </div>
+      <span class="count" id="count"></span>
+    </div>
+
+    <div id="deck"><div class="pmb-col"><div class="empty">Connecting to VAL Desk</div></div></div>
+  </main>
+</div>
+
+<div id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1"></div>
+<div id="toast" hidden role="status" aria-live="polite"></div>

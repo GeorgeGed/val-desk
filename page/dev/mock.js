@@ -1,0 +1,226 @@
+// Dev harness only (page/dist/dev.html): a stand-in for claude.ai's window.claude with the
+// "VAL Desk" and "Quote Desk Links" connectors and the downloads capability, answering from the
+// fixtures captured from the live desk on 13 Dec 2026 (page/fixtures). Nothing here reaches a
+// network: mint_link answers a made-up polymarket.com/r/MOCK link.
+//
+// Flags: dev.html?mock=flag,flag, or at run time window.__mockFlags.add("down") and then
+// window.__mockRefresh() (the Browser pane opens files as data: URLs, which drop the query).
+//   nomcp     use("mcp") resolves null (the no-connector screen)
+//   approval  the feed watch gets approval_required until "Allow VAL Desk" is clicked
+//   down      the desk reports the X full sweep off and a tick 25 minutes old
+//   noimg64   the engine has no /board/img64 (beta 1): photos come from board_image
+//   nolinks   "Quote Desk Links" is not connected
+//   declined  every save prompt is declined
+//   empty     the feed has no drafts
+//   slow      every call takes 700 ms more
+(() => {
+  "use strict";
+  const FIX = window.__FIX;
+  const flags = new Set(((new URLSearchParams(location.search)).get("mock") || "").split(",").filter(Boolean));
+  const FEED_AT = Date.parse(FIX.feed.at);
+  const SHIFT = Date.now() - FEED_AT - 30000;     // fixtures read as if captured 30 s ago
+  const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+  const shift = (v) => {
+    if (Array.isArray(v)) return v.map(shift);
+    if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = shift(x); return o; }
+    if (typeof v === "string" && ISO.test(v)) return new Date(Date.parse(v) + SHIFT).toISOString();
+    return v;
+  };
+  const drafts = flags.has("empty") ? [] : shift([...FIX.mocks.drafts, ...FIX.feed.drafts]);
+  window.__mockFlags = flags;
+  const health = shift(FIX.health);
+  health.lastTick = { ...health.lastTick, minute: FIX.health.lastTick.minute + Math.round(SHIFT / 60000) };
+  function healthNow() {
+    if (!flags.has("down")) return health;
+    return { ...health, lastTick: { ...health.lastTick, minute: health.lastTick.minute - 25 },
+      lanes: health.lanes.map((r) => (r.lane === "x_full"
+        ? { ...r, note: "Off: the full X sweep failed 3 times: twitterapi.io answered 429." } : r)) };
+  }
+  // The Browser pane opens this file as a data: URL, where localStorage throws and the clipboard
+  // refuses: stand-ins keep the page's own storage and copy paths running (window.__copied).
+  try { window.localStorage.getItem("probe"); } catch {
+    const mem = new Map();
+    const shim = {
+      getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); },
+      removeItem: (k) => { mem.delete(k); }, clear: () => mem.clear(), key: (i) => [...mem.keys()][i] ?? null,
+      get length() { return mem.size; },
+    };
+    try { Object.defineProperty(window, "localStorage", { value: shim, configurable: true }); } catch { /* keep throwing */ }
+  }
+  window.__copied = [];
+  try {
+    Object.defineProperty(navigator, "clipboard", { configurable: true,
+      value: { writeText: async (t) => { window.__copied.push(String(t)); } } });
+  } catch { /* the real clipboard */ }
+  // A few cards arrived "since George last looked".
+  try { localStorage.setItem("vd-seen-v1", JSON.stringify({ at: Date.parse("2026-12-13T23:05:00Z") + SHIFT })); } catch { /* fine */ }
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lag = () => sleep((flags.has("slow") ? 700 : 0) + 60 + Math.random() * 120);
+  const result = (obj) => ({ content: [{ type: "text", text: JSON.stringify(obj) }], payload: obj });
+  const fail = (code, message, extra) => Object.assign(new Error(message || code), { code, message: message || code }, extra || {});
+  const bare = (t) => String(t || "").split("\n").filter((l) => !/polymarket\.com\/r\//.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  // ── the desk ──
+  function feed() {
+    const counts = {};
+    for (const d of drafts) counts[d.column] = (counts[d.column] || 0) + 1;
+    const rows = drafts.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
+    const out = { drafts: rows, counts, at: new Date().toISOString() };
+    if (FIX.feed.trimmed && !flags.has("empty")) out.trimmed = FIX.feed.trimmed;   // the dev page carries 40 quotes, not 179
+    return out;
+  }
+  function photoB64(id, slot, size) {
+    const key = FIX.mocks.images[`${id}-${slot}`] || `${id}-${slot}`;
+    return FIX.img[`${key}-${size}`] || (size === "full" ? FIX.img[`${key}-thumb`] : "") || "";
+  }
+  function img64(id, slot, q) {
+    const d = drafts.find((x) => x.id === id);
+    if (!d) return { missing: true, reason: `Draft ${id} not found.` };
+    const data = photoB64(id, slot, q.s === "thumb" ? "thumb" : "full");
+    if (!data || !d.hasImages) return { missing: true, reason: d.imgMsg || `No image ${slot} for this draft.` };
+    const PART = 300000, parts = Math.max(1, Math.ceil(data.length / PART)), part = Number(q.part || 0);
+    if (!(part >= 0 && part < parts)) return { error: `This photo has ${parts} parts, counted from 0.` };
+    return { mime: "image/jpeg", bytes: Math.floor(data.length * 3 / 4), parts, part, data: data.slice(part * PART, (part + 1) * PART) };
+  }
+  function video(id, q) {
+    const d = drafts.find((x) => x.id === id);
+    if (!d || !d.hasVideo) return { error: `Draft ${id} has no clip.` };
+    if (id !== 904) return { missing: true, reason: "No clip yet." };
+    const PART = 20000, data = FIX.clip, parts = Math.ceil(data.length / PART), part = Number(q.part || 0);
+    if (!(part >= 0 && part < parts)) return { error: `This clip has ${parts} parts, counted from 0.` };
+    return { mime: "video/mp4", bytes: Math.floor(data.length * 3 / 4), parts, part, data: data.slice(part * PART, (part + 1) * PART) };
+  }
+  function boardGet(input) {
+    const path = String(input.path || ""), q = input.query || {};
+    const segs = path.split("?")[0].split("/").filter(Boolean);
+    if (path === "/board/feed") return feed();
+    if (path === "/board/health") return healthNow();
+    if (segs[1] === "img64" && segs.length === 4 && !flags.has("noimg64")) return img64(Number(segs[2]), Number(segs[3]), q);
+    if (segs[1] === "video" && segs.length === 3) return video(Number(segs[2]), q);
+    return { error: `Unknown path: ${path}.` };
+  }
+  function boardImage(input) {
+    const segs = String(input.path || "").split("/").filter(Boolean);
+    if (segs[1] !== "img" || segs.length !== 4) return result({ missing: true, reason: "Unknown image path." });
+    const id = Number(segs[2]), slot = Number(segs[3]);
+    const d = drafts.find((x) => x.id === id);
+    const data = d && d.hasImages ? photoB64(id, slot, (input.query || {}).s === "thumb" ? "thumb" : "full") : "";
+    if (!data) return result({ missing: true, reason: (d && d.imgMsg) || `No image ${slot} for this draft.` });
+    return { content: [{ type: "image", data, mimeType: "image/jpeg" }] };
+  }
+  function boardPost(input) {
+    const segs = String(input.path || "").split("/").filter(Boolean);
+    const body = input.body || {};
+    const d = drafts.find((x) => x.id === Number(segs[2]));
+    if (segs[1] !== "draft" || !d) return { error: `Draft ${segs[2]} not found.` };
+    const now = new Date().toISOString();
+    const a = body.action;
+    if (a === "copied") { d.copiedAt = now; d.copies = (d.copies || 0) + 1; }
+    else if (a === "link") { d.linkLine = body.line || ""; d.linkAt = body.line ? now : ""; }
+    else if (a === "posted") Object.assign(d, { column: "posted", posting: { via: "board", status: "posted", at: now, url: "" } });
+    else if (a === "skip") Object.assign(d, { column: "skipped", posting: null });
+    else if (a === "restore") Object.assign(d, { column: "unsorted", posting: null });
+    else return { error: `Unknown action: ${a}.` };
+    d.rev = a === "copied" || a === "link" ? d.rev : (d.rev || 1) + 1;
+    return { ok: true, draft: d };
+  }
+
+  // ── links ──
+  const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  function suggest(text) {
+    const t = bare(text);
+    const d = drafts.find((x) => bare(x.caption) === t) || drafts.find((x) => t.startsWith(bare(x.caption).slice(0, 60)));
+    if (d && FIX.suggest[String(d.id)]) return FIX.suggest[String(d.id)];
+    return {
+      choices: [
+        { kind: "general", cta: "Trade on everything VALORANT:", destination: "https://polymarket.com/esports/valorant", label: "Everything VALORANT (VALORANT page)" },
+        { kind: "roster", cta: "Predict roster moves:", destination: "https://polymarket.com/esports/valorant/props", label: "Roster moves (VALORANT props page)" },
+      ],
+      pick: 0, why: "Mock answer: no open market matched this card.",
+    };
+  }
+
+  // ── watches ──
+  const watches = new Set();
+  const key = (server, tool, input) => server + "|" + tool + "|" + JSON.stringify(input);
+  function deliver(w) {
+    if (flags.has("approval") && w.server === "VAL Desk") {
+      w.handler({ type: "error", error: fail("approval_required", "Needs approval.") });
+      return;
+    }
+    const obj = boardGet(w.input);
+    w.handler({ type: "data", result: { ...result(obj), cache: { storedAt: Date.now(), revalidating: false } } });
+  }
+  async function callTool(server, tool, input, opts) {
+    await lag();
+    if (server === "Quote Desk Links") {
+      if (flags.has("nolinks")) throw fail("server_not_connected", "Quote Desk Links is not connected.");
+      if (tool === "suggest_market") { await sleep(500); return result(suggest(input && input.text)); }
+      if (tool === "mint_link") {
+        await sleep(400);
+        let code = "MOCK";
+        for (let i = 0; i < 4; i++) code += ALPHA[Math.floor(Math.random() * ALPHA.length)];
+        window.__minted = (window.__minted || []).concat([{ destination: input.destination, code }]);
+        return result({ short_link: "https://polymarket.com/r/" + code, destination: input.destination });
+      }
+      throw fail("not_in_manifest", "Not declared.");
+    }
+    if (server !== "VAL Desk") throw fail("server_not_connected", `${server} is not connected.`);
+    flags.delete("approval");            // the click's own call asks, and George says Allow
+    if (tool === "board_get") return result(boardGet(input || {}));
+    if (tool === "board_image") return boardImage(input || {});
+    if (tool === "board_post") {
+      const out = boardPost(input || {});
+      for (const w of watches) if (w.input.path === "/board/feed") setTimeout(() => deliver(w), 50);
+      return result(out);
+    }
+    throw fail("not_in_manifest", "Not declared.");
+  }
+  const mcp = Object.freeze({
+    callTool,
+    watchTool(server, tool, input, handler, opts) {
+      const w = { server, tool, input, handler, id: key(server, tool, input) };
+      watches.add(w);
+      setTimeout(() => { if (watches.has(w)) deliver(w); }, 250 + (flags.has("slow") ? 700 : 0));
+      const every = Math.max(30000, (opts && opts.refetchInterval) || 0);
+      w.timer = opts && opts.refetchInterval ? setInterval(() => watches.has(w) && deliver(w), every) : 0;
+      return () => { watches.delete(w); clearInterval(w.timer); };
+    },
+    async invalidate(server, tool, input) {
+      for (const w of watches) {
+        if (server && w.server !== server) continue;
+        if (tool && w.tool !== tool) continue;
+        if (input && JSON.stringify(w.input) !== JSON.stringify(input)) continue;
+        setTimeout(() => deliver(w), 80);
+      }
+    },
+    async listTools() { return { servers: [] }; },
+  });
+
+  window.__mockRefresh = () => { for (const w of watches) setTimeout(() => deliver(w), 30); };
+
+  // ── downloads ──
+  window.__saved = [];
+  let firstSave = true;
+  const downloads = Object.freeze({
+    async save({ filename, data }) {
+      await sleep(250);
+      if (flags.has("declined")) throw fail("declined", "The viewer said no.");
+      if (firstSave) { firstSave = false; throw fail("rate_limited", "A prompt is still open."); }
+      const size = data && (data.size != null ? data.size : data.byteLength || String(data).length);
+      window.__saved.push({ filename, size, type: data && data.type });
+      return { status: "saved" };
+    },
+  });
+
+  window.claude = Object.freeze({
+    use(name) {
+      return sleep(150).then(() => {
+        if (name === "mcp") return flags.has("nomcp") ? null : mcp;
+        if (name === "downloads") return downloads;
+        return null;
+      });
+    },
+  });
+})();
