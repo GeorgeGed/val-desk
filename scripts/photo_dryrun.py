@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "engine"))
 from desk.context import Desk  # noqa: E402
 from desk.images import MemoryImages  # noqa: E402
 from desk.photojobs import recent_uses  # noqa: E402
-from desk.photopick import PhotoLane, frame_ids  # noqa: E402
+from desk.photopick import PhotoLane  # noqa: E402
 from desk.store import DRAFTS, FirestoreStore  # noqa: E402
 from desk.util import iso  # noqa: E402
 from news import photos as news_photos  # noqa: E402
@@ -95,15 +95,11 @@ def main(argv: list[str]) -> int:
             print(f"\n#{i}: no such draft")
             continue
         ext = extras.get(str(i)) or {}
-        own = set()
-        for s in ("1", "2"):
-            own |= frame_ids((doc.get("photos") or {}).get(s))
-        kwargs = lane.kwargs(news_photos.pick_photos, doc, ext.get("copy"), ext.get("item"))
-        kwargs["avoid"] = kwargs["avoid"] - own
-        pick, spend, errors = news_photos.pick_photos(
-            api_key, subjects=doc.get("subjects") or [], primary=doc.get("photoSubject") or "",
-            second=doc.get("secondSubject") or "", uses=uses, now=now, idx=idx, item_key=doc.get("itemKey") or "",
-            **kwargs)
+        # The tick's own call (PhotoLane.pick, as the admin re-pick makes it): the draft's own photos are not
+        # avoided, and a card with no subject of its own gets two teams (news/eventteams.py).
+        kwargs = lane.kwargs(news_photos.pick_photos, doc, ext.get("copy"), ext.get("item"), own=True)
+        args = lane.story_args(doc, ext.get("copy"), ext.get("item"), idx)
+        pick, spend, errors = lane.pick(api_key, doc, ext.get("copy"), ext.get("item"), uses=uses, idx=idx, own=True)
         s1, s2 = pick.get("slot1"), pick.get("slot2")
         lane.shown(s1, s2)
         for c in (s1, s2):      # what record_use would write, in memory only: rotation sees this run's picks
@@ -112,6 +108,9 @@ def main(argv: list[str]) -> int:
                                "photo_key": str(c.get("flickr_id") or c.get("url") or c.get("key") or ""),
                                "shoot": c.get("shoot") or "", "lane": "story"})
         subjects = ", ".join(f"{s.get('name')} ({s.get('kind')})" for s in doc.get("subjects") or [])
+        if args.get("note"):
+            subjects = (subjects + " | " if subjects else "") + "planned: " + ", ".join(
+                f"{s.get('name')} ({s.get('kind')})" for s in args["subjects"])
         print(f"\n#{i} {doc.get('lane')}/{doc.get('column')}  {(doc.get('title') or doc.get('headline') or '')[:90]}")
         print(f"   subjects: {subjects or '-'} | photoSubject: {doc.get('photoSubject') or '-'} | "
               f"second: {doc.get('secondSubject') or '-'} | background: {', '.join(kwargs.get('background') or []) or '-'}")

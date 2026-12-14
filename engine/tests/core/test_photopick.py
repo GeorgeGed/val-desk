@@ -227,3 +227,91 @@ def test_a_pick_made_again_replaces_what_stood_in_for_flickr_only():
     assert not upgrades({"src": "liquipedia", "url": "https://liquipedia.net/a.jpg"}, lp)
     assert not upgrades({"src": "flickr", "flickrId": "44", "url": "https://x/44_k.jpg"}, riot), "a Riot photo stays"
     assert not upgrades(stage, {"src": "stock", "card_type": "stage", "flickr_id": "55348491838"})
+
+
+# ── admin re-pick and cards with no subject (coordinator, 14 Dec) ───────────────────────────────────────────
+def _arena_slot(n):
+    return {"src": "stock", "cardType": "stage", "flickrId": f"5534780{n}", "key": f"stage-{n}",
+            "url": f"https://live.staticflickr.com/65535/5534780{n}_k.jpg", "thumb": "", "v": 1,
+            "has": {"full": True, "thumb": True}, "keys": {"full": f"stock/{n}.jpg", "thumb": f"stock/{n}t.jpg"}}
+
+
+def _riot_slot(n):
+    c = choice(n)
+    return {"src": "flickr", "flickrId": str(n), "url": c["url"], "thumb": c["thumb"], "shoot": c["shoot"],
+            "subject": "Boaster", "cardType": "", "v": 1, "has": {"full": True, "thumb": True},
+            "keys": {"full": f"photos/{n}.jpg", "thumb": f"photos/{n}t.jpg"}}
+
+
+def _avoiding_picker(monkeypatch, ids=(51, 52, 53, 54, 55, 56)):
+    calls = []
+
+    def pick(api_key, *, subjects, primary, second, uses, now, idx, max_searches=12, item_key="", background=None,
+             text="", avoid=None, lp_lookup=None):
+        calls.append({"subjects": subjects, "primary": primary, "second": second, "avoid": set(avoid or ())})
+        free = [choice(n, primary or "Boaster") for n in ids if str(n) not in (avoid or ())]
+        return {"slot1": free[0], "slot2": free[1], "candidates": free[2:], "notes": [], "why": {}}, [], []
+
+    monkeypatch.setattr(news.photos, "pick_photos", pick)
+    return calls
+
+
+def test_the_repick_route_queues_drafts_and_the_tick_replaces_only_stand_ins(desk, fake, monkeypatch):
+    calls = _avoiding_picker(monkeypatch)
+    arena = make_draft(desk, photos={"1": _arena_slot(1), "2": _arena_slot(2)})
+    upload = make_draft(desk, photos={"1": {**_riot_slot(9), "src": "user", "flickrId": ""}, "2": _arena_slot(3)})
+    riot = make_draft(desk, photos={"1": _riot_slot(44)})
+    out = board.post(desk, "/board/repick", {"drafts": [arena["id"], upload["id"], riot["id"], 999]})
+    assert out == {"ok": True, "queued": 3, "drafts": sorted([arena["id"], upload["id"], riot["id"]]),
+                   "missing": [999], "force": False}
+    run_tick(desk)
+    assert len(calls) == 3
+    a, u, r = (get_draft(desk, d["id"]) for d in (arena, upload, riot))
+    assert (a["photos"]["1"]["flickrId"], a["photos"]["2"]["flickrId"]) == ("51", "52"), "the arena gave way"
+    assert u["photos"]["1"]["src"] == "user", "George's upload stays"
+    assert u["photos"]["2"]["flickrId"] == "53", "never a frame another draft just got"
+    assert r["photos"]["1"]["flickrId"] == "44", "a Riot photo stays without force"
+    assert r["photos"]["2"]["flickrId"] == "55"
+    rows = {(r_["photo_key"], r_["draft"]) for r_ in uses_rows(desk)}
+    assert ("51", str(arena["id"])) in rows and ("55", str(riot["id"])) in rows
+
+
+def test_a_forced_repick_replaces_an_old_riot_photo_but_never_a_quote_card(desk, fake, monkeypatch):
+    _avoiding_picker(monkeypatch)
+    old = make_draft(desk, photos={"1": _riot_slot(44), "2": _riot_slot(45)})
+    quote = make_draft(desk, lane="quotes", photos={"1": {**_riot_slot(46), "src": "quote"},
+                                                     "2": {**_riot_slot(47), "src": "quote"}})
+    board.post(desk, "/board/repick", {"drafts": [old["id"], quote["id"]], "force": True})
+    run_tick(desk)
+    o, q = get_draft(desk, old["id"]), get_draft(desk, quote["id"])
+    assert (o["photos"]["1"]["flickrId"], o["photos"]["2"]["flickrId"]) == ("51", "52")
+    assert (q["photos"]["1"]["src"], q["photos"]["2"]["src"]) == ("quote", "quote")
+
+
+def test_repick_by_days_skips_posted_duplicates_and_quotes(desk, fake):
+    keep = make_draft(desk)
+    make_draft(desk, column="posted")
+    make_draft(desk, column="duplicate")
+    make_draft(desk, lane="quotes")
+    out = board.post(desk, "/board/repick", {"days": 3})
+    assert out["drafts"] == [keep["id"]]
+    assert "error" in board.post(desk, "/board/repick", {})
+
+
+def test_a_bracket_with_no_team_is_picked_as_its_regions_best_known_teams(desk, fake, monkeypatch):
+    calls = _avoiding_picker(monkeypatch)
+    text = "Here is your #VCTAmericas Kickoff São Paulo bracket! https://t.co/mUXWaWpZL2"
+    lead = make_draft(desk, lane="lead", column="skipped", title=text, caption=text, subjects=[], photoSubject="")
+    board.post(desk, "/board/repick", {"drafts": [lead["id"]]})
+    run_tick(desk)
+    assert [s["name"] for s in calls[0]["subjects"]] == ["LOUD", "LEVIATÁN"]
+    assert (calls[0]["primary"], calls[0]["second"]) == ("LOUD", "LEVIATÁN")
+    notes = get_extras(desk, lead["id"])["photoNotes"]
+    assert notes[0] == "the card names no team: the best-known Americas teams this season (LOUD, LEVIATÁN)"
+
+
+def test_news_lane_photo_people_are_the_background_first():
+    doc = {"subjects": [{"kind": "team", "name": "Xipto Esports"}], "photoSubject": "Xipto Esports",
+           "photoPeople": ["Surf", "endoist", "canady", "alerT", "doffy", "Kaiz"]}
+    assert story_names(doc, {"event": {"background_names": ["Surf", "Sushiboys"]}}, {"text": ""}) == \
+        ["Surf", "endoist", "canady", "alerT", "doffy", "Kaiz"]

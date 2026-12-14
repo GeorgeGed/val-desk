@@ -206,7 +206,7 @@ class Tick:
                 break
             kind = e.get("kind")
             handler = {"compose": self.do_compose, "redraw": self.do_redraw, "alts": self.do_alts,
-                       "newphoto": self.do_newphoto}.get(kind)
+                       "newphoto": self.do_newphoto, "repick": self.do_repick}.get(kind)
             try:
                 if handler is None:
                     raise ValueError(f"unknown queue kind {kind}")
@@ -360,7 +360,7 @@ class Tick:
                                                              "holdReason": why})
             self.summary["duplicates"] += 1
         if new and not dup_of and not (new.get("photos") or {}).get("1"):
-            self._photos_for(new, copy)
+            self._photos_for(new, copy, item)
 
     def _redraw_duplicate(self, doc: dict, copy: dict, fields: dict,
                           item: dict | None = None) -> tuple[dict | None, dict | None]:
@@ -451,12 +451,8 @@ class Tick:
             raise RuntimeError("FLICKR_KEY is not set.")
         lane = self.photo_lane()
         extras = get_extras(self.desk, doc["id"]) or {}
-        pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
-                                                      primary=doc.get("photoSubject") or "",
-                                                      second=doc.get("secondSubject") or "", uses=self.uses(),
-                                                      now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "",
-                                                      **lane.kwargs(news_photos.pick_photos, doc, extras.get("copy"),
-                                                                    extras.get("item")))
+        pick, spend, errors = lane.pick(api_key, doc, extras.get("copy"), extras.get("item"), uses=self.uses(),
+                                        idx=self.idx)
         self.absorb(spend, errors)
         self.absorb([], lane.errors())
         pick = pick or {}
@@ -1001,12 +997,7 @@ class Tick:
             return
         lane = self.photo_lane()
         try:
-            pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
-                                                          primary=doc.get("photoSubject") or "",
-                                                          second=doc.get("secondSubject") or "", uses=self.uses(),
-                                                          now=self.now, idx=self.idx,
-                                                          item_key=doc.get("itemKey") or "",
-                                                          **lane.kwargs(news_photos.pick_photos, doc, copy, item))
+            pick, spend, errors = lane.pick(api_key, doc, copy, item, uses=self.uses(), idx=self.idx)
             self.absorb(spend, errors)
             self.absorb([], lane.errors())
         except Exception as exc:  # noqa: BLE001 - the draft stays, without photos; New photo can try again
@@ -1049,8 +1040,8 @@ class Tick:
                                  draft=doc["id"]))
 
     def retry_photos(self) -> None:
-        """Drafts whose photo pick Flickr paused (HTTP 429): picked again once the pause is over. Only an arena
-        or empty slot is replaced, so nothing George or the first pick chose moves (photos lane)."""
+        """Drafts whose photo pick Flickr paused (HTTP 429): picked again once the pause is over. Only an arena,
+        empty or Liquipedia stand-in is replaced, so nothing George or the first pick chose moves (photos lane)."""
         if news_photos.flickr_paused() or not self.desk.key("FLICKR_KEY"):
             return
         done = 0
@@ -1060,38 +1051,68 @@ class Tick:
             doc = get_draft(self.desk, draft_id)
             if not doc:
                 continue
-            extras = get_extras(self.desk, doc["id"]) or {}
-            lane = self.photo_lane()
-            pick, spend, errors = news_photos.pick_photos(self.desk.key("FLICKR_KEY"), subjects=doc.get("subjects") or [],
-                                                          primary=doc.get("photoSubject") or "",
-                                                          second=doc.get("secondSubject") or "", uses=self.uses(),
-                                                          now=self.now, idx=self.idx, item_key=doc.get("itemKey") or "",
-                                                          **lane.kwargs(news_photos.pick_photos, doc, extras.get("copy"),
-                                                                        extras.get("item")))
-            self.absorb(spend, errors)
-            self.absorb([], lane.errors())
-            pick = pick or {}
-            skip = excluded_ids(doc)
-            photos = dict(doc.get("photos") or {})
-            pool = [c for c in [pick.get("slot1"), pick.get("slot2")] + list(pick.get("candidates") or [])
-                    if isinstance(c, dict)]
-            for slot_no in ("1", "2"):
-                other = photos.get("2" if slot_no == "1" else "1")
-                c = next((c for c in pool if upgrades(photos.get(slot_no), c)
-                          and not (frame_ids(c) & (skip | frame_ids(other))) and not same_shoot(c, other)), None)
-                if c is None:
-                    continue
-                stored = assign(self.desk, doc["id"], slot_no, c) or {}
-                photos = dict(stored.get("photos") or photos)
-                skip |= frame_ids(c)
-                lane.shown(c)
-                lane.note_use(record_use(self.desk, c, "story second" if slot_no == "2" else "story",
-                                         doc.get("subjects") or [], self.now, draft=doc["id"]))
+            pick, _ = self._pick_again(doc, force=False)
             fields = retry_fields(doc, pick, self.now)
             mutate_draft(self.desk, doc["id"], lambda d, f=fields: apply_fields(d, f))
             done += 1
         if done:
             self.lanes["photos"] = f"Photos picked again for {done} draft{'s' if done != 1 else ''} after Flickr's pause."
+
+    def do_repick(self, e: dict) -> None:
+        """Admin (board POST /board/repick): pick an existing draft's photos again with today's rules. Replaces
+        stand-ins (empty, arena, Liquipedia); with force also a Riot photo an older picker chose, never an
+        upload or a quote card."""
+        doc = get_draft(self.desk, e.get("draftId"))
+        if not doc:
+            return
+        if not self.desk.key("FLICKR_KEY"):
+            raise RuntimeError("FLICKR_KEY is not set.")
+        pick, changed = self._pick_again(doc, force=bool(e.get("force")))
+        fields = retry_fields(doc, pick, self.now) if pick.get("paused") else {"photoRetryAt": None}
+        mutate_draft(self.desk, doc["id"], lambda d, f=fields: apply_fields(d, f))
+        self.lanes["repick"] = f"#{doc['id']}: {changed} photo{'s' if changed != 1 else ''} replaced."
+
+    def _pick_again(self, doc: dict, *, force: bool) -> tuple[dict, int]:
+        """Pick a draft's two photos again and put the better ones in; returns (pick, slots changed)."""
+        extras = get_extras(self.desk, doc["id"]) or {}
+        lane = self.photo_lane()
+        pick, spend, errors = lane.pick(self.desk.key("FLICKR_KEY"), doc, extras.get("copy"), extras.get("item"),
+                                        uses=self.uses(), idx=self.idx, own=True)
+        self.absorb(spend, errors)
+        self.absorb([], lane.errors())
+        pick = pick or {}
+        # Flickr refused or paused: what it would have found is unknown, so no Riot photo is given up for it.
+        force = force and not pick.get("paused") and not any("Flickr refused" in str(n) for n in pick.get("notes") or [])
+        skip = {str(x) for x in doc.get("rejected") or []}
+        photos = dict(doc.get("photos") or {})
+        pool = [c for c in [pick.get("slot1"), pick.get("slot2")] + list(pick.get("candidates") or [])
+                if isinstance(c, dict)]
+        changed = 0
+        for slot_no in ("1", "2"):
+            cur = photos.get(slot_no)
+            other = photos.get("2" if slot_no == "1" else "1")
+            if force and isinstance(cur, dict) and str(cur.get("src") or "") in ("user", "quote"):
+                continue
+            want = pick.get("slot1" if slot_no == "1" else "slot2")
+            ok = (lambda c: isinstance(c, dict)) if force else (lambda c, cur=cur: upgrades(cur, c))
+            first = [want] if isinstance(want, dict) else []
+            c = next((c for c in first + pool if ok(c) and not (frame_ids(c) & (skip | frame_ids(other)))
+                      and not same_shoot(c, other)), None)
+            if c is None or (frame_ids(c) & frame_ids(cur if isinstance(cur, dict) else None)):
+                continue                                    # nothing better, or the photo already there
+            stored = assign(self.desk, doc["id"], slot_no, c) or {}
+            photos = dict(stored.get("photos") or photos)
+            changed += 1
+            lane.shown(c)
+            lane.note_use(record_use(self.desk, c, "story second" if slot_no == "2" else "story",
+                                     doc.get("subjects") or [], self.now, draft=doc["id"]))
+        if changed:
+            extra = {"candidates": [lean_choice(c) for c in pool[2:42]],
+                     "photoNotes": [str(n) for n in pick.get("notes") or []][:10]}
+            if isinstance(pick.get("why"), dict):
+                extra["photoWhy"] = {k: str(v)[:200] for k, v in pick["why"].items()}
+            set_extras(self.desk, doc["id"], extra)
+        return pick, changed
 
     def _lean(self, doc: dict, verdict: dict, *, column: str, hold: str, lane: str, extra: dict | None = None) -> int:
         item = doc.get("item") or {}

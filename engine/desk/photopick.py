@@ -1,17 +1,22 @@
 """Photos lane hooks (OWNER: photos lane, 13 Dec 2026): what the desk hands news.photos.pick_photos
 beyond its original arguments, the visible-desk filter and the Liquipedia cache.
 
-  background  the people a story names beyond its subjects: the copy's background_names and
-              extra_names_with_flags, and the names a post lists one per line ("🞄 Surf", "⬆️ autumn 🇦🇺
-              (from GE)"). Draft 182 listed Xipto's five players and still got two arena shots.
+  background  the people a story names beyond its subjects: the news lane's photoPeople (desk/newslane.py
+              photo_plan), the copy's background_names and extra_names_with_flags, and the names a post
+              lists one per line ("🞄 Surf", "⬆️ autumn 🇦🇺 (from GE)"). Draft 182 listed Xipto's five
+              players and still got two arena shots.
   text        title, headline, caption and post: what iconic moments are matched against.
   avoid       every photo already on the visible desk (drafts of the board's 3-day window, and every photo
               recorded in photo_uses over those days): never the same frame twice on George's desk.
   lp_lookup   a person's own VALORANT Liquipedia photo, cached in Firestore for 14 days (cache/lp-<handle>);
               a failed lookup is never cached.
 
+A card with no subject of its own (Riot's Kickoff brackets, drafts 184 and 185) gets two teams instead:
+the ones it names, else its region's best-known teams this season (news/eventteams.py).
+
 One PhotoLane per tick: the desk is read once, every pick adds to it, so two drafts drafted in the same
-tick never share a frame either. Keyword arguments are only passed when pick_photos accepts them, so a
+tick never share a frame either. PhotoLane.pick is the one call the tick makes for every pick (new draft,
+New photo, a pick Flickr paused, the admin re-pick). Keyword arguments are only passed when pick_photos accepts them, so a
 test's stand-in with the old signature keeps working.
 """
 from __future__ import annotations
@@ -21,7 +26,8 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
-from news import lpphotos
+from news import eventteams, lpphotos
+from news import photos as news_photos
 
 from .context import Desk
 from .store import CACHE, DRAFTS
@@ -32,7 +38,7 @@ LP_CACHE_DAYS = lpphotos.CACHE_DAYS
 RETRY_AFTER = timedelta(minutes=6)  # Flickr's pause after a 429 is five minutes (news/photos.py)
 RETRY_MAX = 3                  # a draft's photos are picked again at most three times
 RETRY_PER_TICK = 2             # and at most two drafts a tick
-MAX_NAMES = 5
+MAX_NAMES = 6                  # the news lane's photo plan names up to six background people
 # One line of a list post: a handle, maybe a flag, maybe "(from GE)". Nothing else on the line.
 _LIST_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{1,15}$")
 _PAREN_TAIL = re.compile(r"\s*\((?:from|ex|to|formerly|via)\b[^)]*\)\s*$", re.I)
@@ -84,7 +90,8 @@ def story_names(doc: dict, copy: dict | None = None, item: dict | None = None) -
     taken |= {str(doc.get(k) or "").strip().lower() for k in ("photoSubject", "secondSubject")}
     taken.discard("")
     out: list[str] = []
-    pools = (list(event.get("background_names") or []), [_strip_flag(n) for n in event.get("extra_names_with_flags") or []],
+    pools = ([str(n) for n in doc.get("photoPeople") or [] if isinstance(n, str)],
+             list(event.get("background_names") or []), [_strip_flag(n) for n in event.get("extra_names_with_flags") or []],
              names_in_text(item.get("text")))
     for pool in pools:
         for name in pool:
@@ -242,6 +249,39 @@ class PhotoLane:
 
     # ── the call ─────────────────────────────────────────────────────────────
     def kwargs(self, fn: Callable[..., Any], doc: dict, copy: dict | None = None,
-               item: dict | None = None) -> dict[str, Any]:
+               item: dict | None = None, *, own: bool = False) -> dict[str, Any]:
+        """`own`: the draft's own photos are not avoided (a re-pick may keep a photo that is still the best)."""
+        avoid = set(self.visible())
+        if own:
+            for slot in (doc.get("photos") or {}).values():
+                avoid -= frame_ids(slot if isinstance(slot, dict) else None)
         return accepted(fn, {"background": story_names(doc, copy, item), "text": story_text(doc, copy, item),
-                             "avoid": set(self.visible()), "lp_lookup": self.lp_lookup})
+                             "avoid": avoid, "lp_lookup": self.lp_lookup})
+
+    def story_args(self, doc: dict, copy: dict | None, item: dict | None, idx: Any) -> dict[str, Any]:
+        """subjects, primary and second for pick_photos: the draft's own, or for a card with no subject of its
+        own two teams (news/eventteams.py) and the note saying why."""
+        args = {"subjects": doc.get("subjects") or [], "primary": doc.get("photoSubject") or "",
+                "second": doc.get("secondSubject") or "", "note": ""}
+        has_subject = args["primary"] or any(isinstance(s, dict) and s.get("kind") in ("person", "team")
+                                             for s in args["subjects"])
+        if has_subject or str(doc.get("lane") or "") == "quotes":
+            return args
+        try:
+            got = eventteams.plan(story_text(doc, copy, item), idx, self.uses, self.now)
+        except Exception:  # noqa: BLE001 - the plan is a nicety: the pick goes on without it
+            got = None
+        return got or args
+
+    def pick(self, api_key: str, doc: dict, copy: dict | None, item: dict | None, *, uses: list[dict],
+             idx: Any, own: bool = False) -> tuple[dict, list, list]:
+        """news.photos.pick_photos for this draft, with everything the lane knows."""
+        args = self.story_args(doc, copy, item, idx)
+        pick, spend, errors = news_photos.pick_photos(
+            api_key, subjects=args["subjects"], primary=args["primary"], second=args["second"], uses=uses,
+            now=self.now, idx=idx, item_key=doc.get("itemKey") or "",
+            **self.kwargs(news_photos.pick_photos, doc, copy, item, own=own))
+        pick = dict(pick or {})
+        if args.get("note"):
+            pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
+        return pick, spend, errors
