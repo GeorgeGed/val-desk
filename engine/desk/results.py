@@ -418,9 +418,17 @@ def _hot(open_: dict, now: datetime) -> bool:
     return False
 
 
+def _failed(m: dict, now: datetime) -> None:
+    m["failedAt"] = iso(now)
+    m["fails"] = int(m.get("fails") or 0) + 1
+
+
 def _due(m: dict, now: datetime) -> bool:
     """Is this series' own page worth a request this tick?"""
     if m.get("done"):
+        return False
+    failed = parse_iso(m.get("failedAt"))           # a page that failed waits 2, 4, 8 … up to 60 minutes
+    if failed and now - failed < min(timedelta(minutes=2 ** min(int(m.get("fails") or 1), 6)), timedelta(hours=1)):
         return False
     st = m.get("status")
     if st in ("completed", "ended") or m.get("manual"):
@@ -634,53 +642,61 @@ def run(t: Any, *, fetcher: vlr.Fetcher | None = None, lp: LpClient | None = Non
 
     def fetch(m: dict) -> dict | None:
         nonlocal pages
+        before = len(f.errors)
         page = f.page(m["url"])
         pages += 1
         if page is None:
+            if len(f.errors) > before:
+                _failed(m, now)
             return None
-        try:
-            parsed = vlr.parse_match(page, m["id"], m["url"])
-        except vlr.VlrError as exc:
-            t.err("results", f"{m['url']}: {exc}")
-            return None
-        return store_match(t, parsed, m)
+        doc = store_match(t, vlr.parse_match(page, m["id"], m["url"]), m)
+        m.pop("failedAt", None)
+        m.pop("fails", None)
+        return doc
 
     for m in due:
         if pages >= PAGES_PER_TICK or t.time_left() < MIN_LEFT_S or budget["left"] <= 0:
             break
-        doc = fetch(m)
-        if doc is None:
-            continue
-        m["fetchedAt"] = iso(now)
-        m["pageScore"] = m.get("listScore")
-        if doc.get("status") == "final" and not lp_asked and f"series:{doc['id']}" not in (doc.get("announced") or {}):
-            lp_rows, lp_note = client.finished(now)
-            lp_asked = True
-        mine = _announce(t, doc, lp_rows, lp_note, budget)
-        made += mine
-        if doc.get("status") == "live":
-            m["status"] = "live"
-        elif doc.get("status") == "final":
-            m["status"] = "completed"
-        if doc.get("status") == "final" and f"series:{doc['id']}" in (doc.get("announced") or {}):
-            m["done"] = True
-            if m.get("manual"):
-                keep = [q for q in keep if q.get("stinker") or vlr.match_id_of(q.get("url") or "") != m["id"]]
-        if mine:
-            st["last"] = f"{iso(now)} {m['id']}: draft {mine[-1]}"
+        try:
+            doc = fetch(m)
+            if doc is None:
+                continue
+            m["fetchedAt"] = iso(now)
+            m["pageScore"] = m.get("listScore")
+            if doc.get("status") == "final" and not lp_asked and f"series:{doc['id']}" not in (doc.get("announced") or {}):
+                lp_rows, lp_note = client.finished(now)
+                lp_asked = True
+            mine = _announce(t, doc, lp_rows, lp_note, budget)
+            made += mine
+            if doc.get("status") == "live":
+                m["status"] = "live"
+            elif doc.get("status") == "final":
+                m["status"] = "completed"
+            if doc.get("status") == "final" and f"series:{doc['id']}" in (doc.get("announced") or {}):
+                m["done"] = True
+                if m.get("manual"):
+                    keep = [q for q in keep if q.get("stinker") or vlr.match_id_of(q.get("url") or "") != m["id"]]
+            if mine:
+                st["last"] = f"{iso(now)} {m['id']}: draft {mine[-1]}"
+        except Exception as exc:  # noqa: BLE001 - one odd page or failed write must not stop the rest
+            _failed(m, now)
+            t.err("results", f"{m.get('url') or m.get('id')}: {type(exc).__name__}: {exc}"[:300])
     for mid, q in stinkers:
         if pages >= PAGES_PER_TICK or t.time_left() < MIN_LEFT_S or budget["left"] <= 0:
             break
-        doc = t.store.get(RESULTS, mid)
-        if not doc or doc.get("status") != "final":
-            doc = fetch({"id": mid, "url": q["url"], "rowTeams": []})
-        if doc is None or doc.get("status") != "final":
-            continue                                       # still being played: ask again next tick
-        mine = _stinker(t, doc, str(q.get("stinker") or ""), budget)
-        made += mine
-        keep = [x for x in keep if x is not q]
-        if mine:
-            st["last"] = f"{iso(now)} {mid}: draft {mine[-1]}"
+        try:
+            doc = t.store.get(RESULTS, mid)
+            if not doc or doc.get("status") != "final":
+                doc = fetch({"id": mid, "url": q["url"], "rowTeams": []})
+            if doc is None or doc.get("status") != "final":
+                continue                                       # still being played: ask again next tick
+            mine = _stinker(t, doc, str(q.get("stinker") or ""), budget)
+            made += mine
+            keep = [x for x in keep if x is not q]
+            if mine:
+                st["last"] = f"{iso(now)} {mid}: draft {mine[-1]}"
+        except Exception as exc:  # noqa: BLE001
+            t.err("results", f"bad game card {mid}: {type(exc).__name__}: {exc}"[:300])
     for mid in list(open_):
         m = open_[mid]
         start = parse_iso(m.get("start"))

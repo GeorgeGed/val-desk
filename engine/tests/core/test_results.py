@@ -334,7 +334,7 @@ def test_the_lane_state_forgets_old_series(rdesk, clock):
     assert st["open"] == {} and all(v["start"] for v in st["listed"].values())
 
 
-def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch):
+def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch, clock):
     real = results.make_draft
     calls = {"n": 0}
 
@@ -345,12 +345,33 @@ def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch
         return real(t, doc, **kw)
 
     monkeypatch.setattr(results, "make_draft", flaky)
-    with pytest.raises(RuntimeError):                            # the tick's step() records it
-        tick(rdesk)
-    assert lane_drafts(rdesk) == []
-    monkeypatch.setattr(results, "make_draft", real)
+    sf2 = "NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"
+    t, _, _ = tick(rdesk)
+    assert any("firestore blinked" in e["error"] for e in t.errors)
+    assert sf2 not in [d["caption"] for d in lane_drafts(rdesk)]
+    assert len(lane_drafts(rdesk)) == 3                           # the other results still landed
+    clock.advance(minutes=2)
     tick(rdesk)
-    assert "NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸" in [d["caption"] for d in lane_drafts(rdesk)]
+    assert [d["caption"] for d in lane_drafts(rdesk)].count(sf2) == 1
+
+
+def test_one_odd_page_does_not_stop_the_others(rdesk, monkeypatch, clock):
+    real = vlr.parse_match
+
+    def odd(html, mid, url):
+        if mid == "799378":
+            raise IndexError("list index out of range")
+        return real(html, mid, url)
+
+    monkeypatch.setattr(vlr, "parse_match", odd)
+    t, _, p = tick(rdesk)
+    assert any("799378" in e["error"] and "IndexError" in e["error"] for e in t.errors)
+    assert len(lane_drafts(rdesk)) == 3
+    _, _, p = tick(rdesk)                                        # same minute: the odd page waits its turn
+    assert not any("799378" in u for u in p.asked)
+    clock.advance(minutes=2)
+    _, _, p = tick(rdesk)
+    assert any("799378" in u for u in p.asked)
 
 
 def test_an_empty_list_page_is_reported(rdesk):

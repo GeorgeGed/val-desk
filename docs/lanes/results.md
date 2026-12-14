@@ -147,6 +147,7 @@ vlr.gg:
   - every 10 minutes otherwise;
   - once more when the series leaves `/matches`.
 - Each tick reads at most 4 match pages and makes at most 3 drafts, and stops with 45 s of the tick left. That respects `time_left()`.
+- A series whose page fails (HTTP error, odd markup, a failed write) is reported and skipped: the others go on. Its page then waits 2, 4, 8 … up to 60 minutes between tries.
 - Requests are 2 s apart, with the desk's User-Agent. A quiet hour is about 12 requests, and a live series about 40 an hour.
 - When catching up, the newest result goes first. The first tick after a deploy posts series cards for the last 24 h of covered results, never stale map cards.
 
@@ -168,11 +169,11 @@ Flickr:
 cd ~/val-desk-wt/results/engine && ~/val-desk/engine/.venv/bin/python -m pytest -q
 ```
 
-On the merged tree this gives **366 passed, 2 skipped**. Main 0a5227d gives 315 passed, 1 skipped in ~/val-desk. The second skip here is main's val-board e2e test, which skips when ~/val-board is not beside the checkout, as in a worktree. The lane adds 52 tests.
+On the merged tree this gives **367 passed, 2 skipped**. Main 0a5227d gives 315 passed, 1 skipped in ~/val-desk. The second skip here is main's val-board e2e test, which skips when ~/val-board is not beside the checkout, as in a worktree. The lane adds 53 tests.
 
 | file | tests | what they cover |
 |---|---|---|
-| `tests/core/test_results.py` | 30 | parsers, coverage, copy, live → map cards → deciding map, the Liquipedia hold, the board queue and stinker, slot candidates, a failed write retried, vlr.gg down |
+| `tests/core/test_results.py` | 31 | parsers, coverage, copy, live → map cards → deciding map, the Liquipedia hold, the board queue and stinker, slot candidates, a failed write retried, one odd page isolated and backed off, vlr.gg down |
 | `tests/core/test_stats.py` | 16 | days, labels, ratings, copy (close second, exact gap, tie, tie for second, region, no flag), waiting while live, performer photos and New photo, the per-lane feeds, the list's edge |
 | `tests/core/test_graphics.py` | 6 | card size and weight, compose on upload, the clean photo kept, thumb re-upload, redraw on new words |
 
