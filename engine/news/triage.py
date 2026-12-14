@@ -106,6 +106,14 @@ _LINKS_TAGS = re.compile(r"https?://\S+|[@#][\w.]+")
 _RANKING = re.compile(r"\b[1-9](?:st|nd|rd|th)\b|[1-9]位|#[1-9]\b|(?m:^\s*[1-9][.)]\s)|\b\d{1,2}\s*[-–:]\s*\d{1,2}\b")
 TABLE_ONLY_WORDS = 15
 TABLE_KINDS = ("REPORT", "GAME_UPDATE")      # a post about a table, a bracket or a draw: one card
+# The one-card rule needs the post's own words to be a table, a bracket, a draw or a qualification list. A report that
+# carries a second, unrelated team story ("G2 reportedly sold. LOUD reportedly drop their sponsor.") keeps both cards
+# (merge review, 14 Dec 2026: George wants more news, not fewer).
+_BRACKET = re.compile(
+    r"\b(?:standings|table|bracket|seed(?:s|ed|ing)?|bye|groups?|group\s+stage|playoffs?|quarter-?finals?|"
+    r"semi-?finals?|draw|eliminated|knocked\s+out|qualif\w*|lcq|last\s+chance|top\s+\d+|tabela|classifica\w*|"
+    r"clasifica\w*|chaves?|grupos?|eliminad[ao]s?|cuartos|semifinal\w*|sorteio|sorteo)\b|順位|グループ|プレーオフ|トーナメント",
+    re.I)
 
 
 def table_only(text: str, raw: dict[str, Any]) -> bool:
@@ -210,7 +218,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     region = splits.region_of(raw.get("region"), text)
     others = splits.clean_others(raw.get("other_stories"), text=text, person=person, team=team,
                                  region=region) if is_news else []
-    if aggregator_news and kind in TABLE_KINDS:
+    if aggregator_news and kind in TABLE_KINDS and _BRACKET.search(text):
         # One standings, bracket, seeding or qualification post is one card, however many teams it names. 14 Dec
         # replays: Hotspawn's "the group stage has concluded" made six cards, one per team through, and nandoshowww's
         # "LOUD face ENVY in the RBHG playoffs" six, five of them for the teams knocked out. A region's own

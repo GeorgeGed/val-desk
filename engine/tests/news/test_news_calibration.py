@@ -201,4 +201,10 @@ def test_a_standings_post_is_one_card_however_many_teams_it_names(seed_idx):
     v = triage.finish_verdict(move, item("x:2", "x:hotspawnval", "G2 Esports sign kiNgg. LOUD reach the playoffs."),
                               src, seed_idx, 40)
     assert [o["team"] for o in v["others"]] == ["LOUD"]
+    # A report that is not a table, a bracket or a draw keeps its second team story as a card of its own.
+    two = verdict("x:4", kind="REPORT", category="other", score=60, team="G2 Esports", person=None,
+                  other_stories=[other(kind="REPORT", team="LOUD", action="LOUD reportedly drop their sponsor")])
+    text = "G2 Esports have reportedly been sold to a new owner. LOUD have reportedly dropped their main sponsor."
+    v = triage.finish_verdict(two, item("x:4", "x:hotspawnval", text), src, seed_idx, 40)
+    assert v["is_news"] and [o["team"] for o in v["others"]] == ["LOUD"]
 
