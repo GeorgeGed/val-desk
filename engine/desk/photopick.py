@@ -157,13 +157,16 @@ def due_retries(desk: Desk, now: datetime, limit: int = RETRY_PER_TICK) -> list[
 
 
 def upgrades(slot: dict | None, choice: dict | None) -> bool:
-    """A pick made again replaces only the arena or an empty slot, and never with the arena: a photo George or
-    the first pick chose stays."""
+    """A pick made again replaces only what stood in for Flickr while it was paused: an empty slot, the arena,
+    or a Liquipedia photo (by a Riot photo only), never with the arena. A Riot photo George or the first pick
+    chose stays."""
     if not isinstance(choice, dict) or str(choice.get("card_type") or "") == "stage":
         return False
     if not isinstance(slot, dict) or not (slot.get("url") or slot.get("flickrId") or (slot.get("keys") or {}).get("full")):
         return True
-    return str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage"
+    if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
+        return True
+    return str(slot.get("src") or "") == "liquipedia" and str(choice.get("src") or "flickr") == "flickr"
 
 
 def accepted(fn: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str, Any]:

@@ -215,3 +215,15 @@ def test_nothing_is_picked_again_while_flickr_is_still_paused(desk, fake, clock,
     run_tick(desk)
     d = get_draft(desk, board.get(desk, "/board/feed")["drafts"][0]["id"])
     assert len(calls) == 2 and d["photos"]["1"]["flickrId"] == "51" and d["photos"]["2"]["flickrId"] == "52"
+
+
+def test_a_pick_made_again_replaces_what_stood_in_for_flickr_only():
+    from desk.photopick import upgrades
+    riot, lp = choice(51), {**choice(70), "src": "liquipedia", "flickr_id": "", "card_type": ""}
+    stage = {"src": "stock", "cardType": "stage", "flickrId": "55347806562", "url": "https://x/a_k.jpg"}
+    assert upgrades(None, riot) and upgrades({"src": "", "url": "", "keys": {"full": ""}}, riot)
+    assert upgrades(stage, riot) and upgrades(stage, lp), "the arena gives way to anything real"
+    assert upgrades({"src": "liquipedia", "url": "https://liquipedia.net/a.jpg"}, riot)
+    assert not upgrades({"src": "liquipedia", "url": "https://liquipedia.net/a.jpg"}, lp)
+    assert not upgrades({"src": "flickr", "flickrId": "44", "url": "https://x/44_k.jpg"}, riot), "a Riot photo stays"
+    assert not upgrades(stage, {"src": "stock", "card_type": "stage", "flickr_id": "55348491838"})
