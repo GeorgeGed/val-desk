@@ -115,7 +115,7 @@ def test_dayplan_without_x_key(desk, fake):
 def test_library_shape(desk):
     lib = board.get(desk, "/board/library")
     assert set(lib) >= {"teams", "events", "results", "markets", "stock", "vrs", "at"}
-    assert len(lib["teams"]) == 49
+    assert len(lib["teams"]) == 50                     # 49 from n8n + Xipto Esports (14 Dec 2026)
     keys = [t["key"] for t in lib["teams"]]
     assert len(set(keys)) == len(keys)
     for t in lib["teams"]:

@@ -506,6 +506,18 @@
   "logo_url": "https://liquipedia.net/commons/images/3/35/Wolves_Esports_full_darkmode.png"
  },
  {
+  "code": "XIP",
+  "name": "Xipto Esports",
+  "flag": "🇹🇭",
+  "region": "pacific",
+  "aliases": [
+   "Xipto Esports",
+   "Xipto",
+   "XIPTO ESPORTS"
+  ],
+  "logo_url": ""
+ },
+ {
   "code": "XLG",
   "name": "Xi Lai Gaming",
   "flag": "🇨🇳",
