@@ -20,6 +20,7 @@ from ._text import has_word, norm_event, norm_flags
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
 from .copycheck import _name_of, check_card, check_copy
+from .discovery import names_discovery
 from .eventkey import dedupe_keys, event_key
 from .market import market_line
 from .prefilter import split_title
@@ -393,6 +394,9 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
                         evidence=" ".join([str(ev2.get("evidence_quote") or ""), str(ev2.get("action") or "")])):
         checks.append("card: " + n)
 
+    named = names_discovery(fixed)          # round 3: never Reddit or the forum in the copy
+    if named and not hold:
+        hold = f'The copy names "{named}": credit the source the post links, never Reddit or the forum.'
     rumour = bool(chk.get("rumour") or (verdict or {}).get("rumor") or _RUMOR_LABEL.search(text.split("\n\nQuoting @")[0]))
     category = category_for(kind, str((verdict or {}).get("category") or ""))
     line, url = market_line(category, kind)

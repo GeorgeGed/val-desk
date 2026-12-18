@@ -89,3 +89,42 @@ def test_a_skipped_draft_s_title_is_triage_s_english_headline(desk, fake):
     run_tick(desk)
     [d] = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "x:8"]
     assert d["title"] == "Mago joins Team Solid" and get_draft(desk, d["id"])["column"] == "skipped"
+
+
+# ── Reddit and the VLR forum draft from the source they link (round 3, news/discovery.py) ───────
+def _thread(n, text, lane="vlrforum"):
+    return {"key": f"{lane}:{n}", "lane": lane, "source_key": "vlrforum:vlr" if lane == "vlrforum" else
+            "reddit:ValorantCompetitive", "author": "VLR forums" if lane == "vlrforum" else "r/ValorantCompetitive",
+            "url": f"https://www.vlr.gg/{n}/x" if lane == "vlrforum" else f"https://www.reddit.com/comments/{n}/",
+            "text": text, "posted_at": "2026-12-13T11:50:00.000Z", "lang": ""}
+
+
+def test_a_forum_post_is_drafted_from_the_post_it_links(desk, fake):
+    fake.source_items["vlrforum"] = [_thread(802557, "yfp visa issues\nhttps://x.com/1flyuh/status/2132953499034104047")]
+    run_tick(desk)
+    assert fake.calls["fetch_tweet"] == ["https://x.com/1flyuh/status/2132953499034104047"]
+    [w] = fake.calls["write_draft"]
+    assert w["key"] == "vlrforum:802557" and w["text"] == "Sentinels part ways with zekken"   # the X post's words
+    [d] = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "vlrforum:802557"]
+    assert d["via"] == "vlrforum" and d["sources"][-1] == {"who": "VLR forums", "lane": "vlrforum",
+                                                           "url": "https://www.vlr.gg/802557/x", "aggregator": True}
+    assert d["sources"][0]["who"] == "Sentinels" and "VLR" not in d["caption"]
+
+
+def test_a_reddit_post_is_drafted_from_the_article_it_links_else_as_reported(desk, fake):
+    url = "https://www.talkesport.com/business/fnatic-sold-administration-pre-pack"
+    fake.articles[url] = {"title": "Fnatic sold in pre-pack deal, Anna Baumann named CEO", "site": "TalkEsport",
+                          "summary": "The British organisation was bought out of administration.", "published": ""}
+    fake.source_items["reddit"] = [_thread(1, f"Fnatic Sold in Pre-Pack Deal\nLink: {url}", lane="reddit"),
+                                   _thread(2, "Team Liquid 2027 Roster Reveal\nnAts\n\nGSR\n\nKicks", lane="reddit")]
+    fake.verdicts["reddit:1"] = {"kind": "REPORT", "subjects": [{"kind": "team", "name": "FNATIC"}]}
+    fake.verdicts["reddit:2"] = {"kind": "SIGNING", "subjects": [{"kind": "team", "name": "Team Liquid"}]}
+    run_tick(desk)
+    by_key = {w["key"]: w for w in fake.calls["write_draft"]}
+    assert by_key["reddit:1"]["text"].startswith("Fnatic sold in pre-pack deal, Anna Baumann named CEO\n")
+    assert by_key["reddit:2"]["text"].startswith("Team Liquid 2027 Roster Reveal")
+    assert fake.calls["read_article"] == [url]
+    drafts = {d["itemKey"]: d for d in desk.store.query(DRAFTS) if str(d.get("itemKey")).startswith("reddit:")}
+    assert drafts["reddit:1"]["sources"][0]["who"] == "TalkEsport"
+    assert drafts["reddit:2"]["sources"][0]["who"] == ""             # reported: nobody is credited in the copy
+    assert all(d["sources"][-1]["aggregator"] for d in drafts.values())

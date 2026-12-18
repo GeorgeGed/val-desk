@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 from news import birthdays as news_birthdays
 from news import copycheck as news_copycheck
+from news import discovery as news_discovery
 from news import draft as news_draft
 from news import eventkey as news_eventkey
 from news import lptransfers as news_lptransfers
@@ -1024,8 +1025,9 @@ class Tick:
             elif card is not None:
                 self._fold(doc, {"draftId": card["id"], "title": card.get("title") or card.get("headline") or ""})
                 return
+        d_item, d_source, d_extra = self._primary(item, source)    # round 3: Reddit/forum posts, from their link
         try:
-            copy, spend, errors = self.write(key, item, verdict=verdict, source=source)
+            copy, spend, errors = self.write(key, d_item, verdict=verdict, source=d_source)
             self.absorb(spend, errors)
         except CapReached:
             raise
@@ -1069,8 +1071,8 @@ class Tick:
                 return
             replaces = weak
         follow = story2 if outcome2 == "update" else follow
-        draft_id = self._store_draft(item, copy, verdict, lane=item.get("lane") or "x",
-                                     sources=self._sources(item, copy, source), follow=follow,
+        draft_id = self._store_draft(d_item, copy, verdict, lane=item.get("lane") or "x",
+                                     sources=self._sources(d_item, copy, d_source) + d_extra, follow=follow,
                                      detected=doc.get("detectedAt"), dedupe=True, event_key=key2)
         if replaces:
             self._replace(replaces, draft_id)
@@ -1078,6 +1080,23 @@ class Tick:
         self.store.set(ITEMS, r["_id"], doc)
         if item.get("source_key"):
             self.used_sources[item["source_key"]] = self.used_sources.get(item["source_key"], 0) + 1
+
+    def _primary(self, item: dict, source: dict | None) -> tuple[dict, dict | None, list[dict]]:
+        """(item, source, extra sources) to draft from (round 3, intake): a Reddit or VLR-forum post is drafted
+        from the X post or article it links, else as reported with no credit; the post itself rides along as an
+        aggregator source. Every other item drafts as it is."""
+        if not news_discovery.is_discovery(item):
+            return item, source, []
+        try:
+            d_item, d_source, how, spend, errors = news_discovery.primary_item(
+                item, source, x_key=self.desk.key("TWITTERAPI_KEY"), recs=self.recs)
+        except Exception as exc:  # noqa: BLE001 - the post drafts as it is
+            self.err("discovery", exc)
+            return item, source, []
+        self.absorb(spend, errors)
+        d_item["discovery_how"] = how
+        return d_item, d_source, [source_entry(str(item.get("author") or ""), str(item.get("lane") or ""),
+                                               str(item.get("url") or ""), aggregator=True)]
 
     @staticmethod
     def _key_args(copy: dict | None) -> dict:
