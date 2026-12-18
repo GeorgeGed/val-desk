@@ -180,6 +180,16 @@ def test_uploads_and_library_picks_are_georges(odesk):
     assert get_draft(odesk, d["id"])["photos"]["1"]["photoSetBy"] == "george"
 
 
+def test_logo_cards_are_served_as_5_7_tiles_and_full_cards(odesk):
+    import io
+    from PIL import Image
+    tile = board.image(odesk, "/board/lib/logo/team/FNATIC")[0]
+    full = board.image(odesk, "/board/lib/logo/FNC", {"s": "full"})[0]
+    assert Image.open(io.BytesIO(tile[0])).size == (360, 504)
+    assert Image.open(io.BytesIO(full[0])).size == (1000, 1400) and full[1] == "image/jpeg"
+    assert logos.code_of("Fnatic") == "FNC"
+
+
 def test_a_team_without_a_logo_card_has_no_logo_option(odesk):
     d = make_draft(odesk, photoSubject="Nobody FC", subjects=[{"kind": "team", "name": "Nobody FC"}])
     opts = board.get(odesk, f"/board/photos/{d['id']}")["options"]
