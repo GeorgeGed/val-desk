@@ -10,8 +10,10 @@ Deterministic rules on top of the model's verdicts:
   - A signal (or discovery) source stays a lead: its score is capped below draft_min_score unless the
     post relays a report (credits, a quoted post, an X status link or a news-site link; §4 gate 20).
     Round 3: discovery posts (Reddit, the VLR forum) may draft while the setting discoveryDrafts is on.
-  - Round 3: a Kickoff qualifier or LCQ series result from a news page or a team is a REPORT while the
-    qualifiers run (news/field.py); a quote a trusted aggregator relays is a Quotes-tab draft (verdict "quote").
+  - Round 3: a Kickoff qualifier or LCQ series result from a news page or a team is the Results tab's while the
+    qualifiers run (news/field.py, desk/results.py covers every series of the field): not a news card. A team
+    qualifying for or going out of Kickoff stays news. A quote a trusted aggregator relays is a Quotes-tab draft
+    (verdict "quote").
 """
 from __future__ import annotations
 
@@ -154,12 +156,14 @@ _SEEDS = re.compile(r"\bseed(?:s|ed|ing)?\b|\bstandings\b|\bbye\b|\b(?:won|wins|
 
 
 # Intake lane, round 3 (18 Dec 2026). The Kickoff qualifiers and LCQs are the VCT's only matches this off-season, and
-# RocketBullets posted every series while triage threw them away as match_chatter: "YFP DEFEAT LEONES ... THEY ARE IN
-# GRAND FINALS", "LEONES DEFEAT ELEVATE ... LATAM NORTH IS GOING TO GRAND FINALS", "YFP DEFEAT ELEVATE". While the
-# qualifiers run (news/field.py), a news page's or a team's series result is a REPORT when it names a team still in
-# contention and no partner team (partners play no qualifiers, so FUT's and BBL's TESFED Turkish Cup and T1's Red
-# Bull Home Ground matches stay chatter), or names the qualifier itself and a team of the field that is not a partner.
-# One map ("9Z GLOBANT TAKE MAP 1 OF LATAM FINALS") is still the results lane's.
+# RocketBullets posts every series: "YFP DEFEAT LEONES ... THEY ARE IN GRAND FINALS", "LEONES DEFEAT ELEVATE ... LATAM
+# NORTH IS GOING TO GRAND FINALS", "YFP DEFEAT ELEVATE". A series result is one while the qualifiers run
+# (news/field.py) and it names a team still in contention and no partner team (partners play no qualifiers, so FUT's
+# and BBL's TESFED Turkish Cup and T1's Red Bull Home Ground matches are not), or names the qualifier itself and a team
+# of the field that is not a partner. One map ("9Z GLOBANT TAKE MAP 1 OF LATAM FINALS") is not a series.
+# George, 18 Dec evening: these series get the Results card only (desk/results.py covers every qualifier and LCQ series
+# of the field, contract 7), so a post that only reports one is not a news card. Qualifying for or going out of
+# Kickoff ("9Z GLOBANT HAVE QUALIFIED FOR VCT AMERICAS KICKOFF"), rosters and drama at those events stay news.
 _SERIES_RESULT = re.compile(
     r"\b(?:defeat(?:s|ed)?|beat(?:s|en)?|sweep(?:s|ing)?|swept|reverse[- ]sweep\w*|eliminat\w*|knocked\s+out|"
     r"advance[sd]?|(?:take|takes|took|win|wins|won)\s+the\s+series|(?:grand|upper|lower)\s+finals?|qualif\w*)\b", re.I)
@@ -167,7 +171,7 @@ _ONE_MAP = re.compile(r"\b(?:take|takes|took|win|wins|won|grab\w*|steal\w*)\s+ma
                       r"|\bmap\s+[1-5]\s+(?:of|to|goes)\b", re.I)
 _WHOLE_SERIES = re.compile(r"\b(?:defeat\w*|beat(?:s|en)?|series|sweep\w*|swept)\b", re.I)
 _QUALIFIER_NAMED = re.compile(r"\b(?:lcq|last\s+chance|qualifiers?|latam\s+(?:north\s+|south\s+)?finals?)\b", re.I)
-QUALIFIER_RESULT_SCORE = 55
+RESULTS_TAB = "a qualifier series result: the Results tab posts it"
 
 
 def qualifier_series(text: str, posted_at: Any = None) -> str:
@@ -348,14 +352,16 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         kind = "REPORT"            # standings, seeding or a first (setting aggregatorNews)
         notes.append("standings, seeding or a first: a report, not a plain result")
     winner = ""
-    if aggregator_news and tier in ("official", "trusted_report") and (kind in ("RESULT", "NONE") or not is_news) \
-            and reject in ("none", "match_chatter", "other", "question_or_speculation", "hype_or_promo"):
+    plain = kind in ("RESULT", "NONE") or not is_news or \
+        (kind == "REPORT" and not clean_name(raw.get("person")) and raw.get("category") not in ("roster", "drama"))
+    # Only what would draft (or reads as a match post) is folded; a complaint at the qualifiers is drama, which drafts
+    # (17 Dec: notunked's "no efforts were made by the organizers" post on ELEVATE's LCQ gameday).
+    if aggregator_news and tier in ("official", "trusted_report") and plain and not raw.get("other_stories") \
+            and reject in ("none", "match_chatter") and not _QUALIFY.search(text) and not grievance(text):
         winner = qualifier_series(text, item.get("posted_at"))
     if winner:
-        is_news, reject, kind = True, "none", "REPORT"
-        score = max(score, QUALIFIER_RESULT_SCORE)
-        raw = {**raw, "team": raw.get("team") or winner, "category": "official"}
-        notes.append("a Kickoff qualifier or LCQ series: news this off-season")
+        is_news, reject, kind = False, RESULTS_TAB, "NONE"
+        notes.append(f"{winner}'s Kickoff qualifier or LCQ series: the Results tab's card")
     if is_news and kind == "RESULT":
         is_news, reject = False, "match_chatter"
         notes.append("match results are the results lane's")
@@ -397,11 +403,17 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         is_news, reject = False, "vague_no_event"
         notes.append("only says a table is out (the table is an image): nothing for a card to say")
     speaker = str((src or {}).get("speaker") or "")
+    # A trusted aggregator's retweet speaks with its post's own author (17 Dec: RocketBullets retweeted notunked on
+    # the organisers leaving him out of the LCQ LAN; the source row is RocketBullets', which names no speaker).
+    retweeted = bool(item.get("via_account")) and bool(via_aggregator(item, aggregators))
+    if not speaker and retweeted:
+        speaker = str(item.get("author") or "").lstrip("@")
     if not is_news and speaker and reject in ("question_or_speculation", "other", "interview_without_event",
                                               "hype_or_promo") and grievance(text):
         is_news, reject, kind = True, "none", "STATEMENT"
         score = max(score, GRIEVANCE_SCORE)
-        raw = {**raw, "person": raw.get("person") or (src or {}).get("handle") or item.get("author")}
+        who = item.get("author") if retweeted else (src or {}).get("handle")
+        raw = {**raw, "person": raw.get("person") or who or item.get("author")}
         notes.append("a player's complaint about an event or Riot: news")
     # The model names the speaker only when it calls the post news (lukxo on canezerra, Ludwig on overtime: person
     # null, relayed_quote true); the quote writer picks the speaker itself, so the flag alone is enough.
@@ -447,7 +459,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         "category": category_for(kind, str(raw.get("category") or "")) if is_news else "other",
         "kind": kind, "certainty": certainty, "rumor": rumor, "score": score, "subjects": subjects,
         "region": region, "others": others, "reason": reason, "headline": headline_of(raw), "quote": quote,
-        "quote_news": bool(quote and quote_news), "qualifier": winner if is_news else "",
+        "quote_news": bool(quote and quote_news),
     }
 
 

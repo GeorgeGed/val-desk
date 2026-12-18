@@ -296,8 +296,6 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     }
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
-        if verdict.get("qualifier"):
-            payload["triage"]["qualifier"] = verdict["qualifier"]
     people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
     if people:
         payload["people"] = people
@@ -323,11 +321,6 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         return _empty_copy(item, verdict, f"draft call failed: {why}"), spend, errors
 
     ev_in = {k: ans.get(k) for k in EVENT_PROPERTIES}
-    if (verdict or {}).get("qualifier") and (ev_in.get("kind") in ("RESULT", "NONE") or not ev_in.get("is_news")):
-        # round 3: a Kickoff qualifier or LCQ series result is news this off-season, whatever Part 1 called it
-        first = next((ln.strip() for ln in body.splitlines() if ln.strip()), "")
-        ev_in.update(kind="REPORT", is_news=True, reject_reason="none", team=ev_in.get("team") or verdict["qualifier"],
-                     evidence_quote=ev_in.get("evidence_quote") or first)
     ctx = gate_event(ev_in, item, idx=idx, cfg=cfg, source=source,
                      known_handles=known_handles, now=now, fallback_attribution=pre["attribution_line"],
                      fallback_kind=str((verdict or {}).get("kind") or ""))
