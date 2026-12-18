@@ -1639,7 +1639,13 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     # recent VCT events; the ones off the desk first, and when all are on it, still two different ones.
     league = region or fallback_region(subjects, idx, primary)
     stage_all = rotate_photos(event_rows(league, item_key, story.subject), history, lambda c: "stage", now)
-    stage_free = [c for c in stage_all if not avoided(c)] + [c for c in stage_all if avoided(c)]
+    # Off the desk first, but another league's arena only after every frame that fits, on the desk or not
+    # (18 Dec 2026: Elevate's #467, an Americas card, got the VCT Pacific arena because every recent VCT event
+    # frame was already on the desk).
+    fits = [c for c in stage_all if event_fits(c, league)]
+    wrong = [c for c in stage_all if not event_fits(c, league)]
+    stage_free = ([c for c in fits if not avoided(c)] + [c for c in fits if avoided(c)] +
+                  [c for c in wrong if not avoided(c)] + [c for c in wrong if avoided(c)])
     if rotated:
         slot1 = rotated[0]
     elif ranked:
@@ -1762,6 +1768,12 @@ def event_rows(region: str, item_key: str = "", subject: str = "") -> list[Photo
         for shoot in sorted(shoots, key=lambda s: -max(_taken_ts_choice(p) for p in shoots[s])):
             out += _turn(shoots[shoot], item_key)
     return [dict(p, subject=subject) for p in out]  # type: ignore[misc]
+
+
+def event_fits(c: dict[str, Any], league: str) -> bool:
+    """An event frame fits a story of `league`: that league's own arena, or a recent VCT event that serves every
+    league (Champions, Masters). Another league's arena never does."""
+    return bool(c.get("global")) or (bool(league) and str(c.get("region") or "") == str(league).lower())
 
 
 def _taken_ts_choice(c: dict[str, Any]) -> float:

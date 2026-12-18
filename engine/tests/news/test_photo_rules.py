@@ -428,3 +428,18 @@ def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx):
     pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="", uses=[], now=NOW, idx=idx)
     assert pick["slot2"]["card_type"] == "stage", "no second subject: no trophy lift on a player's card"
     assert len(calls) == 1, "the next story inside five minutes asks nothing"
+
+
+def test_an_americas_card_never_gets_another_leagues_arena_while_a_vct_event_frame_is_left(monkeypatch, idx):
+    # 18 Dec 2026: Elevate's #467 got the VCT Pacific arena because every recent VCT event frame was on the desk.
+    # Americas has no arena of its own on Riot's accounts, so Champions and Masters frames repeat before that.
+    monkeypatch.setattr(requests, "get", TagFlickr())
+    on_desk = {p["flickr_id"] for p in ph.STAGE_PHOTOS} | {p["flickr_id"] for p in ph.EVENT_PHOTOS if p["global"]}
+    pick, _, _ = ph.pick_photos("fk", subjects=[], primary="", second="", uses=[], now=NOW, idx=idx, item_key="x:467",
+                                text="VCT Americas Kickoff LCQ brackets revealed", avoid=on_desk)
+    assert pick["slot1"]["card_type"] == pick["slot2"]["card_type"] == "stage"
+    assert pick["slot1"]["flickr_id"] != pick["slot2"]["flickr_id"]
+    for slot in ("slot1", "slot2"):
+        assert pick[slot].get("region") in ("", "china") and pick[slot].get("global"), pick[slot].get("label")
+    assert ph.event_fits({"region": "pacific", "global": False}, "pacific")
+    assert not ph.event_fits({"region": "pacific", "global": False}, "americas")
