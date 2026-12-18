@@ -171,13 +171,45 @@ def _card_choices(desk: Desk, doc: dict) -> list[dict]:
     return rows
 
 
-def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view: Any) -> list[dict]:
+def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view: Any,
+                idx: Any = None) -> list[dict]:
     rows = [{**p, "src": "flickr", "subject": handle, "banked": True} for p in view.photos(handle)]
     rows += [c for c in card_rows if _subject_is(c, handle) and str(c.get("card_type") or "") not in ("stage", "logo")]
     lib = desk.store.get(LIB, slug(handle)) or {}
     rows += [{**p, "src": "flickr", "subject": p.get("subject") or handle} for p in lib.get("photos") or []
              if not p.get("rejected")]
-    return rows
+    return [r for r in rows if identity_ok(r, handle, idx)]
+
+
+def _row_day(row: dict) -> str:
+    """The day a library or card photo was shot: the caption's own date, else taken_at, else the shoot key's."""
+    day = news_photos.caption_day(row.get("caption") or "")
+    if day:
+        return day
+    for raw in (str(row.get("taken_at") or ""), str(row.get("shoot") or "").rpartition(":")[2]):
+        if len(raw) >= 10 and raw[4] == "-" and raw[7] == "-":
+            return raw[:10]
+    return ""
+
+
+def identity_ok(row: dict, handle: str, idx: Any) -> bool:
+    """ROUND3 (George, 18 Dec 2026: "100% accurate for the images"): a person option obeys the picker's rule.
+    Banked photos passed it when banked; library and card rows were found by the older text search, so draft
+    473 offered YNG Sharks frames of fra and prozin for XLG's Sharks. A rostered person's photo now needs Riot's
+    caption to name that person alone, in a team right for the day of the shoot. George's uploads and
+    off-roster subjects are left as they are."""
+    if row.get("banked") or idx is None or str(row.get("src") or "flickr") != "flickr":
+        return True
+    if not str(row.get("caption") or "").strip():
+        return True                                         # nothing to judge by: the panel shows it as before
+    try:
+        person = news_photos._person_of(handle, None, idx)
+        if person.get("unrostered"):
+            return True
+        entry, count = news_photos.caption_person(row.get("caption") or "", person, idx)
+        return entry is not None and count == 1 and news_photos.team_fits(person, entry, _row_day(row))
+    except Exception:  # noqa: BLE001 - a roster that did not build: show what the library has
+        return True
 
 
 def team_rows(desk: Desk, team: dict, card_rows: list[dict], view: Any) -> list[dict]:
@@ -234,14 +266,14 @@ def options(desk: Desk, draft_id: int) -> dict:
     out: list[dict] = []
     searched = False
     for handle in people:
-        rows = person_rows(desk, doc, handle, card_rows, view)
+        rows = person_rows(desk, doc, handle, card_rows, view, idx)
         if not rows and not searched and desk.key("FLICKR_KEY"):
             searched = True                                       # one library search per request
             from . import library  # noqa: PLC0415 - library imports photojobs, as this module does
             key = slug(handle)
             if library._claim(desk, key, handle, desk.now()):
                 library._search(desk, key, handle)
-            rows = person_rows(desk, doc, handle, card_rows, view)
+            rows = person_rows(desk, doc, handle, card_rows, view, idx)
         ranked = _ranked(rows, used)[:GROUP_MAX]
         _queue_thumbs(desk, handle, ranked)
         out += [_option(c, handle) for c in ranked]
