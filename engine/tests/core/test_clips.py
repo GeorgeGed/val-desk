@@ -517,6 +517,19 @@ def test_render_caption_flags_names_once_and_credits_last(idx):
     assert [(s["kind"], s["name"], s["flag"]) for s in subjects] == [("person", "Meteor", "🇰🇷"), ("team", "QT DIG∞", "🇯🇵")]
 
 
+def test_render_caption_reads_namesakes_in_the_clips_team(idx):
+    """Clips 476 and 477 (18 Dec 2026, vctpacific, Pacific LCQ): Sharper's Thai Laz got ZETA's Japanese Laz's
+    flag. The judge's team and the teams the caption names now pick the row."""
+    raw = "{{Laz}} gets the hero ace for {{Sharper Esport}} against MZN in the VCT Pacific Last Chance Qualifier."
+    for team in ("Sharper Esport", ""):
+        _, body, subjects, hold = desk_clips.render_caption(raw, idx, "vctpacific", team)
+        assert body == ("Laz 🇹🇭 gets the hero ace for Sharper Esport 🇹🇭 against MZN in the VCT Pacific Last "
+                        "Chance Qualifier.") and hold == ""
+        assert [(s["kind"], s["team_code"], s["flag"]) for s in subjects] == [("person", "SHP", "🇹🇭"),
+                                                                             ("team", "SHP", "🇹🇭")]
+    assert desk_clips.render_caption("{{Laz}} aces", idx, "x", "ZETA DIVISION")[1] == "Laz 🇯🇵 aces"
+
+
 def test_render_caption_puts_the_flag_after_a_possessive_and_uses_roster_spelling(idx):
     _, body, _, _ = desk_clips.render_caption("{{MARTEEN}}'s ace for {{fnatic}}", idx, "FNATIC")
     assert body == "marteen's 🇨🇿 ace for fnatic 🇬🇧"

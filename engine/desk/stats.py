@@ -196,7 +196,7 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
     named = tied if len(tied) > 1 else board[:2]
     flags = []
     for r in named:
-        f, _ = player_flag(r["name"], r["cc"], idx)
+        f, _ = player_flag(r["name"], r["cc"], idx, r.get("team") or "")
         flags.append(f)
     missing = [r["name"] for r, f in zip(named, flags) if not f]
     hold = f"held: no flag for {', '.join(missing)} in the roster or on vlr.gg" if missing else ""

@@ -40,7 +40,7 @@ from typing import Any, Callable
 
 from news import field as news_field
 from news import photos as news_photos
-from news.roster import find_person, find_team, is_partner
+from news.roster import find_person, find_team, is_partner, team_codes
 
 from . import graphics, vlr
 from .drafts import GENERIC_MARKET, board_draft, market_title, mutate_draft, new_draft, new_ids, put_draft, set_extras, \
@@ -103,15 +103,29 @@ def with_flag(name: str, flag: str) -> str:
     return f"{name} {flag}" if flag else name
 
 
-def player_flag(handle: str, cc: str, idx: Any) -> tuple[str, str]:
+def player_flag(handle: str, cc: str, idx: Any, team: Any = "") -> tuple[str, str]:
     """(flag, where). A verified roster flag first, else the nationality vlr.gg prints beside the player.
-    Never a guess: with neither, the flag is empty and the copy builder holds the draft."""
-    row = find_person(handle, idx) if handle else None
-    if row and row.get("flag") and row.get("flag_verified") is not False and \
-            str(row.get("handle") or "").lower() == handle.lower():
-        return str(row["flag"]), "roster"
+    Never a guess: with neither, the flag is empty and the copy builder holds the draft. team: the series side
+    the player played for (a code or name), which picks between namesakes; a roster row on another team whose
+    flag is not vlr.gg's is someone else of that name, so vlr.gg's flag is used (18 Dec: Sharper's Thai Laz
+    became ZETA's Japanese Laz 🇯🇵 on stats card 501)."""
+    row = find_person(handle, idx, team_code=team) if handle else None
     flag = vlr.flag_emoji(cc)
+    if row and row.get("flag") and row.get("flag_verified") is not False and \
+            str(row.get("handle") or "").lower() == handle.lower() and not namesake_elsewhere(row, team, flag, idx):
+        return str(row["flag"]), "roster"
     return (flag, "vlr.gg") if flag else ("", "")
+
+
+def namesake_elsewhere(row: dict | None, team: Any, vlr_flag: str, idx: Any) -> bool:
+    """The roster row is not at the team the player played for (a roster team or not), and vlr.gg prints a flag
+    the row does not have: another player of the same name, not this one."""
+    if not row or not team or not vlr_flag or vlr_flag in str(row.get("flag") or ""):
+        return False
+    try:
+        return str(row.get("team_code") or "").upper() not in team_codes(team, idx)
+    except (KeyError, TypeError, AttributeError):     # a bare index: the roster did not build
+        return False
 
 
 def short_event(event: str) -> str:
@@ -289,7 +303,7 @@ def face_of(players: list[dict], team: int, code: str, idx: Any, now: datetime |
     side = [p for p in players or [] if p.get("team") == team and p.get("rating") is not None and p.get("name")]
     side.sort(key=lambda p: (-(p.get("rating") or 0), -(p.get("acs") or 0), str(p.get("name")).lower()))
     for p in side:
-        row = find_person(p["name"], idx)
+        row = find_person(p["name"], idx, team_code=code)
         if row and str(row.get("handle") or "").lower() == p["name"].lower() and code and \
                 str(row.get("team_code") or "").upper() == code.upper() and not new_signing(row, now):
             return p
@@ -297,9 +311,12 @@ def face_of(players: list[dict], team: int, code: str, idx: Any, now: datetime |
 
 
 def person_subject(p: dict, team: dict, idx: Any) -> dict:
-    row = find_person(p["name"], idx)
+    code = team.get("code") or team.get("name") or ""
+    row = find_person(p["name"], idx, team_code=code)
+    if namesake_elsewhere(row, code, vlr.flag_emoji(p.get("cc") or ""), idx):
+        row = None                              # someone else of that name: not his flag, not his photos
     handle = str(row.get("handle")) if row and str(row.get("handle") or "").lower() == p["name"].lower() else p["name"]
-    flag, _ = player_flag(p["name"], p.get("cc") or "", idx)
+    flag, _ = player_flag(p["name"], p.get("cc") or "", idx, code)
     return {"kind": "person", "name": handle, "handle": handle, "team_code": team.get("code") or None,
             "flag": flag or None, "verified": bool(row)}
 
@@ -819,7 +836,7 @@ def _stinker(t: Any, doc: dict, nick: str, budget: dict) -> list[int]:
         return []
     idx = t.idx
     me, them = _side(doc, p["team"], idx), _side(doc, 1 - p["team"], idx)
-    flag, _ = player_flag(p["name"], p.get("cc") or "", idx)
+    flag, _ = player_flag(p["name"], p.get("cc") or "", idx, me.get("code") or me.get("name") or "")
     s = doc.get("series") or [0, 0]
     mine, theirs = s[p["team"]], s[1 - p["team"]]
     verb = "fell" if mine < theirs else "won"
