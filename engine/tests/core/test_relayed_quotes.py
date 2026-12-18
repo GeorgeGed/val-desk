@@ -141,3 +141,12 @@ def test_a_reddit_post_is_drafted_from_the_article_it_links_else_as_reported(des
     assert drafts["reddit:1"]["sources"][0]["who"] == "TalkEsport"
     assert [x["who"] for x in drafts["reddit:2"]["sources"]] == ["r/ValorantCompetitive"]   # reported: no credit
     assert all(d["sources"][-1]["aggregator"] for d in drafts.values())
+
+
+def test_the_board_row_carries_via_for_the_page_chip():
+    # ROUND3 contract 6: page/src/core.js viaLabel reads viaAccount, else via "xquote".
+    from desk.drafts import page_fields
+    assert page_fields({"lane": "quotes", "via": "xquote", "viaAccount": "RocketBullets"})["viaAccount"] == "RocketBullets"
+    assert page_fields({"lane": "quotes", "via": "xquote"})["via"] == "xquote"
+    news = page_fields({"lane": "news", "via": "x"})
+    assert "via" not in news and "viaAccount" not in news

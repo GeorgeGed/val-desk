@@ -313,6 +313,12 @@ def page_fields(doc: dict) -> dict:
     for key in ("copiedAt", "linkLine", "linkAt"):
         if doc.get(key):
             out[key] = str(doc[key])
+    # ROUND3 contract 6: the "via RocketBullets" chip. viaAccount on relayed quotes and on news read from an
+    # aggregator's retweet; via only as "xquote" (news drafts' via "x" / "lead" never show a chip).
+    if str(doc.get("viaAccount") or "").strip("@ "):
+        out["viaAccount"] = str(doc["viaAccount"]).strip()[:60]
+    if str(doc.get("via") or "") == "xquote":
+        out["via"] = "xquote"
     return out
 
 
