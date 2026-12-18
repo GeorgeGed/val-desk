@@ -18,7 +18,7 @@ from desk import bank, board, facecrop, photofetch, photojobs, photooptions, pre
 from desk.drafts import get_draft
 from desk.store import CACHE, LIB
 from desk.util import iso
-from news import relay
+from news import lpphotos, relay
 from news.roster import build_roster_index as real_roster_index
 from tests.core.conftest import choice, make_draft
 
@@ -64,6 +64,9 @@ def cdn(monkeypatch):
     monkeypatch.setattr(relay, "relay_get", f.get)
     monkeypatch.setattr(photofetch, "FLICKR_GAP_S", 0.0)
     monkeypatch.setattr(previews, "GAP_S", 0.0)
+    monkeypatch.setattr(lpphotos, "PAUSE_S", 0.0)
+    monkeypatch.setattr(lpphotos, "_shared_last", {"t": None})
+    monkeypatch.setattr(lpphotos, "_refused_until", {"t": 0.0})
     previews._cool.clear()
     yield f
     previews._cool.clear()
@@ -315,3 +318,24 @@ def test_the_real_rails_preview_a_solo_photo_and_refuse_a_two_shot():
     solo = facecrop.build_thumb((FIXTURES / "solo-55335073920.jpg").read_bytes(), "solo")
     assert solo.reason == "" and Image.open(io.BytesIO(solo.thumb)).size == facecrop.THUMB_SIZE
     assert facecrop.build_thumb((FIXTURES / "duo-53053019562.jpg").read_bytes(), "solo").reason == facecrop.CROWDED
+
+
+def test_a_liquipedia_option_previews_through_the_relay_too(odesk, cdn, rails):
+    lp = {**choice(0, "Boaster"), "src": "liquipedia", "flickr_id": "",
+          "url": "https://liquipedia.net/commons/images/1/12/Boaster_at_Champions_2026.jpg",
+          "thumb": "https://liquipedia.net/commons/images/1/12/Boaster_at_Champions_2026.jpg"}
+    d = card(odesk, [lp])
+    out = board.get(odesk, f"/board/photos/{d['id']}")
+    key = "lp:Boaster_at_Champions_2026.jpg"
+    if key not in keys(out):
+        pytest.skip("a card's Liquipedia candidates are not offered as options")
+    got = thumb_of(odesk, key)          # the fake CDN has no such file: Liquipedia answers 404
+    assert got["gone"] is True and "Liquipedia no longer serves" in got["reason"]
+    assert key not in keys(board.get(odesk, f"/board/photos/{d['id']}"))
+    lp2 = {**lp, "url": lp["url"].replace("Champions", "Masters"), "thumb": lp["thumb"].replace("Champions", "Masters")}
+    d2 = card(odesk, [lp2])
+    board.get(odesk, f"/board/photos/{d2['id']}")
+    cdn.set(lp2["url"])
+    key2 = "lp:Boaster_at_Masters_2026.jpg"
+    assert base64.b64decode(thumb_of(odesk, key2)["data"]) == THUMB
+    assert odesk.images.get(previews.preview_key(key2))[0] == THUMB

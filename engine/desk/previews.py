@@ -134,9 +134,10 @@ def make(urls: list[str], mode: str, get: Callable[[str], Any]) -> Made:
             break
     if data is None:
         trail = ", ".join(tried)
+        host = "Liquipedia" if all(urlsplit(u).hostname == "liquipedia.net" for u in urls) else "Flickr"
         if statuses and all(s in GONE for s in statuses):
-            return Made(reason=f"Flickr no longer serves this photo ({trail})", gone=True)
-        return Made(reason=f"Flickr would not serve it this time ({trail})")
+            return Made(reason=f"{host} no longer serves this photo ({trail})", gone=True)
+        return Made(reason=f"{host} would not serve it this time ({trail})")
     try:
         card = facecrop.build_thumb(data, mode)
     except facecrop.Unreadable as exc:
