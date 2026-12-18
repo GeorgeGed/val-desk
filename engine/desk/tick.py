@@ -863,7 +863,7 @@ class Tick:
         max_age = newslane.max_age_hours(self.cfg())
         for p in pending:
             seen = parse_iso(p.get("detectedAt")) or self.now
-            posted = newslane.posted_time(p)
+            posted = newslane.news_time(p)           # a retweet counts from the retweet
             if self.now - seen > PENDING_MAX_AGE:
                 self.store.set(ITEMS, p["_id"], {**_strip(p), "status": "expired", "reason": "not judged within 6 hours"})
             elif newslane.too_old(posted, self.now, max_age):
@@ -960,7 +960,7 @@ class Tick:
         max_age = newslane.max_age_hours(self.cfg())
         for r in ready:
             seen = parse_iso(r.get("detectedAt")) or self.now
-            posted = newslane.posted_time(r)
+            posted = newslane.news_time(r)
             if posted is not None and newslane.too_old(posted, self.now, max_age):
                 doc = _strip(r)
                 doc["status"] = "lead"
@@ -1364,6 +1364,7 @@ class Tick:
                         followupOf=int(follow["draftId"]) if follow and follow.get("draftId") else None, **fields)
         if item.get("via_account"):
             doc["viaAccount"] = str(item["via_account"])        # round 3: read from an aggregator's retweet
+            doc["retweetedAt"] = item.get("retweeted_at") or None    # its age counts from the retweet (18 Dec)
         if not doc["title"] and not doc["headline"]:
             doc["title"] = news_triage.fallback_title(verdict, item)   # round 3: English, never the post's own line
         extras = {"copy": copy, "item": item, "verdict": verdict, "candidates": [], "photoNotes": []}
@@ -1788,7 +1789,8 @@ class Tick:
         for d in self.store.query(DRAFTS_COLL, [("column", "==", "unsorted")]):
             if desk_lane(d) != newslane.LANE or d.get("moved") or d.get("edited") or d.get("inWorkSince"):
                 continue
-            posted = newslane.posted_time({"sourcePostedAt": d.get("sourcePostedAt")}) or parse_iso(d.get("createdAt"))
+            posted = newslane.news_time({"sourcePostedAt": d.get("sourcePostedAt"), "viaAccount": d.get("viaAccount"),
+                                         "retweetedAt": d.get("retweetedAt")}) or parse_iso(d.get("createdAt"))
             if not newslane.too_old(posted, self.now, newslane.OLD_HOURS) or posted is None:
                 continue
             why = newslane.older_reason(posted)

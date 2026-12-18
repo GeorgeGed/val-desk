@@ -92,6 +92,36 @@ def test_a_retweeted_post_keeps_the_aggregator_on_its_news_card(desk, fake):
     assert d["viaAccount"] == "RocketBullets" and d["lane"] == "news"
 
 
+FNATIC_HACK = ("Recently, Fnatic was the target of a sophisticated, AI-assisted cyber attack which impacted our "
+               "systems. We are working with specialists to investigate.")
+
+
+def test_a_retweet_drafts_while_fresh_from_the_retweet_and_stays_on_the_board(desk, fake, clock):
+    # 18 Dec: RocketBullets retweeted FNATIC's statement 26 h after FNATIC posted it; it was skipped as stale
+    it = fake.item(9, FNATIC_HACK, author="FNATIC", source_key="x:FNATIC", posted_at="2026-12-12T10:00:00.000Z")
+    it.update(via_account="RocketBullets", via_url="https://x.com/RocketBullets/status/90",
+              retweeted_at="2026-12-13T11:30:00.000Z")
+    fake.x_items = [it]
+    run_tick(desk)
+    [d] = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "x:9"]
+    assert d["viaAccount"] == "RocketBullets" and d["retweetedAt"] == "2026-12-13T11:30:00.000Z"
+    column = get_draft(desk, d["id"])["column"]
+    assert column != "skipped"
+    fake.x_items = []
+    clock.advance(minutes=45)                          # the old-draft sweep runs: 24 h counts from the retweet too
+    run_tick(desk)
+    assert get_draft(desk, d["id"])["column"] == column
+
+
+def test_the_same_post_without_the_retweet_is_still_stale(desk, fake):
+    fake.x_items = [fake.item(10, FNATIC_HACK, author="FNATIC", source_key="x:FNATIC",
+                              posted_at="2026-12-12T10:00:00.000Z")]
+    run_tick(desk)
+    assert not [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "x:10"]
+    doc = desk.store.get(ITEMS, "x:10")
+    assert doc is None or str(doc.get("reason") or "").startswith("stale")
+
+
 def test_a_skipped_draft_s_title_is_triage_s_english_headline(desk, fake):
     pt = fake.item(8, "Mago na Team Solid.\n\nO mid laner deve retornar ao competitivo", author="maisesportsbr",
                    source_key="x:maisesportsbr")

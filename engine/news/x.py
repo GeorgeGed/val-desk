@@ -602,7 +602,8 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         known = {it["key"]: it for it in items}
         for it in normalize_retweets(pages_rt, aggs, sources):
             if it["key"] in known:                      # read from its author this sweep too: one item
-                known[it["key"]].setdefault("via_account", it["via_account"])
+                for k in ("via_account", "via_url", "retweeted_at"):
+                    known[it["key"]].setdefault(k, it.get(k))
             else:
                 items.append(it)
                 known[it["key"]] = it

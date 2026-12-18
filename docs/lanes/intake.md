@@ -84,7 +84,8 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   > [@nandoshowww, Dec 16]
 
 **Other news-page posts.**
-- These are news now: Kickoff qualifier and LCQ series results (REPORT, score 55), qualifications, standings,
+- These are news now: Kickoff qualifier and LCQ series results (REPORT, score 55; since phase 2 the Results tab's
+  only, see below), qualifications, standings,
   tickets, events, roster reveals and stats.
 - The 55-team Kickoff field counts as famous (contract 7, `data/kickoff_field_2027.json`, `news/field.py`).
 - On the replay, RocketBullets' own 55 posts went from 9 cards to 23 (8 quote rows, among them two reposts that
@@ -269,7 +270,7 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     `data/kickoff_field_2027.json`;
   - tests: `tests/news/test_intake_round3.py`, `tests/news/test_discovery.py`, `tests/core/test_relayed_quotes.py`.
 
-## For George to decide
+## For George to decide (answered 18 Dec: see Phase 2 below)
 
 1. **More aggregators.** Add VCTTracker, and perhaps VCTCNPosting, to `trustedAggregators`. Should ariiii move
    from signal to trusted_report, so her moves draft instead of being capped as leads?
@@ -300,3 +301,43 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - the least-picked-agents stats post (rejected as a question);
   - "Context: T1 could face QT DIG∞ at Pacific Kickoff" (skipped as hype);
   - FNATIC's cyber attack (a stale retweet).
+
+## Phase 2: George's answers (18 Dec evening, "go with your suggestions on all of them")
+
+- **Reddit (question 7): no route works without an account, so nothing was switched.** Real fetches on 18 Dec,
+  18:40-19:00 UTC, for r/ValorantCompetitive and r/VALORANT:
+  - from Google's servers (Cloud Build 2d8a065b, a curl step): `new.json` 403 (a block page); `new/.rss` 404 (an
+    empty "Not Found" feed) or 429; old.reddit's RSS 302 to `old.reddit.com/login/?reason=lor2`;
+  - through the relay (Cloudflare): `new.json` 403; both RSS feeds 404 "Not Found";
+  - from the Mac the photo helper runs on: the same 403, 404 and login redirect, then 429.
+  Reddit now wants a login for every anonymous listing. Arctic Shift froze at the same time (newest posts 17 Dec
+  17:52 and 18:04 UTC, still so at 19:46 UTC on 18 Dec) and stays the route: it is read every run, so it comes back
+  by itself. The `reddit` route (`news/reddit.py`) is ready for a registered Reddit app (OAuth), which needs George.
+- **VCTTracker** is a trusted aggregator by default (`desk/settings.py`). The live query reads both handles in one
+  call: `(from:RocketBullets OR from:VCTTracker) filter:nativeretweets`. A 48 h read gave VCTTracker's 8 retweets
+  of 17 Dec as the original posts (Heretics' signings, qpert to Weibo, XLG's and Aurora's roster updates, YFP on
+  its LCQ team).
+- **Qualifier and LCQ series are the Results tab's** (`news/triage.py`). A post that only reports a series while
+  the qualifiers run is rejected as "a qualifier series result: the Results tab posts it", whatever the model
+  called it. These stay news: qualifying for or going out of a VCT event (`_QUALIFY`), a post that names a person
+  or is a roster or drama report, a post with other stories, and a complaint (`grievance`). A trusted aggregator's
+  retweet now speaks with its post's own author, so notunked's complaint about the LCQ organisers (retweeted by
+  RocketBullets) drafts as a STATEMENT. It had drafted only through the old qualifier rule. The writer's qualifier
+  path (`news/draft.py`) and its DRAFT_BRIDGE line are gone. On the replay's cached verdicts the three
+  RocketBullets series posts are now covered, notunked's post still drafts, and the other 155 verdicts are as
+  before.
+- **Retweet freshness** counts `newsMaxAgeHours` from the retweet: `news/prefilter.py`, `newslane.news_time` in the
+  tick's two freshness checks, and the old-draft sweep through the card's new `retweetedAt`. Without that last one,
+  FNATIC's card would move to skipped in the tick that made it. The post a retweet repeats may be at most 48 h old
+  (`RETWEET_ORIGINAL_MAX_HOURS`). That is the same-story check's window (`newslane.RECENT_HOURS`): any card the
+  desk made from that post when it was new is still there to stop a repeat, and older throwbacks stay out. On the
+  replay set, 6 retweets now reach triage, FNATIC's statement (26 h) among them.
+- **Roster flags, from Liquipedia** (public API, 6 calls, no key):
+  - Rob Moore 🇺🇸: the Sentinels page lists him as Co-Owner & CEO with `flag=us`.
+  - iiTzTimmy 🇺🇸: new streamer row. The VALORANT wiki has no page for him; the Apex Legends wiki's page reads
+    Timothy An, United States.
+  - trentFPS: already the roster's trent (🇺🇸, verified, twitter trentFPS). The quote byline now also finds a speaker
+    by their X account (`relayquote.speaker_row`), so his card reads "G2 Trent 🇺🇸".
+  - LEONES: no row. Liquipedia has no LEONES team page (only the team template on the qualifier pages) and so
+    no country. vlr.gg lists it as "International".
+- **Bylines** stay title-cased ("Saadhak"); contract 6's example now matches (`docs/lanes/ROUND3.md`).

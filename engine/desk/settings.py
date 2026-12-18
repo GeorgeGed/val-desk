@@ -92,8 +92,10 @@ DESK_DEFAULTS: dict[str, Any] = {
     "faceMatch": False,
     # Intake lane, round 3 (18 Dec 2026, George: "we need to be utilizing rocket bullets a lot more"). The native
     # retweets of these X sources are read every tick, each as the post it repeats (news/x.py normalize_retweets);
-    # a handle that is not an enabled X source is ignored.
-    "trustedAggregators": ["RocketBullets"],
+    # a handle that is not an enabled X source is ignored. VCTTracker since George's yes on 18 Dec (all 8 of its
+    # retweets in the intake audit were VALORANT news, docs/lanes/intake.md); one filter:nativeretweets query still
+    # reads both: one call a sweep, plus $0.00015 a retweet.
+    "trustedAggregators": ["RocketBullets", "VCTTracker"],
     # discoveryDrafts: a Reddit or VLR forum post that reports something is drafted like any other report (from the
     # post it links when the desk can read it). Off: such posts stay leads, capped one point under the drafting bar.
     "discoveryDrafts": True,

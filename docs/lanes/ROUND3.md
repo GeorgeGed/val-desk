@@ -113,7 +113,7 @@ The page cannot show a photo's caption, offer other photos or offer a logo. The 
 5. **Settings** go through `desk/settings.py` defaults with board-visible names. intake adds `trustedAggregators` and `discoveryDrafts`; photos3 adds `faceMatch`. Each lane documents its own.
 6. **Relayed quotes** (intake writes them, page3 shows them).
    - A quote that an aggregator relays (for example RocketBullets: "saadhak on LEVIATÁN 2027: …") becomes a draft with `lane: "quotes"`, `category: "quote"`, `via: "xquote"` and `viaAccount: "RocketBullets"`.
-   - Its copy uses the Quote Desk card format: `🎙️ saadhak 🇦🇷 on LEVIATÁN's 2027 roster:`, a blank line, then the quote in one pair of quote marks with each sentence its own paragraph, a blank line, then `[Source, Dec 17]` naming the original interview or stream, never the aggregator.
+   - Its copy uses the Quote Desk card format: `🎙️ Saadhak 🇦🇷 on LEVIATÁN's 2027 roster:` (a lower-case handle is title-cased, as on the Quote Desk's cards; George, 18 Dec), a blank line, then the quote in one pair of quote marks with each sentence its own paragraph, a blank line, then `[Source, Dec 17]` naming the original interview or stream, never the aggregator.
    - Flags come only from the roster and are never guessed. It needs two photos of the speaker (contract 2).
    - The page shows these in the Quotes tab next to the daily deck, newest first, with a small "via RocketBullets" label outside the copy.
 7. **The off-season field.** George's logo pack is the 2027 Kickoff field: 32 partner teams, 11 qualified teams and 12 still in contention. A match, roster move or story about any of the 55 counts as a famous lineup for the desk's purposes this off-season (intake for coverage, photos3 for logos).
