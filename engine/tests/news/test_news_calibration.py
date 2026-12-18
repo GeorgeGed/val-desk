@@ -70,10 +70,11 @@ def test_a_plain_score_stays_with_the_results_lane(seed_idx):
 def test_the_prompts_carry_the_calibration():
     for needle in ("Qualifying and going out", "Tournament and league announcements", "Statements:", "LFT c0m",
                    "Still not news on this desk",
-                   # round 2 (14 Dec): "as much news as possible"
-                   "Challengers, Ascension and Game Changers", "Game news:", "Drama:", "Records, milestones and awards",
-                   "Organisation business", "Never news:", "other_stories", "All 4 RRQ changes"):
+                   # round 2 (14 Dec): "as much news as possible"; round 3 (18 Dec): Game Changers out again
+                   "Challengers and Ascension teams alike", "Game news:", "Drama:", "Records, milestones and awards",
+                   "Organisation business", "Never news: Game Changers", "other_stories", "All 4 RRQ changes"):
         assert needle in TRIAGE_SYSTEM
+    assert "45 to 70 for Game Changers" not in TRIAGE_SYSTEM and "Game Changers team is" not in DRAFT_SYSTEM
     assert "must not reject them" in DRAFT_SYSTEM and "is a RESULT" in DRAFT_SYSTEM
     assert "Red Bull Home Ground and other off-season events included" in TRIAGE_SYSTEM
 

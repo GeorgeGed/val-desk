@@ -248,15 +248,26 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - 1074-1075: `_store_draft` arguments;
   - 1084-1105: `_primary` and `_with_post`;
   - 1359-1360 and 1362: `viaAccount` and the English fallback title in `_store_draft`;
-  - 1535: the `_lean` title.
+  - 1535: the `_lean` title;
+  - phase 4: 972-977, a Game Changers story in `draft_ready` is rejected, not drafted.
 - `engine/desk/results.py`:
   - 18: docstring;
   - 41: import;
   - 120-121: `short_event`;
   - 158-188: `KICKOFF_QUALIFIER`, `NOT_THE_FIELD`, `qualifier_name`, `field_qualifier`;
-  - 193-195: `covered()`.
+  - 193-195: `covered()`;
+  - phase 4: 43 (import), 96-97 (`team_flag` docstring), 163-176 (`GAME_CHANGERS`, `game_changers`, `is_tier1`),
+    219-220 (`covered()`).
 
   No photo code.
+- Phase 4, other shared files:
+  - `engine/desk/stats.py` 42-43 (import), 286-289 (`_names`), 296-305 (`_known` skips Game Changers series);
+  - `engine/desk/context.py` 93-98: `Desk.teams` applies George's flag calls;
+  - `engine/news/roster.py` 38-54 (`TEAM_FLAG_CALLS`, `flag_calls`) and 57 (`build_roster_index`);
+  - `engine/news/prompts.py` 486, 496, 513-514 and 604: Game Changers out of the triage and drafting prompts;
+  - `engine/data/roster_teams.json`: the ELV row's flag;
+  - other lanes' tests: `tests/core/test_roster_kickoff.py` (ELV 🇧🇷), `tests/news/test_news_calibration.py`
+    (the prompt needles), `tests/news/test_prefilter.py` (Game Changers is out by default).
 - `engine/desk/settings.py`:
   - 85-91 and 94: `trustedAggregators` ["RocketBullets"] and `discoveryDrafts` true in `DESK_DEFAULTS`;
   - 163-164: `clean_value`;
@@ -312,7 +323,8 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - from the Mac the photo helper runs on: the same 403, 404 and login redirect, then 429.
   Reddit now wants a login for every anonymous listing. Arctic Shift froze at the same time (newest posts 17 Dec
   17:52 and 18:04 UTC, still so at 19:46 UTC on 18 Dec) and stays the route: it is read every run, so it comes back
-  by itself. The `reddit` route (`news/reddit.py`) is ready for a registered Reddit app (OAuth), which needs George.
+  by itself. (Corrected in phase 4: the `reddit` route reads Reddit's public JSON listings and has no OAuth code
+  or secrets yet; a registered app would need a small change. See Phase 4 for why it should not be built.)
 - **VCTTracker** is a trusted aggregator by default (`desk/settings.py`). The live query reads both handles in one
   call: `(from:RocketBullets OR from:VCTTracker) filter:nativeretweets`. A 48 h read gave VCTTracker's 8 retweets
   of 17 Dec as the original posts (Heretics' signings, qpert to Weibo, XLG's and Aurora's roster updates, YFP on
@@ -370,3 +382,60 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     sweeps in a storm come in at about 51 s, against 108 s.
 - Not changed: the settle (11 s of every tick), `SINGLES_MAX`, `SWEEP_TRIES`. Clean full ticks are still
   101-139 s in the evening: photofetch (10-28 s) and drafts (up to 33 s) come after the intake.
+
+## Phase 4: George's three board answers (18 Dec, about 20:50 UTC)
+
+- **Game Changers is out again.** George said "we dont need game changers" on 14 Dec and confirmed it on 18 Dec,
+  when it was 4 of the 9 held news cards.
+  - The match (`news/prefilter.py` `game_changers`) takes only the circuit's own names: "Game Changers" as a name or
+    in capitals, "VCT GC", "GC Championship", #VCTGameChangers and #GameChangers, vlr.gg's event names, an org's GC
+    side ("MIBR GC") and its "lineup inclusiva" (card 488's posts never say Game Changers). It never takes "a game
+    changer", "these buffs are game changers", a bare "gc" or "GCC", all of which the old pattern matched.
+  - The name must be in the post's lead: the title and first paragraph, the next line after a short kicker, and the
+    quoted post's lead. A tag counts anywhere. So THESPIKE's Verno story ("MIBR GC tem acordo..." under LEIA MAIS) and
+    nandoshowww's LEONES post (a Game Changers LCQ comparison in its second paragraph) stay news.
+  - Where it applies:
+    - the prefilter skips the post ("a Game Changers story: not covered");
+    - triage rejects it whatever the model said, and also when the model calls the team a GC side;
+    - a GC side's story inside another team's post gets no card;
+    - the drafting step rejects a ready item that is one;
+    - Results and Stats never cover a GC event or GC side. This check comes before George's tier1Events extras,
+      because "Champions" also matched "Game Changers 2026: Championship São Paulo".
+    - The prompts no longer call GC roster moves news.
+  - **Replay** of the stored 26 h (613 posts, 386 verdicts; scratchpad `p4/replay_gc.py`, no model calls): 11 posts
+    change, all Game Changers.
+    - Card 483 has no post left, so no card.
+    - Card 485 loses both its posts, so no card.
+    - Card 488 loses its five conir posts. nandoshowww's Verno post, which had joined it, stays news; Verno is
+      card 520.
+    - brunopovoleri's bonzitt post, which had joined card 332, is out.
+    - The two PCIFIC Cash Cup posts are skipped before triage.
+    - Nothing else changes: card 520 (Verno), the LEONES post and card 484 stay as they were.
+    - Results and Stats change nothing today: they stored 12 series in 14 days, none of them Game Changers.
+  - **Model check** (2 triage calls, $0.065; `p4/model_check.py`): the same 16 posts with the code rule off.
+    - With main's prompt, every GC roster post was news (70-72).
+    - With the new prompt, 9 of the 11 GC posts are rejected as Game Changers. A tenth (a Cash Cup gameday post) is
+      rejected as hype, as before. THESPIKEBR's 483 post is still news (55); the code rule catches it.
+    - The Verno, LEONES and Aurora controls are judged as before.
+    - Card 484 (G2's thank-you to evanurfps) is not news under either prompt in that batch, so that change is batch
+      variance.
+  - **Gaps:**
+    - A GC side named without GC (G2 Gozen, KRÜ Blaze) in a post that never names the circuit is left to the
+      model; the prompt now names G2 Gozen.
+    - A main-scene move whose lead names a GC title ("FNATIC sign Game Changers champion X as coach") is also
+      dropped.
+- **Elevate carries 🇧🇷** (vlr.gg, RocketBullets), not the org's 🇺🇸.
+  - `news/roster.py` `TEAM_FLAG_CALLS = {"G2": "🇺🇸", "ELV": "🇧🇷"}` is applied in `build_roster_index` and
+    `Desk.teams`. A roster rebuild that writes each org's Liquipedia country back (G2 🇩🇪, Elevate 🇺🇸) can't undo
+    either call.
+  - Before this, G2's 🇺🇸 was only the data row and a docstring.
+  - Card 500 read "LEONES take the series 2-0 against Elevate 🇺🇸"; it now reads 🇧🇷.
+- **Reddit: no app to register.** Checked 18 Dec, 23:00 UTC.
+  - Reddit's own page (developers.reddit.com/app-registration) is for existing apps only: "Starting January 12, 2027,
+    we'll begin removing API access for apps and users that haven't registered ... Remaining public API access will
+    end in March 2027."
+  - New requests for public API access closed on 31 Oct 2026. Reddit announced this on 30 Sep (Decrypt and PPC Land
+    quote its changelog; TechCrunch has the January and March dates). Reddit's own help pages answer 403 to the desk.
+  - Arctic Shift's newest posts are still 17 Dec 17:52 and 18:04 UTC, so the desk reads no Reddit at all.
+  - The `reddit` route has no OAuth code and reads no secrets. An app George already has could still be registered
+    before 12 Jan, but it would stop working in March 2027.

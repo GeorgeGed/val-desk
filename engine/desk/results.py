@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from news import field as news_field
 from news import photos as news_photos
+from news.prefilter import gc_name
 from news.roster import find_person, find_team, is_partner, team_codes
 
 from . import graphics, vlr
@@ -92,7 +93,8 @@ def team_name(name: str, idx: Any) -> str:
 
 
 def team_flag(name: str, cc: str, idx: Any) -> str:
-    """The roster's flag (G2 is 🇺🇸 whatever the org's home), else the country vlr.gg shows for the team."""
+    """The roster's flag (George's calls win: G2 🇺🇸, Elevate 🇧🇷, news/roster.py TEAM_FLAG_CALLS), else the country
+    vlr.gg shows for the team."""
     row = team_row(name, idx)
     if row and row.get("flag"):
         return str(row["flag"])
@@ -159,8 +161,20 @@ def stage_part(stage: str) -> str:
     return s.strip()
 
 
+# Game Changers is out everywhere (George, 14 and 18 Dec 2026: "we dont need game changers"). It goes before George's
+# tier1Events extras, which match anywhere in a name: "Champions" would let in "Game Changers 2026: Championship
+# São Paulo". vlr.gg names every GC event "Game Changers <year>: ..."; a GC side is "<org> GC" (news/prefilter.py).
+GAME_CHANGERS = re.compile(r"game ?changers|\bgc\b", re.I)
+
+
+def game_changers(event: str, teams: Any = ()) -> bool:
+    return bool(GAME_CHANGERS.search(str(event or ""))) or any(gc_name(str(t or "")) for t in teams or ())
+
+
 def is_tier1(event: str, settings: dict) -> bool:
     e = str(event or "")
+    if GAME_CHANGERS.search(e):
+        return False
     extra = [str(x).strip().lower() for x in settings.get("tier1Events") or [] if str(x).strip()]
     if any(x in e.lower() for x in extra):
         return True
@@ -202,6 +216,8 @@ def field_qualifier(event: str, teams: list[str], idx: Any) -> str:
 
 def covered(event: str, teams: list[str], settings: dict, idx: Any) -> tuple[bool, str | None]:
     """(covered, tier-2 label or None)."""
+    if game_changers(event, teams):
+        return False, None
     if is_tier1(event, settings):
         return True, None
     field = field_qualifier(event, teams, idx)

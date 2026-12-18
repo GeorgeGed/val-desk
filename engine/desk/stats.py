@@ -39,8 +39,8 @@ from . import graphics
 from .drafts import GENERIC_MARKET, market_title, mutate_draft, new_draft, new_ids, put_draft, source_entry
 from .photojobs import lean_choice
 from .results import (CLAIMS, RESULTS, STATE as RESULTS_STATE, _cid, _remember, _side, attach_photos, claim,
-                      copy_problem, person_subject, pick_for, player_flag, short_event, stage_part, team_subject,
-                      trophy, two_photos, with_flag)
+                      copy_problem, game_changers, person_subject, pick_for, player_flag, short_event, stage_part,
+                      team_subject, trophy, two_photos, with_flag)
 from .store import CURSORS
 from .util import iso, parse_iso
 
@@ -283,22 +283,26 @@ def chart_spec(day: list[dict], board: list[dict], label: str) -> dict:
 
 
 # ── the lane ──────────────────────────────────────────────────────────────────
+def _names(d: dict) -> list[str]:
+    return [str(x.get("name") or "") for x in d.get("teams") or [] if isinstance(x, dict)]
+
+
 def _known(t: Any) -> tuple[dict[str, list[dict]], dict[str, list[dict]], datetime | None]:
     """(series the Results lane has read, by event; what the lists say is live or coming, by event;
     the oldest start the results list has ever shown, before which a series may exist unseen)."""
     since = iso(t.now - HISTORY)
     docs = t.store.query(RESULTS, [("start", ">", since)], limit=400)
     by_event: dict[str, list[dict]] = {}
-    for d in docs:
-        if d.get("id") and d.get("event"):
+    for d in docs:                                     # never Game Changers (George, 14 and 18 Dec 2026)
+        if d.get("id") and d.get("event") and not game_changers(str(d["event"]), _names(d)):
             by_event.setdefault(str(d["event"]), []).append(d)
     st = t.store.get(CURSORS, RESULTS_STATE) or {}
     listed: dict[str, list[dict]] = {}
     for mid, m in (st.get("listed") or {}).items():
-        if m.get("event"):
+        if m.get("event") and not game_changers(str(m["event"])):
             listed.setdefault(str(m["event"]), []).append({**m, "id": mid})
     for m in (st.get("open") or {}).values():          # a board request can open a series no list showed
-        if m.get("event") and m["id"] not in (st.get("listed") or {}):
+        if m.get("event") and m["id"] not in (st.get("listed") or {}) and not game_changers(str(m["event"]), _names(m)):
             listed.setdefault(str(m["event"]), []).append(m)
     return by_event, listed, parse_iso(st.get("listFloor"))
 

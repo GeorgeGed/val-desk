@@ -30,7 +30,7 @@ from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFIC
                         clean_name, handle_of)
 from .claude import ClaudeError, call_tool
 from . import field as news_field
-from .prefilter import grievance, split_title
+from .prefilter import GAME_CHANGERS_OUT, game_changers, gc_name, grievance, split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
 from .roster import find_person, find_team, resolve_subjects, team_names_of
@@ -505,6 +505,12 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         is_news, reject, kind = True, "none", "STATEMENT"
         score = max(score, QUOTE_SCORE)
         notes.append(f"a quote @{via_aggregator(item, aggregators)} relays: a Quotes-tab draft")
+    # Game Changers is out (George, 14 and 18 Dec 2026), whatever the rules above made of the post: the prefilter
+    # skips the posts that name it, and this also catches a post whose team the model calls a GC side ("MIBR GC").
+    if game_changers(item, teams=[clean_name(raw.get("team"))]):
+        if is_news:
+            notes.append("a Game Changers story: the desk does not cover Game Changers")
+        is_news, quote, reject = False, False, GAME_CHANGERS_OUT
     if not is_news:
         kind = "NONE" if kind not in KIND_KEEP_ON_REJECT else kind
         score = min(score, 19)
@@ -524,6 +530,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     region = splits.region_of(raw.get("region"), text)
     others = splits.clean_others(raw.get("other_stories"), text=text, person=person, team=team,
                                  region=region) if is_news and not quote else []
+    others = [o for o in others if not gc_name(str(o.get("team") or ""))]     # a GC side's story in the same post
     if aggregator_news and kind in TABLE_KINDS and _BRACKET.search(text):
         # One standings, bracket, seeding or qualification post is one card, however many teams it names. 14 Dec
         # replays: Hotspawn's "the group stage has concluded" made six cards, one per team through, and nandoshowww's

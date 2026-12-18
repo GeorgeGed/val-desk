@@ -40,13 +40,13 @@ def test_lets_real_roster_reports_through():
     assert pf("[SOURCES] Fnatic set to not continue with Head Coach Engh ahead of the 2027 VCT season") == (True, "")
 
 
-def test_a_retry_is_never_stale_and_game_changers_is_news_now():
+def test_a_retry_is_never_stale_and_game_changers_is_out_again():
     it = {"key": "x:1", "lane": "x", "author": "a", "text": "FNATIC have parted ways with Boaster.", "posted_at": "2026-09-01T00:00:00Z"}
     assert prefilter(it, now=NOW, blocked=[], source=SRC, attempts=1) == (True, "")
-    # Round 2: a Game Changers roster move is news (n8n excluded it; the switch still can).
-    assert pf("G2 Gozen sign a new player for VCT Game Changers") == (True, "")
+    # Round 2 let Game Changers in; George, 14 and 18 Dec: "we dont need game changers". The switch still turns it off.
+    assert pf("G2 Gozen sign a new player for VCT Game Changers") == (False, "a Game Changers story: not covered")
     it2 = dict(it, posted_at="2026-09-13T14:00:00Z", text="G2 Gozen sign a new player for Game Changers")
-    assert prefilter(it2, now=NOW, blocked=[], source=SRC, exclude_game_changers=True) == (False, "Game Changers excluded")
+    assert prefilter(it2, now=NOW, blocked=[], source=SRC, exclude_game_changers=False) == (True, "")
 
 
 def test_blocked_author_and_blocked_quoted_author():

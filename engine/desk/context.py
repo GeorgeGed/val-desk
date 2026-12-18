@@ -90,7 +90,12 @@ class Desk:
 
     @property
     def teams(self) -> list[dict]:
-        return self._json("roster_teams.json")
+        """roster_teams.json with George's flag calls (news/roster.py TEAM_FLAG_CALLS: G2 🇺🇸, Elevate 🇧🇷)."""
+        with self._lock:
+            if "teams:calls" not in self._data:
+                from news.roster import flag_calls
+                self._data["teams:calls"] = flag_calls(self._json("roster_teams.json"))
+            return self._data["teams:calls"]
 
     @property
     def sources(self) -> list[dict]:

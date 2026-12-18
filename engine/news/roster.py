@@ -35,9 +35,26 @@ def _index(rows: list[dict[str, Any]], fields: list[str], list_field: str) -> tu
     return exact, squashed
 
 
+# George's team-flag calls, which win over roster_teams.json. A team's flag is otherwise its organisation's country (its
+# Liquipedia |location=, docs/lanes/roster2.md), so a rebuild of the roster from Liquipedia writes the org's flag back:
+# these are applied wherever the roster is read (build_roster_index, Desk.teams), so it can't undo them. G2 is 🇺🇸,
+# not the Berlin org's 🇩🇪 (9 Oct 2026: "use the united states logo for g2"). Elevate is 🇧🇷 as on vlr.gg and
+# RocketBullets, not the org's 🇺🇸 (18 Dec 2026). Ask George before adding a team.
+TEAM_FLAG_CALLS = {"G2": "🇺🇸", "ELV": "🇧🇷"}
+
+
+def flag_calls(teams: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The team rows with George's flag calls applied (new rows; the list given is not changed)."""
+    out = []
+    for row in teams or []:
+        flag = TEAM_FLAG_CALLS.get(str(row.get("code") or "").upper()) if isinstance(row, dict) else None
+        out.append({**row, "flag": flag} if flag and row.get("flag") != flag else row)
+    return out
+
+
 def build_roster_index(people: list[dict[str, Any]], teams: list[dict[str, Any]]) -> RosterIndex:
     people = list(people or [])
-    teams = list(teams or [])
+    teams = flag_calls(list(teams or []))
     p_exact, p_squash = _index(people, ["handle"], "aliases")
     t_exact, t_squash = _index(teams, ["name", "code"], "aliases")
     by_person: dict[str, dict[str, Any]] = {}
