@@ -129,9 +129,9 @@ class FakeNews:
             raise RuntimeError(f"{name} is down (key sk-ant-test-key-123456)")
 
     # x
-    def collect_x(self, api_key, sources, *, full, now, cursors, timeout=20.0, lookback_s=None):
+    def collect_x(self, api_key, sources, *, full, now, cursors, timeout=20.0, lookback_s=None, aggregators=None):
         self.calls["collect_x"].append({"full": full, "sources": len(sources), "cursors": dict(cursors),
-                                        "lookback_s": lookback_s})
+                                        "lookback_s": lookback_s, "aggregators": list(aggregators or [])})
         self._boom("collect_x")
         return {"items": list(self.x_items),
                 "stats": [{"key": s["key"], "ok": True, "at": iso(now), "error": None, "items": 0} for s in sources[:2]],

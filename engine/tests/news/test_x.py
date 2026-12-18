@@ -1,6 +1,7 @@
 """x.py: twitterapi.io intake (NEWS-PORT §1-§2), HTTP mocked."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 import requests
@@ -133,18 +134,98 @@ def test_collect_fast_sweep_paginates_charges_and_moves_watermarks(monkeypatch):
     assert out["errors"] == []
 
 
-def test_collect_retries_503_twice_then_reports(monkeypatch):
-    slept = []
-    monkeypatch.setattr(x, "_sleep", lambda s: slept.append(s))
-    monkeypatch.setattr(x, "_wall", lambda: 30.0)
+class _FakeClock:
+    """A monotonic clock that only the desk's own sleeps move (each answer can add its own latency)."""
+
+    def __init__(self, monkeypatch, t: float = 1000.0):
+        self.t = t
+        self.slept: list[float] = []
+        monkeypatch.setattr(x, "_clock", lambda: self.t)
+        monkeypatch.setattr(x, "_sleep", self.sleep)
+        monkeypatch.setattr(x, "_pace_sleep", lambda s: setattr(self, "t", self.t + s))
+        monkeypatch.setattr(x, "_last_request", {"at": float("-inf")})
+        monkeypatch.setattr(x, "_wall", lambda: 30.0)
+
+    def sleep(self, s: float) -> None:
+        self.slept.append(round(s, 2))
+        self.t += s
+
+
+def test_collect_retries_503_later_in_halves_then_one_by_one_then_reports(monkeypatch):
+    """Round 3: a 503 costs no wait in place. The query is tried again 3 s later, then in halves 6 s later, then its
+    fast-tier handles one by one 12 s later; only then do they keep their watermarks for the next sweep."""
+    clock = _FakeClock(monkeypatch)
     rec = Recorder(lambda call: FakeResponse(503, None, text="unavailable"))
     monkeypatch.setattr(requests, "get", rec)
     out = x.collect_x("tk", SOURCES, full=True, now=NOW, cursors={"x:rocketbullets": "123"}, settle_s=0)
-    assert len(rec.calls) == 3 and slept == [5, 10]
+    queries = [c["params"]["query"] for c in rec.calls]
+    assert len(queries) == 1 + 1 + 2 + 6, "the pack twice, its two halves, then the six fast handles one by one"
+    assert queries[0] == queries[1] and queries[2].count("from:") == 3 and queries[3].count("from:") == 3
+    assert all(q.count("from:") == 1 for q in queries[4:])
+    assert clock.slept == [3.0, 6.0, 12.0]
     assert out["spend"] == [] and out["items"] == []
-    assert out["errors"][0]["error"].startswith("HTTP 503")
+    assert len(out["errors"]) == 6 and all(e["error"].startswith("HTTP 503") for e in out["errors"])
+    assert "@AkamaruVal keeps its watermark; the next sweep reads the gap" in out["errors"][0]["error"]
     assert out["cursors"] == {"x:rocketbullets": "123"}, "a failed read leaves the watermark alone"
     assert not any(s["ok"] for s in out["stats"])
+    assert out["retries"] == 4 and out["recovered"] == 0, "the pack twice and each half once went back in the queue"
+
+
+def test_a_503_that_clears_on_the_retry_reports_nothing(monkeypatch):
+    clock = _FakeClock(monkeypatch)
+    answers = [FakeResponse(503, None, text="This search couldn't be completed right now."),
+               FakeResponse(200, {"tweets": [_tweet(7, "RocketBullets", int(NOW.timestamp()) - 60)],
+                                  "has_next_page": False})]
+    rec = Recorder(lambda call: answers.pop(0) if answers else FakeResponse(200, {"tweets": [], "has_next_page": False}))
+    monkeypatch.setattr(requests, "get", rec)
+    srcs = [dict(s, priority="fast") if s["kind"] == "x" else s for s in SOURCES]
+    out = x.collect_x("tk", srcs, full=False, now=NOW, cursors={}, settle_s=0)
+    assert len(rec.calls) == 2 and clock.slept == [3.0]
+    assert out["errors"] == [] and [i["key"] for i in out["items"]] == ["x:7"]
+    assert out["retries"] == 1 and out["recovered"] == 1
+    assert all(s["ok"] for s in out["stats"])
+
+
+def test_a_failing_query_waits_at_the_back_while_the_others_run(monkeypatch):
+    clock = _FakeClock(monkeypatch)
+    srcs = _many()
+    handles = [s["handle"] for s in srcs if s["kind"] == "x"]
+    now_s = int(NOW.timestamp())
+    marks = {f"x:{h.lower()}": str(now_s - 600) for h in handles}
+    packs = x.sweep_packs(x._x_sources(srcs), marks, full=True)
+    assert len(packs) >= 3
+    failed_once = []
+
+    def answer(call):
+        q = call["params"]["query"]
+        clock.t += 1.5                              # each answer takes 1.5 s
+        if f"from:{packs[1][0]} " in q and not failed_once:
+            failed_once.append(q)
+            return FakeResponse(503, None, text="unavailable")
+        return _posted(call)
+
+    rec = Recorder(answer)
+    monkeypatch.setattr(requests, "get", rec)
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors=marks, settle_s=0)
+    order = [c["params"]["query"] for c in rec.calls]
+    assert order[1] == failed_once[0] and order[-1] == failed_once[0], "tried again after the other queries"
+    assert clock.slept == [], "the other queries took longer than the 3 s wait"
+    assert out["errors"] == [] and all(out["cursors"][f"x:{h.lower()}"] == str(now_s) for h in handles)
+
+
+def test_a_full_sweep_reads_the_fast_tier_first_then_the_stalest(monkeypatch):
+    now_s = int(NOW.timestamp())
+    srcs = _many(70)
+    chosen = x._x_sources(srcs)
+    marks = {f"x:{s['handle'].lower()}": str(now_s - 300) for s in chosen}
+    marks["x:handle_number_069"] = str(now_s - 5000)        # behind: read before the others
+    del marks["x:handle_number_068"]                         # never read: first of all
+    packs = x.sweep_packs(chosen, marks, full=True)
+    assert packs[0] == ["AkamaruVal", "LionEsportsGG", "RocketBullets", "valohabercisi", "ValorINTEL", "vctpacific"]
+    assert packs[1][:3] == ["handle_number_068", "handle_number_069", "handle_number_000"]
+    assert all(len(x.build_query(p, now_s)) <= x.MAX_QUERY_CHARS for p in packs)
+    assert sorted(h for p in packs for h in p) == sorted(s["handle"] for s in chosen)
+    assert x.sweep_packs(chosen, marks, full=False) == x.pack_handles([s["handle"] for s in chosen])
 
 
 def test_collect_402_turns_the_lane_off(monkeypatch):
@@ -181,6 +262,14 @@ def _tweet(tid: int, author: str, ts: int) -> dict:
     when = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y")
     return {"type": "tweet", "id": str(tid), "url": f"https://x.com/{author}/status/{tid}", "text": f"post {tid}",
             "createdAt": when, "author": {"userName": author}}
+
+
+def _posted(call: dict, ts: int | None = None) -> FakeResponse:
+    """A search answer holding one post by the query's first handle (an empty answer only holds watermarks back)."""
+    handle = re.search(r"from:(\w+)", call["params"]["query"]).group(1)
+    tid = abs(hash(call["params"]["query"])) % 10 ** 9
+    when = ts if ts is not None else int(NOW.timestamp()) - 60
+    return FakeResponse(200, {"tweets": [_tweet(tid, handle, when)], "has_next_page": False})
 
 
 def test_gap_catch_up_reads_back_to_the_watermark_with_more_pages(monkeypatch):
@@ -303,17 +392,17 @@ def test_a_rate_limited_query_keeps_its_watermarks_and_the_next_sweep_reads_the_
     now_s = int(NOW.timestamp())
     srcs = _many()
     handles = [s["handle"] for s in srcs if s["kind"] == "x"]
-    packs = x.pack_handles(handles)
+    marks = {f"x:{h.lower()}": str(now_s - 600) for h in handles}
+    packs = x.sweep_packs(x._x_sources(srcs), marks, full=True)
     assert len(packs) >= 3
     limited = {h.lower() for h in packs[1]}
-    marks = {f"x:{h.lower()}": str(now_s - 600) for h in handles}
     calls = []
 
     def first(call):
         calls.append(call["params"]["query"])
         if f"from:{packs[1][0]} " in call["params"]["query"]:
             return FakeResponse(429, {"error": "rate limit exceeded"}, text="rate limit exceeded")
-        return FakeResponse(200, {"tweets": [], "has_next_page": False})
+        return _posted(call)
 
     monkeypatch.setattr(requests, "get", Recorder(first))
     out = x.collect_x("tk", srcs, full=True, now=NOW, cursors=marks, settle_s=0)
@@ -331,7 +420,7 @@ def test_a_rate_limited_query_keeps_its_watermarks_and_the_next_sweep_reads_the_
 
     def second(call):
         queries.append(call["params"]["query"])
-        return FakeResponse(200, {"tweets": [], "has_next_page": False})
+        return _posted(call, int(later.timestamp()) - 60)
 
     monkeypatch.setattr(requests, "get", Recorder(second))
     out2 = x.collect_x("tk", srcs, full=True, now=later, cursors=out["cursors"], settle_s=0)
@@ -371,3 +460,100 @@ def test_a_rate_limit_does_not_use_up_a_stretch_s_tries(monkeypatch):
     monkeypatch.setattr(requests, "get", Recorder(lambda call: FakeResponse(429, {"error": "rate limit exceeded"})))
     out = x.collect_x("tk", SOURCES, full=True, now=NOW, cursors=cursors, settle_s=0)
     assert out["cursors"]["xhole:rocketbullets"] == f"{now_s - 7200}:{now_s - 3600}:1"
+
+
+def test_an_empty_answer_holds_the_watermark_so_the_next_sweep_reads_the_stretch_again(monkeypatch):
+    """18 Dec 12:15 UTC: a query for 22 handles' retweets came back 200 and empty; 6 min later it held 19 posts."""
+    _quiet(monkeypatch)
+    now_s = int(NOW.timestamp())
+    srcs = [s for s in SOURCES if s["handle"] == "RocketBullets"]
+    empty = Recorder(lambda call: FakeResponse(200, {"tweets": [], "has_next_page": False}))
+    monkeypatch.setattr(requests, "get", empty)
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={"x:rocketbullets": str(now_s - 120)}, settle_s=0)
+    assert out["cursors"]["x:rocketbullets"] == str(now_s - 120), "an empty answer does not move a fresh watermark"
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={"x:rocketbullets": str(now_s - 7200)}, settle_s=0)
+    assert out["cursors"]["x:rocketbullets"] == str(now_s - x.EMPTY_HOLD_S), "... and moves an old one 30 min back"
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={}, settle_s=0)
+    assert out["cursors"]["x:rocketbullets"] == str(now_s - x.EMPTY_HOLD_S)
+    later = NOW.replace(minute=4)
+    monkeypatch.setattr(requests, "get", Recorder(lambda call: _posted(call, now_s - 30)))
+    out2 = x.collect_x("tk", srcs, full=True, now=later, cursors=out["cursors"], settle_s=0)
+    assert [i["key"] for i in out2["items"]], "the post the empty answer hid is read on the next sweep"
+    assert out2["cursors"]["x:rocketbullets"] == str(int(later.timestamp()))
+
+
+def _retweet(rt_id: int, by: str, orig_id: int, author: str, text: str, ts: int, **orig) -> dict:
+    when = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%a %b %d %H:%M:%S +0000 %Y")
+    original = {"type": "tweet", "id": str(orig_id), "url": f"https://x.com/{author}/status/{orig_id}", "text": text,
+                "createdAt": when, "author": {"userName": author}, **orig}
+    return {"type": "tweet", "id": str(rt_id), "url": f"https://x.com/{by}/status/{rt_id}",
+            "text": f"RT @{author}: {text[:60]}", "createdAt": when, "author": {"userName": by},
+            "retweeted_tweet": original}
+
+
+def test_aggregator_retweets_become_the_original_posts(monkeypatch):
+    """Round 3: 41 of RocketBullets' 92 posts (14-18 Dec) were retweets the desk never read."""
+    _quiet(monkeypatch)
+    now_s = int(NOW.timestamp())
+    srcs = SOURCES + [{"key": "x:YFP_gg", "kind": "x", "handle": "YFP_gg", "tier": "official", "on": True,
+                       "speaker_team": "YFP"},
+                      {"key": "x:noman_val", "kind": "x", "handle": "noman_val", "tier": "official", "on": True,
+                       "speaker": "noman"}]
+    retweets = [
+        _retweet(901, "RocketBullets", 501, "YFP_gg", "Due to visa issues, Flyuh will be unable to play the LCQ.", now_s - 600),
+        _retweet(902, "RocketBullets", 502, "1flyuh", "Yo, there's a very high chance YFP cannot get all 5 players to LCQ",
+                 now_s - 900),
+        _retweet(903, "RocketBullets", 503, "vcttryouts", "@Arthurvalval No, he wasn't there. The reports are false.",
+                 now_s - 1200, isReply=True),
+        _retweet(904, "RocketBullets", 504, "RocketBullets", "his own post, read by his own search", now_s - 1300),
+        _retweet(905, "RocketBullets", 505, "ValorINTEL", "[SOURCES] a leak", now_s - 1400),
+    ]
+    queries = []
+
+    def handler(call):
+        q = call["params"]["query"]
+        queries.append(q)
+        if "filter:nativeretweets" in q:
+            return FakeResponse(200, {"tweets": retweets, "has_next_page": False})
+        return FakeResponse(200, {"tweets": [_tweet(505, "ValorINTEL", now_s - 1400)], "has_next_page": False})
+
+    monkeypatch.setattr(requests, "get", Recorder(handler))
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={}, settle_s=0, aggregators=["@RocketBullets", "nobody"])
+    assert queries[0] == f"(from:RocketBullets) filter:nativeretweets since_time:{now_s - 24 * 3600}"
+    items = {i["key"]: i for i in out["items"]}
+    assert set(items) >= {"x:501", "x:502", "x:503", "x:505"} and "x:504" not in items
+    yfp = items["x:501"]
+    assert yfp["author"] == "YFP_gg" and yfp["url"] == "https://x.com/YFP_gg/status/501"
+    assert yfp["source_key"] == "x:YFP_gg", "the author's official row is more trusted than the aggregator's"
+    assert yfp["via_account"] == "RocketBullets" and yfp["via_url"] == "https://x.com/RocketBullets/status/901"
+    assert yfp["posted_at"] == yfp["retweeted_at"] and not yfp["is_retweet"]
+    flyuh = items["x:502"]
+    assert flyuh["source_key"] == "x:RocketBullets", "an author the desk does not follow reads as the aggregator"
+    assert items["x:503"]["is_reply"] is True, "a retweeted reply is kept"
+    assert items["x:505"]["source_key"] == "x:ValorINTEL" and items["x:505"]["via_account"] == "RocketBullets"
+    assert list(items).count("x:505") == 1, "read from its author too: one item"
+    assert out["cursors"]["xrt:rocketbullets"] == str(now_s)
+    assert out["cursors"]["x:rocketbullets"] == str(now_s)
+
+
+def test_a_failed_retweet_read_keeps_its_own_watermark(monkeypatch):
+    clock = _FakeClock(monkeypatch)
+    now_s = int(NOW.timestamp())
+
+    def handler(call):
+        if "filter:nativeretweets" in call["params"]["query"]:
+            return FakeResponse(503, None, text="unavailable")
+        return _posted(call)
+
+    rec = Recorder(handler)
+    monkeypatch.setattr(requests, "get", rec)
+    srcs = [dict(s, priority="fast") if s["kind"] == "x" else s for s in SOURCES]
+    marks = {"xrt:rocketbullets": str(now_s - 300)}
+    out = x.collect_x("tk", srcs, full=False, now=NOW, cursors=marks, settle_s=0, aggregators=["RocketBullets"])
+    rt_calls = [c for c in rec.calls if "filter:nativeretweets" in c["params"]["query"]]
+    assert len(rt_calls) == x.SWEEP_TRIES, "the retweet query is retried whole"
+    assert out["cursors"]["xrt:rocketbullets"] == str(now_s - 300)
+    assert out["cursors"]["x:rocketbullets"] == str(now_s)
+    assert [e["source"] for e in out["errors"]] == ["x:retweets"]
+    assert "@RocketBullets keeps its retweet watermark" in out["errors"][0]["error"]
+    assert all(s["ok"] for s in out["stats"])

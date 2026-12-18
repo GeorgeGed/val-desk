@@ -637,6 +637,7 @@ class Tick:
             safety = full and not self.backfill_s and newslane.safety_due(state, self.settings, self.now)
             lookback = self.backfill_s or (news_x.SAFETY_LOOKBACK_S if safety else 0)
             extra = {"lookback_s": lookback} if lookback else {}
+            extra["aggregators"] = self.cfg()["trusted_aggregators"]
             got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
                                                                    full=full, now=self.now, cursors=cur, **extra), "x")
             items += got[0]

@@ -15,7 +15,8 @@ Ported from the n8n desk's VAL 30 (valbot-n8n code/matches.js, Brain: match-resu
 Coverage: the events VAL 30 called tier one (VCT leagues and Kickoffs, Masters, Champions, the Esports World
 Cup) plus Red Bull Home Ground, and any event George adds in Settings -> tier1Events. With tierFilter off, a
 match between two partner teams anywhere else is covered too and carries the board's amber TIER 2 tag.
-Game Changers, Challengers, qualifiers and the like never count.
+This off-season a Kickoff qualifier or LCQ series with a team from the 2027 Kickoff field is covered as tier 2
+(data/kickoff_field_2027.json, round 3). Game Changers, Challengers, other qualifiers and the like never count.
 
 Every card is claimed by key before it is written (map:<vlr id>:<n>, series:<vlr id>) so a slow tick, a second
 instance or a re-read never announces a result twice. A series already over when the desk first sees it gets
@@ -37,6 +38,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from news import field as news_field
 from news import photos as news_photos
 from news.roster import find_person, find_team, is_partner
 
@@ -115,6 +117,8 @@ def player_flag(handle: str, cc: str, idx: Any) -> tuple[str, str]:
 def short_event(event: str) -> str:
     """How a fan says it: "Champions", "Masters Toronto", "VCT Pacific Kickoff", "Red Bull Home Ground"."""
     e = str(event or "").strip()
+    if qualifier_name(e):
+        return qualifier_name(e)
     m = re.match(r"^(?:Valorant )?Champions \d{4}$", e, re.I) or re.match(r"^VCT \d{4}: Champions\b", e, re.I)
     if m:
         return "Champions"
@@ -151,10 +155,44 @@ def is_tier1(event: str, settings: dict) -> bool:
     return any(p.search(e) for p in TIER1)
 
 
+# ── the off-season field (intake, round 3) ────────────────────────────────────
+# George's 18 Dec logo pack is the 2027 Kickoff field: 32 partners, 11 qualified, 12 still in contention (ROUND3
+# contract 7). A Kickoff qualifier or Last Chance Qualifier series is covered when either team is one of those 55,
+# whatever tierFilter says: on vlr.gg 14-18 Dec that is the Americas and Pacific LCQs and the LATAM Final, which
+# RocketBullets posted map by map while the desk carded none of them. The card carries the amber TIER 2 tag. Game
+# Changers, Premier and academy events never match, other Challengers and off-season cups are not Kickoff
+# qualifiers, and a qualifier series between two teams outside the field stays out. The field: news/field.py.
+KICKOFF_QUALIFIER = re.compile(r"^VCT (\d{4}): (Americas?|EMEA|Pacific|China) Kickoff - (.+)$", re.I)
+NOT_THE_FIELD = re.compile(r"game ?changers|\bgc\b|premier|academy|collegiate", re.I)
+
+
+def qualifier_name(event: str) -> str:
+    """'VCT 2027: America Kickoff - Last Chance Qualifier' -> 'VCT Americas Kickoff LCQ'; '' for any other event."""
+    m = KICKOFF_QUALIFIER.match(str(event or "").strip())
+    if not m or NOT_THE_FIELD.search(m.group(3)):
+        return ""
+    region = "Americas" if m.group(2).lower().startswith("america") else m.group(2)
+    rest = re.sub(r"\blast chance(?: qualifier)?\b", "LCQ", m.group(3), flags=re.I)
+    rest = re.sub(r"\s+(?:playoffs|main event|group stage)$", "", rest, flags=re.I).strip()
+    return f"VCT {region} Kickoff {rest}".strip()
+
+
+def field_qualifier(event: str, teams: list[str], idx: Any) -> str:
+    """The fan name of a Kickoff qualifier or LCQ series the desk covers, else ''."""
+    m = KICKOFF_QUALIFIER.match(str(event or "").strip())
+    field = news_field.load()
+    if not m or not field["year"] or int(m.group(1)) != field["year"] or not qualifier_name(event):
+        return ""
+    return qualifier_name(event) if any(t and news_field.in_field(t, idx, field) for t in teams) else ""
+
+
 def covered(event: str, teams: list[str], settings: dict, idx: Any) -> tuple[bool, str | None]:
     """(covered, tier-2 label or None)."""
     if is_tier1(event, settings):
         return True, None
+    field = field_qualifier(event, teams, idx)
+    if field:
+        return True, field
     if settings.get("tierFilter", True) or NEVER.search(str(event or "")):
         return False, None
     famous = {str(x).strip().lower() for x in settings.get("famousTeams") or [] if str(x).strip()}

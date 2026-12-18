@@ -171,7 +171,8 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
         "NEW 🚨: FNATIC 🇬🇧 take the series 2-0 against LOUD 🇧🇷",
         "NEW 🚨: G2 Esports 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵",   # a best-of-one is its map
     ]
-    assert "3 new cards" in note and "1 finished, card to come" in note
+    # the 2nd card to come (round 3, contract 7): the SEA Qualifier final, Xipto 3-0 Sharper, both in the 2027 Kickoff field
+    assert "3 new cards" in note and "2 finished, card to come" in note
     sf = drafts[0]
     assert (sf["lane"], sf["label"], sf["format"], sf["category"], sf["column"]) == \
         ("results", "RESULT", "card", "result", "unsorted")

@@ -82,9 +82,16 @@ DESK_DEFAULTS: dict[str, Any] = {
     # folded into one card by the team-day key (Fnatic's administration and its Red Bull Home Ground title became
     # one card, 14 Dec). Off: they fold as before.
     "teamDayCheck": True,
+    # Intake lane, round 3 (18 Dec 2026, George: "we need to be utilizing rocket bullets a lot more"). The native
+    # retweets of these X sources are read every tick, each as the post it repeats (news/x.py normalize_retweets);
+    # a handle that is not an enabled X source is ignored.
+    "trustedAggregators": ["RocketBullets"],
+    # discoveryDrafts: a Reddit or VLR forum post that reports something is drafted like any other report (from the
+    # post it links when the desk can read it). Off: such posts stay leads, capped one point under the drafting bar.
+    "discoveryDrafts": True,
 }
 
-LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}
+LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts", "trustedAggregators"}
 BOOL_KEYS = {k for k, v in {**BOARD_DEFAULTS, **DESK_DEFAULTS}.items() if isinstance(v, bool)}
 RANGES: dict[str, tuple[float, float]] = {
     "t2FlagScore": (1, 10),
@@ -153,6 +160,8 @@ def clean_value(key: str, value: Any) -> tuple[Any, str | None]:
         items = [str(v).strip() for v in value if str(v).strip()]
         if key == "blockedAccounts":
             items = [v.lstrip("@").lower() for v in items]
+        if key == "trustedAggregators":
+            items = [v.lstrip("@") for v in items if v.lstrip("@")]
         return list(dict.fromkeys(items)), None
     if key in BOOL_KEYS:
         if isinstance(value, bool):
@@ -218,4 +227,8 @@ def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
         "account_handle": settings.get("accountHandle") or "PolymarketVAL",
         "aggregator_news": bool(settings.get("aggregatorNews", DESK_DEFAULTS["aggregatorNews"])),
         "famous_teams": [str(t) for t in settings.get("famousTeams") or [] if str(t).strip()],
+        "trusted_aggregators": [str(h).lstrip("@") for h in (settings.get("trustedAggregators")
+                                                             if isinstance(settings.get("trustedAggregators"), list)
+                                                             else DESK_DEFAULTS["trustedAggregators"]) if str(h).strip("@ ")],
+        "discovery_drafts": bool(settings.get("discoveryDrafts", DESK_DEFAULTS["discoveryDrafts"])),
     }

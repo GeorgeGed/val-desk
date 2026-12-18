@@ -55,6 +55,18 @@ ARCTIC_GAP_S = 1.0              # between two requests to the archive
 ARCTIC_RETRIES_S = (5.0, 10.0)  # waits before a 2nd and 3rd try after the archive's "Timeout" answer, which comes
                                 # and goes within seconds (14 Dec: 422, 422, then 200 five seconds on)
 ARCTIC_REST_MIN_S = 60          # the shortest rest after a 429
+# Round 3 (intake, 18 Dec 2026): 25 "Timeout" answers in 48 h, each one alone (the next run read the posts), each after
+# three tries of the same heavy query: 25 posts over the six-hour re-read. The archive's timeout is its own query
+# time, so a retry asks for less: only the posts since the last read, 10 then 5 a page. A busy answer is an error row
+# only when the subreddit has not been read for BUSY_GRACE_MIN; before that the next run reads the gap.
+ARCTIC_BUSY_LIMITS = (10, 5)
+BUSY_GRACE_MIN = 30
+# Also 18 Dec: the archive took in no post after 17 Dec 17:56 UTC (newest r/ValorantCompetitive post 17:52, r/VALORANT
+# 18:04, still so at 12:44 next day) while answering every query 200 with no posts, so the lane said "ok" with nothing
+# to read. The newest post a run's read gives for r/VALORANT (dozens an hour), or when the read gives none one more
+# request for it, older than STALE_HOURS means the archive has stopped: an error row, once an hour (reddit:stale_noted).
+STALE_HOURS = 3
+STALE_NOTE_MIN = 60
 REREAD_HOURS = 6                # each run re-reads this much, so a post's score can pass the bar
 FIRST_HOURS = 24                # with no read yet, or after a longer gap
 
@@ -79,8 +91,8 @@ def listing_url(sub: str, listing: str) -> str:
     return f"{BASE}/r/{sub}/{listing}.json?limit={LIMIT}&raw_json=1"
 
 
-def arctic_url(sub: str, after: datetime, before: int | None = None) -> str:
-    q: dict[str, Any] = {"subreddit": sub, "after": iso(after), "limit": ARCTIC_LIMIT, "sort": "desc",
+def arctic_url(sub: str, after: datetime, before: int | None = None, limit: int = ARCTIC_LIMIT) -> str:
+    q: dict[str, Any] = {"subreddit": sub, "after": iso(after), "limit": int(limit), "sort": "desc",
                          "fields": ARCTIC_FIELDS}
     if before:
         q["before"] = int(before)
@@ -214,11 +226,12 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
     before: int | None = None
     tries = 0
     page = 0
+    limit = ARCTIC_LIMIT
     while page < ARCTIC_PAGES:
         if page or not first:
             _sleep(ARCTIC_GAP_S)
         try:
-            r = web.get(arctic_url(sub, start, before), timeout=timeout, headers={"Accept": "application/json"},
+            r = web.get(arctic_url(sub, start, before, limit), timeout=timeout, headers={"Accept": "application/json"},
                         user_agent=USER_AGENT)
         except requests.RequestException as e:
             return posts, 0, scrub(f"Arctic Shift: {type(e).__name__}: {e}")
@@ -230,7 +243,10 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
             return posts, 0, f"Arctic Shift: HTTP {r.status_code}, not JSON"
         data = body.get("data") if isinstance(body, dict) else None
         if r.status_code == 422 and tries < len(ARCTIC_RETRIES_S) and _busy(body):
-            _sleep(ARCTIC_RETRIES_S[tries])         # the archive is busy: again, a little later
+            _sleep(ARCTIC_RETRIES_S[tries])         # the archive is busy: again, a little later, asking for less
+            limit = ARCTIC_BUSY_LIMITS[min(tries, len(ARCTIC_BUSY_LIMITS) - 1)]
+            if last and not posts:
+                start = max(start, last)            # skip this run's re-read: the next run re-reads
             tries += 1
             continue
         if r.status_code != 200 or not isinstance(data, list):
@@ -238,12 +254,61 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
             return posts, 0, scrub(f"Arctic Shift: HTTP {r.status_code}" + (f": {why[:160]}" if why else ""))
         posts += [p for p in data if isinstance(p, dict)]
         page += 1
-        if len(data) < ARCTIC_LIMIT:
+        if len(data) < limit:
             break
         before = min(int(float(p.get("created_utc") or 0)) for p in data if isinstance(p, dict)) or None
         if not before or before <= start.timestamp():
             break
     return posts, 0, ""
+
+
+def newest_post_at(sub: str, timeout: float) -> datetime | None:
+    """The archive's newest post in this subreddit (one request, limit 1), or None when it cannot say."""
+    url = ARCTIC_URL + "?" + urlencode({"subreddit": sub, "limit": 1, "sort": "desc", "fields": "id,created_utc"})
+    try:
+        r = web.get(url, timeout=timeout, headers={"Accept": "application/json"}, user_agent=USER_AGENT)
+        data = (r.json() or {}).get("data") if r.status_code == 200 else None
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+    if not isinstance(data, list) or not data or not isinstance(data[0], dict):
+        return None
+    try:
+        return datetime.fromtimestamp(int(float(data[0].get("created_utc") or 0)), timezone.utc)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _stale_check(result: CollectResult, sub: str, now: datetime, timeout: float, seen: float | None) -> None:
+    """`seen`: the newest post this run's read gave for the subreddit (None: the read gave none, so ask)."""
+    newest = datetime.fromtimestamp(seen, timezone.utc) if seen else None
+    if newest is not None and now - newest <= timedelta(hours=STALE_HOURS):
+        return
+    noted = str(result["cursors"].get("reddit:stale_noted") or "")
+    if noted and noted > iso(now - timedelta(minutes=STALE_NOTE_MIN)):
+        return
+    if newest is None:
+        _sleep(ARCTIC_GAP_S)
+        newest = newest_post_at(sub, timeout)
+    if newest is None or now - newest <= timedelta(hours=STALE_HOURS):
+        return
+    hours = int((now - newest).total_seconds() // 3600)
+    result["errors"].append({"source": "reddit", "error": (
+        f"Arctic Shift has taken in no Reddit post since {newest.strftime('%d %b %H:%M')} UTC ({hours} h, newest "
+        f"r/{sub} post): Reddit news is not reaching the desk")})
+    result["cursors"]["reddit:stale_noted"] = iso(now)
+
+
+def _busy_error(error: str) -> bool:
+    return "HTTP 422" in (error or "") and "timeout" in (error or "").lower()
+
+
+def _read_lately(cursors: dict[str, str], src: SourceRec, now: datetime) -> bool:
+    """The subreddit was read within BUSY_GRACE_MIN: a busy archive now is a delay, not a gap."""
+    try:
+        last = datetime.fromisoformat(str(cursors.get(f"reddit:read:{str(src['handle']).lower()}")).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return now - last <= timedelta(minutes=BUSY_GRACE_MIN)
 
 
 def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str, str],
@@ -264,6 +329,7 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
     seen: set[str] = set()
     cutoff = iso(now - timedelta(hours=max_age_hours))
     asked = 0
+    newest_read: dict[str, float | None] = {}     # subreddit -> its newest post the archive gave (None: no post)
     for n, src in enumerate(srcs):
         key = src.get("key") or src.get("id") or f"reddit:{src['handle']}"
         stat: SourceStat = {"key": key, "ok": False, "at": at, "error": None, "items": 0}
@@ -279,6 +345,9 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
                                                 max_age_hours=max_age_hours)
             refused = "Arctic Shift asked the desk to slow down (HTTP 429)" if rest_s else ""
             asked += 1
+            if not error and not rest_s:
+                times = [float(p.get("created_utc") or 0) for p in posts if isinstance(p, dict)]
+                newest_read[str(src["handle"])] = max(times) if times and max(times) > 0 else None
         if refused:
             until = now + timedelta(seconds=rest_s)
             stat["error"] = f"{refused}; resting until {iso(until)[11:16]} UTC"
@@ -300,15 +369,19 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
             rows.append(item)
         if error:
             stat["error"] = error
-            result["errors"].append({"source": key, "error": error})
+            if not (route != "reddit" and _busy_error(error) and _read_lately(result["cursors"], src, now)):
+                result["errors"].append({"source": key, "error": error})
         elif route != "reddit":
             result["cursors"][f"reddit:read:{str(src['handle']).lower()}"] = at
         stat.update(ok=not error, items=len(rows))
         result["items"].extend(rows)
-        if route != "reddit" and "HTTP 422" in error and "timeout" in error.lower():
+        if route != "reddit" and _busy_error(error):
             for rest in srcs[n + 1:]:                    # still busy: ask for the others next run, not now
                 result["stats"].append({"key": rest.get("key") or rest.get("id") or f"reddit:{rest['handle']}",
                                         "ok": False, "at": at, "items": 0,
                                         "error": "Arctic Shift was busy; read next run"})
             break
+    if newest_read:
+        busiest = next((h for h in newest_read if h.lower() == "valorant"), next(iter(newest_read)))
+        _stale_check(result, busiest, now, timeout, newest_read[busiest])
     return result

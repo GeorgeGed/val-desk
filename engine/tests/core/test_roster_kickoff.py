@@ -134,16 +134,22 @@ def test_tier_two_event_with_kickoff_teams_stays_uncovered(idx):
         (True, None)
 
 
-# ── triage: "only famous lineups" did not move ────────────────────────────────
+# ── triage: "only famous lineups" did not move, except for the Kickoff field until the qualifiers end ─────────
 def test_famous_rule_unchanged(idx):
     assert triage.FAMOUS_TEAM_CODES == frozenset({
         "SEN", "LOUD", "100T", "NRG", "G2", "C9", "LEV", "FNC", "TH", "VIT", "KC", "NAVI", "TL", "PRX", "DRX", "T1",
         "GEN", "ZETA", "EDG", "BLG", "FPX"})
     first = "first time in history: {} win a map at a VCT event"
-    assert not triage.famous_lineup(None, "Mandatory", first.format("Mandatory"), idx)
-    assert not triage.famous_lineup(None, "Crazy Raccoon", first.format("Crazy Raccoon"), idx)
-    assert triage.famous_lineup(None, "T1", first.format("T1"), idx)
-    assert triage.famous_lineup("TenZ", None, "TenZ wins his first map with T1", idx)
+    after = "2027-01-20T12:00:00.000Z"                # the Kickoff qualifiers are over (data/kickoff_field_2027.json)
+    assert not triage.famous_lineup(None, "Mandatory", first.format("Mandatory"), idx, when=after)
+    assert not triage.famous_lineup(None, "Crazy Raccoon", first.format("Crazy Raccoon"), idx, when=after)
+    assert triage.famous_lineup(None, "T1", first.format("T1"), idx, when=after)
+    assert triage.famous_lineup("TenZ", None, "TenZ wins his first map with T1", idx, when=after)
+    # Round 3, contract 7: this off-season the 55 teams of the 2027 Kickoff field count as famous lineups.
+    during = "2026-12-18T12:00:00.000Z"
+    assert triage.famous_lineup(None, "Mandatory", first.format("Mandatory"), idx, when=during)
+    assert triage.famous_lineup(None, "Crazy Raccoon", first.format("Crazy Raccoon"), idx, when=during)
+    assert not triage.famous_lineup(None, "DFM", first.format("DFM"), idx, when=during)   # not in the field
 
 
 # ── people ────────────────────────────────────────────────────────────────────
