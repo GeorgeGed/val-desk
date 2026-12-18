@@ -358,3 +358,38 @@ def test_vcttracker_is_a_trusted_aggregator_by_default():
     rows = json.loads((Path(__file__).resolve().parents[2] / "data" / "sources.json").read_text(encoding="utf-8"))
     on = {str(r.get("handle")) for r in rows if r.get("enabled") and str(r.get("id", "x:")).startswith("x:")}
     assert set(DESK_DEFAULTS["trustedAggregators"]) <= on     # an aggregator that is not an enabled X source is ignored
+
+
+NOW = datetime(2026, 12, 13, 22, 0, tzinfo=timezone.utc)
+
+
+def _rt(posted_at, retweeted_at):
+    it = item("x:2133300000000000001", "x:FNATIC", "Recently, Fnatic was the target of a sophisticated, AI-assisted "
+              "cyber attack which impacted our systems.", author="FNATIC", posted_at=posted_at)
+    it.update(via_account="RocketBullets", via_url="https://x.com/RocketBullets/status/9", retweeted_at=retweeted_at)
+    return it
+
+
+def test_a_retweet_counts_its_freshness_from_the_retweet():
+    team = {"key": "x:FNATIC", "kind": "x", "handle": "FNATIC", "tier": "official"}
+    # 12 Dec 21:30 statement, retweeted 26 h later: fresh from the retweet
+    keep, why = prefilter.prefilter(_rt("2026-12-12T20:00:00.000Z", "2026-12-13T21:30:00.000Z"), now=NOW, blocked=[],
+                                    source=team, max_age_hours=12)
+    assert keep, why
+    old, why = prefilter.prefilter(_rt("2026-12-11T20:00:00.000Z", "2026-12-13T21:30:00.000Z"), now=NOW, blocked=[],
+                                   source=team, max_age_hours=12)
+    assert not old and why.startswith("stale: the post @RocketBullets retweeted is 50h old")
+    late, why = prefilter.prefilter(_rt("2026-12-13T08:00:00.000Z", "2026-12-13T09:00:00.000Z"), now=NOW, blocked=[],
+                                    source=team, max_age_hours=12)
+    assert not late and why == "stale: 13h old since the retweet"
+    plain = {**_rt("2026-12-12T20:00:00.000Z", ""), "via_account": None}
+    assert prefilter.prefilter(plain, now=NOW, blocked=[], source=team, max_age_hours=12) == (False, "stale: 26h old")
+
+
+def test_the_retweet_bound_is_the_same_story_window():
+    from desk import newslane
+    assert prefilter.RETWEET_ORIGINAL_MAX_HOURS == newslane.RECENT_HOURS
+    doc = {"postedAt": "2026-12-12T20:00:00.000Z", "item": _rt("2026-12-12T20:00:00.000Z", "2026-12-13T21:30:00.000Z")}
+    assert newslane.news_time(doc) == datetime(2026, 12, 13, 21, 30, tzinfo=timezone.utc)
+    assert newslane.news_time({"postedAt": "2026-12-12T20:00:00.000Z", "item": {"posted_at": "x"}}) == \
+        datetime(2026, 12, 12, 20, 0, tzinfo=timezone.utc)
