@@ -87,3 +87,34 @@ def test_roster_people_and_teams_still_resolve(idx):
     st = ph.story_people([{"kind": "person", "name": "Sharks", "team_code": "XLG"},
                           {"kind": "team", "name": "Xi Lai Gaming", "team_code": "XLG"}], "Sharks", idx)
     assert st.person["handle"] == "Sharks" and st.person["joined"] == "2026-07-13" and st.team["code"] == "XLG"
+
+
+def test_the_rest_of_a_team_name_and_an_is_verb_are_not_a_second_person(idx):
+    # Riot's captions read from Flickr on 18 Dec 2026 (audit drafts 376, 355 and 348): one person each, not two.
+    dambi = ("Dambi of NS RedForce reacts onstage during VALORANT Champions Shanghai Group Stage Day 9 at Jing’an "
+             "Sports Center on October 03, 2026 in Shanghai, China (Photo by Colin Young-Wolff/Riot Games)")
+    assert verdict(idx, "Dambi", dambi)[:2] == (True, 1)
+    francis = "Francis of NS RedForce during VALORANT Champions Shanghai Features Day on September 20, 2026"
+    assert verdict(idx, "Francis", francis) == (True, 1, True)
+    xavi = ("xavi8k of Global Esports is interviewed backstage during VALORANT Champions Shanghai Group Stage Day 8 "
+            "at Jing’an Sports Center on October 02, 2026 in Shanghai, China")
+    assert verdict(idx, "xavi8k", xavi)[:2] == (True, 1)
+
+
+def test_at_a_roster_team_is_their_team_and_at_a_place_is_not(idx):
+    # Draft 328: "Neon at LEVIATÁN at the ... Media Day" is Neon of LEVIATÁN.
+    neon = ("Neon at LEVIATÁN at the VCT Americas 2026 Stage 1 Media Day at Riot Games Arena in April 2026. "
+            "(Christian Betancourt/Riot Games)")
+    assert verdict(idx, "Neon", neon, "2026-04-01") == (True, 1, True)
+    # A place after "at" is not a team: the cast stays "Laz" with no team, which needs Riot's full name.
+    laz = "Esports costreamer Laz is seen at the VALORANT Masters London held at the Copper Box Arena on June 19, 2026"
+    named, count, ok = verdict(idx, "Laz", laz)
+    assert named and count == 1 and not ok
+
+
+def test_an_old_team_in_the_league_they_play_in_now_fits(idx):
+    # Draft 388: S1Mon (Taiwanese flag) plays in China for Any Questions Gaming since August 2025; Riot's February
+    # 2025 caption has him at EDward Gaming, a China team. The league of the team he plays for now counts.
+    s1mon = ("Bangkok, Thailand - February 18 : S1Mon of EDward Gaming at VALORANT Masters Bangkok Features Day on "
+             "February 18, 2025 in Bangkok, Thailand")
+    assert verdict(idx, "S1Mon", s1mon) == (True, 1, True)

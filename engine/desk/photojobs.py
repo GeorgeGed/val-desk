@@ -430,6 +430,14 @@ def upload(desk: Desk, job_id: str, slot: str, kind: str, v: str | None, data: b
         return 400, {"error": "v must be a number."}
     if want_v is None or want_v != int(cur.get("v") or 0):
         return 409, {"error": "Stale photo version: the slot has moved on.", "v": int(cur.get("v") or 0)}
+    face, score = ("", 0.0)
+    if cur.get("check") != "face" and cur.get("photoSetBy") != "george":
+        from . import facematch                 # ROUND3 contract 5: the face must be the person's (faceMatch)
+        face, score = facematch.verdict_for(desk, cur, data)
+        if face == "mismatch":
+            reason = f"the face does not match {cur.get('subject')}'s reference face ({score:.2f})"
+            reject(desk, job_id, slot, str(want_v), reason)
+            return 409, {"error": f"Turned down: {reason}.", "v": want_v}
     gcs = img.slot_key(draft_id, int(slot), want_v, kind, mime)
     desk.images.put(gcs, data, mime)
 
@@ -438,6 +446,8 @@ def upload(desk: Desk, job_id: str, slot: str, kind: str, v: str | None, data: b
         if not s or int(s.get("v") or 0) != want_v:
             return None
         s = {**s, "has": {**(s.get("has") or {}), kind: True}, "keys": {**(s.get("keys") or {}), kind: gcs}}
+        if face == "match":
+            s["check"] = "face"
         if s["has"].get("full"):
             s["prev"] = None                    # the stand-in (or the last photo) gives way to the photo itself
             s.pop("prevInfo", None)

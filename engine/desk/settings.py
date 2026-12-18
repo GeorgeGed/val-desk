@@ -82,6 +82,11 @@ DESK_DEFAULTS: dict[str, Any] = {
     # folded into one card by the team-day key (Fnatic's administration and its Red Bull Home Ground title became
     # one card, 14 Dec). Off: they fold as before.
     "teamDayCheck": True,
+    # photos3 round 3 (ROUND3 contract 5): faceMatch checks each person photo's face against that person's
+    # reference face (two or more agreeing solo portraits in the photo bank) with OpenCV's SFace model, on top of
+    # Riot's caption. It does nothing until engine/assets/models/face_recognition_sface_2021dec.onnx is there
+    # (desk/facematch.py). Off: the caption rules alone.
+    "faceMatch": False,
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts"}

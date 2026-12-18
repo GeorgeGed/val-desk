@@ -46,7 +46,7 @@ from .drafts import GENERIC_MARKET, board_draft, market_title, mutate_draft, new
 from .liquipedia import Client as LpClient
 from .liquipedia import compare as lp_compare
 from .liquipedia import find as lp_find
-from .photojobs import lean_choice, ready_slot, record_use, stage_photos, use_subject
+from .photojobs import get_draft, lean_choice, put_stand_ins, ready_slot, record_use, stage_photos, stand_ins, use_subject
 from .store import CURSORS, DRAFTS
 from .util import iso, parse_iso
 
@@ -317,13 +317,30 @@ def other_stage(not_id: str, item_key: str, subjects: list[dict] | None = None, 
     return choice
 
 
+def team_logo(t: Any, subjects: list[dict], not_key: str = "") -> dict | None:
+    """The side's logo card (photos3, round 3): a team with no Riot photo of its player shows its logo in front
+    of the arena (tier-2 teams most of all). None when the team has no card in George's pack."""
+    from . import logos  # noqa: PLC0415
+    for sub in subjects or []:
+        if isinstance(sub, dict) and sub.get("kind") == "team":
+            code = logos.code_of(sub, t.idx)
+            if code and f"logo:{code}" != not_key:
+                return logos.choice(t.desk, code)
+    return None
+
+
 def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str,
                lane: str) -> dict:
-    """Slot 1 for the first subject, slot 2 for the second, never the same picture twice."""
+    """Slot 1 for the first subject, slot 2 for the second, never the same picture twice. A side with no Riot
+    photo of its player shows its team's logo card before any arena (photos3, round 3)."""
     c1, rest1, notes1 = pick_for(t, first[0], first[1], item_key + ":1")
     c2, rest2, notes2 = pick_for(t, second[0], second[1], item_key + ":2") if second[1] else (None, [], [])
+    if c1 is None or c1.get("card_type") == "stage":
+        c1 = team_logo(t, first[0]) or c1
     if c2 is not None and _cid(c2) == _cid(c1):
         c2 = next((c for c in rest2 if _cid(c) != _cid(c1)), None)
+    if c2 is not None and c2.get("card_type") == "stage" or c2 is None and second[0]:
+        c2 = team_logo(t, second[0], str((c1 or {}).get("key") or "")) or c2
     if c2 is None:
         c2 = next((c for c in rest1 if _cid(c) != _cid(c1) and c.get("card_type") != "stage"), None) \
             or other_stage(_cid(c1), item_key, list(first[0]) + list(second[0]), t.idx, str((c1 or {}).get("shoot") or ""))
@@ -335,6 +352,8 @@ def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], 
 
 
 def attach_photos(t: Any, draft_id: int, picked: dict) -> None:
+    standing = stand_ins(t.desk, get_draft(t.desk, draft_id) or {}, {s: picked.get(s) for s in ("1", "2")}, t.idx)
+
     def fn(d: dict) -> dict:
         v = int(d.get("imgV") or 1)
         photos = dict(d.get("photos") or {})
@@ -345,7 +364,7 @@ def attach_photos(t: Any, draft_id: int, picked: dict) -> None:
                 photos[s] = ready_slot(t.desk, c, v)
                 if _cid(c):
                     shown.append(_cid(c))
-        d["photos"] = photos
+        d["photos"] = put_stand_ins(photos, standing)          # photos3 round 3: bytes at storage
         d["shown"] = shown
         if not photos.get("1"):
             d["imgMsg"] = f"No photo found for {d.get('photoSubject') or 'this result'}."

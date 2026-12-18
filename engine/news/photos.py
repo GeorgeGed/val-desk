@@ -119,7 +119,7 @@ AT_EVENT = js("\\s+at\\s+(?:VCT|VALORANT|Riot|the\\s|\\d{4}\\s|Week\\s|Day\\s|Ma
 FIXTURE_DATELINE = js("^[^:]{0,80}?\\s[–—-]\\s[A-Z][A-Za-z]+\\s\\d{1,2}[^:]{0,25}:\\s*")
 GETTY_DATELINE = js("^\\p{Lu}[\\p{Lu}\\p{M}.'’ -]{1,28},\\s*\\p{Lu}[\\p{Lu}\\p{M}.'’ -]{1,28}\\s+[-–—]\\s+", "u")
 DOING = js("\\s+(?:" + "|".join([
-    "(?:is|are|was|were)\\s+(?:seen|being)",
+    "(?:is|are|was|were|gets|got)\\s+[a-z]\\w*",       # "is seen", "is interviewed", "gets introduced"
     "(?:react|celebrat|pose|compet|play|speak|walk|meet|greet|wave|talk|hug|embrac|shak|smil|lift|hold|arriv|enter|prepar|look|stretch|cheer|clap|interview|bump|point|rais|sit|stand|kiss|win|watch|wait|engag|tak|sign|chat|laugh|applaud|attend|interact|mingl|leav|film|practic|train|receiv|hoist|present)(?:e|es|s|ed|ing)?",
     "fist ?bump\\w*",
     "high[ -]?five\\w*",
@@ -358,7 +358,7 @@ def names_several_people(raw_description: Any) -> bool:
 
 _CAST_CUT = re.compile(r"\s*\((?:L-R|R-L|L|R|C|left|right|cent(?:re|er)|front|back)\)\s*|,\s*(?:and\s+)?|"
                        r"\s+(?:and|with|&)\s+", re.I)
-_OF = re.compile(r"\s+of\s+", re.I)
+_OF = re.compile(r"\s+(of|at)\s+", re.I)        # "Neon at LEVIATÁN at the ... Media Day": a roster team only
 _WORDS = re.compile(r"[^\W_]+(?:[.'’][^\W_]+)*", re.U)
 
 
@@ -392,7 +392,12 @@ def _team_at(text: str, idx: RosterIndex) -> tuple[dict[str, Any] | None, int]:
     words = [f for f, _m in found]
     for form, row in _team_forms(idx):
         if words[:len(form)] == form:
-            end = found[len(form) - 1][1].end()
+            n = len(form)
+            # "NS RedForce": the code, then a word of the full name (Nongshim RedForce) is still the team.
+            own = {w for f, r in _team_forms(idx) if r is row for w in f}
+            while n < len(found) and n < len(form) + 2 and words[n] in own and len(words[n]) > 2:
+                n += 1
+            end = found[n - 1][1].end()
             tail = re.match(r"[^\s,;:]*", text[end:])          # "QT DIG∞": the symbol is part of the name
             return row, end + (tail.end() if tail else 0)
     m = re.match(r"\s*((?:[A-Z0-9][\w.'’∞-]*\s?){1,4})", text)
@@ -414,7 +419,7 @@ def caption_cast(raw_description: Any, idx: RosterIndex) -> list[dict[str, Any]]
         if m.start() < pos:
             continue
         row, used = _team_at(cast_text[m.end():], idx)
-        if not used:
+        if not used or (m.group(1).lower() == "at" and row is None):
             continue
         chunks.append((cast_text[pos:m.start()], row, True))
         pos = m.end() + used
@@ -476,8 +481,8 @@ def caption_person(raw_description: Any, person: dict[str, Any], idx: RosterInde
 
 def team_fits(person: dict[str, Any], entry: dict[str, Any], day: str) -> bool:
     """The caption's team is right for the day of the shoot. From the day they `joined` their current team: that
-    team only. Before it (or for a free agent): another roster team in the league of their country. Without a join
-    date: their current team. Riot's full name round the quoted handle ('Wang "nobody" Senxu') vouches for any
+    team only. Before it (or for a free agent): another roster team in the league of their country or of the team
+    they play for now. Without a join date: their current team. Riot's full name round the quoted handle ('Wang "nobody" Senxu') vouches for any
     roster team; a team the roster does not know ("YNG Sharks": a namesake's org) needs that full name too."""
     real = bool(entry.get("real"))
     row = entry.get("team") or {}
@@ -488,13 +493,17 @@ def team_fits(person: dict[str, Any], entry: dict[str, Any], day: str) -> bool:
     joined = str(person.get("joined") or "")[:10]
     if cur:
         if code == cur:
+            # Not before the day they joined: "nobody of Trace" in June is another nobody. A player who rejoins loses
+            # the old stint's frames (Zellsis of Sentinels, 2025; re-signed 7 Nov 2026) until the roster has stints.
             return not (joined and day and day < joined)
         if not (joined and day and day < joined):
             return real
     if real:
         return True
-    home, theirs = region_of_flag(person.get("flag")), str(row.get("region") or "")
-    return not home or not theirs or home == theirs
+    # The league of their country, or of the team they play for now (S1Mon, Taiwanese, plays in China: EDG fits).
+    homes = {h for h in (region_of_flag(person.get("flag")), str(person.get("team_region") or "")) if h}
+    theirs = str(row.get("region") or "")
+    return not homes or not theirs or theirs in homes
 
 
 def role_conflict(raw_caption: Any, handle: str, role: Any) -> bool:
@@ -1072,7 +1081,9 @@ class _Story:
 def _person_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, Any]:
     row = find_person((sub or {}).get("handle") or name, idx) or find_person(name, idx)
     if row:
+        home = find_team(row.get("team_code"), idx) if row.get("team_code") else None
         return {"handle": str(row.get("handle") or name), "team_code": row.get("team_code"),
+                "team_region": str((home or {}).get("region") or ""),
                 "aliases": list(row.get("aliases") or []), "unrostered": False,
                 "role": str(row.get("role") or ""), "flag": str(row.get("flag") or "") if row.get("flag_verified") else "",
                 "real_name": str(row.get("real_name") or ""), "liquipedia_page": str(row.get("liquipedia_page") or ""),
