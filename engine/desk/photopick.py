@@ -10,6 +10,9 @@ beyond its original arguments, the visible-desk filter and the Liquipedia cache.
               recorded in photo_uses over those days): never the same frame twice on George's desk.
   lp_lookup   a person's own VALORANT Liquipedia photo, cached in Firestore for 14 days (cache/lp-<handle>);
               a failed lookup is never cached.
+  logo_lookup the team's logo card (desk/logos.py): a team story with no Riot photo of the team itself shows
+              it before anyone the post names in passing (George, 18 Dec 2026, #475). Only for the card's
+              own subjects: a team the no-subject plan below chose keeps the arena frames.
 
 A card with no subject of its own (Riot's Kickoff brackets, drafts 184 and 185) gets two teams instead:
 the ones it names, else its region's best-known teams this season (news/eventteams.py).
@@ -189,7 +192,9 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
     if empty_slot(slot):
         return True
     if str(slot.get("src") or "") == "logo":
-        return str(choice.get("src") or "flickr") == "flickr"   # a Riot photo of the subject beats the logo card
+        # A Riot photo of the subject beats the logo card; someone the post only names in passing never does
+        # (George, 18 Dec 2026, #475: the team's logo before Kicks).
+        return str(choice.get("src") or "flickr") == "flickr" and not choice.get("passing")
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
@@ -260,6 +265,16 @@ class PhotoLane:
         return lpphotos.lookup_choices(people, team, client=self._lp, cache_get=self._cache_get,
                                        cache_put=self._cache_put)
 
+    # ── the team's logo card ────────────────────────────────────────────────
+    def logo_lookup(self, team: dict) -> dict | None:
+        """The team's logo card for a team story with no Riot photo of its own: pick_photos puts it before anyone
+        the post names in passing (George, 18 Dec 2026, #475). None when the pack has no card for the team."""
+        code = logos.code_of(team)
+        got = logos.choice(self.desk, code) if code else None
+        if not got:
+            return None
+        return {**got, "why": f"{logos.team_name(code)}'s logo card: no Riot photo of the team itself"}
+
     def errors(self) -> list[dict]:
         """Liquipedia failures not reported yet, as the tick's error rows."""
         if self._lp is None:
@@ -277,7 +292,7 @@ class PhotoLane:
             for slot in (doc.get("photos") or {}).values():
                 avoid -= frame_ids(slot if isinstance(slot, dict) else None)
         return accepted(fn, {"background": story_names(doc, copy, item), "text": story_text(doc, copy, item),
-                             "avoid": avoid, "lp_lookup": self.lp_lookup})
+                             "avoid": avoid, "lp_lookup": self.lp_lookup, "logo_lookup": self.logo_lookup})
 
     def story_args(self, doc: dict, copy: dict | None, item: dict | None, idx: Any) -> dict[str, Any]:
         """subjects, primary and second for pick_photos: the draft's own, or for a card with no subject of its
@@ -298,10 +313,14 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
+        kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
+        if args.get("note"):
+            # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
+            # (18 Dec 2026). The logo card is for the card's own subjects only.
+            kwargs.pop("logo_lookup", None)
         pick, spend, errors = news_photos.pick_photos(
             api_key, subjects=args["subjects"], primary=args["primary"], second=args["second"], uses=uses,
-            now=self.now, idx=idx, item_key=doc.get("itemKey") or "",
-            **self.kwargs(news_photos.pick_photos, doc, copy, item, own=own))
+            now=self.now, idx=idx, item_key=doc.get("itemKey") or "", **kwargs)
         pick = dict(pick or {})
         if args.get("note"):
             pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
