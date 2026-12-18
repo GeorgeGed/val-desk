@@ -1,5 +1,7 @@
-// Behaviour checks of the deck (masonry, holds, NEW, Older, clip views) on page/dist/dev.html, in a headless
-// Chrome with its own temporary profile, muted, over the DevTools protocol. No packages.
+// Behaviour checks of the deck (masonry, holds, NEW, Older, clip views) and of round 3 (photo options, badges,
+// never "on its way", relayed quotes) on page/dist/dev.html, in a headless Chrome with its own temporary
+// profile, muted, over the DevTools protocol. No packages. The cards it works with are read from the page
+// (the first two on the deck, and the post the mock holds back), so a new capture needs no edit here.
 //   python3 page/build.py && node page/dev/deck_check.mjs page/dist/dev.html
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -70,46 +72,49 @@ try {
   // A. Layout at 2000 px.
   await open(2000, 1250);
   let st = await js(state);
+  const W = await js(`return window.__mockWaiting[0];`);           // the post that arrives
+  const [A, B] = st.ids;                                            // the first two cards on the deck
+  ok(W && A && B && !st.ids.includes(W), "A. the mock holds one post back", { W, A, B });
   ok(st.n === 5 && st.overlap === 0 && st.unplaced === 0, "2000 px Medium: 5 columns, no card over another, all placed", { n: st.n, cards: st.ids.length });
 
   // B. A post arrives while the pointer moves over the deck: nothing moves; it waits, the button says so.
-  await js(move(190));
+  await js(move(A));
   const before = st.pos;
   await js(`window.__mockArrive(); await new Promise((r) => setTimeout(r, 300));`);
-  for (let i = 0; i < 6; i++) { await js(move(i % 2 ? 190 : 186)); await sleep(500); }
+  for (let i = 0; i < 6; i++) { await js(move(i % 2 ? A : B)); await sleep(500); }
   st = await js(state);
-  ok(st.held && st.waiting === 1 && st.ids[0] !== 210, "B. arrival while working waits", { held: st.held, waiting: st.waiting });
+  ok(st.held && st.waiting === 1 && st.ids[0] !== W, "B. arrival while working waits", { held: st.held, waiting: st.waiting });
   ok(JSON.stringify(st.pos) === JSON.stringify(before), "B. no card moved while working");
   ok(st.pill === "1 new post", "B. the button says 1 new post", st.pill);
   // ...and slides in at the top once the pointer rests.
   await js(leave);
   let t0 = Date.now(), seenEnter = false;
-  while (Date.now() - t0 < 4000) { st = await js(state); if (st.enter.includes("210")) seenEnter = true; if (st.ids[0] === 210 && seenEnter) break; await sleep(80); }
-  ok(st.ids[0] === 210 && !st.held && seenEnter, "B. after the pointer rests it slides in at the top", { first: st.ids[0], ms: Date.now() - t0, seenEnter });
+  while (Date.now() - t0 < 4000) { st = await js(state); if (st.enter.includes(String(W))) seenEnter = true; if (st.ids[0] === W && seenEnter) break; await sleep(80); }
+  ok(st.ids[0] === W && !st.held && seenEnter, "B. after the pointer rests it slides in at the top", { first: st.ids[0], ms: Date.now() - t0, seenEnter });
   await sleep(700);     // the glide and the slide-in end
   st = await js(state);
   ok(st.overlap === 0 && st.pill === "", "B. settled: no overlap, button gone", { overlap: st.overlap, pill: st.pill });
 
   // B2. The pointer resting on a card he reads holds the deck too (up to a minute).
   await open(2000, 1250);
-  await js(move(186));
+  await js(move(B));
   await js(`window.__mockArrive(); await new Promise((r) => setTimeout(r, 3500));`);
   st = await js(state);
-  ok(st.held && st.ids[0] !== 210, "B2. pointer resting on a card for 3.5 s: still waits", { held: st.held });
+  ok(st.held && st.ids[0] !== W, "B2. pointer resting on a card for 3.5 s: still waits", { held: st.held });
   await js(`window.__vd.DK.pointerAt = Date.now() - 61000; await new Promise((r) => setTimeout(r, 1200));`);
   st = await js(state);
-  ok(!st.held && st.ids[0] === 210, "B2. after a minute at rest it comes in", { first: st.ids[0] });
+  ok(!st.held && st.ids[0] === W, "B2. after a minute at rest it comes in", { first: st.ids[0] });
 
   // C. The new-posts button brings it in at once, mid-work.
   await open(2000, 1250);
-  await js(move(190));
+  await js(move(A));
   await js(`window.__mockArrive(); await new Promise((r) => setTimeout(r, 300));`);
-  await js(move(186));
+  await js(move(B));
   st = await js(state);
   ok(st.held && st.pill === "1 new post", "C. held with the button showing", st.pill);
-  await js(move(186) + `document.getElementById("newpill").click(); await new Promise((r) => setTimeout(r, 100));`);
+  await js(move(B) + `document.getElementById("newpill").click(); await new Promise((r) => setTimeout(r, 100));`);
   st = await js(state);
-  ok(st.ids[0] === 210 && !st.held && st.pill === "", "C. pressing the button brings it in now", { first: st.ids[0] });
+  ok(st.ids[0] === W && !st.held && st.pill === "", "C. pressing the button brings it in now", { first: st.ids[0] });
 
   // D. Scrolled into the deck: an arrival waits even with the pointer still; at the top it comes in.
   await open(1440, 900);
@@ -117,27 +122,29 @@ try {
   await js(`window.__mockArrive(); await new Promise((r) => setTimeout(r, 2500));`);
   st = await js(state);
   ok(st.held && st.pill === "↑ 1 new post", "D. scrolled down: it waits, the button points up", st.pill);
-  await js(`window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 100));`);
+  // Chrome fires scroll events with a frame, and with the Mac's display asleep frames can lag by seconds: the
+  // event is sent here as a scroll sends it, so this checks the deck's timing and not the display's.
+  await js(`window.scrollTo(0, 0); window.dispatchEvent(new Event("scroll")); await new Promise((r) => setTimeout(r, 100));`);
   t0 = Date.now();
-  while (Date.now() - t0 < 5000) { st = await js(state); if (!st.held) break; await sleep(100); }
-  ok(st.ids[0] === 210 && !st.held, "D. back at the top it comes in once the page rests", { ms: Date.now() - t0 });
+  while (Date.now() - t0 < 8000) { st = await js(state); if (!st.held) break; await sleep(100); }
+  ok(st.ids[0] === W && !st.held, "D. back at the top it comes in once the page rests", { ms: Date.now() - t0 });
 
   // E. After a copy the board waits for him (he is posting on X) until he marks it posted.
   await open(2000, 1250);
-  await js(move(190) + `document.querySelector("#grid article[data-id='190'] [data-copy]").click(); await new Promise((r) => setTimeout(r, 400));`);
+  await js(move(A) + `document.querySelector("#grid article[data-id='${A}'] [data-copy]").click(); await new Promise((r) => setTimeout(r, 400));`);
   const copied = await js(`return { copied: window.__copied && window.__copied.length, dk: window.__vd.DK.copied.id };`);
   await js(leave + `window.__vd.DK.pointerAt = 0; window.__mockArrive(); await new Promise((r) => setTimeout(r, 3500));`);
   st = await js(state);
-  ok(copied.dk === 190 && st.held && st.waiting === 1, "E. after a copy, an arrival waits even with the pointer away", copied);
-  await js(move(190) + `document.querySelector("#grid article[data-id='190'] [data-act='posted']").click(); await new Promise((r) => setTimeout(r, 500));`);
+  ok(copied.dk === A && st.held && st.waiting === 1, "E. after a copy, an arrival waits even with the pointer away", copied);
+  await js(move(A) + `document.querySelector("#grid article[data-id='${A}'] [data-act='posted']").click(); await new Promise((r) => setTimeout(r, 500));`);
   st = await js(state);
-  ok(st.held && st.leaving.includes("190:Moved to Posted"), "E. Posted: the card stays in place, faded, while he is still there", st.leaving);
+  ok(st.held && st.leaving.includes(`${A}:Moved to Posted`), "E. Posted: the card stays in place, faded, while he is still there", st.leaving);
   await js(leave + `window.__vd.DK.pointerAt = 0; window.__vd.DK.acted.clear();`);
   t0 = Date.now();
   while (Date.now() - t0 < 4000) { st = await js(state); if (!st.held) break; await sleep(100); }
   await sleep(700);
   st = await js(state);
-  ok(!st.held && st.ids[0] === 210 && !st.ids.includes(190) && st.overlap === 0, "E. then the deck settles: 210 in, 190 out", { ids: st.ids, overlap: st.overlap });
+  ok(!st.held && st.ids[0] === W && !st.ids.includes(A) && st.overlap === 0, "E. then the deck settles: the new post in, the posted one out", { ids: st.ids, overlap: st.overlap });
 
   // F. Holds left open end on their own.
   const w = await js(`const DK = window.__vd.DK, now = Date.now(); const out = {};
@@ -147,23 +154,23 @@ try {
     DK.overControl = false; DK.down = true; DK.downAt = now - 11000; out.downLong = window.__vd.atWork();
     DK.down = false; DK.pointerAt = now - 1000; out.moving = window.__vd.atWork();
     DK.hoverId = 0; DK.pointerAt = now - 3000; out.still = window.__vd.atWork();
-    DK.hoverId = 186; out.restingOnCard = window.__vd.atWork(); DK.pointerAt = now - 61000; out.restingOnCardLong = window.__vd.atWork(); DK.hoverId = 0; DK.pointerAt = now - 3000;
-    window.__vd.S.editing.add(186); out.editing = window.__vd.atWork();
+    DK.hoverId = ${B}; out.restingOnCard = window.__vd.atWork(); DK.pointerAt = now - 61000; out.restingOnCardLong = window.__vd.atWork(); DK.hoverId = 0; DK.pointerAt = now - 3000;
+    window.__vd.S.editing.add(${B}); out.editing = window.__vd.atWork();
     DK.pointerAt = now - 61000; DK.keyAt = 0; DK.downAt = 0; out.editingAway = window.__vd.atWork();
-    window.__vd.S.editing.delete(186); DK.pointerAt = 0; return out;`);
+    window.__vd.S.editing.delete(${B}); DK.pointerAt = 0; return out;`);
   ok(w.restingOnButton && !w.restingLong && !w.downLong && w.moving && !w.still && w.restingOnCard && !w.restingOnCardLong && w.editing && !w.editingAway,
     "F. pointer on a button holds 10 s, on a card or an open edit 60 s, then the deck may move", w);
   // Another tab (X): his hand is off the board, a copy still holds it.
-  const vis = await js(`const DK = window.__vd.DK; DK.hoverId = 186; DK.pointerAt = Date.now();
+  const vis = await js(`const DK = window.__vd.DK; DK.hoverId = ${B}; DK.pointerAt = Date.now();
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
     const r = { away: window.__vd.atWork(), hover: DK.hoverId };
-    DK.copied = { id: 186, at: Date.now() }; r.awayAfterCopy = window.__vd.atWork(); DK.copied = { id: 0, at: 0 };
+    DK.copied = { id: ${B}, at: Date.now() }; r.awayAfterCopy = window.__vd.atWork(); DK.copied = { id: 0, at: 0 };
     delete document.visibilityState; return r;`);
   ok(!vis.away && vis.hover === 0 && vis.awayAfterCopy, "F. on another tab the deck may settle, unless he copied", vis);
 
   // G. A width change lays out at once, even mid-work.
-  await js(move(186));
+  await js(move(B));
   await S("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await sleep(400);
   st = await js(state);
@@ -187,7 +194,108 @@ try {
     document.querySelector('#sort [data-v="event"]').click(); await new Promise((r) => setTimeout(r, 300));
     out.latestFirst = [...document.querySelectorAll("#grid article")].slice(0, 3).map((a) => a.querySelector(".age").textContent);
     return out;`);
-  ok(clips.sort === "Most viewed* Latest" && clips.first[0] === "205K" && clips.last.at(-1) === "-", "H. Clips: Most viewed by default, highest first, no count last", clips);
+  const num = (v) => (v === "-" ? -1 : parseFloat(v) * ({ K: 1e3, M: 1e6, B: 1e9 }[v.slice(-1)] || 1));
+  const desc = clips.first.every((v, i, a) => i === 0 || num(a[i - 1]) >= num(v));
+  ok(clips.sort === "Most viewed* Latest" && desc && clips.last.at(-1) === "-", "H. Clips: Most viewed by default, highest first, no count last", clips);
+
+  // I. Round 3. Never "on its way" (contract 2), on any tab.
+  await open(1440, 900);
+  const said = await js(`const out = {}; for (const lane of ["news", "clips", "quotes"]) {
+      location.hash = lane; await new Promise((r) => setTimeout(r, 1500));
+      out[lane] = (document.body.innerText.match(/on its way|looking for (more )?photos/gi) || []).length; } return out;`);
+  ok(!said.news && !said.clips && !said.quotes, "I. no card says a photo is on its way", said);
+  // A photo opens its options: the two photos with their checks, then people, teams (logo first), event frames.
+  let pp = await js(`location.hash = "news"; await new Promise((r) => setTimeout(r, 900));
+    const shot = document.querySelector("#grid article[data-id='473'] .shot[data-slot='2']");
+    const badge = shot.querySelector(".ck").textContent;
+    let most = 0; const t = setInterval(() => { most = Math.max(most, window.__vd.active); }, 5);
+    shot.click(); await new Promise((r) => setTimeout(r, 2500)); clearInterval(t);
+    const p = document.getElementById("pp");
+    return { open: !p.hidden, badge, focusIn: p.contains(document.activeElement), most,
+      lead: p.querySelector(".ppslot[data-lead] .ppn").textContent, groups: [...p.querySelectorAll(".ppgroup h3")].map((h) => h.firstChild.textContent.trim()),
+      firstTeamTile: (p.querySelectorAll(".ppgroup")[1].querySelector(".pplabel") || {}).textContent,
+      thumbs: [...p.querySelectorAll(".ppthumb")].map((b) => b.dataset.state).join(""), checks: [...p.querySelectorAll(".ppn b")].map((b) => b.textContent) };`);
+  ok(pp.open && pp.focusIn && pp.badge === "Caption only" && /^Photo 2/.test(pp.lead), "I. clicking photo 2 opens the options, photo 2 leads, focus inside", pp);
+  ok(JSON.stringify(pp.groups) === JSON.stringify(["Sharks", "Xi Lai Gaming", "Event frames"]) && pp.firstTeamTile === "Xi Lai Gaming logo",
+    "I. people, then teams with the logo first, then event frames", pp.groups);
+  ok(pp.most <= 3 && !/loading|queued/.test(pp.thumbs), "I. option thumbs loaded, never more than 3 at a time", { most: pp.most });
+  // One click sets photo 1 to the team's logo card: the card and the panel show it at once.
+  pp = await js(`const p = document.getElementById("pp");
+    const was = document.querySelector("#grid article[data-id='473'] .shot[data-slot='1']").dataset.img;
+    p.querySelector("button[data-set='1'][data-key='logo:XLG']").click(); await new Promise((r) => setTimeout(r, 1500));
+    const card = document.querySelector("#grid article[data-id='473']");
+    const now = card.querySelector(".shot[data-slot='1']").dataset.img;
+    return { cardBadge: card.querySelector(".shot[data-slot='1'] .ck").textContent, was, now,
+      newer: Number(now.split(".").pop()) === Number(was.split(".").pop()) + 1, cardState: card.querySelector(".shot[data-slot='1']").dataset.state,
+      slot1: p.querySelector(".ppslot .ppn").textContent, inOne: p.querySelector("button[data-set='1'][data-key='logo:XLG']").textContent.trim(),
+      disabled: p.querySelector("button[data-set='1'][data-key='logo:XLG']").disabled, toast: document.getElementById("toast").textContent };`);
+  ok(pp.cardBadge === "Logo" && pp.newer && pp.cardState === "ok" && /Logo/.test(pp.slot1) && pp.inOne === "In 1" && pp.disabled,
+    "I. Photo 1 set to the logo: on the card (new image version) and in the panel", pp);
+  // Swap: photo 1 and photo 2 trade places.
+  pp = await js(`const p = document.getElementById("pp"); p.querySelector("button[data-swap]").click();
+    await new Promise((r) => setTimeout(r, 1500));
+    const card = document.querySelector("#grid article[data-id='473']");
+    return { one: card.querySelector(".shot[data-slot='1'] .ck").textContent, two: card.querySelector(".shot[data-slot='2'] .ck").textContent };`);
+  ok(pp.one === "Caption only" && pp.two === "Logo", "I. Swap photos: the logo moves to photo 2", pp);
+  // Keyboard: Tab stays inside, Escape closes and gives focus back to the photo.
+  pp = await js(`const p = document.getElementById("pp"); const out = { inside: 0 };
+    for (let i = 0; i < 40; i++) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+      if (p.contains(document.activeElement)) out.inside++; }
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    out.closed = p.hidden; out.back = document.activeElement && document.activeElement.matches("#grid article[data-id='473'] .shot[data-slot='2']");
+    return out;`);
+  ok(pp.inside === 40 && pp.closed && pp.back, "I. Tab stays in the panel; Escape closes it and focus is back on the photo", pp);
+  // The deck holds still behind the panel: an arrival waits until it closes.
+  st = await js(`window.__vd.DK.pointerAt = 0; document.querySelector("#grid article[data-id='451'] .shot").click();
+    await new Promise((r) => setTimeout(r, 400)); window.__mockArrive(); await new Promise((r) => setTimeout(r, 3000));
+    const s = { held: window.__vd.DK.held, atWork: window.__vd.atWork() }; return s;`);
+  ok(st.held && st.atWork, "I. an arrival waits while the photo options are open", st);
+  await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));`);
+  // A relayed quote: "via RocketBullets" on the card, never in what Copy + images or Text only copies.
+  const rq = await js(`location.hash = "quotes"; await new Promise((r) => setTimeout(r, 1200));
+    const first = document.querySelector("#grid article");
+    const card = () => document.querySelector("#grid article[data-id='911']");
+    window.__copied.length = 0;
+    card().querySelector("[data-copy]").click(); await new Promise((r) => setTimeout(r, 900));
+    card().querySelector("[data-grab]").click(); await new Promise((r) => setTimeout(r, 2500));
+    const ph = document.querySelector("#grid article[data-id='912'] .shot[data-slot='1']");
+    return { first: first.dataset.id, via: (card().querySelector(".via") || {}).textContent, copies: window.__copied.slice(),
+      quote: card().querySelector(".quote").textContent, saved: (window.__saved || []).map((x) => x.filename),
+      placeholder: ph.dataset.state + ":" + ph.textContent.trim() };`);
+  ok(["911", "912"].includes(rq.first) && rq.via === "via RocketBullets", "I. relayed quotes lead the Quotes tab, labelled via RocketBullets", { first: rq.first, via: rq.via });
+  ok(rq.copies.length === 2 && rq.copies.every((c) => c === rq.quote && !/RocketBullets|Face checked|Caption only/.test(c)),
+    "I. Text only and Copy + images copy exactly the copy, never the label or a badge", { copies: rq.copies.length });
+  ok(rq.placeholder === "missing:Choose a photo", "I. a slot without bytes is a quiet 'Choose a photo'", rq.placeholder);
+  // Before photos3 merges: the panel says so, and the two photos still open full size.
+  const pre = await js(`window.__mockFlags.add("nophotos"); location.hash = "news"; await new Promise((r) => setTimeout(r, 900));
+    document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
+    const p = document.getElementById("pp"); const out = { text: p.querySelector(".ppstate").textContent, swap: !!p.querySelector("[data-swap]") };
+    p.querySelector(".ppshot").click(); await new Promise((r) => setTimeout(r, 900));
+    out.lb = !document.getElementById("lb").hidden; out.lbcap = document.getElementById("lbcap").textContent;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 200));
+    out.panelStill = !p.hidden;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 200));
+    window.__mockFlags.delete("nophotos"); return out;`);
+  ok(/not on the desk yet/.test(pre.text) && !pre.swap && pre.lb && /^Photo 1/.test(pre.lbcap) && pre.panelStill,
+    "I. no /board/photos yet: the panel says so; a photo opens full size above it; Escape closes that first", pre);
+  // An error, then Try again.
+  const err = await js(`window.__mockFlags.add("optfail");
+    document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
+    const p = document.getElementById("pp"); const out = { err: p.querySelector(".ppstate").textContent };
+    p.querySelector("[data-ppretry]").click(); await new Promise((r) => setTimeout(r, 1500));
+    out.groups = p.querySelectorAll(".ppgroup").length;
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); window.__mockFlags.delete("optfail"); return out;`);
+  ok(err.groups === 3 && /did not answer|desk/i.test(err.err), "I. an error says so, and Try again loads the options", err);
+  // A phone: the panel fills the screen, nothing wider than it.
+  await S("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await sleep(400);
+  const phone = await js(`document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1500));
+    const sh = document.querySelector("#pp .ppsheet").getBoundingClientRect();
+    const tile = document.querySelector("#pp .pptile button").getBoundingClientRect();
+    const out = { w: Math.round(sh.width), vw: innerWidth, docW: document.documentElement.scrollWidth, wide: document.querySelector("#pp .ppbody").scrollWidth <= document.querySelector("#pp .ppbody").clientWidth, btnH: Math.round(tile.height) };
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return out;`);
+  ok(phone.w === phone.vw && phone.wide && phone.docW === phone.vw && phone.btnH >= 40, "I. 390 px: the panel is the screen, nothing overflows, buttons 40 px+", phone);
 
   ok(errors.length === 0, "no page errors", errors);
 } finally {

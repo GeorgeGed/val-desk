@@ -26,8 +26,10 @@
     <div class="pagehead">
       <div>
         <p class="pt-eyebrow" id="eyebrow">VALORANT</p>
-        <h1 id="title">News</h1>
-        <ul class="tally" id="tally"></ul>
+        <div class="headrow">
+          <h1 id="title">News</h1>
+          <ul class="tally" id="tally"></ul>
+        </div>
       </div>
     </div>
 
@@ -35,7 +37,7 @@
     <div id="notices"></div>
 
     <div class="bars" id="bars">
-      <input type="search" class="pt-input" id="q" placeholder="Find a word, a name, a source" aria-label="Find">
+      <input type="search" class="pt-input" id="q" placeholder="Find a name or a word" aria-label="Find a word, a name or a source">
       <div class="pt-segbar" role="group" aria-label="Show" id="show">
         <button class="pt-seg" data-v="todo" aria-pressed="true">To post <span class="n" data-n="todo"></span></button>
         <button class="pt-seg" data-v="older" aria-pressed="false" hidden title="Still to post, but the original post is more than 24 hours old">Older <span class="n" data-n="older"></span></button>
@@ -60,5 +62,6 @@
 </div>
 
 <button class="newpill" id="newpill" type="button" hidden></button>
+<div id="pp" hidden role="dialog" aria-modal="true" aria-labelledby="pptitle"></div>
 <div id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1"></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>

@@ -62,12 +62,12 @@ def shrink_images(ffmpeg: str) -> None:
     out = FIX / "img-dev"
     out.mkdir(exist_ok=True)
     for src in sorted((FIX / "img").glob("*.jpg")):
-        width = 480 if src.stem.endswith("-full") else 220
+        width = 360 if src.stem.endswith("-full") else 150
         dst = out / src.name
         if dst.exists():
             continue
         subprocess.run([ffmpeg, "-loglevel", "error", "-y", "-i", str(src), "-vf", f"scale={width}:-2",
-                        "-q:v", "7", str(dst)], check=True)
+                        "-q:v", "8", str(dst)], check=True)
 
 
 def main() -> None:

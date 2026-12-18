@@ -293,8 +293,10 @@
   }
 
   // ── photos: thumbs in the grid, full size for the lightbox and saves ───
-  const IMG = new Map();       // "id:slot:v:size" -> {state, url, blob, reason, bytes}
-  const queue = [];
+  // One queue for every small image the page asks the desk for (card thumbs, the photo options' thumbs), at
+  // most 3 at a time; the options of an open panel go first.
+  const IMG = new Map();       // "id:slot:v:size" or "opt:<key>" -> {state, url, blob, reason, bytes}
+  const queue = [];            // [{key, go}]
   let active = 0;
   const b64Blob = (b64, mime) => {
     const bin = atob(b64);
@@ -302,24 +304,24 @@
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return new Blob([out], { type: mime || "image/jpeg" });
   };
+  // One image as JSON (/board/img64 and /board/opt64 answer alike): {blob} | {missing, reason} | {unknown}.
+  async function img64(path, q, cache) {
+    const first = await deskGet(path, { ...q, part: "0" }, cache);
+    if (first && first.error && /^unknown (image )?path/i.test(first.error)) return { unknown: true };
+    if (!first) throw { code: "no_image", message: "No photo came back." };
+    if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet.") };
+    if (first.error) throw { code: "desk_error", message: String(first.error) };
+    const parts = [first];
+    for (let i = 1; i < (Number(first.parts) || 1); i++) parts.push(await deskGet(path, { ...q, part: String(i) }, cache));
+    const { mime, base64 } = VD.joinParts(parts);
+    return { blob: b64Blob(base64, mime) };
+  }
   async function fetchPhoto(id, slot, v, size) {
     const thumb = size === "thumb";
     if (!S.noImg64) {
-      const path = `/board/img64/${id}/${slot}`;
-      const q = thumb ? { s: "thumb", v } : { v };
-      const first = await deskGet(path, { ...q, part: "0" }, thumb ? THUMB_CACHE : NO_CACHE);
-      if (first && first.error && /^unknown (image )?path/i.test(first.error)) S.noImg64 = true;
-      else if (!first) throw { code: "no_image", message: "No photo came back." };
-      else if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet.") };
-      else if (first.error) throw { code: "desk_error", message: String(first.error) };
-      else {
-        const parts = [first];
-        for (let i = 1; i < (Number(first.parts) || 1); i++) {
-          parts.push(await deskGet(path, { ...q, part: String(i) }, thumb ? THUMB_CACHE : NO_CACHE));
-        }
-        const { mime, base64 } = VD.joinParts(parts);
-        return { blob: b64Blob(base64, mime) };
-      }
+      const got = await img64(`/board/img64/${id}/${slot}`, thumb ? { s: "thumb", v } : { v }, thumb ? THUMB_CACHE : NO_CACHE);
+      if (got.unknown) S.noImg64 = true;
+      else return got;
     }
     // An engine without /board/img64: MCP image content from board_image.
     const res = await read(() => mcp.callTool(DESK, "board_image",
@@ -337,15 +339,15 @@
     if (code === "desk_error" || code === "no_image") return e.message;
     return code === "server_unavailable" || code === "upstream_error" ? "The desk did not answer." : readError(e, DESK);
   }
-  function getPhoto(id, slot, v, size) {
-    const key = `${id}:${slot}:${v}:${size}`;
+  // A cached image fetch: the entry under `key` in IMG, filled once by `fetcher` ({blob} | {missing, reason}).
+  function cached(key, fetcher) {
     let e = IMG.get(key);
     if (e && (e.state === "ok" || e.state === "missing")) return Promise.resolve(e);
     if (e && e.p) return e.p;
     e = { state: "loading" };
     IMG.set(key, e);
-    e.p = fetchPhoto(id, slot, v, size).then((r) => {
-      if (r.missing) Object.assign(e, { state: "missing", reason: r.reason });
+    e.p = fetcher().then((r) => {
+      if (r.missing || r.unknown) Object.assign(e, { state: "missing", reason: r.reason || "No preview." });
       else Object.assign(e, { state: "ok", blob: r.blob, url: URL.createObjectURL(r.blob), bytes: r.blob.size });
       return e;
     }, (err) => {
@@ -354,59 +356,73 @@
     }).finally(() => { e.p = null; paintKey(key); });
     return e.p;
   }
-  function wantThumb(btn) {
-    const key = btn.dataset.img + ":thumb";
+  const getPhoto = (id, slot, v, size) => cached(`${id}:${slot}:${v}:${size}`, () => fetchPhoto(id, slot, v, size));
+  // A photo option's thumb (ROUND3 contract 3): /board/opt64/<key>?s=thumb, the /board/img64 shape.
+  const getOpt = (key) => cached("opt:" + key, () => img64(VD.optPath(key), { s: "thumb" }, THUMB_CACHE));
+  // Puts a fetch in the queue (first: ahead of the rest, for the panel George is looking at).
+  function want(key, go, first) {
     const e = IMG.get(key);
-    if (e && e.state !== "error") return;
-    if (queue.includes(btn.dataset.img)) return;
+    if (e && e.state !== "error" && e.state !== "queued") return;
+    const at = queue.findIndex((j) => j.key === key);
+    if (at >= 0) { if (first && at > 0) queue.unshift(...queue.splice(at, 1)); return; }
     IMG.set(key, { state: "queued" });
-    queue.push(btn.dataset.img);
+    if (first) queue.unshift({ key, go }); else queue.push({ key, go });
     paintKey(key);
     pump();
   }
+  function wantThumb(btn, first) {
+    const [id, slot, v] = btn.dataset.img.split(":");
+    want(btn.dataset.img + ":thumb", () => getPhoto(id, slot, v, "thumb"), first);
+  }
   function pump() {
     while (active < 3 && queue.length) {
-      const k = queue.shift();
-      const [id, slot, v] = k.split(":");
-      const key = k + ":thumb";
-      IMG.delete(key);
+      const job = queue.shift();
+      IMG.delete(job.key);
       active++;
-      getPhoto(id, slot, v, "thumb").finally(() => { active--; pump(); });
-      paintKey(key);
+      job.go().finally(() => { active--; pump(); });
+      paintKey(job.key);
     }
   }
-  function shortReason(r) {
-    const s = String(r || "");
-    if (/on its way/i.test(s)) return /poster/i.test(s) ? "Poster on its way" : "Photo on its way";
-    if (/^no image|no photo|^no image \d/i.test(s)) return "No photo yet";
-    if (/missing from storage/i.test(s)) return "Photo file missing";
-    if (/not found/i.test(s)) return "Draft gone";
-    return s.length > 60 ? s.slice(0, 57) + "…" : s || "No photo";
+  // Short words for a slot or a save (never "on its way": ROUND3 contract 2).
+  const shortReason = (r) => VD.slotNote(r);
+  // Paints one image box from its IMG entry: a card's photo (.shot), a panel photo (.ppshot) or an option (.ppthumb).
+  function paintBox(box, e, quiet) {
+    const state = !e || e.state === "queued" ? "loading" : e.state;
+    box.dataset.state = state;
+    const ph = box.querySelector(".ph");
+    let img = box.querySelector("img");
+    if (state === "ok") {
+      if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; box.prepend(img); }
+      if (img.getAttribute("src") !== e.url) img.src = e.url;
+      if (ph) ph.hidden = true;
+    } else {
+      if (img) img.remove();
+      if (ph) {
+        ph.hidden = false;
+        ph.textContent = state === "missing" ? quiet : state === "error" ? "Did not load · retry" : "";
+      }
+    }
   }
   function paintShot(btn) {
     const none = btn.dataset.none;
     const e = none ? { state: "missing", reason: none } : IMG.get(btn.dataset.img + ":thumb");
-    const state = !e || e.state === "queued" ? "loading" : e.state;
-    btn.dataset.state = state;
-    const ph = btn.querySelector(".ph");
-    let img = btn.querySelector("img");
-    if (state === "ok") {
-      if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; btn.prepend(img); }
-      if (img.getAttribute("src") !== e.url) img.src = e.url;
-      ph.hidden = true;
-      btn.removeAttribute("title");
-    } else {
-      if (img) img.remove();
-      ph.hidden = false;
-      ph.textContent = state === "missing" ? shortReason(e.reason)
-        : state === "error" ? "Did not load. Tap to try again" : "Loading";
-      if (e && e.reason) btn.title = e.reason; else btn.removeAttribute("title");
-    }
+    // A slot with no bytes is a quiet placeholder that opens the photo options (a clip has no options).
+    paintBox(btn, e, btn.dataset.clip ? "No poster yet" : "Choose a photo");
+    const state = btn.dataset.state;
+    if (state === "missing" && !btn.dataset.clip) btn.title = "No photo in this slot. Click to choose one.";
+    else if (state === "error") btn.title = (e && e.reason) || "Did not load";
+    else btn.removeAttribute("title");
   }
   function paintKey(key) {
-    const base = key.replace(/:(thumb|full)$/, "");
+    if (key.startsWith("opt:")) {
+      const k = key.slice(4);
+      for (const box of document.querySelectorAll(`.ppthumb[data-opt="${CSS.escape(k)}"]`)) paintBox(box, IMG.get(key), "No preview");
+      return;
+    }
     if (!key.endsWith(":thumb")) return;
+    const base = key.replace(/:thumb$/, "");
     for (const btn of document.querySelectorAll(`.shot[data-img="${CSS.escape(base)}"]`)) paintShot(btn);
+    for (const box of document.querySelectorAll(`.ppshot[data-img="${CSS.escape(base)}"]`)) paintBox(box, IMG.get(key), "No photo in this slot");
   }
   const io = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {
@@ -498,7 +514,7 @@
     const api = await downloadsApi();
     if (!api) return "photos need the download permission";
     if (!m.hasImages) return "no photos on this card yet";
-    label("Getting photos");
+    label("Loading");
     const got = await Promise.all([1, 2].map((s) => getPhoto(m.id, s, m.v, "full")));
     const good = got.map((e, i) => ({ e, slot: i + 1 })).filter((x) => x.e.state === "ok");
     if (!good.length) return "photos could not be fetched: " + shortReason(got[0].reason).toLowerCase();
@@ -518,7 +534,7 @@
     const api = await downloadsApi();
     if (!api) return "the clip needs the download permission";
     label("Getting clip");
-    const v = await getVideo(m.id, (i, n) => label(`Clip part ${i} of ${n}`));
+    const v = await getVideo(m.id, (i, n) => label(`Clip ${i} of ${n}`));
     if (!v.blob) return v.reason;
     label("Saving clip");
     const r = await saveBlob(api, VD.videoName(m, v.mime), v.blob);
@@ -717,8 +733,8 @@
       c.fresh ? li(c.fresh, "new", "fresh") : "",
       held ? li(held, "held") : "",
       freshLane() && c.older ? li(c.older, "older") : "",
-      li(c.postedToday, "posted today"),
-      li(c.copiedToday, "copied today"),
+      li(c.postedToday, "posted today", "wide"),
+      li(c.copiedToday, "copied today", "wide"),
     ].join("") : "");
     for (const k of ["todo", "older", "posted", "skipped"]) {
       const el = document.querySelector(`[data-n="${k}"]`);
@@ -805,24 +821,47 @@
     setHTML($("#notices"), out.join(""));
   }
 
+  // A relayed quote's aggregator (contract 6) is named once, as "via RocketBullets", linking to its post.
+  const viaOf = (m) => {
+    const acct = m.via.replace(/^via\s+/i, "").toLowerCase();
+    return m.via ? m.sources.find((s) => s.who.replace(/^@/, "").toLowerCase() === acct) || null : null;
+  };
+  function viaHtml(m) {
+    if (!m.via) return "";
+    const s = viaOf(m);
+    return s && s.url ? `<a class="via" href="${esc(s.url)}" target="_blank" rel="noopener" title="Relayed by ${esc(s.who)}: open its post">${esc(m.via)}</a>`
+      : `<span class="via">${esc(m.via)}</span>`;
+  }
   function sourceHtml(m) {
-    return m.sources.slice(0, 3).map((s) => {
+    const skip = viaOf(m);
+    return m.sources.filter((s) => s !== skip).slice(0, 3).map((s) => {
       const name = s.lane === "x" && s.who ? "@" + s.who.replace(/^@/, "") : s.who + (SOURCE_KIND[s.lane] ? " · " + SOURCE_KIND[s.lane] : "");
       return s.url
         ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(name || "Source")}</a>`
         : `<span>${esc(name)}</span>`;
-    }).join('<span class="sep">·</span>');
+    }).join("");     // spaced, no dots: a dot left at the end of a wrapped line read as a typo
+  }
+  // The check badge on a photo (ROUND3 contract 1): small, on the picture, never part of what is copied or saved.
+  function checkBadge(info) {
+    const c = info && VD.checkInfo(info.check);
+    return c ? `<span class="ck" data-tone="${c.tone}" title="${esc(c.title)}">${esc(c.label)}</span>` : "";
   }
   function shotsHtml(m) {
     const none = m.hasImages ? "" : (m.imgMsg || (m.hasVideo ? "No poster yet" : "No photos yet"));
-    const attr = (slot) => `data-img="${m.id}:${slot}:${esc(m.v)}"${none ? ` data-none="${esc(none)}"` : ""}`;
+    const attr = (slot) => `data-img="${m.id}:${slot}:${esc(m.v)}" data-slot="${slot}"${none ? ` data-none="${esc(none)}"` : ""}`;
     if (m.hasVideo) {
-      return `<div class="shots"><button class="shot" type="button" ${attr(1)} data-clip="${m.id}" `
-        + `aria-label="Clip ${m.id}: open the poster and play the clip"><span class="ph">Loading</span>`
-        + `<span class="play" aria-hidden="true"></span><span class="tag">Clip</span></button></div>`;
+      // A clip's poster keeps the video's own shape (16:9 mostly) instead of a 5:7 slice of it.
+      const shape = m.posterShape ? ` style="--shape:${esc(m.posterShape)}"` : "";
+      return `<div class="shots" data-clip="1"><button class="shot" type="button" ${attr(1)} data-clip="${m.id}"${shape} `
+        + `aria-label="Clip ${m.id}: open the poster and play the clip"><span class="ph"></span>`
+        + `<span class="play" aria-hidden="true"></span><span class="tag">Clip${m.clipLength ? " · " + esc(m.clipLength) : ""}</span></button></div>`;
     }
-    return `<div class="shots">${[1, 2].map((s) => `<button class="shot" type="button" ${attr(s)} `
-      + `aria-label="Photo ${s} of card ${m.id}, enlarge"><span class="ph">Loading</span></button>`).join("")}</div>`;
+    return `<div class="shots">${[1, 2].map((s) => {
+      const info = m.photoInfo[s];
+      const what = info && info.caption ? `: ${info.caption}` : "";
+      return `<button class="shot" type="button" ${attr(s)} aria-label="Photo ${s} of card ${m.id}${esc(what)}. Check it or choose another">`
+        + `<span class="ph"></span>${checkBadge(info)}</button>`;
+    }).join("")}</div>`;
   }
   function linkPanel(m) {
     const ui = S.linkUI.get(m.id);
@@ -874,7 +913,8 @@
     if (m.copiedAt) pills.push(`<span class="pt-pill" data-tone="green">Copied ${esc(VD.londonTime(m.copiedAt))}</span>`);
     if (m.edited) pills.push('<span class="pt-pill" data-tone="blue">Edited</span>');
     const arrived = m.createdAt ? "Reached the desk " + VD.londonTime(m.createdAt) : "";
-    const posted = m.postedKnown ? `Posted ${VD.londonTime(m.freshAt)} London time` : arrived;
+    const posted = (m.postedKnown ? `Posted ${VD.londonTime(m.freshAt)} London time` : `Happened ${VD.londonTime(m.eventAt)} London time`)
+      + (arrived ? ` · ${arrived.toLowerCase()}` : "");
     const primary = busy && busy.label ? esc(busy.label) : m.hasVideo ? "Copy + video" : "Copy + images";
     // News the desk set aside for its age is still his to post: Posted, never "Back to post" (the desk
     // would set it aside again).
@@ -884,27 +924,30 @@
       ? `<button class="pt-btn pt-btn-ghost" type="button" data-act="restore" data-id="${m.id}"${dis}>Back to post</button>`
       : `<button class="pt-btn pt-btn-ghost" type="button" data-act="posted" data-id="${m.id}"${dis}>Posted</button>`
         + `<button class="pt-btn pt-btn-ghost" type="button" data-act="skip" data-id="${m.id}"${dis}>Skip</button>`;
+    // The meta line: where it came from on the left, how old it is on the right (the London time on hover).
+    // Every card in a tab is that tab's, so the lane is not repeated on each card.
+    const when = m.freshAt || m.eventAt;
     return `<article data-id="${m.id}" data-held="${m.status === "held"}" data-new="${m.isNew}">
     <div class="meta">
-      <span class="lane">${esc(m.laneLabel)}</span><span class="sep">·</span>
-      ${m.freshAt ? `<span class="age tnum" data-age="${m.freshAt}" title="${esc(posted)}"></span><span class="sep">·</span>` : ""}
-      <span class="tnum" title="${esc(arrived)}">${esc(VD.londonTime(m.eventAt) || "Time unknown")}</span>
-      ${m.sources.length ? `<span class="sep">·</span>${sourceHtml(m)}` : ""}
+      <span class="src">${sourceHtml(m) || (m.via ? "" : `<span>${esc(m.laneLabel)}</span>`)}</span>
+      ${viaHtml(m)}
       <span class="idx tnum">#${m.id}</span>
+      <span class="when tnum" title="${esc(posted)}">${when ? `<span class="age" data-age="${when}"></span><span class="sep">·</span>` : ""}`
+        + `<span>${esc(VD.shortTime(m.eventAt) || "Time unknown")}</span></span>
     </div>
     ${viewsHtml(m)}
-    <div class="body">
+    <div class="body${m.hasVideo ? " clip" : ""}">
       ${shotsHtml(m)}
       <p class="quote" data-q="${m.id}">${esc(m.text)}</p>
     </div>
     <div class="pills">${pills.join("")}</div>
-    ${m.status === "held" ? `<div class="hold">Held: ${esc(m.held)}</div>` : ""}
-    ${m.imgMsg && m.hasImages ? `<p class="imgnote">${esc(m.imgMsg)}</p>` : ""}
+    ${m.status === "held" ? `<div class="hold" title="${esc(m.heldRaw)}">Held: ${esc(m.held)}</div>` : ""}
+    ${m.hasVideo && m.photoNote ? `<p class="imgnote">${esc(m.photoNote)}</p>` : ""}
     ${linkPanel(m)}
     <div class="acts">
       <button class="pt-btn pt-btn-primary" type="button" data-grab="${m.id}"${dis}>${primary}</button>
       <button class="pt-btn pt-btn-outline" type="button" data-edit="${m.id}"${dis}>Edit</button>
-      <button class="pt-btn pt-btn-ghost" type="button" data-copy="${m.id}"${dis}>Text only</button>
+      <button class="pt-btn pt-btn-ghost" type="button" data-copy="${m.id}"${dis}>Text only</button><span class="brk" aria-hidden="true"></span>
       <button class="pt-btn pt-btn-outline" type="button" data-link="${m.id}"${dis}>${m.link ? "New link" : "Add link"}</button>
       ${m.edited ? `<button class="pt-btn pt-btn-ghost" type="button" data-unedit="${m.id}"${dis}>Undo edit</button>` : ""}
       <span class="later">${later}</span>
@@ -1020,6 +1063,7 @@
   function atWork() {
     const now = Date.now();
     if (S.busy.size) return true;                                        // a save or a copy running
+    if (PP.id) return true;                                              // the photo options are open
     if (now - Math.max(DK.pointerAt, DK.scrollAt) < IDLE_MS) return true;
     if (DK.hoverId && now - DK.pointerAt < OPEN_HOLD_MS) return true;       // reading the card under the pointer
     if (DK.copied.id && now - DK.copied.at < COPY_HOLD_MS) return true;
@@ -1043,7 +1087,7 @@
   }
   // The card George is on: under the pointer, pressed in the last 30 s, saving, linking or focused.
   function mine(id) {
-    if (id === DK.hoverId || S.busy.has(id) || S.editing.has(id)) return true;
+    if (id === DK.hoverId || id === PP.id || S.busy.has(id) || S.editing.has(id)) return true;
     const ui = S.linkUI.get(id);
     if (ui && ui.status !== "closed") return true;
     if (Date.now() - (DK.acted.get(id) || 0) < 30000) return true;
@@ -1239,7 +1283,248 @@
     empty.hidden = DK.ids.length > 0;
     if (!DK.ids.length) empty.textContent = emptyText(h, lane.length, counts[S.lane]);
     $("#more").hidden = shown.length <= limit;
-    $("#count").textContent = shown.length > list.length ? `${list.length} of ${shown.length}` : `${shown.length} card${shown.length === 1 ? "" : "s"}`;
+    // The Show bar already counts the cards: the count speaks only for a search or a long list.
+    $("#count").textContent = q ? `${shown.length} match${shown.length === 1 ? "" : "es"}`
+      : shown.length > list.length ? `${list.length} of ${shown.length}` : "";
+  }
+
+  // ── photo options (ROUND3 contracts 1-3) ────────────────────────────────
+  // Clicking a card's photo opens this panel: the two photos on the card with their caption, credit and check,
+  // a Swap button, and the desk's other photos grouped by subject (each person, each team with its logo card,
+  // event frames). One click puts an option in photo 1 or photo 2 (board_post setphoto), on the desk.
+  // Option thumbs come from /board/opt64, through the same queue as the card photos (3 at a time, panel first).
+  const PP = {
+    id: 0, slot: 1,              // the card, and the photo George clicked (its buttons lead)
+    from: null,                  // what had focus before, for when it closes
+    state: "closed",             // loading | ready | error | none | closed
+    data: null,                  // VD.photoOptions(answer)
+    err: "", busy: "", seq: 0,
+  };
+  const ppEl = () => $("#pp");
+  function openPanel(id, slot, from) {
+    const m = modelById(id);
+    if (!m || m.hasVideo) return;
+    Object.assign(PP, { id: m.id, slot: slot === 2 ? 2 : 1, from: from || document.activeElement, state: "loading",
+      data: null, err: "", busy: "" });
+    DK.acted.set(m.id, Date.now());
+    const pp = ppEl();
+    pp.hidden = false;
+    document.documentElement.classList.add("pp-open");
+    drawPanel();
+    const sheet = pp.querySelector(".ppsheet");
+    if (sheet) sheet.focus();
+    loadPanel();
+  }
+  function closePanel() {
+    const pp = ppEl();
+    if (pp.hidden) return;
+    pp.hidden = true;
+    pp.innerHTML = "";
+    document.documentElement.classList.remove("pp-open");
+    const id = PP.id, slot = PP.slot, from = PP.from;
+    Object.assign(PP, { id: 0, state: "closed", data: null, err: "", busy: "", from: null });
+    PP.seq++;
+    // He is back on that card: the deck waits a moment before it settles anything that came in meanwhile.
+    DK.pointerAt = Date.now();
+    DK.acted.set(id, Date.now());
+    // Back to the photo George clicked (the card may have been redrawn with its new photo meanwhile).
+    const back = (from && from.isConnected && from)
+      || document.querySelector(`#grid article[data-id="${id}"] .shot[data-slot="${slot}"]`);
+    if (back) back.focus({ preventScroll: true });
+    render();
+  }
+  async function loadPanel() {
+    const seq = ++PP.seq, id = PP.id;
+    PP.state = "loading"; PP.err = "";
+    drawPanel();
+    let state = "ready", data = null, err = "";
+    try {
+      const p = await deskGet(`/board/photos/${id}`, {}, NO_CACHE);
+      if (p && p.error && /^unknown path/i.test(String(p.error))) state = "none";
+      else if (p && p.error) { state = "error"; err = "The desk said: " + String(p.error); }
+      else if (!(data = VD.photoOptions(p))) { state = "error"; err = "The desk sent photo options the page cannot read."; }
+    } catch (e) {
+      state = "error";
+      err = readError(e, DESK);
+    }
+    if (seq !== PP.seq || PP.id !== id) return;
+    Object.assign(PP, { state, data, err });
+    drawPanel();
+  }
+  // The slot as the panel shows it: the desk's answer when there is one, else the card's own photoInfo.
+  function panelSlot(m, slot) {
+    return (PP.data && PP.data.slots[slot]) || (m && m.photoInfo[slot]) || null;
+  }
+  function slotFigure(m, slot) {
+    const info = panelSlot(m, slot);
+    const c = info && VD.checkInfo(info.check);
+    const img = `${m.id}:${slot}:${m.v}`;
+    const lead = slot === PP.slot;
+    const what = !info ? "The desk sent no details for this photo yet."
+      : info.kind === "logo" ? "Team logo card" : "";
+    return `<figure class="ppslot"${lead ? ' data-lead="true"' : ""}>
+      <button class="ppshot" type="button" data-img="${esc(img)}" data-ppfull="${slot}" data-fk="full${slot}"
+        aria-label="Photo ${slot} now on the card, open it full size"><span class="ph"></span>${checkBadge(info)}</button>
+      <figcaption>
+        <span class="ppn">Photo ${slot}${c ? ` · <b data-tone="${c.tone}">${esc(c.label)}</b>` : ""}</span>
+        ${info && info.caption ? `<span class="ppcap">${esc(info.caption)}</span>` : ""}
+        ${info && info.subject && !info.caption ? `<span class="ppcap">${esc(VD.subjectName(info.subject))}</span>` : ""}
+        ${info && info.credit ? `<span class="ppcred">${esc(info.credit)}</span>` : ""}
+        ${info && info.byHand ? '<span class="ppcred">You picked this one.</span>' : ""}
+        ${what ? `<span class="ppcred">${esc(what)}</span>` : ""}
+      </figcaption>
+    </figure>`;
+  }
+  // Which slot an option is in now (its key matches the slot's), for the "In photo 1" mark.
+  function inSlot(m, key) {
+    for (const s of [1, 2]) { const i = panelSlot(m, s); if (i && i.key && i.key === key) return s; }
+    return 0;
+  }
+  function tileHtml(m, o) {
+    const c = VD.checkInfo(o.check);
+    const now = inSlot(m, o.key);
+    const label = o.label || o.caption || VD.subjectName(o.subject) || (o.kind === "logo" ? "Logo" : "Photo");
+    const cap = o.caption && o.caption !== label ? o.caption : "";
+    const tip = [o.caption || label, o.credit, c && c.label].filter(Boolean).join(" · ");
+    const busy = PP.busy;
+    const btn = (s) => {
+      const mine = busy === `set:${s}:${o.key}`;
+      const lead = s === PP.slot;
+      return `<button class="pt-btn ${lead ? "pt-btn-primary" : "pt-btn-outline"}" type="button" data-set="${s}"
+        data-key="${esc(o.key)}" data-fk="set${s}:${esc(o.key)}"${busy || now === s ? " disabled" : ""}
+        aria-label="Use ${esc(label)} as photo ${s}">${mine ? "Setting" : now === s ? `In ${s}` : `Photo ${s}`}</button>`;
+    };
+    return `<li class="pptile"${now ? ` data-now="${now}"` : ""}>
+      <div class="ppthumb" data-opt="${esc(o.key)}" data-kind="${esc(o.kind)}" title="${esc(tip)}"><span class="ph"></span>${checkBadge(o)}
+        ${now ? `<span class="nowtag">In photo ${now}</span>` : ""}</div>
+      <span class="pplabel">${esc(label)}</span>
+      ${cap ? `<span class="ppsub">${esc(cap)}</span>` : ""}
+      ${o.credit ? `<span class="ppsub">${esc(o.credit)}</span>` : ""}
+      <span class="ppuse">${btn(1)}${btn(2)}</span>
+    </li>`;
+  }
+  function groupsHtml(m) {
+    const names = (PP.data ? PP.data.subjects : [m.subject, m.second]).filter(Boolean).map(VD.subjectName);
+    const who = names.length ? names.join(" or ") : "this card";
+    if (PP.state === "loading") {
+      return `<p class="ppstate">Finding other photos of ${esc(who)}…</p><ul class="pptiles" aria-hidden="true">`
+        + '<li class="pptile"><div class="ppthumb" data-state="loading"></div></li>'.repeat(4) + "</ul>";
+    }
+    if (PP.state === "none") {
+      return `<p class="ppstate" data-tone="blue">Other photos and logos are not on the desk yet. They come with the desk's photos update.</p>`;
+    }
+    if (PP.state === "error") {
+      return `<p class="ppstate" data-tone="red">${esc(PP.err)}</p>`
+        + `<p><button class="pt-btn pt-btn-outline" type="button" data-ppretry="1" data-fk="retry">Try again</button></p>`;
+    }
+    if (!PP.data || !PP.data.count) return `<p class="ppstate">No other photos of ${esc(who)} yet.</p>`;
+    const kindName = { person: "Player", team: "Team", event: "" };
+    return PP.data.groups.map((g) => `<section class="ppgroup" aria-label="${esc(g.name)}">
+        <h3>${esc(g.name)}${kindName[g.kind] ? ` <span>${kindName[g.kind]}</span>` : ""}<span class="n tnum">${g.options.length}</span></h3>
+        <ul class="pptiles">${g.options.map((o) => tileHtml(m, o)).join("")}</ul>
+      </section>`).join("");
+  }
+  // The sheet is made once per opening; a redraw replaces its parts, never the scrolling body, so the list
+  // stays where George scrolled it and focus stays on the control he used (found again by its data-fk).
+  function drawPanel() {
+    const pp = ppEl();
+    if (pp.hidden || !PP.id) return;
+    const m = modelById(PP.id);
+    let sheet = pp.querySelector(".ppsheet");
+    if (!sheet || Number(sheet.dataset.id) !== PP.id) {
+      pp.innerHTML = `<div class="ppsheet" tabindex="-1" role="document" data-id="${PP.id}" data-fk="sheet">`
+        + '<header class="pphead"></header><div class="ppbody"><section class="ppcur" aria-label="On the card now"></section>'
+        + '<div class="ppgroups"></div></div></div>';
+      sheet = pp.querySelector(".ppsheet");
+    }
+    const a = document.activeElement;
+    const fk = a && pp.contains(a) && a.dataset ? a.dataset.fk || "" : "";
+    const names = m ? [m.subject, m.second].filter(Boolean).map(VD.subjectName) : [];
+    setHTML(sheet.querySelector(".pphead"), `<div class="min0"><p class="pt-eyebrow">Photos · #${PP.id}${m ? " · " + esc(m.laneLabel) : ""}</p>`
+      + `<h2 id="pptitle">${m ? esc(names.join(" · ") || "Photos on this card") : "This post has left the desk"}</h2></div>`
+      + '<button class="ppx" type="button" data-ppclose="1" aria-label="Close the photo options" data-fk="close">Close</button>');
+    setHTML(sheet.querySelector(".ppcur"), !m ? "" : `<div class="ppslots">${slotFigure(m, 1)}${slotFigure(m, 2)}</div>
+      ${PP.state !== "ready" ? "" : `<div class="ppswap"><button class="pt-btn pt-btn-outline" type="button" data-swap="1" data-fk="swap"${PP.busy ? " disabled" : ""}>${PP.busy === "swap" ? "Swapping" : "Swap photos"}</button>
+        <span class="pphint">Photo 1 is the one X shows first.</span></div>`}
+      ${PP.err && PP.state === "ready" ? `<p class="ppstate" data-tone="red" role="alert">${esc(PP.err)}</p>` : ""}
+      ${m.photoNote ? `<p class="ppnote">Desk note: ${esc(m.photoNote)}</p>` : ""}`);
+    setHTML(sheet.querySelector(".ppgroups"), m ? groupsHtml(m) : "");
+    if (fk && !pp.contains(document.activeElement)) {
+      const again = [...pp.querySelectorAll("[data-fk]")].find((el) => el.dataset.fk === fk && !el.disabled);
+      (again || sheet).focus({ preventScroll: true });
+    }
+    // Images: the card's two photos (already loaded, mostly), then each option's thumb, ahead of the deck's.
+    for (const box of pp.querySelectorAll(".ppshot[data-img]")) {
+      const e = IMG.get(box.dataset.img + ":thumb");
+      paintBox(box, e, "No photo in this slot");
+      if (!e || e.state === "error") { const [id, slot, v] = box.dataset.img.split(":"); want(box.dataset.img + ":thumb", () => getPhoto(id, slot, v, "thumb"), true); }
+    }
+    const boxes = [...pp.querySelectorAll(".ppthumb[data-opt]")];
+    for (const box of boxes.slice().reverse()) {
+      const key = box.dataset.opt;
+      const e = IMG.get("opt:" + key);
+      paintBox(box, e, "No preview");
+      if (!e || e.state === "error") want("opt:" + key, () => getOpt(key), true);
+    }
+  }
+  // One click: an option into photo 1 or 2 (board_post setphoto), or swap the two (swapphotos).
+  async function panelAct(body, busy) {
+    if (PP.busy || !PP.id) return;
+    if (!mcp) return toast("This view cannot reach the desk");
+    const id = PP.id;
+    PP.busy = busy; PP.err = "";
+    DK.acted.set(id, Date.now());
+    drawPanel();
+    let ok = false;
+    try {
+      const res = await mcp.callTool(DESK, "board_post", { path: `/board/draft/${id}`, body }, NO_CACHE);
+      const p = payloadOf(res) || {};
+      if (p.error) throw { code: "desk_error", message: String(p.error) };
+      if (p.draft) upsert(p.draft);
+      ok = true;
+      if (PP.id === id && PP.data) {
+        const fresh = p.draft ? VD.photoInfoOf(p.draft) : { 1: null, 2: null };
+        if (body.action === "swapphotos") {
+          const [a, b] = [PP.data.slots[1], PP.data.slots[2]];
+          PP.data.slots = { 1: b, 2: a };
+        } else {
+          const opt = PP.data.groups.flatMap((g) => g.options).find((o) => o.key === body.key);
+          PP.data.slots[body.slot] = { ...(opt || {}), ...(fresh[body.slot] || {}), key: body.key };
+        }
+      }
+      toast(body.action === "swapphotos" ? "Photos swapped" : `Photo ${body.slot} set`);
+    } catch (e) {
+      const code = (e && e.code) || "upstream_error";
+      const msg = code === "desk_error" ? "The desk said: " + e.message
+        : code === "server_unavailable" || code === "upstream_error" ? "The desk did not answer. The photo may have changed anyway, so the board is checking."
+          : readError(e, DESK);
+      if (PP.id === id) PP.err = msg;
+      toast(msg);
+      refreshFeed(VD.laneOf(modelById(id) || {}));
+    } finally {
+      if (PP.id === id) PP.busy = "";
+      render();
+      drawPanel();
+    }
+    // The desk's own view of the slots (keys, captions), quietly.
+    if (ok && PP.id === id) {
+      try {
+        const p = await deskGet(`/board/photos/${id}`, {}, NO_CACHE);
+        const data = VD.photoOptions(p);
+        if (data && PP.id === id && !PP.busy) { PP.data = data; drawPanel(); }
+      } catch { /* the panel keeps what it showed */ }
+    }
+  }
+  // Keyboard: Tab stays in the panel, Escape closes it (the full-size photo first, when one is open).
+  function trapTab(e) {
+    const pp = ppEl();
+    if (pp.hidden || !$("#lb").hidden) return;
+    const items = [...pp.querySelectorAll("button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !pp.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !pp.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
   }
 
   // ── lightbox ────────────────────────────────────────────────────────────
@@ -1254,6 +1539,8 @@
     lbKey = "";
     if (lbFrom && lbFrom.isConnected) lbFrom.focus();
   }
+  // The full-size photo (from the panel) or a clip's poster (from the card). The photo's caption, credit and
+  // check sit under it, so George can double-check who is in it.
   async function openLb(btn) {
     const [id, slot, v] = btn.dataset.img.split(":");
     const thumb = IMG.get(btn.dataset.img + ":thumb");
@@ -1261,10 +1548,15 @@
     const lb = $("#lb");
     lbFrom = btn;
     const key = lbKey = btn.dataset.img + (btn.dataset.clip ? ":clip" : "");
-    lb.innerHTML = `<div class="lbin"><img alt="" id="lbimg"><p id="lbcap"></p>`
+    const m = modelById(id);
+    const info = btn.dataset.clip || !m ? null : PP.id === m.id ? panelSlot(m, Number(slot)) : m.photoInfo[slot];
+    const c = info && VD.checkInfo(info.check);
+    const about = info ? [info.caption, info.credit].filter(Boolean).join(" · ") : "";
+    lb.innerHTML = `<div class="lbin"><img alt="" id="lbimg"><p id="lbcap"></p>${about ? `<p class="lbabout">${esc(about)}</p>` : ""}`
       + `${btn.dataset.clip ? '<p><button class="pt-btn pt-btn-primary" type="button" data-play="' + esc(id) + '">Play clip</button></p>' : ""}</div>`;
     $("#lbimg").src = thumb.url;
-    $("#lbcap").textContent = btn.dataset.clip ? "Clip poster · tap outside to close" : `Photo ${slot} · loading full size`;
+    const head = `Photo ${slot}${c ? " · " + c.label : ""}`;
+    $("#lbcap").textContent = btn.dataset.clip ? "Clip poster · tap outside to close" : `${head} · loading full size`;
     lb.hidden = false;
     lb.focus();
     if (btn.dataset.clip) return;
@@ -1272,8 +1564,8 @@
     if (lbKey !== key || lb.hidden) return;
     if (full.state === "ok") {
       $("#lbimg").src = full.url;
-      $("#lbcap").textContent = `Photo ${slot} · full size · ${Math.round(full.bytes / 1024)} KB · tap outside to close`;
-    } else $("#lbcap").textContent = `Photo ${slot} · full size did not load: ${full.reason || "no answer"}`;
+      $("#lbcap").textContent = `${head} · full size · ${Math.round(full.bytes / 1024)} KB · tap outside to close`;
+    } else $("#lbcap").textContent = `${head} · full size did not load: ${full.reason || "no answer"}`;
   }
   async function playClip(btn) {
     const id = Number(btn.dataset.play);
@@ -1373,6 +1665,24 @@
       if (!t.closest("video")) closeLb();
       return;
     }
+    if (t.closest("#pp")) {
+      DK.acted.set(PP.id, Date.now());
+      if (!t.closest(".ppsheet") || t.closest("[data-ppclose]")) return closePanel();
+      const full = t.closest("[data-ppfull]");
+      if (full) {
+        if (full.dataset.state === "ok") return openLb(full);
+        if (full.dataset.state === "error") { IMG.delete(full.dataset.img + ":thumb"); return drawPanel(); }
+        return;
+      }
+      const set = t.closest("button[data-set]");
+      if (set && !set.disabled) return panelAct({ action: "setphoto", slot: set.dataset.set, key: set.dataset.key }, `set:${set.dataset.set}:${set.dataset.key}`);
+      const swap = t.closest("button[data-swap]");
+      if (swap && !swap.disabled) return panelAct({ action: "swapphotos" }, "swap");
+      if (t.closest("[data-ppretry]")) return loadPanel();
+      const thumb = t.closest(".ppthumb[data-opt]");
+      if (thumb && thumb.dataset.state === "error") { IMG.delete("opt:" + thumb.dataset.opt); return drawPanel(); }
+      return;
+    }
     const seg = t.closest(".pt-seg");
     if (seg) {
       const bar = seg.parentElement.id;
@@ -1398,10 +1708,12 @@
     if (shot) {
       if (shot.dataset.state === "error") {
         IMG.delete(shot.dataset.img + ":thumb");
-        return wantThumb(shot);
+        wantThumb(shot, true);
       }
+      // A photo opens its card's photo options; a clip's poster opens to play.
+      if (!shot.dataset.clip) return openPanel(Number(shot.dataset.img.split(":")[0]), Number(shot.dataset.slot) || 1, shot);
       if (shot.dataset.state === "ok") return openLb(shot);
-      if (shot.dataset.state === "missing") return toast(shot.title || "No photo yet");
+      if (shot.dataset.state === "missing") return toast(shot.title || "No poster yet");
       return;
     }
     const radio = t.closest('input[type=radio][name^="lk-"]');
@@ -1438,8 +1750,17 @@
     if (b.dataset.act) return act(m, b.dataset.act);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeLb();
+    if (e.key === "Escape") {
+      if (!$("#lb").hidden) closeLb();
+      else if (PP.id) closePanel();
+      return;
+    }
+    if (e.key === "Tab" && PP.id) trapTab(e);
   });
+  // His hand in the photo options counts as work on that card (the deck holds still behind it).
+  for (const ev of ["pointerdown", "keydown"]) {
+    $("#pp").addEventListener(ev, () => { DK.keyAt = Date.now(); if (PP.id) DK.acted.set(PP.id, Date.now()); }, { passive: true });
+  }
   // Where George's hand is, for the deck's hold (atWork).
   const deckEl = $("#deck");
   deckEl.addEventListener("pointermove", (e) => {
@@ -1483,7 +1804,7 @@
   });
   setInterval(render, 30000);
   // Dev harness only (build.py sets the flag in dist/dev.html): a window onto the page's state.
-  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, unFeeds, atWork, atTop, get active() { return active; } };
+  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, PP, unFeeds, atWork, atTop, openPanel, closePanel, get active() { return active; } };
 
   boot();
 })();

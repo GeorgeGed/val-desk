@@ -137,14 +137,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   padding-right:max(40px,env(safe-area-inset-right,0px))}
 
 /* ── masthead ── */
-.pagehead{margin-bottom:20px;display:flex;flex-wrap:wrap;align-items:flex-end;
+.pagehead{margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:flex-end;
   justify-content:space-between;gap:12px 24px}
+.headrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 26px}
 .pt-eyebrow{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
   color:var(--pm-blue-text);margin:0 0 10px}
 h1{font-family:var(--font-display);font-style:italic;font-weight:900;
-  font-variation-settings:"wdth" 115,"wght" 900;font-size:clamp(32px,3.5vw,52px);
+  font-variation-settings:"wdth" 115,"wght" 900;font-size:clamp(28px,2.6vw,40px);
   line-height:.92;letter-spacing:-.015em;text-transform:uppercase;margin:0;color:var(--ink)}
-.tally{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;padding:0;list-style:none}
+.tally{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none}
 .tally li{font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
 .tally b{color:var(--ink);font-weight:700}
 .tally .fresh b{color:var(--status-active)}
@@ -190,9 +191,10 @@ h1{font-family:var(--font-display);font-style:italic;font-weight:900;
   border-radius:6px;background:var(--paper);color:var(--ink);min-width:min(260px,100%);min-height:36px}
 .pt-input:focus{outline:none;border-color:var(--pm-blue);box-shadow:0 0 0 3px rgba(22,82,240,.12)}
 .pt-input::placeholder{color:var(--ink-4)}
-#q{width:clamp(260px,17vw,320px)}     /* the placeholder fits on a wide screen */
+#q{flex:1 1 200px;width:auto;min-width:190px;max-width:320px}     /* gives way before a bar wraps */
 .count{margin-left:auto;font-size:10.5px;font-weight:600;letter-spacing:.14em;
   text-transform:uppercase;color:var(--ink-3)}
+.count:empty{display:none}
 
 /* ── notices ── */
 .notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:10px;
@@ -245,8 +247,15 @@ article[data-new="true"]{border-color:var(--status-active)}
 .meta a{color:var(--pm-blue-text);text-decoration:none;overflow-wrap:anywhere}
 .meta a:hover{text-decoration:underline;text-underline-offset:2px}
 .meta .idx{color:var(--ink-4)}
-/* The original post's age, filled in place; room kept for "59 min ago" so a minute never rewraps the row. */
-.meta .age{color:var(--ink-2);display:inline-block;min-width:7.5em;white-space:nowrap}
+/* The original post's age, filled in place at the right end; the room kept for "59 min ago" sits on its
+   left, inside the free space, so a minute never rewraps the row and never leaves a gap. */
+.meta .src{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
+.meta .src:empty{display:none}
+.meta .via{color:var(--ink-3);font-weight:600;letter-spacing:.04em;border:1px solid var(--paper-edge);
+  border-radius:3px;padding:1px 6px;text-transform:none;font-size:10.5px;text-decoration:none}
+.meta a.via:hover{color:var(--pm-blue-text);border-color:var(--pm-blue-300);text-decoration:none}
+.meta .when{margin-left:auto;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink-3)}
+.meta .age{color:var(--ink-2);min-width:7.5em;text-align:right}
 article[data-new="true"] .meta .age{color:var(--status-active)}
 /* A clip's counts (ROUND2 contract 3). */
 .vstats{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;font-size:12px;color:var(--ink-3);line-height:1.35}
@@ -257,7 +266,21 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
 .body{display:flex;gap:12px;min-width:0}
 .shots{display:flex;flex-direction:column;gap:4px;flex:none}
 .shot{position:relative;display:block;width:124px;aspect-ratio:5/7;border-radius:5px;background:var(--paper-3);
-  overflow:hidden;padding:0;border:0;cursor:zoom-in;font-family:inherit}
+  overflow:hidden;padding:0;border:0;cursor:pointer;font-family:inherit}
+.shot[data-clip]{cursor:zoom-in}
+/* No bytes in a slot: a quiet placeholder that opens the options (ROUND3 contract 2). */
+.shot[data-state="missing"]{background:var(--surface-sunken);box-shadow:inset 0 0 0 1px var(--paper-edge)}
+.shot[data-state="missing"] .ph{color:var(--ink-4);font-weight:600}
+.shot:not([data-clip])[data-state="missing"]:hover .ph{color:var(--pm-blue-text)}
+.shot:not([data-clip]):hover img{filter:brightness(.92)}
+/* The check badge (ROUND3 contract 1): a dot and two words on the photo, never in what is copied or saved. */
+.ck{position:absolute;left:5px;bottom:5px;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 10px);
+  padding:2px 5px 2px 4px;border-radius:3px;background:rgba(10,14,24,.68);color:#fff;font-size:8px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;line-height:1.2;white-space:nowrap;overflow:hidden;pointer-events:none}
+.ck::before{content:"";width:6px;height:6px;border-radius:50%;background:#c9cfdb;flex:none}
+.ck[data-tone="green"]::before{background:#3bc79c}
+.ck[data-tone="amber"]::before{background:#f0a054}
+.shot[data-state="loading"] .ck,.shot[data-state="missing"] .ck,.shot[data-state="error"] .ck{display:none}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .shot .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
   padding:8px;font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;line-height:1.35;color:var(--ink-3)}
@@ -280,6 +303,9 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   .shots .shot{width:auto;flex:0 1 calc(50% - 2px)}
 }
 @container (min-width:430px){.shot{width:150px}}
+.body.clip{flex-direction:column}
+.body.clip .shots{flex-direction:row}
+.body.clip .shot{width:100%;max-width:520px;aspect-ratio:var(--shape,16 / 9)}
 .quote{flex:1;min-width:0;font-size:13.5px;line-height:1.6;color:var(--ink-2);white-space:pre-wrap;
   overflow-wrap:anywhere;margin:0}
 .quote[contenteditable]{outline:1px dashed var(--pm-blue);outline-offset:4px;border-radius:3px;
@@ -300,6 +326,75 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   border-radius:10px;padding:10px 12px;line-height:1.45;overflow-wrap:anywhere}
 .imgnote{font-size:11px;color:var(--ink-3);margin:0;line-height:1.45}
 
+/* ── photo options: a sheet on the right (a desk), the whole screen (a phone) ── */
+html.pp-open{overflow:hidden}
+html{scrollbar-gutter:stable}
+#pp{position:fixed;inset:0;z-index:50;background:rgba(10,14,24,.42);display:flex;justify-content:flex-end}
+.ppsheet{width:min(760px,100%);height:100%;background:var(--paper);display:flex;flex-direction:column;
+  box-shadow:-18px 0 40px -20px rgba(0,0,0,.45);outline:none;animation:pp-in 180ms var(--ease-out)}
+@keyframes pp-in{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}
+.pphead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 22px 14px;
+  border-bottom:1px solid var(--paper-edge);padding-top:max(18px,env(safe-area-inset-top,0px))}
+.pphead .pt-eyebrow{margin:0 0 6px}
+.pphead h2{margin:0;font-family:var(--font-display);font-style:italic;font-weight:900;text-transform:uppercase;
+  font-variation-settings:"wdth" 110,"wght" 900;font-size:22px;line-height:1.05;color:var(--ink);overflow-wrap:anywhere}
+.min0{min-width:0}
+.ppx{flex:none;font-family:inherit;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+  border:1px solid var(--paper-edge);background:var(--paper);color:var(--ink);border-radius:6px;padding:0 14px;
+  min-height:38px;cursor:pointer}
+.ppx:hover{background:var(--paper-2)}
+.ppbody{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 22px 28px;
+  padding-bottom:max(28px,env(safe-area-inset-bottom,0px))}
+.ppcur{display:flex;flex-direction:column;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--paper-edge)}
+.ppslots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ppslot{margin:0;display:flex;gap:10px;min-width:0;padding:8px;border-radius:8px;border:1px solid var(--paper-edge);
+  background:var(--surface-card)}
+.ppslot[data-lead]{border-color:var(--pm-blue-300);box-shadow:0 0 0 1px var(--pm-blue-300)}
+.ppshot{position:relative;flex:none;width:96px;aspect-ratio:5/7;border-radius:5px;overflow:hidden;border:0;padding:0;
+  background:var(--paper-3);cursor:zoom-in;font-family:inherit}
+.ppshot img,.ppthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ppshot .ph,.ppthumb .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:6px;font-size:9px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;line-height:1.35;color:var(--ink-4)}
+.ppshot[data-state="loading"] .ph,.ppthumb[data-state="loading"] .ph,.ppthumb[data-state="loading"]:empty{
+  background:linear-gradient(100deg,var(--paper-3) 40%,var(--paper-2) 50%,var(--paper-3) 60%) 0 0/200% 100%;
+  animation:shimmer 1.4s linear infinite}
+.ppshot[data-state="error"] .ph,.ppthumb[data-state="error"] .ph{color:var(--status-rejected);cursor:pointer}
+.ppshot[data-state="missing"],.ppthumb[data-state="missing"]{background:var(--surface-sunken);box-shadow:inset 0 0 0 1px var(--paper-edge)}
+.ppshot .ck,.ppthumb:not([data-state="ok"]) .ck{display:none}     /* a slot's check is in words beside it */
+.ppslot figcaption{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;line-height:1.4;color:var(--ink-2)}
+.ppn{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.ppn b{font-weight:700}
+.ppn b[data-tone="green"]{color:var(--status-active)}
+.ppn b[data-tone="amber"]{color:var(--warn-ink)}
+.ppn b[data-tone="plain"]{color:var(--ink-3)}
+.ppcap{overflow-wrap:anywhere}
+.ppcred{color:var(--ink-3);font-size:11px;overflow-wrap:anywhere}
+.ppswap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pphint{font-size:11px;color:var(--ink-3)}
+.ppnote{margin:0;font-size:11.5px;color:var(--ink-3)}
+.ppstate{margin:16px 0 8px;font-size:12.5px;font-weight:600;color:var(--ink-3);line-height:1.5}
+.ppstate[data-tone="red"]{color:var(--status-rejected)}
+.ppstate[data-tone="blue"]{color:var(--pm-blue-text)}
+.ppgroup{padding-top:16px}
+.ppgroup h3{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--ink)}
+.ppgroup h3 span{color:var(--ink-4);font-weight:600}
+.ppgroup h3 .n{margin-left:auto}
+.pptiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.pptile{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ppthumb{position:relative;aspect-ratio:5/7;border-radius:5px;overflow:hidden;background:var(--paper-3)}
+.pptile[data-now] .ppthumb{box-shadow:0 0 0 2px var(--pm-blue)}
+.nowtag{position:absolute;right:5px;top:5px;padding:2px 6px;border-radius:3px;background:var(--pm-blue);color:#fff;
+  font-size:8.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.pplabel{font-size:12px;font-weight:600;color:var(--ink);line-height:1.35;overflow:hidden;display:-webkit-box;
+  -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.ppsub{font-size:10.5px;color:var(--ink-3);line-height:1.35;overflow:hidden;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.pplabel,.ppsub{cursor:default}
+.ppuse{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:2px}
+.ppuse .pt-btn{justify-content:center;padding:8px 4px;min-height:34px;letter-spacing:.08em}
+#lb .lbabout{text-transform:none;letter-spacing:.02em;font-size:12px;max-width:520px;color:#d8dbe3}
+
 /* ── actions ── */
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:2px}
 .pt-btn{font-family:inherit;font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
@@ -315,7 +410,14 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
 .pt-btn-ghost{background:transparent;color:var(--ink-2)}
 .pt-btn-ghost:hover:not(:disabled){background:var(--paper-2)}
 .acts .later{margin-left:auto;display:flex;gap:2px}
-.acts [data-grab]{min-width:132px;justify-content:center}     /* "Saving 1 of 2" never moves the row */
+/* The same two rows on every card up to 560 px: Copy + images, Edit, Text only / Add link ... Posted, Skip;
+   one row on a wider card. The copy button keeps its width while it says "Saving 1 of 2", so nothing moves. */
+.acts{gap:6px 4px}
+.acts .pt-btn{padding:9px 10px;letter-spacing:.1em}
+.acts .pt-btn-ghost{padding-inline:8px}
+.acts [data-grab]{width:116px;justify-content:center;white-space:nowrap}
+.acts .brk{display:none}
+@container (max-width:560px){.acts .brk{display:block;flex-basis:100%;height:0}}
 .empty{padding:48px 12px;text-align:center;color:var(--ink-3);font-size:11px;font-weight:600;
   letter-spacing:.14em;text-transform:uppercase;line-height:1.6}
 .more{display:flex;justify-content:center;padding:14px 0 4px}
@@ -338,7 +440,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
 .linkbox .lrow{display:flex;flex-wrap:wrap;gap:6px}
 
 /* ── lightbox + toast ── */
-#lb{position:fixed;inset:0;z-index:60;background:rgba(10,10,12,.86);display:grid;place-items:center;padding:24px}
+#lb{position:fixed;inset:0;z-index:65;background:rgba(10,10,12,.86);display:grid;place-items:center;padding:24px}
 #lb .lbin{display:flex;flex-direction:column;align-items:center;max-width:100%}
 #lb img,#lb video{max-width:min(92vw,520px);max-height:78vh;border-radius:6px;display:block;background:#000}
 #lb .pt-btn{margin-top:4px}
@@ -371,7 +473,23 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   .pt-input{min-height:44px;flex:1 1 100%}
   #size{display:none}
   .count{margin-left:0}
-  .pagehead{margin-bottom:14px}
+  .pagehead{margin-bottom:12px}
+  /* A phone: the lane tabs name the lane, so the masthead keeps its eyebrow and the tally only. */
+  h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .pt-eyebrow{margin-bottom:6px}
+  .tally .wide{display:none}
+  /* The four Show choices on one row, the cards edge to edge (no well around them). */
+  #show{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}
+  #show .pt-seg{justify-content:center;padding:10px 4px;letter-spacing:.06em;gap:4px}
+  .pmb-col{padding:0;border:0;background:none}
+  /* Photo options fill the screen. */
+  .pphead{padding:14px 16px 12px;padding-top:max(14px,env(safe-area-inset-top,0px))}
+  .pphead h2{font-size:19px}
+  .ppbody{padding:12px 16px 24px;padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+  .ppslots{grid-template-columns:1fr;gap:8px}
+  .ppshot{width:84px}
+  .pptiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+  .ppuse .pt-btn{min-height:42px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -405,8 +523,10 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     <div class="pagehead">
       <div>
         <p class="pt-eyebrow" id="eyebrow">VALORANT</p>
-        <h1 id="title">News</h1>
-        <ul class="tally" id="tally"></ul>
+        <div class="headrow">
+          <h1 id="title">News</h1>
+          <ul class="tally" id="tally"></ul>
+        </div>
       </div>
     </div>
 
@@ -414,7 +534,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     <div id="notices"></div>
 
     <div class="bars" id="bars">
-      <input type="search" class="pt-input" id="q" placeholder="Find a word, a name, a source" aria-label="Find">
+      <input type="search" class="pt-input" id="q" placeholder="Find a name or a word" aria-label="Find a word, a name or a source">
       <div class="pt-segbar" role="group" aria-label="Show" id="show">
         <button class="pt-seg" data-v="todo" aria-pressed="true">To post <span class="n" data-n="todo"></span></button>
         <button class="pt-seg" data-v="older" aria-pressed="false" hidden title="Still to post, but the original post is more than 24 hours old">Older <span class="n" data-n="older"></span></button>
@@ -439,6 +559,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
 </div>
 
 <button class="newpill" id="newpill" type="button" hidden></button>
+<div id="pp" hidden role="dialog" aria-modal="true" aria-labelledby="pptitle"></div>
 <div id="lb" hidden role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1"></div>
 <div id="toast" hidden role="status" aria-live="polite"></div>
 <script>
@@ -582,6 +703,14 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     return fmt({ weekday: "short", day: "numeric", month: "short" }).format(ms) + " " + hm(ms);
   }
   const londonDay = (ms) => fmt({ weekday: "short", day: "numeric", month: "short" }).format(ms);
+  // The card's clock, short enough to share a row with the age: "14:05", "Thu 20:44", "12 Dec".
+  function shortTime(ms, now) {
+    if (!ms) return "";
+    now = now || Date.now();
+    if (dayKey(ms) === dayKey(now)) return hm(ms);
+    if (now - ms < 6 * DAY) return fmt({ weekday: "short" }).format(ms) + " " + hm(ms);
+    return fmt({ day: "numeric", month: "short" }).format(ms);
+  }
 
   function ago(ms, now) {
     if (!ms) return "never";
@@ -628,6 +757,126 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   }
   const viewText = (m) => viewParts(m).map((p) => p.n + " " + p.label).join(" · ");
 
+  // ── photos: what each slot shows and how it was checked (ROUND3 contract 1) ──────────────
+  // A slot's check, as a small badge on the photo, so George can double-check at a glance.
+  const CHECKS = {
+    face: { label: "Face checked", tone: "green", title: "The face matches this person's reference photo." },
+    caption: { label: "Caption only", tone: "amber", title: "Picked by Riot's caption and the desk's rules. Nobody checked the face." },
+    logo: { label: "Logo", tone: "plain", title: "The team's logo card." },
+    event: { label: "Event", tone: "plain", title: "An event or arena frame, no person in it." },
+  };
+  const PHOTO_KINDS = ["photo", "logo", "event"];
+  const text = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 300);
+  // One slot's or option's info: {kind, caption, credit, check, subject, key, label}, or null.
+  function photoInfoOne(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    const kind = PHOTO_KINDS.includes(x.kind) ? x.kind : "photo";
+    const check = CHECKS[x.check] ? x.check : kind === "logo" ? "logo" : kind === "event" ? "event" : "";
+    return { kind, check, caption: text(x.caption), credit: text(x.credit, 200), subject: text(x.subject, 80),
+      key: text(x.key, 400), label: text(x.label, 120), byHand: /^george$/i.test(String(x.photoSetBy || x.setBy || "")) };
+  }
+  // `photoInfo` on a feed row: {"1": {...}, "2": {...}} -> {1: info|null, 2: info|null}. A slot George set by
+  // hand (contract 2: photoSetBy "george", on the slot or as {"1": "george"} on the row) says so.
+  function photoInfoOf(d) {
+    const p = d && d.photoInfo && typeof d.photoInfo === "object" ? d.photoInfo : {};
+    const by = d && d.photoSetBy && typeof d.photoSetBy === "object" ? d.photoSetBy : {};
+    const one = (s) => {
+      const i = photoInfoOne(p[s] || p[Number(s)]);
+      if (i && /^george$/i.test(String(by[s] || ""))) i.byHand = true;
+      return i;
+    };
+    return { 1: one("1"), 2: one("2") };
+  }
+  const checkInfo = (check) => CHECKS[check] || null;
+  // "team:Weibo Gaming" -> "Weibo Gaming"; a person's handle stays as it is.
+  const subjectName = (s) => text(s, 80).replace(/^(team|event):\s*/i, "");
+  const subjectKind = (s) => (/^team:/i.test(String(s || "")) ? "team" : /^event:/i.test(String(s || "")) ? "event" : "person");
+
+  // The /board/photos/<id> answer (contract 3), checked and grouped as George reads it: each person on the
+  // card, then each team (its logo card first), then event frames. At most 8 photos a group besides the logo;
+  // a key shows once. {id, slots: {1, 2}, groups: [{key, name, kind, options}], subjects, count} or null.
+  const GROUP_MAX = 8;
+  function photoOptions(p) {
+    if (!p || typeof p !== "object" || Array.isArray(p) || p.error) return null;
+    const slotsIn = p.slots && typeof p.slots === "object" ? p.slots : {};
+    const slots = { 1: photoInfoOne(slotsIn["1"] || slotsIn[1]), 2: photoInfoOne(slotsIn["2"] || slotsIn[2]) };
+    const subjects = (Array.isArray(p.subjects) ? p.subjects : []).map((s) => text(s, 80)).filter(Boolean);
+    const groups = new Map();
+    const seen = new Set();
+    for (const raw of Array.isArray(p.options) ? p.options : []) {
+      const o = photoInfoOne(raw);
+      if (!o || !o.key || seen.has(o.key)) continue;
+      seen.add(o.key);
+      const kind = o.kind === "event" ? "event" : o.kind === "logo" || subjectKind(o.subject) === "team" ? "team" : "person";
+      const gkey = kind === "event" ? "event:" : kind + ":" + subjectName(o.subject).toLowerCase();
+      if (!groups.has(gkey)) {
+        // The card's own spelling of the name ("Sharks", not the library's "sharks").
+        const own = subjects.find((s) => subjectName(s).toLowerCase() === subjectName(o.subject).toLowerCase());
+        groups.set(gkey, { key: gkey, kind, name: kind === "event" ? "Event frames" : subjectName(own || o.subject) || "Other photos",
+          subject: o.subject, logo: null, options: [] });
+      }
+      const g = groups.get(gkey);
+      if (o.kind === "logo" && !g.logo) g.logo = o;
+      else if (g.options.length < GROUP_MAX) g.options.push(o);
+    }
+    // The card's own subjects first, in the desk's order, within people and within teams.
+    const rank = (g) => {
+      const i = subjects.findIndex((s) => subjectName(s).toLowerCase() === g.name.toLowerCase());
+      return i < 0 ? subjects.length : i;
+    };
+    const order = { person: 0, team: 1, event: 2 };
+    const list = [...groups.values()].map((g, i) => ({ g, i }))
+      .sort((a, b) => order[a.g.kind] - order[b.g.kind] || rank(a.g) - rank(b.g) || a.i - b.i)
+      .map(({ g }) => ({ key: g.key, kind: g.kind, name: g.name, subject: g.subject,
+        options: g.logo ? [g.logo, ...g.options] : g.options }));
+    return { id: Number(p.id) || 0, slots, groups: list, subjects, count: list.reduce((n, g) => n + g.options.length, 0) };
+  }
+  // An option's image: /board/opt64/<key>, the key as one path segment (the desk unquotes each segment).
+  const optPath = (key) => "/board/opt64/" + encodeURIComponent(String(key || ""));
+
+  // ROUND3 contract 2: the page never prints "Photo on its way". A slot without bytes is a quiet placeholder
+  // that opens the card's photo options, and the desk's notes that promise a photo later are not shown.
+  const WAIT_NOTE = /on its way|looking for (more |a |another )?(photo|poster|image)s?/i;
+  function slotNote(reason) {
+    const s = text(reason, 300);
+    if (!s || WAIT_NOTE.test(s) || /^no (image|photo|poster)|no photos? yet/i.test(s)) return "No photo yet";
+    if (/missing from storage/i.test(s)) return "Photo file missing";
+    if (/not found/i.test(s)) return "Draft gone";
+    return s.length > 60 ? s.slice(0, 57) + "…" : s;
+  }
+  // The desk's photo note for a card (imgMsg), or "" when it only says a photo is coming.
+  const photoNote = (msg) => (WAIT_NOTE.test(String(msg || "")) ? "" : text(msg, 200));
+
+  // The desk's hold reasons, in plain words (the original stays in the tooltip).
+  const HOLDS = [
+    [/^team "([^"]+)" is not in roster_teams and the post gives no flag/i, (m) => `No flag for ${m[1]}: the team is not in the desk's roster yet.`],
+    [/^person "([^"]+)" is not in roster_people and the post gives no flag/i, (m) => `No flag for ${m[1]}: not in the desk's roster yet.`],
+    [/^team is not named in the post/i, () => "The post does not name the team."],
+    [/^copy still fails after one rewrite:\s*/i, (m, s) => "The copy failed the desk's checks twice: " + s.slice(m[0].length)],
+  ];
+  function holdText(reason) {
+    const s = String(reason || "").replace(/^held:\s*/i, "").trim();
+    for (const [re, fn] of HOLDS) { const m = s.match(re); if (m) return fn(m, s); }
+    return s;
+  }
+
+  // A clip's shape and length from the desk's video meta (w, h, durationMs): "1280 / 720", "0:40".
+  function videoShape(v) {
+    const w = Number(v && v.w) || 0, h = Number(v && v.h) || 0;
+    return w > 0 && h > 0 ? `${w} / ${h}` : "";
+  }
+  function videoLength(v) {
+    const s = Math.round((Number(v && v.durationMs) || 0) / 1000);
+    return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+  }
+
+  // ROUND3 contract 6: a quote an aggregator relayed carries "via RocketBullets", outside the copy.
+  function viaLabel(d) {
+    const acct = text(d && d.viaAccount, 60).replace(/^@/, "");
+    if (acct) return "via " + acct;
+    return String((d && d.via) || "") === "xquote" ? "via X" : "";
+  }
+
   // ── the card model ──────────────────────────────────────────────────────
   // ctx: {now, newAt: Map id -> when the page saw it arrive, local: Map id -> {edit, linkLine, copiedAt}}
   function model(d, ctx) {
@@ -642,14 +891,16 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     const copiedAt = Math.max(ts(d.copiedAt), ts(local.copiedAt));
     const subject = String(d.photoSubject || "").trim();
     const second = String(d.secondSubject || "").trim();
-    const text = pasteText(d, local);
+    const copy = pasteText(d, local);
     const v = `${Math.max(1, Number(d.rev) || 1)}.${String(d.imgV || "1")}`;
+    const via = viaLabel(d);
     return {
       id: Number(d.id),
       lane,
       laneLabel: laneInfo(lane).one,
       status,
-      held: status === "held" ? String(d.holdReason || "").replace(/^held:\s*/i, "") || "Held by the desk" : "",
+      held: status === "held" ? holdText(d.holdReason) || "Held by the desk" : "",
+      heldRaw: status === "held" ? String(d.holdReason || "").replace(/^held:\s*/i, "") : "",
       dupe: d.column === "duplicate",
       label: String(d.label || "").trim(),
       rumor: !!d.rumor && String(d.label || "").toUpperCase() !== "RUMOR",
@@ -679,12 +930,17 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
       viewsAt: ts(d.viewsAt),
       viewsPerHour: Number.isFinite(Number(d.viewsPerHour)) && d.viewsPerHour != null ? Number(d.viewsPerHour) : null,
       imgMsg: String(d.imgMsg || ""),
+      photoNote: photoNote(d.imgMsg),
+      photoInfo: photoInfoOf(d),
+      posterShape: videoShape(d.video),
+      clipLength: videoLength(d.video),
+      via,
       v,
-      text,
+      text: copy,
       caption: String(d.caption || ""),
       edited: typeof local.edit === "string" && local.edit !== String(d.caption || ""),
-      link: linkIn(text) ? bare(linkIn(text)) : "",
-      search: [text, subject, second, sourcesOf(d).map((s) => s.who).join(" "), d.title || ""].join(" ").toLowerCase(),
+      link: linkIn(copy) ? bare(linkIn(copy)) : "",
+      search: [copy, subject, second, sourcesOf(d).map((s) => s.who).join(" "), d.title || "", via].join(" ").toLowerCase(),
     };
   }
 
@@ -893,10 +1149,11 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
 
   const api = {
     LANES, LANE_KEYS, TZ, FRESH_MS, FRESH_LANES, NEW_MS, laneOf, laneInfo, ts, eventAt, freshAt, statusOf, safeUrl,
-    sourcesOf, LINK_RE, linkIn, bare, withoutLink, withLink, pasteText, londonTime, londonDay, dayKey, hm, ago, age,
+    sourcesOf, LINK_RE, linkIn, bare, withoutLink, withLink, pasteText, londonTime, londonDay, shortTime, dayKey, hm, ago, age,
     compact, viewParts, viewText, model, sortModels, SHOW, laneCounts, laneName, healthSummary, slug, photoName,
     videoName, joinParts, feedQuery, laneFeed, mergeLanes, arrivals, remember, DENSITY, DENSITY_KEYS, columns,
-    masonry, restack,
+    masonry, restack, CHECKS, GROUP_MAX, photoInfoOne, photoInfoOf, checkInfo, subjectName, subjectKind, photoOptions,
+    optPath, slotNote, photoNote, holdText, videoShape, videoLength, viaLabel,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VD = api;
@@ -1198,8 +1455,10 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   }
 
   // ── photos: thumbs in the grid, full size for the lightbox and saves ───
-  const IMG = new Map();       // "id:slot:v:size" -> {state, url, blob, reason, bytes}
-  const queue = [];
+  // One queue for every small image the page asks the desk for (card thumbs, the photo options' thumbs), at
+  // most 3 at a time; the options of an open panel go first.
+  const IMG = new Map();       // "id:slot:v:size" or "opt:<key>" -> {state, url, blob, reason, bytes}
+  const queue = [];            // [{key, go}]
   let active = 0;
   const b64Blob = (b64, mime) => {
     const bin = atob(b64);
@@ -1207,24 +1466,24 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return new Blob([out], { type: mime || "image/jpeg" });
   };
+  // One image as JSON (/board/img64 and /board/opt64 answer alike): {blob} | {missing, reason} | {unknown}.
+  async function img64(path, q, cache) {
+    const first = await deskGet(path, { ...q, part: "0" }, cache);
+    if (first && first.error && /^unknown (image )?path/i.test(first.error)) return { unknown: true };
+    if (!first) throw { code: "no_image", message: "No photo came back." };
+    if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet.") };
+    if (first.error) throw { code: "desk_error", message: String(first.error) };
+    const parts = [first];
+    for (let i = 1; i < (Number(first.parts) || 1); i++) parts.push(await deskGet(path, { ...q, part: String(i) }, cache));
+    const { mime, base64 } = VD.joinParts(parts);
+    return { blob: b64Blob(base64, mime) };
+  }
   async function fetchPhoto(id, slot, v, size) {
     const thumb = size === "thumb";
     if (!S.noImg64) {
-      const path = `/board/img64/${id}/${slot}`;
-      const q = thumb ? { s: "thumb", v } : { v };
-      const first = await deskGet(path, { ...q, part: "0" }, thumb ? THUMB_CACHE : NO_CACHE);
-      if (first && first.error && /^unknown (image )?path/i.test(first.error)) S.noImg64 = true;
-      else if (!first) throw { code: "no_image", message: "No photo came back." };
-      else if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet.") };
-      else if (first.error) throw { code: "desk_error", message: String(first.error) };
-      else {
-        const parts = [first];
-        for (let i = 1; i < (Number(first.parts) || 1); i++) {
-          parts.push(await deskGet(path, { ...q, part: String(i) }, thumb ? THUMB_CACHE : NO_CACHE));
-        }
-        const { mime, base64 } = VD.joinParts(parts);
-        return { blob: b64Blob(base64, mime) };
-      }
+      const got = await img64(`/board/img64/${id}/${slot}`, thumb ? { s: "thumb", v } : { v }, thumb ? THUMB_CACHE : NO_CACHE);
+      if (got.unknown) S.noImg64 = true;
+      else return got;
     }
     // An engine without /board/img64: MCP image content from board_image.
     const res = await read(() => mcp.callTool(DESK, "board_image",
@@ -1242,15 +1501,15 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     if (code === "desk_error" || code === "no_image") return e.message;
     return code === "server_unavailable" || code === "upstream_error" ? "The desk did not answer." : readError(e, DESK);
   }
-  function getPhoto(id, slot, v, size) {
-    const key = `${id}:${slot}:${v}:${size}`;
+  // A cached image fetch: the entry under `key` in IMG, filled once by `fetcher` ({blob} | {missing, reason}).
+  function cached(key, fetcher) {
     let e = IMG.get(key);
     if (e && (e.state === "ok" || e.state === "missing")) return Promise.resolve(e);
     if (e && e.p) return e.p;
     e = { state: "loading" };
     IMG.set(key, e);
-    e.p = fetchPhoto(id, slot, v, size).then((r) => {
-      if (r.missing) Object.assign(e, { state: "missing", reason: r.reason });
+    e.p = fetcher().then((r) => {
+      if (r.missing || r.unknown) Object.assign(e, { state: "missing", reason: r.reason || "No preview." });
       else Object.assign(e, { state: "ok", blob: r.blob, url: URL.createObjectURL(r.blob), bytes: r.blob.size });
       return e;
     }, (err) => {
@@ -1259,59 +1518,73 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     }).finally(() => { e.p = null; paintKey(key); });
     return e.p;
   }
-  function wantThumb(btn) {
-    const key = btn.dataset.img + ":thumb";
+  const getPhoto = (id, slot, v, size) => cached(`${id}:${slot}:${v}:${size}`, () => fetchPhoto(id, slot, v, size));
+  // A photo option's thumb (ROUND3 contract 3): /board/opt64/<key>?s=thumb, the /board/img64 shape.
+  const getOpt = (key) => cached("opt:" + key, () => img64(VD.optPath(key), { s: "thumb" }, THUMB_CACHE));
+  // Puts a fetch in the queue (first: ahead of the rest, for the panel George is looking at).
+  function want(key, go, first) {
     const e = IMG.get(key);
-    if (e && e.state !== "error") return;
-    if (queue.includes(btn.dataset.img)) return;
+    if (e && e.state !== "error" && e.state !== "queued") return;
+    const at = queue.findIndex((j) => j.key === key);
+    if (at >= 0) { if (first && at > 0) queue.unshift(...queue.splice(at, 1)); return; }
     IMG.set(key, { state: "queued" });
-    queue.push(btn.dataset.img);
+    if (first) queue.unshift({ key, go }); else queue.push({ key, go });
     paintKey(key);
     pump();
   }
+  function wantThumb(btn, first) {
+    const [id, slot, v] = btn.dataset.img.split(":");
+    want(btn.dataset.img + ":thumb", () => getPhoto(id, slot, v, "thumb"), first);
+  }
   function pump() {
     while (active < 3 && queue.length) {
-      const k = queue.shift();
-      const [id, slot, v] = k.split(":");
-      const key = k + ":thumb";
-      IMG.delete(key);
+      const job = queue.shift();
+      IMG.delete(job.key);
       active++;
-      getPhoto(id, slot, v, "thumb").finally(() => { active--; pump(); });
-      paintKey(key);
+      job.go().finally(() => { active--; pump(); });
+      paintKey(job.key);
     }
   }
-  function shortReason(r) {
-    const s = String(r || "");
-    if (/on its way/i.test(s)) return /poster/i.test(s) ? "Poster on its way" : "Photo on its way";
-    if (/^no image|no photo|^no image \d/i.test(s)) return "No photo yet";
-    if (/missing from storage/i.test(s)) return "Photo file missing";
-    if (/not found/i.test(s)) return "Draft gone";
-    return s.length > 60 ? s.slice(0, 57) + "…" : s || "No photo";
+  // Short words for a slot or a save (never "on its way": ROUND3 contract 2).
+  const shortReason = (r) => VD.slotNote(r);
+  // Paints one image box from its IMG entry: a card's photo (.shot), a panel photo (.ppshot) or an option (.ppthumb).
+  function paintBox(box, e, quiet) {
+    const state = !e || e.state === "queued" ? "loading" : e.state;
+    box.dataset.state = state;
+    const ph = box.querySelector(".ph");
+    let img = box.querySelector("img");
+    if (state === "ok") {
+      if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; box.prepend(img); }
+      if (img.getAttribute("src") !== e.url) img.src = e.url;
+      if (ph) ph.hidden = true;
+    } else {
+      if (img) img.remove();
+      if (ph) {
+        ph.hidden = false;
+        ph.textContent = state === "missing" ? quiet : state === "error" ? "Did not load · retry" : "";
+      }
+    }
   }
   function paintShot(btn) {
     const none = btn.dataset.none;
     const e = none ? { state: "missing", reason: none } : IMG.get(btn.dataset.img + ":thumb");
-    const state = !e || e.state === "queued" ? "loading" : e.state;
-    btn.dataset.state = state;
-    const ph = btn.querySelector(".ph");
-    let img = btn.querySelector("img");
-    if (state === "ok") {
-      if (!img) { img = document.createElement("img"); img.alt = ""; img.decoding = "async"; btn.prepend(img); }
-      if (img.getAttribute("src") !== e.url) img.src = e.url;
-      ph.hidden = true;
-      btn.removeAttribute("title");
-    } else {
-      if (img) img.remove();
-      ph.hidden = false;
-      ph.textContent = state === "missing" ? shortReason(e.reason)
-        : state === "error" ? "Did not load. Tap to try again" : "Loading";
-      if (e && e.reason) btn.title = e.reason; else btn.removeAttribute("title");
-    }
+    // A slot with no bytes is a quiet placeholder that opens the photo options (a clip has no options).
+    paintBox(btn, e, btn.dataset.clip ? "No poster yet" : "Choose a photo");
+    const state = btn.dataset.state;
+    if (state === "missing" && !btn.dataset.clip) btn.title = "No photo in this slot. Click to choose one.";
+    else if (state === "error") btn.title = (e && e.reason) || "Did not load";
+    else btn.removeAttribute("title");
   }
   function paintKey(key) {
-    const base = key.replace(/:(thumb|full)$/, "");
+    if (key.startsWith("opt:")) {
+      const k = key.slice(4);
+      for (const box of document.querySelectorAll(`.ppthumb[data-opt="${CSS.escape(k)}"]`)) paintBox(box, IMG.get(key), "No preview");
+      return;
+    }
     if (!key.endsWith(":thumb")) return;
+    const base = key.replace(/:thumb$/, "");
     for (const btn of document.querySelectorAll(`.shot[data-img="${CSS.escape(base)}"]`)) paintShot(btn);
+    for (const box of document.querySelectorAll(`.ppshot[data-img="${CSS.escape(base)}"]`)) paintBox(box, IMG.get(key), "No photo in this slot");
   }
   const io = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {
@@ -1403,7 +1676,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     const api = await downloadsApi();
     if (!api) return "photos need the download permission";
     if (!m.hasImages) return "no photos on this card yet";
-    label("Getting photos");
+    label("Loading");
     const got = await Promise.all([1, 2].map((s) => getPhoto(m.id, s, m.v, "full")));
     const good = got.map((e, i) => ({ e, slot: i + 1 })).filter((x) => x.e.state === "ok");
     if (!good.length) return "photos could not be fetched: " + shortReason(got[0].reason).toLowerCase();
@@ -1423,7 +1696,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     const api = await downloadsApi();
     if (!api) return "the clip needs the download permission";
     label("Getting clip");
-    const v = await getVideo(m.id, (i, n) => label(`Clip part ${i} of ${n}`));
+    const v = await getVideo(m.id, (i, n) => label(`Clip ${i} of ${n}`));
     if (!v.blob) return v.reason;
     label("Saving clip");
     const r = await saveBlob(api, VD.videoName(m, v.mime), v.blob);
@@ -1622,8 +1895,8 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
       c.fresh ? li(c.fresh, "new", "fresh") : "",
       held ? li(held, "held") : "",
       freshLane() && c.older ? li(c.older, "older") : "",
-      li(c.postedToday, "posted today"),
-      li(c.copiedToday, "copied today"),
+      li(c.postedToday, "posted today", "wide"),
+      li(c.copiedToday, "copied today", "wide"),
     ].join("") : "");
     for (const k of ["todo", "older", "posted", "skipped"]) {
       const el = document.querySelector(`[data-n="${k}"]`);
@@ -1710,24 +1983,47 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     setHTML($("#notices"), out.join(""));
   }
 
+  // A relayed quote's aggregator (contract 6) is named once, as "via RocketBullets", linking to its post.
+  const viaOf = (m) => {
+    const acct = m.via.replace(/^via\s+/i, "").toLowerCase();
+    return m.via ? m.sources.find((s) => s.who.replace(/^@/, "").toLowerCase() === acct) || null : null;
+  };
+  function viaHtml(m) {
+    if (!m.via) return "";
+    const s = viaOf(m);
+    return s && s.url ? `<a class="via" href="${esc(s.url)}" target="_blank" rel="noopener" title="Relayed by ${esc(s.who)}: open its post">${esc(m.via)}</a>`
+      : `<span class="via">${esc(m.via)}</span>`;
+  }
   function sourceHtml(m) {
-    return m.sources.slice(0, 3).map((s) => {
+    const skip = viaOf(m);
+    return m.sources.filter((s) => s !== skip).slice(0, 3).map((s) => {
       const name = s.lane === "x" && s.who ? "@" + s.who.replace(/^@/, "") : s.who + (SOURCE_KIND[s.lane] ? " · " + SOURCE_KIND[s.lane] : "");
       return s.url
         ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(name || "Source")}</a>`
         : `<span>${esc(name)}</span>`;
-    }).join('<span class="sep">·</span>');
+    }).join("");     // spaced, no dots: a dot left at the end of a wrapped line read as a typo
+  }
+  // The check badge on a photo (ROUND3 contract 1): small, on the picture, never part of what is copied or saved.
+  function checkBadge(info) {
+    const c = info && VD.checkInfo(info.check);
+    return c ? `<span class="ck" data-tone="${c.tone}" title="${esc(c.title)}">${esc(c.label)}</span>` : "";
   }
   function shotsHtml(m) {
     const none = m.hasImages ? "" : (m.imgMsg || (m.hasVideo ? "No poster yet" : "No photos yet"));
-    const attr = (slot) => `data-img="${m.id}:${slot}:${esc(m.v)}"${none ? ` data-none="${esc(none)}"` : ""}`;
+    const attr = (slot) => `data-img="${m.id}:${slot}:${esc(m.v)}" data-slot="${slot}"${none ? ` data-none="${esc(none)}"` : ""}`;
     if (m.hasVideo) {
-      return `<div class="shots"><button class="shot" type="button" ${attr(1)} data-clip="${m.id}" `
-        + `aria-label="Clip ${m.id}: open the poster and play the clip"><span class="ph">Loading</span>`
-        + `<span class="play" aria-hidden="true"></span><span class="tag">Clip</span></button></div>`;
+      // A clip's poster keeps the video's own shape (16:9 mostly) instead of a 5:7 slice of it.
+      const shape = m.posterShape ? ` style="--shape:${esc(m.posterShape)}"` : "";
+      return `<div class="shots" data-clip="1"><button class="shot" type="button" ${attr(1)} data-clip="${m.id}"${shape} `
+        + `aria-label="Clip ${m.id}: open the poster and play the clip"><span class="ph"></span>`
+        + `<span class="play" aria-hidden="true"></span><span class="tag">Clip${m.clipLength ? " · " + esc(m.clipLength) : ""}</span></button></div>`;
     }
-    return `<div class="shots">${[1, 2].map((s) => `<button class="shot" type="button" ${attr(s)} `
-      + `aria-label="Photo ${s} of card ${m.id}, enlarge"><span class="ph">Loading</span></button>`).join("")}</div>`;
+    return `<div class="shots">${[1, 2].map((s) => {
+      const info = m.photoInfo[s];
+      const what = info && info.caption ? `: ${info.caption}` : "";
+      return `<button class="shot" type="button" ${attr(s)} aria-label="Photo ${s} of card ${m.id}${esc(what)}. Check it or choose another">`
+        + `<span class="ph"></span>${checkBadge(info)}</button>`;
+    }).join("")}</div>`;
   }
   function linkPanel(m) {
     const ui = S.linkUI.get(m.id);
@@ -1779,7 +2075,8 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     if (m.copiedAt) pills.push(`<span class="pt-pill" data-tone="green">Copied ${esc(VD.londonTime(m.copiedAt))}</span>`);
     if (m.edited) pills.push('<span class="pt-pill" data-tone="blue">Edited</span>');
     const arrived = m.createdAt ? "Reached the desk " + VD.londonTime(m.createdAt) : "";
-    const posted = m.postedKnown ? `Posted ${VD.londonTime(m.freshAt)} London time` : arrived;
+    const posted = (m.postedKnown ? `Posted ${VD.londonTime(m.freshAt)} London time` : `Happened ${VD.londonTime(m.eventAt)} London time`)
+      + (arrived ? ` · ${arrived.toLowerCase()}` : "");
     const primary = busy && busy.label ? esc(busy.label) : m.hasVideo ? "Copy + video" : "Copy + images";
     // News the desk set aside for its age is still his to post: Posted, never "Back to post" (the desk
     // would set it aside again).
@@ -1789,27 +2086,30 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
       ? `<button class="pt-btn pt-btn-ghost" type="button" data-act="restore" data-id="${m.id}"${dis}>Back to post</button>`
       : `<button class="pt-btn pt-btn-ghost" type="button" data-act="posted" data-id="${m.id}"${dis}>Posted</button>`
         + `<button class="pt-btn pt-btn-ghost" type="button" data-act="skip" data-id="${m.id}"${dis}>Skip</button>`;
+    // The meta line: where it came from on the left, how old it is on the right (the London time on hover).
+    // Every card in a tab is that tab's, so the lane is not repeated on each card.
+    const when = m.freshAt || m.eventAt;
     return `<article data-id="${m.id}" data-held="${m.status === "held"}" data-new="${m.isNew}">
     <div class="meta">
-      <span class="lane">${esc(m.laneLabel)}</span><span class="sep">·</span>
-      ${m.freshAt ? `<span class="age tnum" data-age="${m.freshAt}" title="${esc(posted)}"></span><span class="sep">·</span>` : ""}
-      <span class="tnum" title="${esc(arrived)}">${esc(VD.londonTime(m.eventAt) || "Time unknown")}</span>
-      ${m.sources.length ? `<span class="sep">·</span>${sourceHtml(m)}` : ""}
+      <span class="src">${sourceHtml(m) || (m.via ? "" : `<span>${esc(m.laneLabel)}</span>`)}</span>
+      ${viaHtml(m)}
       <span class="idx tnum">#${m.id}</span>
+      <span class="when tnum" title="${esc(posted)}">${when ? `<span class="age" data-age="${when}"></span><span class="sep">·</span>` : ""}`
+        + `<span>${esc(VD.shortTime(m.eventAt) || "Time unknown")}</span></span>
     </div>
     ${viewsHtml(m)}
-    <div class="body">
+    <div class="body${m.hasVideo ? " clip" : ""}">
       ${shotsHtml(m)}
       <p class="quote" data-q="${m.id}">${esc(m.text)}</p>
     </div>
     <div class="pills">${pills.join("")}</div>
-    ${m.status === "held" ? `<div class="hold">Held: ${esc(m.held)}</div>` : ""}
-    ${m.imgMsg && m.hasImages ? `<p class="imgnote">${esc(m.imgMsg)}</p>` : ""}
+    ${m.status === "held" ? `<div class="hold" title="${esc(m.heldRaw)}">Held: ${esc(m.held)}</div>` : ""}
+    ${m.hasVideo && m.photoNote ? `<p class="imgnote">${esc(m.photoNote)}</p>` : ""}
     ${linkPanel(m)}
     <div class="acts">
       <button class="pt-btn pt-btn-primary" type="button" data-grab="${m.id}"${dis}>${primary}</button>
       <button class="pt-btn pt-btn-outline" type="button" data-edit="${m.id}"${dis}>Edit</button>
-      <button class="pt-btn pt-btn-ghost" type="button" data-copy="${m.id}"${dis}>Text only</button>
+      <button class="pt-btn pt-btn-ghost" type="button" data-copy="${m.id}"${dis}>Text only</button><span class="brk" aria-hidden="true"></span>
       <button class="pt-btn pt-btn-outline" type="button" data-link="${m.id}"${dis}>${m.link ? "New link" : "Add link"}</button>
       ${m.edited ? `<button class="pt-btn pt-btn-ghost" type="button" data-unedit="${m.id}"${dis}>Undo edit</button>` : ""}
       <span class="later">${later}</span>
@@ -1925,6 +2225,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   function atWork() {
     const now = Date.now();
     if (S.busy.size) return true;                                        // a save or a copy running
+    if (PP.id) return true;                                              // the photo options are open
     if (now - Math.max(DK.pointerAt, DK.scrollAt) < IDLE_MS) return true;
     if (DK.hoverId && now - DK.pointerAt < OPEN_HOLD_MS) return true;       // reading the card under the pointer
     if (DK.copied.id && now - DK.copied.at < COPY_HOLD_MS) return true;
@@ -1948,7 +2249,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   }
   // The card George is on: under the pointer, pressed in the last 30 s, saving, linking or focused.
   function mine(id) {
-    if (id === DK.hoverId || S.busy.has(id) || S.editing.has(id)) return true;
+    if (id === DK.hoverId || id === PP.id || S.busy.has(id) || S.editing.has(id)) return true;
     const ui = S.linkUI.get(id);
     if (ui && ui.status !== "closed") return true;
     if (Date.now() - (DK.acted.get(id) || 0) < 30000) return true;
@@ -2144,7 +2445,248 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     empty.hidden = DK.ids.length > 0;
     if (!DK.ids.length) empty.textContent = emptyText(h, lane.length, counts[S.lane]);
     $("#more").hidden = shown.length <= limit;
-    $("#count").textContent = shown.length > list.length ? `${list.length} of ${shown.length}` : `${shown.length} card${shown.length === 1 ? "" : "s"}`;
+    // The Show bar already counts the cards: the count speaks only for a search or a long list.
+    $("#count").textContent = q ? `${shown.length} match${shown.length === 1 ? "" : "es"}`
+      : shown.length > list.length ? `${list.length} of ${shown.length}` : "";
+  }
+
+  // ── photo options (ROUND3 contracts 1-3) ────────────────────────────────
+  // Clicking a card's photo opens this panel: the two photos on the card with their caption, credit and check,
+  // a Swap button, and the desk's other photos grouped by subject (each person, each team with its logo card,
+  // event frames). One click puts an option in photo 1 or photo 2 (board_post setphoto), on the desk.
+  // Option thumbs come from /board/opt64, through the same queue as the card photos (3 at a time, panel first).
+  const PP = {
+    id: 0, slot: 1,              // the card, and the photo George clicked (its buttons lead)
+    from: null,                  // what had focus before, for when it closes
+    state: "closed",             // loading | ready | error | none | closed
+    data: null,                  // VD.photoOptions(answer)
+    err: "", busy: "", seq: 0,
+  };
+  const ppEl = () => $("#pp");
+  function openPanel(id, slot, from) {
+    const m = modelById(id);
+    if (!m || m.hasVideo) return;
+    Object.assign(PP, { id: m.id, slot: slot === 2 ? 2 : 1, from: from || document.activeElement, state: "loading",
+      data: null, err: "", busy: "" });
+    DK.acted.set(m.id, Date.now());
+    const pp = ppEl();
+    pp.hidden = false;
+    document.documentElement.classList.add("pp-open");
+    drawPanel();
+    const sheet = pp.querySelector(".ppsheet");
+    if (sheet) sheet.focus();
+    loadPanel();
+  }
+  function closePanel() {
+    const pp = ppEl();
+    if (pp.hidden) return;
+    pp.hidden = true;
+    pp.innerHTML = "";
+    document.documentElement.classList.remove("pp-open");
+    const id = PP.id, slot = PP.slot, from = PP.from;
+    Object.assign(PP, { id: 0, state: "closed", data: null, err: "", busy: "", from: null });
+    PP.seq++;
+    // He is back on that card: the deck waits a moment before it settles anything that came in meanwhile.
+    DK.pointerAt = Date.now();
+    DK.acted.set(id, Date.now());
+    // Back to the photo George clicked (the card may have been redrawn with its new photo meanwhile).
+    const back = (from && from.isConnected && from)
+      || document.querySelector(`#grid article[data-id="${id}"] .shot[data-slot="${slot}"]`);
+    if (back) back.focus({ preventScroll: true });
+    render();
+  }
+  async function loadPanel() {
+    const seq = ++PP.seq, id = PP.id;
+    PP.state = "loading"; PP.err = "";
+    drawPanel();
+    let state = "ready", data = null, err = "";
+    try {
+      const p = await deskGet(`/board/photos/${id}`, {}, NO_CACHE);
+      if (p && p.error && /^unknown path/i.test(String(p.error))) state = "none";
+      else if (p && p.error) { state = "error"; err = "The desk said: " + String(p.error); }
+      else if (!(data = VD.photoOptions(p))) { state = "error"; err = "The desk sent photo options the page cannot read."; }
+    } catch (e) {
+      state = "error";
+      err = readError(e, DESK);
+    }
+    if (seq !== PP.seq || PP.id !== id) return;
+    Object.assign(PP, { state, data, err });
+    drawPanel();
+  }
+  // The slot as the panel shows it: the desk's answer when there is one, else the card's own photoInfo.
+  function panelSlot(m, slot) {
+    return (PP.data && PP.data.slots[slot]) || (m && m.photoInfo[slot]) || null;
+  }
+  function slotFigure(m, slot) {
+    const info = panelSlot(m, slot);
+    const c = info && VD.checkInfo(info.check);
+    const img = `${m.id}:${slot}:${m.v}`;
+    const lead = slot === PP.slot;
+    const what = !info ? "The desk sent no details for this photo yet."
+      : info.kind === "logo" ? "Team logo card" : "";
+    return `<figure class="ppslot"${lead ? ' data-lead="true"' : ""}>
+      <button class="ppshot" type="button" data-img="${esc(img)}" data-ppfull="${slot}" data-fk="full${slot}"
+        aria-label="Photo ${slot} now on the card, open it full size"><span class="ph"></span>${checkBadge(info)}</button>
+      <figcaption>
+        <span class="ppn">Photo ${slot}${c ? ` · <b data-tone="${c.tone}">${esc(c.label)}</b>` : ""}</span>
+        ${info && info.caption ? `<span class="ppcap">${esc(info.caption)}</span>` : ""}
+        ${info && info.subject && !info.caption ? `<span class="ppcap">${esc(VD.subjectName(info.subject))}</span>` : ""}
+        ${info && info.credit ? `<span class="ppcred">${esc(info.credit)}</span>` : ""}
+        ${info && info.byHand ? '<span class="ppcred">You picked this one.</span>' : ""}
+        ${what ? `<span class="ppcred">${esc(what)}</span>` : ""}
+      </figcaption>
+    </figure>`;
+  }
+  // Which slot an option is in now (its key matches the slot's), for the "In photo 1" mark.
+  function inSlot(m, key) {
+    for (const s of [1, 2]) { const i = panelSlot(m, s); if (i && i.key && i.key === key) return s; }
+    return 0;
+  }
+  function tileHtml(m, o) {
+    const c = VD.checkInfo(o.check);
+    const now = inSlot(m, o.key);
+    const label = o.label || o.caption || VD.subjectName(o.subject) || (o.kind === "logo" ? "Logo" : "Photo");
+    const cap = o.caption && o.caption !== label ? o.caption : "";
+    const tip = [o.caption || label, o.credit, c && c.label].filter(Boolean).join(" · ");
+    const busy = PP.busy;
+    const btn = (s) => {
+      const mine = busy === `set:${s}:${o.key}`;
+      const lead = s === PP.slot;
+      return `<button class="pt-btn ${lead ? "pt-btn-primary" : "pt-btn-outline"}" type="button" data-set="${s}"
+        data-key="${esc(o.key)}" data-fk="set${s}:${esc(o.key)}"${busy || now === s ? " disabled" : ""}
+        aria-label="Use ${esc(label)} as photo ${s}">${mine ? "Setting" : now === s ? `In ${s}` : `Photo ${s}`}</button>`;
+    };
+    return `<li class="pptile"${now ? ` data-now="${now}"` : ""}>
+      <div class="ppthumb" data-opt="${esc(o.key)}" data-kind="${esc(o.kind)}" title="${esc(tip)}"><span class="ph"></span>${checkBadge(o)}
+        ${now ? `<span class="nowtag">In photo ${now}</span>` : ""}</div>
+      <span class="pplabel">${esc(label)}</span>
+      ${cap ? `<span class="ppsub">${esc(cap)}</span>` : ""}
+      ${o.credit ? `<span class="ppsub">${esc(o.credit)}</span>` : ""}
+      <span class="ppuse">${btn(1)}${btn(2)}</span>
+    </li>`;
+  }
+  function groupsHtml(m) {
+    const names = (PP.data ? PP.data.subjects : [m.subject, m.second]).filter(Boolean).map(VD.subjectName);
+    const who = names.length ? names.join(" or ") : "this card";
+    if (PP.state === "loading") {
+      return `<p class="ppstate">Finding other photos of ${esc(who)}…</p><ul class="pptiles" aria-hidden="true">`
+        + '<li class="pptile"><div class="ppthumb" data-state="loading"></div></li>'.repeat(4) + "</ul>";
+    }
+    if (PP.state === "none") {
+      return `<p class="ppstate" data-tone="blue">Other photos and logos are not on the desk yet. They come with the desk's photos update.</p>`;
+    }
+    if (PP.state === "error") {
+      return `<p class="ppstate" data-tone="red">${esc(PP.err)}</p>`
+        + `<p><button class="pt-btn pt-btn-outline" type="button" data-ppretry="1" data-fk="retry">Try again</button></p>`;
+    }
+    if (!PP.data || !PP.data.count) return `<p class="ppstate">No other photos of ${esc(who)} yet.</p>`;
+    const kindName = { person: "Player", team: "Team", event: "" };
+    return PP.data.groups.map((g) => `<section class="ppgroup" aria-label="${esc(g.name)}">
+        <h3>${esc(g.name)}${kindName[g.kind] ? ` <span>${kindName[g.kind]}</span>` : ""}<span class="n tnum">${g.options.length}</span></h3>
+        <ul class="pptiles">${g.options.map((o) => tileHtml(m, o)).join("")}</ul>
+      </section>`).join("");
+  }
+  // The sheet is made once per opening; a redraw replaces its parts, never the scrolling body, so the list
+  // stays where George scrolled it and focus stays on the control he used (found again by its data-fk).
+  function drawPanel() {
+    const pp = ppEl();
+    if (pp.hidden || !PP.id) return;
+    const m = modelById(PP.id);
+    let sheet = pp.querySelector(".ppsheet");
+    if (!sheet || Number(sheet.dataset.id) !== PP.id) {
+      pp.innerHTML = `<div class="ppsheet" tabindex="-1" role="document" data-id="${PP.id}" data-fk="sheet">`
+        + '<header class="pphead"></header><div class="ppbody"><section class="ppcur" aria-label="On the card now"></section>'
+        + '<div class="ppgroups"></div></div></div>';
+      sheet = pp.querySelector(".ppsheet");
+    }
+    const a = document.activeElement;
+    const fk = a && pp.contains(a) && a.dataset ? a.dataset.fk || "" : "";
+    const names = m ? [m.subject, m.second].filter(Boolean).map(VD.subjectName) : [];
+    setHTML(sheet.querySelector(".pphead"), `<div class="min0"><p class="pt-eyebrow">Photos · #${PP.id}${m ? " · " + esc(m.laneLabel) : ""}</p>`
+      + `<h2 id="pptitle">${m ? esc(names.join(" · ") || "Photos on this card") : "This post has left the desk"}</h2></div>`
+      + '<button class="ppx" type="button" data-ppclose="1" aria-label="Close the photo options" data-fk="close">Close</button>');
+    setHTML(sheet.querySelector(".ppcur"), !m ? "" : `<div class="ppslots">${slotFigure(m, 1)}${slotFigure(m, 2)}</div>
+      ${PP.state !== "ready" ? "" : `<div class="ppswap"><button class="pt-btn pt-btn-outline" type="button" data-swap="1" data-fk="swap"${PP.busy ? " disabled" : ""}>${PP.busy === "swap" ? "Swapping" : "Swap photos"}</button>
+        <span class="pphint">Photo 1 is the one X shows first.</span></div>`}
+      ${PP.err && PP.state === "ready" ? `<p class="ppstate" data-tone="red" role="alert">${esc(PP.err)}</p>` : ""}
+      ${m.photoNote ? `<p class="ppnote">Desk note: ${esc(m.photoNote)}</p>` : ""}`);
+    setHTML(sheet.querySelector(".ppgroups"), m ? groupsHtml(m) : "");
+    if (fk && !pp.contains(document.activeElement)) {
+      const again = [...pp.querySelectorAll("[data-fk]")].find((el) => el.dataset.fk === fk && !el.disabled);
+      (again || sheet).focus({ preventScroll: true });
+    }
+    // Images: the card's two photos (already loaded, mostly), then each option's thumb, ahead of the deck's.
+    for (const box of pp.querySelectorAll(".ppshot[data-img]")) {
+      const e = IMG.get(box.dataset.img + ":thumb");
+      paintBox(box, e, "No photo in this slot");
+      if (!e || e.state === "error") { const [id, slot, v] = box.dataset.img.split(":"); want(box.dataset.img + ":thumb", () => getPhoto(id, slot, v, "thumb"), true); }
+    }
+    const boxes = [...pp.querySelectorAll(".ppthumb[data-opt]")];
+    for (const box of boxes.slice().reverse()) {
+      const key = box.dataset.opt;
+      const e = IMG.get("opt:" + key);
+      paintBox(box, e, "No preview");
+      if (!e || e.state === "error") want("opt:" + key, () => getOpt(key), true);
+    }
+  }
+  // One click: an option into photo 1 or 2 (board_post setphoto), or swap the two (swapphotos).
+  async function panelAct(body, busy) {
+    if (PP.busy || !PP.id) return;
+    if (!mcp) return toast("This view cannot reach the desk");
+    const id = PP.id;
+    PP.busy = busy; PP.err = "";
+    DK.acted.set(id, Date.now());
+    drawPanel();
+    let ok = false;
+    try {
+      const res = await mcp.callTool(DESK, "board_post", { path: `/board/draft/${id}`, body }, NO_CACHE);
+      const p = payloadOf(res) || {};
+      if (p.error) throw { code: "desk_error", message: String(p.error) };
+      if (p.draft) upsert(p.draft);
+      ok = true;
+      if (PP.id === id && PP.data) {
+        const fresh = p.draft ? VD.photoInfoOf(p.draft) : { 1: null, 2: null };
+        if (body.action === "swapphotos") {
+          const [a, b] = [PP.data.slots[1], PP.data.slots[2]];
+          PP.data.slots = { 1: b, 2: a };
+        } else {
+          const opt = PP.data.groups.flatMap((g) => g.options).find((o) => o.key === body.key);
+          PP.data.slots[body.slot] = { ...(opt || {}), ...(fresh[body.slot] || {}), key: body.key };
+        }
+      }
+      toast(body.action === "swapphotos" ? "Photos swapped" : `Photo ${body.slot} set`);
+    } catch (e) {
+      const code = (e && e.code) || "upstream_error";
+      const msg = code === "desk_error" ? "The desk said: " + e.message
+        : code === "server_unavailable" || code === "upstream_error" ? "The desk did not answer. The photo may have changed anyway, so the board is checking."
+          : readError(e, DESK);
+      if (PP.id === id) PP.err = msg;
+      toast(msg);
+      refreshFeed(VD.laneOf(modelById(id) || {}));
+    } finally {
+      if (PP.id === id) PP.busy = "";
+      render();
+      drawPanel();
+    }
+    // The desk's own view of the slots (keys, captions), quietly.
+    if (ok && PP.id === id) {
+      try {
+        const p = await deskGet(`/board/photos/${id}`, {}, NO_CACHE);
+        const data = VD.photoOptions(p);
+        if (data && PP.id === id && !PP.busy) { PP.data = data; drawPanel(); }
+      } catch { /* the panel keeps what it showed */ }
+    }
+  }
+  // Keyboard: Tab stays in the panel, Escape closes it (the full-size photo first, when one is open).
+  function trapTab(e) {
+    const pp = ppEl();
+    if (pp.hidden || !$("#lb").hidden) return;
+    const items = [...pp.querySelectorAll("button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")]
+      .filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !pp.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !pp.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
   }
 
   // ── lightbox ────────────────────────────────────────────────────────────
@@ -2159,6 +2701,8 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     lbKey = "";
     if (lbFrom && lbFrom.isConnected) lbFrom.focus();
   }
+  // The full-size photo (from the panel) or a clip's poster (from the card). The photo's caption, credit and
+  // check sit under it, so George can double-check who is in it.
   async function openLb(btn) {
     const [id, slot, v] = btn.dataset.img.split(":");
     const thumb = IMG.get(btn.dataset.img + ":thumb");
@@ -2166,10 +2710,15 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     const lb = $("#lb");
     lbFrom = btn;
     const key = lbKey = btn.dataset.img + (btn.dataset.clip ? ":clip" : "");
-    lb.innerHTML = `<div class="lbin"><img alt="" id="lbimg"><p id="lbcap"></p>`
+    const m = modelById(id);
+    const info = btn.dataset.clip || !m ? null : PP.id === m.id ? panelSlot(m, Number(slot)) : m.photoInfo[slot];
+    const c = info && VD.checkInfo(info.check);
+    const about = info ? [info.caption, info.credit].filter(Boolean).join(" · ") : "";
+    lb.innerHTML = `<div class="lbin"><img alt="" id="lbimg"><p id="lbcap"></p>${about ? `<p class="lbabout">${esc(about)}</p>` : ""}`
       + `${btn.dataset.clip ? '<p><button class="pt-btn pt-btn-primary" type="button" data-play="' + esc(id) + '">Play clip</button></p>' : ""}</div>`;
     $("#lbimg").src = thumb.url;
-    $("#lbcap").textContent = btn.dataset.clip ? "Clip poster · tap outside to close" : `Photo ${slot} · loading full size`;
+    const head = `Photo ${slot}${c ? " · " + c.label : ""}`;
+    $("#lbcap").textContent = btn.dataset.clip ? "Clip poster · tap outside to close" : `${head} · loading full size`;
     lb.hidden = false;
     lb.focus();
     if (btn.dataset.clip) return;
@@ -2177,8 +2726,8 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     if (lbKey !== key || lb.hidden) return;
     if (full.state === "ok") {
       $("#lbimg").src = full.url;
-      $("#lbcap").textContent = `Photo ${slot} · full size · ${Math.round(full.bytes / 1024)} KB · tap outside to close`;
-    } else $("#lbcap").textContent = `Photo ${slot} · full size did not load: ${full.reason || "no answer"}`;
+      $("#lbcap").textContent = `${head} · full size · ${Math.round(full.bytes / 1024)} KB · tap outside to close`;
+    } else $("#lbcap").textContent = `${head} · full size did not load: ${full.reason || "no answer"}`;
   }
   async function playClip(btn) {
     const id = Number(btn.dataset.play);
@@ -2278,6 +2827,24 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
       if (!t.closest("video")) closeLb();
       return;
     }
+    if (t.closest("#pp")) {
+      DK.acted.set(PP.id, Date.now());
+      if (!t.closest(".ppsheet") || t.closest("[data-ppclose]")) return closePanel();
+      const full = t.closest("[data-ppfull]");
+      if (full) {
+        if (full.dataset.state === "ok") return openLb(full);
+        if (full.dataset.state === "error") { IMG.delete(full.dataset.img + ":thumb"); return drawPanel(); }
+        return;
+      }
+      const set = t.closest("button[data-set]");
+      if (set && !set.disabled) return panelAct({ action: "setphoto", slot: set.dataset.set, key: set.dataset.key }, `set:${set.dataset.set}:${set.dataset.key}`);
+      const swap = t.closest("button[data-swap]");
+      if (swap && !swap.disabled) return panelAct({ action: "swapphotos" }, "swap");
+      if (t.closest("[data-ppretry]")) return loadPanel();
+      const thumb = t.closest(".ppthumb[data-opt]");
+      if (thumb && thumb.dataset.state === "error") { IMG.delete("opt:" + thumb.dataset.opt); return drawPanel(); }
+      return;
+    }
     const seg = t.closest(".pt-seg");
     if (seg) {
       const bar = seg.parentElement.id;
@@ -2303,10 +2870,12 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     if (shot) {
       if (shot.dataset.state === "error") {
         IMG.delete(shot.dataset.img + ":thumb");
-        return wantThumb(shot);
+        wantThumb(shot, true);
       }
+      // A photo opens its card's photo options; a clip's poster opens to play.
+      if (!shot.dataset.clip) return openPanel(Number(shot.dataset.img.split(":")[0]), Number(shot.dataset.slot) || 1, shot);
       if (shot.dataset.state === "ok") return openLb(shot);
-      if (shot.dataset.state === "missing") return toast(shot.title || "No photo yet");
+      if (shot.dataset.state === "missing") return toast(shot.title || "No poster yet");
       return;
     }
     const radio = t.closest('input[type=radio][name^="lk-"]');
@@ -2343,8 +2912,17 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
     if (b.dataset.act) return act(m, b.dataset.act);
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeLb();
+    if (e.key === "Escape") {
+      if (!$("#lb").hidden) closeLb();
+      else if (PP.id) closePanel();
+      return;
+    }
+    if (e.key === "Tab" && PP.id) trapTab(e);
   });
+  // His hand in the photo options counts as work on that card (the deck holds still behind it).
+  for (const ev of ["pointerdown", "keydown"]) {
+    $("#pp").addEventListener(ev, () => { DK.keyAt = Date.now(); if (PP.id) DK.acted.set(PP.id, Date.now()); }, { passive: true });
+  }
   // Where George's hand is, for the deck's hold (atWork).
   const deckEl = $("#deck");
   deckEl.addEventListener("pointermove", (e) => {
@@ -2388,7 +2966,7 @@ article[data-new="true"] .meta .age{color:var(--status-active)}
   });
   setInterval(render, 30000);
   // Dev harness only (build.py sets the flag in dist/dev.html): a window onto the page's state.
-  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, unFeeds, atWork, atTop, get active() { return active; } };
+  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, PP, unFeeds, atWork, atTop, openPanel, closePanel, get active() { return active; } };
 
   boot();
 })();
