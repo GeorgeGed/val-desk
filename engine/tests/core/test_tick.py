@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from desk import board
+from desk import tick as tick_mod
 from desk.drafts import get_draft, get_extras
 from desk.ops import add_spend
 from desk.store import ERRORS, ITEMS, STORIES, TICKS, acquire_lock
@@ -96,7 +97,8 @@ def test_held_duplicate_and_lead_columns(desk, fake):
     assert dup["status"] == "duplicate" and dup["draftId"] == original["id"]
     assert dup["reason"].startswith(f"Same story as #{original['id']}")
     [lead] = by_col["skipped"]
-    assert lead["holdReason"].startswith("Lead only: scored 3/10") and lead["caption"] == "Small tweak to agent X"
+    assert lead["holdReason"].startswith("Lead only: scored 30 of 100, under the drafting bar of 40.")
+    assert lead["caption"] == "Small tweak to agent X"
     assert desk.store.get(ITEMS, "x:5")["status"] == "rejected"
     assert len(fake.calls["write_draft"]) == 2        # the duplicate and the lead cost no drafting call
 
@@ -352,6 +354,26 @@ def test_redrawing_a_lead_moves_it_to_unsorted(desk, fake):
     [after] = feed(desk)
     assert after["column"] == "unsorted" and after["caption"] == "NEW 🚨: Small tweak to agent X"
     assert fake.calls["write_draft"][-1]["previous"] is None        # a lead was never written: draft it fresh
+
+
+def test_a_lead_says_its_real_score_and_the_bar(desk, fake):
+    # 18 Dec, #495: "scored 4/10, under the drafting bar of 4/10" was 35 against 40, both rounded for the board
+    fake.x_items = [fake.item(4, "Small tweak to agent X")]
+    fake.verdicts = {"x:4": {"kind": "GAME_UPDATE", "category": "update", "score": 35}}
+    run_tick(desk)
+    [lead] = feed(desk)
+    assert lead["holdReason"].startswith("Lead only: scored 35 of 100, under the drafting bar of 40. ")
+
+
+def test_the_x_sweep_gets_the_tick_s_time(desk, fake, monkeypatch):
+    # 18 Dec: the sweep ran up to 100 s after its settle, whatever the tick had left; it now ends X_SWEEP_END_S into
+    # the tick, and gets X_SWEEP_MIN_S after slow earlier steps
+    run_tick(desk)
+    budget = fake.calls["collect_x"][-1]["budget_s"]
+    assert tick_mod.X_SWEEP_END_S - 5 < budget <= tick_mod.X_SWEEP_END_S
+    monkeypatch.setattr(tick_mod, "X_SWEEP_END_S", 10.0)    # as if the steps before it had taken 80 s
+    run_tick(desk, now=desk.now() + timedelta(minutes=10))
+    assert fake.calls["collect_x"][-1]["budget_s"] == tick_mod.X_SWEEP_MIN_S
 
 
 def test_error_rows_are_capped_per_tick(desk, fake, monkeypatch):

@@ -341,3 +341,32 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - LEONES: no row. Liquipedia has no LEONES team page (only the team template on the qualifier pages) and so
     no country. vlr.gg lists it as "International".
 - **Bylines** stay title-cased ("Saadhak"); contract 6's example now matches (`docs/lanes/ROUND3.md`).
+
+## Phase 3: the 18 Dec board analysis (docs/lanes/analysis-1218.md, "Still wrong, left alone")
+
+- **Lead notes give the real numbers** (`desk/tick.py`, the triage step): "Lead only: scored 35 of 100, under the
+  drafting bar of 40." The old note rounded both to the board's /10 ("scored 4/10, under the drafting bar of 4/10").
+- **Riot's own figures are news** (`news/triage.py` `official_figures`). A post with an amount on a figure topic
+  (peak viewers, prize pool, registrations, revenue, a record) is a REPORT scored at least 50 when a "league"
+  account posts or quotes it (Riot, the VCT leagues, Leo Faria, GinTomek), or when it names Riot or VCT staff as
+  its source. A signal source then does not cap it as a lead.
+- **A pro's or coach's own LFT post is roster news** (`own_lft`): the speaker's own first-person "LFT", "F/A" or
+  "free agent" post, scored at least 45. A team's recruiting call, a reporter's "LFT: X" and a question stay as
+  the model said.
+- On today's 287 cached verdicts, 6 change: #495 and nandoshowww's post on the 10.2M record, notunked's LFT post,
+  and VALORANTLeaksEN's $96M post (#493's story) now draft; Leo Faria's own two posts go from 45 to 50. The
+  phase-1 replay set is unchanged.
+- **The X sweep is bounded** (`news/x.py`, `desk/tick.py` `X_SWEEP_END_S`):
+  - All 62 of today's stops at 100 s came from the old in-place 503 waits (5 s, then 10 s), before rev 00021
+    went live at 19:05 UTC. After that the retry chain (back of the sweep, halves, then singles) ran on to the
+    budget: the 19:14 fast tick took 169 s.
+  - The sweep now ends 90 s into the tick, its settle included, with at least 25 s.
+  - Retries get 30 s after the first reads, never past the end.
+  - A read still paging at the end stops there, and its older posts become a hole.
+  - Live stepMs, 20:00-20:34 UTC: a clean full intake is 72-110 s. Most clean evening sweeps still read all 23
+    queries inside 90 s; the slowest (20:20, intake 110 s) would leave a few for the next sweep. The 20:30 tick
+    (4 X give-ups, intake 114 s, 162 s in all) is the kind the bound shortens.
+  - The replay (scratchpad `sim_sweep.py`) puts 503 episodes at about 91-93 s, against up to 114 s before. Fast
+    sweeps in a storm come in at about 51 s, against 108 s.
+- Not changed: the settle (11 s of every tick), `SINGLES_MAX`, `SWEEP_TRIES`. Clean full ticks are still
+  101-139 s in the evening: photofetch (10-28 s) and drafts (up to 33 s) come after the intake.

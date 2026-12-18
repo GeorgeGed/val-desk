@@ -14,6 +14,9 @@ Deterministic rules on top of the model's verdicts:
     qualifiers run (news/field.py, desk/results.py covers every series of the field): not a news card. A team
     qualifying for or going out of Kickoff stays news. A quote a trusted aggregator relays is a Quotes-tab draft
     (verdict "quote").
+  - Board analysis, 18 Dec: official VCT figures and records (viewership peaks, prize pools, team counts,
+    revenue) from Riot or VCT staff are news, signal sources included (official_figures); a pro player's or
+    coach's own LFT or free-agent post is roster news, not an advertisement (own_lft).
 """
 from __future__ import annotations
 
@@ -204,6 +207,67 @@ QUOTE_SCORE = 50
 GRIEVANCE_SCORE = 45
 
 
+# Official VCT figures and records (George, 18 Dec: he posted Leo Faria's year-end figures himself, 10.2M peak
+# viewers, 2,500+ teams and $390M shared with teams; #495, "Riot announced that Masters London set a VCT viewership
+# record with 10.2 million peak viewers", stayed a lead at 35, and nandoshowww's post of the same article was rejected
+# as a throwback). A viewership peak, a prize pool, a count of teams or players, or money shared or earned is news
+# when Riot or VCT staff give it: the post (or the post it quotes) is a league account's own (official_accounts kind
+# "league": Riot, the VCT leagues, Leo Faria, GinTomek), or it names Riot or VCT staff as its source. The figure is a
+# sum or a count with its unit, never a bare number.
+_AMOUNT = re.compile(
+    r"(?:US\$|\$|€|£)\s?\d[\d.,]*\s*(?:k|m|bn|million|billion|thousand|milh(?:ão|ões)|millones?|milyon|milyar)?\b"
+    r"|\b\d[\d.,]*\+?\s?(?:k|m|bn|million|billion|milh(?:ão|ões)|millones?|milyon|milyar)\b"
+    r"|\b\d[\d.,]*\+?\s+(?:teams|players|viewers|people|registrations|equipes|jogadores|pessoas|espectadores)\b", re.I)
+_FIGURE_TOPIC = re.compile(
+    r"\b(?:peak|viewers(?:hip)?|audience|watch(?:ed)?\s+hours|hours\s+watched|prize\s+(?:pool|money)|registered|"
+    r"registrations?|revenue|shared\s+with\s+(?:the\s+)?teams|digital\s+goods|record(?:[- ](?:breaking|setting))?|"
+    r"audi[eê]ncia|espectadores|recorde|r[eé]cord|premia[cç][aã]o|inscri[cç](?:[aã]o|[oõ]es))\b", re.I)
+_RIOT_NAME = (r"(?:riot(?:\s+games)?|leo\s+faria|@?lhfaria|@?gintomek|the\s+vct|vct|valorant\s+esports|"
+              r"valorant\s+champions\s+tour)")
+_GIVES = r"(?:announc\w*|reveal\w*|sa(?:id|ys)|shared|confirm\w*|publish\w*|anunci\w*|revel\w*|publicad\w*|divulg\w*)"
+_FROM_RIOT = re.compile(rf"\b{_RIOT_NAME}\b[^\n]{{0,40}}?\b{_GIVES}\b"
+                        rf"|\b(?:according\s+to|per|via|segundo|seg[uú]n|conforme|de\s+acordo\s+com)\b[^\n]{{0,40}}?"
+                        rf"\b{_RIOT_NAME}\b", re.I)
+OFFICIAL_FIGURES_SCORE = 50
+FIGURES_REJECTS = ("other", "throwback_or_old", "vague_no_event", "hype_or_promo")
+
+
+def official_figures(text: str, item: RawItem, official_accounts: dict[str, dict] | None) -> bool:
+    """The post gives an official VCT figure or record that Riot or VCT staff gave (see _AMOUNT)."""
+    if not (_AMOUNT.search(text or "") and _FIGURE_TOPIC.search(text or "")):
+        return False
+    accts = official_accounts or {}
+    quoted = item.get("quoted") if isinstance(item.get("quoted"), dict) else {}
+    for who in (item.get("author"), (quoted or {}).get("author")):
+        acct = accts.get(str(who or "").lstrip("@").lower())
+        if acct and acct.get("kind") == "league":
+            return True
+    return bool(_FROM_RIOT.search(text or ""))
+
+
+# A pro player's or coach's own LFT or free-agent post is roster news (George, 18 Dec: notunked's "LFT F/A ... open for
+# offers in any region", an Elevate coach's post that RocketBullets retweeted, was rejected as an advertisement for its
+# contact details and references). The speaker is the source's own (a player's account) or the author of a trusted
+# aggregator's retweet, writing in the first person; a team's or a league's recruiting call stays an advertisement.
+_LFT_SELF = re.compile(
+    r"^\W{0,4}(?:#?LFT|F/A|free\s+agent)\b"
+    r"|\b(?:i\s*(?:'m|am)|im|i\s+will\s+be|i'll\s+be)\s+(?:(?:now|officially|currently|still)\s+)*(?:a\s+)?"
+    r"(?:LFT|free\s+agent|F/A|looking\s+for\s+(?:a\s+)?(?:new\s+)?(?:team|home|org\w*|opportunit\w*))\b"
+    r"|\b(?:agente\s+(?:livre|libre)|estou\s+livre|procurando\s+(?:um\s+)?(?:time|equipe)|buscando\s+equipo)\b",
+    re.I | re.M)
+_FIRST_PERSON = re.compile(r"\bI\b|\bI'(?:m|ve|ll)\b|\b(?:[Mm]y|[Mm]e|[Ii]m|[Ee]u|[Mm]eu|[Mm]inha|[Yy]o|[Mm]i)\b")
+_RECRUITING = re.compile(r"\b(?:we\s*(?:'re|are)\s+(?:now\s+)?(?:LFT|looking\s+for)|LFT\s+(?:an?|one|two|1|2)\s+\w+|"
+                         r"tryouts?\s+(?:are\s+)?open|apply\s+(?:now|here))\b", re.I)
+LFT_SCORE = 45
+LFT_REJECTS = ("advertisement", "hype_or_promo", "other", "vague_no_event")
+
+
+def own_lft(text: str) -> bool:
+    """The post's own words (not a post it quotes) say its writer is LFT or a free agent, in the first person."""
+    own = re.split(r"\n\nQuoting @", text or "")[0]
+    return bool(_LFT_SELF.search(own) and _FIRST_PERSON.search(own) and not _RECRUITING.search(own))
+
+
 def via_aggregator(item: RawItem, aggregators: Any) -> str:
     """The aggregator (as configured) that posted or retweeted this item, or ""."""
     aggs = {str(a).strip().lstrip("@").lower(): str(a).strip().lstrip("@") for a in aggregators or [] if str(a).strip()}
@@ -387,10 +451,20 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
                  and bool(_OFFICIAL_RELAY.search(re.split(r"\n\nQuoting @", text)[0])))
         if not relay:
             certainty = "reported"
+    figures = tier != "stats" and certainty != "rumour" and official_figures(text, item, official_accounts)
+    if figures and (is_news or reject in FIGURES_REJECTS):
+        kind = "REPORT" if kind in ("NONE", "RESULT") else kind
+        is_news, reject = True, "none"
+        if str(raw.get("category") or "other") == "other":
+            raw = {**raw, "category": "official"}
+        if score < OFFICIAL_FIGURES_SCORE:
+            score = OFFICIAL_FIGURES_SCORE
+            notes.append("an official VCT figure or record from Riot or VCT staff: news")
     # Round 3: setting discoveryDrafts (default on) lets Reddit and the VLR forum draft. Every Reddit lead of 14-18
-    # Dec scored exactly 39 under this cap, Fnatic's sale and Team Liquid's 2027 roster among them.
+    # Dec scored exactly 39 under this cap, Fnatic's sale and Team Liquid's 2027 roster among them. Riot's own
+    # figures are not capped: the post names Riot or VCT staff as their source (official_figures).
     capped = tier == "signal" or (tier == "discovery" and not discovery_drafts)
-    if is_news and capped and not relays_report(text) and score >= min_score:
+    if is_news and capped and not relays_report(text) and not figures and score >= min_score:
         score = max(0, min_score - 1)
         notes.append(f"{tier} source: a lead, not a source (score capped below {min_score})")
     if (aggregator_news and is_news and kind == "REPORT" and (raw.get("person") or raw.get("team"))
@@ -408,6 +482,14 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     retweeted = bool(item.get("via_account")) and bool(via_aggregator(item, aggregators))
     if not speaker and retweeted:
         speaker = str(item.get("author") or "").lstrip("@")
+    acct = (official_accounts or {}).get(str(item.get("author") or "").lstrip("@").lower()) or {}
+    if not is_news and speaker and reject in LFT_REJECTS and acct.get("kind") not in ("team", "league") \
+            and own_lft(text):
+        is_news, reject, kind = True, "none", "LFT"
+        score = max(score, LFT_SCORE)
+        who = item.get("author") if retweeted else (src or {}).get("speaker") or (src or {}).get("handle")
+        raw = {**raw, "person": raw.get("person") or who or item.get("author"), "category": "roster"}
+        notes.append("a player's or coach's own LFT post: roster news, not an advertisement")
     if not is_news and speaker and reject in ("question_or_speculation", "other", "interview_without_event",
                                               "hype_or_promo") and grievance(text):
         is_news, reject, kind = True, "none", "STATEMENT"

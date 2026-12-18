@@ -553,7 +553,7 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     # The lead: a lean draft in skipped that says why.
     lead = get_draft(desk, items[f"x:{BBL_ID}"]["draftId"])
     assert lead["column"] == "skipped"
-    assert lead["holdReason"].startswith("Lead only: scored 3/10, under the drafting bar of 4/10.")
+    assert lead["holdReason"].startswith("Lead only: scored 30 of 100, under the drafting bar of 40.")
 
     # The board's view through the real MCP tool: the board's Draft type, field for field.
     d = feed_draft(draft_id)

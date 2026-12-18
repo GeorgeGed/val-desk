@@ -46,7 +46,7 @@ from . import photofetch
 from . import results as results_lane
 from . import stats as stats_lane
 from .context import SOURCES_STATE, Desk
-from .drafts import (GENERIC_MARKET, board_score, desk_lane, find_stories, get_draft, get_extras, market_title,
+from .drafts import (GENERIC_MARKET, desk_lane, find_stories, get_draft, get_extras, market_title,
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, put_stand_ins, ready_slot,
@@ -72,6 +72,11 @@ CLOCKS: dict[str, tuple[int, str]] = {
     "lptransfers": (30, "lpTransfersOn"),
 }
 SOURCE_MIN_LEFT_S = 60.0                # a due source waits for the next tick when less time than this is left
+# The X sweep ends X_SWEEP_END_S after the tick starts, its settle included, so the steps after it fit the 2 min
+# slot (18 Dec: 83 of 492 ticks ran over, most of them on twitterapi.io 503s). What it does not read keeps its
+# watermarks for the next sweep (news/x.py collect_x); it gets X_SWEEP_MIN_S even after slow earlier steps.
+X_SWEEP_END_S = 90.0
+X_SWEEP_MIN_S = 25.0
 PRUNE_EVERY = timedelta(hours=1)
 OLD_SWEEP_EVERY = timedelta(minutes=30)
 MAX_SOURCES = 8                    # a card lists at most this many sources, the first post first
@@ -646,6 +651,7 @@ class Tick:
             lookback = self.backfill_s or (news_x.SAFETY_LOOKBACK_S if safety else 0)
             extra = {"lookback_s": lookback} if lookback else {}
             extra["aggregators"] = self.cfg()["trusted_aggregators"]
+            extra["budget_s"] = max(X_SWEEP_MIN_S, X_SWEEP_END_S - (time.monotonic() - self.t0))
             got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
                                                                    full=full, now=self.now, cursors=cur, **extra), "x")
             items += got[0]
@@ -902,8 +908,10 @@ class Tick:
                 elif v.get("is_news"):
                     doc["status"] = "lead"
                     news += 1
-                    self._lead_draft(doc, v, f"Lead only: scored {board_score(score)}/10, under the drafting bar of "
-                                             f"{int(self.cfg()['draft_min_score']) / 10:g}/10. Restore it and ask for "
+                    # the real numbers, on the Settings scale (18 Dec: "scored 4/10, under the drafting bar of
+                    # 4/10" was 35 against 40, both rounded for the board)
+                    self._lead_draft(doc, v, f"Lead only: scored {score} of 100, under the drafting bar of "
+                                             f"{int(self.cfg()['draft_min_score'])}. Restore it and ask for "
                                              f"a redraw to write it.")
                 else:
                     doc.update(status="rejected", reason=str(v.get("reject_reason") or v.get("reason") or "not news"))
