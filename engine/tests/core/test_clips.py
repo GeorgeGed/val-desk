@@ -517,6 +517,19 @@ def test_render_caption_flags_names_once_and_credits_last(idx):
     assert [(s["kind"], s["name"], s["flag"]) for s in subjects] == [("person", "Meteor", "🇰🇷"), ("team", "QT DIG∞", "🇯🇵")]
 
 
+def test_render_caption_reads_namesakes_in_the_clips_team(idx):
+    """Clips 476 and 477 (18 Dec 2026, vctpacific, Pacific LCQ): Sharper's Thai Laz got ZETA's Japanese Laz's
+    flag. The judge's team and the teams the caption names now pick the row."""
+    raw = "{{Laz}} gets the hero ace for {{Sharper Esport}} against MZN in the VCT Pacific Last Chance Qualifier."
+    for team in ("Sharper Esport", ""):
+        _, body, subjects, hold = desk_clips.render_caption(raw, idx, "vctpacific", team)
+        assert body == ("Laz 🇹🇭 gets the hero ace for Sharper Esport 🇹🇭 against MZN in the VCT Pacific Last "
+                        "Chance Qualifier.") and hold == ""
+        assert [(s["kind"], s["team_code"], s["flag"]) for s in subjects] == [("person", "SHP", "🇹🇭"),
+                                                                             ("team", "SHP", "🇹🇭")]
+    assert desk_clips.render_caption("{{Laz}} aces", idx, "x", "ZETA DIVISION")[1] == "Laz 🇯🇵 aces"
+
+
 def test_render_caption_puts_the_flag_after_a_possessive_and_uses_roster_spelling(idx):
     _, body, _, _ = desk_clips.render_caption("{{MARTEEN}}'s ace for {{fnatic}}", idx, "FNATIC")
     assert body == "marteen's 🇨🇿 ace for fnatic 🇬🇧"
@@ -1131,6 +1144,25 @@ def test_a_kept_moment_that_never_says_valorant_is_held_for_george():
                {**trio, "author": "G2VALORANT"}, {**trio, "text": "@imthemarteen walks out"}):
         assert desk_clips.unproven_moment(ok, moment, mentions) == ""
     assert desk_clips.unproven_moment(trio, {"play": "ace"}, mentions) == ""          # a play shows the HUD
+
+
+def test_a_clubs_post_naming_its_own_valorant_player_is_valorant(idx):
+    """18 Dec 2026, Project Blender: @gentlemates' "KOZZY LE PRODIGE #M8WIN" (497) and @FUTesportsgg's "Wo0t
+    🤝aspas again..." (487) were held as "Check it is VALORANT" though each names the club's own rostered
+    player. George posted the kozzy play himself. Another club's player, a Rocket League post and a club the
+    desk has no account for stay held."""
+    mentions = desk_clips.mention_names([])
+    other = {"play": "other"}
+    kozzy = {"author": "gentlemates", "group": "team", "text": "KOZZY LE PRODIGE #M8WIN https://t.co/uxFlL4rJYH"}
+    fut = {"author": "FUTesportsgg", "group": "team", "text": "Wo0t 🤝aspas again... https://t.co/aqiComj1kF"}
+    assert desk_clips.unproven_moment(kozzy, other, mentions, idx) == ""
+    assert desk_clips.unproven_moment(fut, other, mentions, idx) == ""
+    held = "Check it is VALORANT"
+    assert desk_clips.unproven_moment(kozzy, other, mentions).startswith(held)                  # no roster to read
+    assert desk_clips.unproven_moment({**kozzy, "text": "aspas LE PRODIGE"}, other, mentions, idx).startswith(held)
+    assert desk_clips.unproven_moment({**kozzy, "text": "Notre premier titre inter avec ce trio 🩷"}, other,
+                                      mentions, idx).startswith(held)
+    assert desk_clips.unproven_moment({**kozzy, "author": "someclub"}, other, mentions, idx).startswith(held)
 
 
 def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypatch):

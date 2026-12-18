@@ -102,14 +102,37 @@ def _team_named(row: dict[str, Any], idx: RosterIndex, body: str) -> bool:
     return False
 
 
-def find_person(name: Any, idx: RosterIndex, body: str = "") -> dict[str, Any] | None:
-    """The roster person by this name. When several share it, the post decides: the flag it writes beside the
-    name, else the team it names (14 Dec replay: RRQ's "autumn 🇦🇺 (from GE)" got EDG's Korean coach Autumn's 🇰🇷),
-    else the person's own X account or full name (RRQ's welcome post: 'Kale "Autumn" Dunne ... @autumnfps')."""
+def team_codes(team: Any, idx: RosterIndex) -> set[str]:
+    """The roster team codes a caller's team context names: a code, a team name or alias, or a list of them."""
+    out: set[str] = set()
+    for t in ([team] if isinstance(team, str) else list(team or [])):
+        t = str(t or "").strip()
+        if not t:
+            continue
+        if any(str(x.get("code") or "").upper() == t.upper() for x in idx.get("teams") or []):
+            out.add(t.upper())
+            continue
+        row = find_team(t, idx)
+        if row and row.get("code"):
+            out.add(str(row["code"]).upper())
+    return out
+
+
+def find_person(name: Any, idx: RosterIndex, body: str = "", team_code: Any = "") -> dict[str, Any] | None:
+    """The roster person by this name. When several share it, the team the caller already knows decides first
+    (team_code: a vlr.gg series side, a clip's team, a subject's own team; a code, name or list of them), then the
+    post: the flag it writes beside the name, else the team it names (14 Dec replay: RRQ's "autumn 🇦🇺 (from GE)"
+    got EDG's Korean coach Autumn's 🇰🇷), else the person's own X account or full name (RRQ's welcome post: 'Kale
+    "Autumn" Dunne ... @autumnfps'). 18 Dec: with no post to read, Sharper's Thai Laz got ZETA's Japanese Laz,
+    his flag and his photos, on clips 476 and 477 and stats card 501; their team was known all along."""
     _ensure(idx)
-    if body:
+    if body or team_code:
         same = _namesakes(name, idx)
-        if len(same) > 1:
+        codes = team_codes(team_code, idx) if team_code and len(same) > 1 else set()
+        on_team = [r for r in same if str(r.get("team_code") or "").upper() in codes]
+        if len(on_team) == 1:
+            return on_team[0]
+        if body and len(same) > 1:
             flag = written_flag(name, body)
             hit = ([r for r in same if flag and r.get("flag") == flag] or [r for r in same if _team_named(r, idx, body)]
                    or [r for r in same if _self_named(r, body)])
@@ -222,17 +245,18 @@ def _ensure(idx: RosterIndex) -> RosterIndex:
     return idx
 
 
-def resolve_name(name: str, idx: RosterIndex) -> Subject | None:
-    """A person or team from the roster (exact before squashed, person before team), else None."""
+def resolve_name(name: str, idx: RosterIndex, team: Any = "") -> Subject | None:
+    """A person or team from the roster (exact before squashed, person before team), else None. team: the team
+    context the caller knows (find_person's team_code), which picks between namesakes."""
     if not name or not str(name).strip():
         return None
     _ensure(idx)
     n = norm_flags(name)
     if n in idx["person_exact"]:
-        return _person_subject(idx["people"][idx["person_exact"][n]])
+        return _person_subject(find_person(name, idx, team_code=team) if team else idx["people"][idx["person_exact"][n]])
     if n in idx["team_exact"]:
         return _team_subject(idx["teams"][idx["team_exact"][n]])
-    p = find_person(name, idx)
+    p = find_person(name, idx, team_code=team)
     if p:
         return _person_subject(p)
     t = find_team(name, idx)
@@ -240,7 +264,7 @@ def resolve_name(name: str, idx: RosterIndex) -> Subject | None:
         return _team_subject(t)
     tag = split_team_tag(name, idx)
     if tag:
-        p = find_person(tag["handle"], idx)
+        p = find_person(tag["handle"], idx, team_code=tag["team"].get("code") or team)
         if p:
             return _person_subject(p)
     return None

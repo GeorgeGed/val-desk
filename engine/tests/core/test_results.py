@@ -391,3 +391,35 @@ def test_vlr_down_shows_the_lane_as_failing(rdesk):
     assert note.startswith("Failing: vlr.gg /matches HTTP 503, /matches/results HTTP 503. 0 new cards.")
     _, note, _ = tick(rdesk)
     assert not note.startswith("Failing")
+
+
+def test_player_flag_reads_the_series_side_for_namesakes(rdesk):
+    """Stats card 501 (18 Dec 2026, Pacific LCQ): Sharper's Laz (vlr.gg: Thailand) got ZETA's Laz's 🇯🇵 because
+    the roster's first Laz won. The side he played for now picks the row; a roster row at another team whose flag
+    is not the one vlr.gg prints is someone else, so vlr.gg's flag stands and he is not that row's person."""
+    idx, _ = rdesk.roster_index()
+    assert results.player_flag("Laz", "th", idx, "SHP") == ("🇹🇭", "roster")
+    assert results.player_flag("Laz", "th", idx, "Sharper Esport") == ("🇹🇭", "roster")
+    assert results.player_flag("Laz", "jp", idx, "ZETA") == ("🇯🇵", "roster")
+    assert results.player_flag("Laz", "ph", idx, "MZN") == ("🇵🇭", "vlr.gg")     # a third Laz, at an unrostered team
+    assert results.player_flag("Laz", "jp", idx) == ("🇯🇵", "roster")            # no side given: as before
+    assert results.player_flag("Laz", "", idx, "MZN") == ("🇯🇵", "roster")        # nothing to compare: the roster
+    shp = {"name": "Sharper Esports", "code": "SHP", "flag": "🇹🇭"}
+    assert results.person_subject({"name": "Laz", "cc": "th"}, shp, idx) == {
+        "kind": "person", "name": "Laz", "handle": "Laz", "team_code": "SHP", "flag": "🇹🇭", "verified": True}
+    mzn = {"name": "MeatZn", "code": "MZN", "flag": "🇵🇭"}
+    assert results.person_subject({"name": "Laz", "cc": "ph"}, mzn, idx)["verified"] is False
+
+
+def test_project_blender_is_covered_by_default(rdesk):
+    """18 Dec 2026: George posted two Project Blender quarter-final results by hand; the news lane skipped the
+    same results (503, 504) as "the Results tab posts these" though the Results tab did not cover the event.
+    The default tier1Events now lists it; George can drop it in Settings."""
+    from desk.settings import BOARD_DEFAULTS
+    idx, _ = rdesk.roster_index()
+    s = {**BOARD_DEFAULTS}
+    assert results.covered("Project Blender 2026", ["FUT Esports", "Aurora Gaming"], s, idx) == (True, None)
+    assert results.covered("Project Blender 2026", ["Team Liquid", "CGN Esports"], s, idx) == (True, None)
+    assert results.covered("Project Blender 2026", ["FUT Esports", "Aurora Gaming"], {**s, "tier1Events": []},
+                           idx) == (False, None)
+    assert rdesk.settings()["tier1Events"] == ["Project Blender"]

@@ -121,6 +121,25 @@ def find_quote(body: str) -> dict[str, Any] | None:
     return {"author": m.group(1), "date": m.group(2), "url": m.group(3), "index": m.start()}
 
 
+def team_named(text: str, team: Any, official_accounts: dict[str, dict] | None = None) -> bool:
+    """The post names the team: as the writer wrote it, else by another of its names (its code or an alias, from
+    the team's entry in official_accounts) or its own X account. 18 Dec 2026: "Can you imagine a world with SEN
+    marteen?" (462: held, and George posted it by hand), "TL snatch victory ... move on to the Semi Final!" (490)
+    and "Team: @EDG_Edward (now @TraceEsports_)" (480) were held as "team is not named in the post"."""
+    if has_word(text, team):
+        return True
+    want = norm_event(team)
+    for handle, acct in (official_accounts or {}).items():
+        names = [str(n) for n in (acct or {}).get("names") or [] if n]
+        if (acct or {}).get("kind") != "team" or not want or want not in {norm_event(n) for n in names}:
+            continue
+        if any(len(n) >= 2 and has_word(text, n) for n in names):
+            return True
+        if re.search(r"@" + re.escape(str(handle)) + r"(?!\w)", text, re.I):
+            return True
+    return False
+
+
 def check_event(ev_in: dict[str, Any], *, title: str, body: str, tier: str | None, author: str | None,
                 lane: str | None, url: str | None, speaker: str | None, speaker_team: str | None,
                 posted_at: str | None, now: datetime, blocked: list[str] | None = None,
@@ -171,7 +190,8 @@ def check_event(ev_in: dict[str, Any], *, title: str, body: str, tier: str | Non
         return gate("reject", "no team named for this event")
     speaker_statement = kind == "STATEMENT" and bool(speaker_team)
     self_team = bool(speaker_team)
-    if ev.get("team") and not has_word(text, ev["team"]) and not speaker_statement and not self_team:
+    if ev.get("team") and not team_named(text, ev["team"], official_accounts) and not speaker_statement \
+            and not self_team:
         return gate("reject", "team is not named in the post")
     if kind == "COACH_CHANGE" and ev.get("person_role") not in ("head_coach", "assistant_coach", "staff"):
         return gate("reject", "coach change without a stated coaching role")

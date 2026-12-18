@@ -203,6 +203,42 @@ def test_namesakes_keep_the_old_row_first(idx):
     assert news_roster.find_person("Laz", idx, body)["team_code"] == "SHP"
 
 
+KOJI = ('LOS ANGELES, CALIFORNIA - AUGUST 11: Koji "Laz" Ushida of ZETA DIVISION competes at VALORANT Champions Los '
+        'Angeles Group Stage at the Shrine Expo Hall on August 11, 2023 in Los Angeles, California')
+
+
+def test_namesakes_follow_the_team_the_caller_knows(idx):
+    """18 Dec 2026: clips 476 and 477 (vctpacific, Pacific LCQ) and stats card 501 named Sharper's Laz with no post
+    to read, so he got ZETA's Laz's 🇯🇵 and Koji Ushida's photos. vlr.gg shows Sharper's Laz as Thai. The team the
+    caller knows now decides: a code, the team name vlr.gg or the clip judge writes, or a list of them."""
+    fp = news_roster.find_person
+    assert fp("Laz", idx, team_code="SHP")["flag"] == "🇹🇭"
+    assert fp("Laz", idx, team_code="Sharper Esport")["team_code"] == "SHP"
+    assert fp("Laz", idx, team_code=["", "MZN", "Sharper Esports"])["team_code"] == "SHP"
+    assert fp("Laz", idx, team_code="ZETA")["team_code"] == "ZETA"
+    assert fp("Laz", idx, team_code="MZN")["team_code"] == "ZETA"          # no Laz at that team: the first row
+    assert fp("Leaf", idx, team_code="SHP")["team_code"] == "SHP"
+    assert fp("Boaster", idx, team_code="SHP")["team_code"] == "M8"        # one person by the name: unchanged
+    assert news_roster.resolve_name("Laz", idx, team="SHP")["flag"] == "🇹🇭"
+    assert news_roster.resolve_name("Laz", idx)["team_code"] == "ZETA"
+    assert news_roster.resolve_name("SHP Laz", idx)["team_code"] == "SHP"   # the tag names the team
+
+
+def test_photos_of_a_namesake_follow_the_subjects_team(idx):
+    """The photo picker re-reads a person by handle: with the subject's team it is Sharper's Laz, so Riot's frame
+    of Koji "Laz" Ushida of ZETA DIVISION is a namesake's (homonym_conflict) and never fills his slot."""
+    from news import photos as news_photos
+    sub = {"kind": "person", "name": "Laz", "handle": "Laz", "team_code": "SHP", "flag": "🇹🇭"}
+    person = news_photos._person_of("Laz", sub, idx)
+    assert (person["team_code"], person["flag"], person["unrostered"]) == ("SHP", "🇹🇭", False)
+    assert news_photos.homonym_conflict(KOJI, [], person, idx, ["Sharper Esports", "SHP"])
+    zeta = news_photos._person_of("Laz", None, idx)
+    assert zeta["team_code"] == "ZETA" and not news_photos.homonym_conflict(KOJI, [], zeta, idx, ["ZETA DIVISION"])
+    # A card of another team whose flag is not the roster row's: someone else of that name, so no photos of Koji
+    other = news_photos._person_of("Laz", {**sub, "team_code": "MZN", "flag": "🇵🇭"}, idx)
+    assert other["unrostered"] and other["team_code"] == "MZN"
+
+
 def test_new_teams_people_have_a_verified_flag_or_none(people):
     """A flag on a new team's person is Liquipedia's nationality (flag_verified); without one it stays empty and
     unverified, so the card holds rather than guessing."""

@@ -9,7 +9,8 @@ the trophy onstage after being crowned champions of the VALORANT Champions Shang
 `pick_moments` ranks them by a team the story names (+4), then its event (+2), then its city or year (+1),
 the rest in turn so two stories about Champions do not always show the same pair, and always returns two
 different trophies. None when the story names no event, no winning team and is not about the game's
-history: an arena frame under a bracket announcement is honest; a random trophy is not.
+history (a year or a city alone is no fit): an arena frame under a bracket announcement is honest; a random
+trophy is not.
 Only `_k` URLs exist for these (a `_c` built from the `_k` secret answers 410), so thumb = url.
 """
 from __future__ import annotations
@@ -58,9 +59,10 @@ _MOMENTS: list[tuple[str, str, str, int, str, str, tuple[str, ...], str]] = [
 
 EVENT_LABEL = {"champions": "VALORANT Champions", "masters": "VALORANT Masters", "lockin": "VCT LOCK//IN"}
 
-# A story about the game's history, whichever event it names.
+# A story about the game's history, whichever event it names. Not "grand final" or "world champions": 18 Dec 2026,
+# "MEATZN ARE GOING TO THE PACIFIC LCQ GRAND FINAL!" (draft 478) got LOUD's and EG's Champions lifts.
 ICONIC = re.compile(r"\b(iconic|history|historic|legendary|greatest|replays?|replaying|rewind|throwback|anniversary|"
-                    r"trophy|trophies|grand finals?|world champions?)\b", re.I)
+                    r"trophy|trophies)\b", re.I)
 # Esports news rather than a game feature.
 ESPORTS = re.compile(r"\b(VCT|Champions Tour|Champions|Masters|partner teams?|partnered teams?|partnerships?|esports?|"
                      r"Challengers|Ascension|team skins?|pro teams?|pro players?)\b", re.I)
@@ -104,7 +106,10 @@ def pick_moments(text: str, seed: str = "") -> list[PhotoChoice]:
     n = len(pool)
     turn0 = sum(ord(c) for c in str(seed or "")) % n if n else 0
     scored = [(score(m, text), (i - turn0) % n, m) for i, m in enumerate(pool)]
-    if not any(s > 0 for s, _, _ in scored) and not ICONIC.search(text):
+    # A fit names a winning team (+4) or the event (+2). A year or a city alone (+1) is not one: on 18 Dec 2026
+    # "2026" in a League of Legends post (481), a Game Changers staff move (485) and Riot's revenue letter (493)
+    # each got Nongshim RedForce's or LOUD's trophy lift.
+    if not any(s >= 2 for s, _, _ in scored) and not ICONIC.search(text):
         return []
     scored.sort(key=lambda t: (-t[0], t[1]))
     first = scored[0][2]

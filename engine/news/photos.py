@@ -33,7 +33,7 @@ import requests
 from ._jsre import js, js_escape
 from ._util import iso, parse_when, scrub
 from .moments import pick_moments, team_moments
-from .roster import _ensure, find_person, find_team
+from .roster import _ensure, find_person, find_team, team_codes
 from .types import ErrorRow, PhotoChoice, PhotoPick, PhotoUse, RosterIndex, SpendRow, StockPhoto, Subject
 
 FLICKR_REST = "https://api.flickr.com/services/rest/"
@@ -1109,7 +1109,12 @@ class _Story:
 
 
 def _person_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, Any]:
-    row = find_person((sub or {}).get("handle") or name, idx) or find_person(name, idx)
+    team = (sub or {}).get("team_code") or ""      # the subject's own team picks between namesakes (two Laz)
+    row = find_person((sub or {}).get("handle") or name, idx, team_code=team) or find_person(name, idx, team_code=team)
+    flag = str((sub or {}).get("flag") or "")
+    if row and team and flag and flag not in str(row.get("flag") or "") and \
+            str(row.get("team_code") or "").upper() not in team_codes(team, idx):
+        row = None          # another team and another flag than the card's: someone else of that name
     if row:
         home = find_team(row.get("team_code"), idx) if row.get("team_code") else None
         return {"handle": str(row.get("handle") or name), "team_code": row.get("team_code"),
