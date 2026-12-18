@@ -183,3 +183,27 @@ def test_background_names_take_the_flag_of_the_right_person(seed_idx):
                   background_names=["Autumn", "xavi8k", "Faded"])
     assert "autumn 🇦🇺" in out["extra_names_with_flags"]
     assert not any("🇰🇷" in n for n in out["extra_names_with_flags"])
+
+
+SEN_MARTEEN = ("Rob Moore 🇺🇸 reveals he tried to get marteen 🇨🇿 first:\n\nRob: \"When the season ended, do you know who "
+               "the first person we reached out to in the world to join our team? … It is the person who was rated "
+               "number one in EMEA on VLR. And do you know that person was? [marteen].\"\n\nCan you imagine a world "
+               "with SEN marteen 🇨🇿?")
+
+
+def test_a_team_named_by_its_code_or_its_account_is_named(seed_idx):
+    """18 Dec 2026: three holds said "team is not named in the post" for a post that names the team by its code or
+    its X account: RocketBullets' "SEN marteen" (462, Sentinels; George posted the story by hand), "TL snatch
+    victory" (490, Team Liquid) and "Team: @EDG_Edward (now @TraceEsports_)" (480). A team the post does not name
+    at all still holds, and without the accounts table the check is as before."""
+    from news._validate import team_named
+    acc = accounts(seed_idx)
+    item = {**ITEM, "text": SEN_MARTEEN, "quoted": None}
+    ev = event(kind="REPORT", person="marteen", person_role=None, team="Sentinels", credited_sources=[],
+               action="tried to sign marteen first", evidence_quote="Can you imagine a world with SEN marteen")
+    assert gate(ev, seed_idx, item=item, official=acc)["reason"] != "team is not named in the post"
+    assert gate(ev, seed_idx, item=item)["reason"] == "team is not named in the post"
+    assert team_named("TL snatch victory from the jaws of defeat BOTH maps", "Team Liquid", acc)
+    for team in ("EDward Gaming", "EDG", "Trace Esports"):                # the accounts @EDG_Edward, @TraceEsports_
+        assert team_named("Team: @EDG_Edward (now @TraceEsports_)", team, acc), team
+    assert not team_named("TL snatch victory from the jaws of defeat BOTH maps", "Sentinels", acc)
