@@ -37,6 +37,19 @@ def test_paused_records_and_stops(desk, fake):
     assert lanes(desk)["tick"].startswith("Paused")
 
 
+def test_the_ticks_doc_says_which_step_took_the_time(desk, fake, monkeypatch):
+    """18 Dec 2026: 83 of 492 ticks ran past 2 minutes (so the next tick was skipped) and the ticks doc had only
+    the total. Each step of a second or more is now in stepMs."""
+    import itertools
+    from desk import tick as desk_tick
+    clock = itertools.count(0, 3)                           # every monotonic() read is 3 s after the last
+    monkeypatch.setattr(desk_tick.time, "monotonic", lambda: float(next(clock)))
+    out = run_tick(desk)
+    row = desk.store.get(TICKS, str(out["minute"]))
+    assert set(row["stepMs"]) >= {"queue", "results", "intake", "clips", "photofetch"}
+    assert all(isinstance(v, int) and v >= 1000 for v in row["stepMs"].values())
+
+
 def test_happy_path_drafts_news(desk, fake):
     fake.x_items = [fake.item(1, "Fnatic sign Boaster"), fake.item(2, "Win a skin! giveaway inside")]
     out = run_tick(desk)

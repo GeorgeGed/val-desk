@@ -150,6 +150,7 @@ class Tick:
         self._photo_lane: PhotoLane | None = None
         self.used_sources: dict[str, int] = {}
         self._same_asked: set[int] = set()       # cards the same-story check saw for the post being drafted
+        self.step_ms: dict[str, int] = {}        # step name -> ms, for the ticks doc
         self.summary: dict[str, Any] = {
             "ok": True, "minute": epoch_minute(now), "paused": False, "full": False, "fetched": 0, "fresh": 0,
             "skipped": 0, "triaged": 0, "news": 0, "drafted": 0, "duplicates": 0, "held": 0, "leads": 0,
@@ -236,6 +237,7 @@ class Tick:
         self.step("prune", self.prune)
 
     def step(self, name: str, fn: Callable[[], None]) -> None:
+        started = time.monotonic()
         try:
             fn()
         except CapReached as exc:
@@ -244,6 +246,7 @@ class Tick:
             self.lanes[name] = f"Failed: {self.err(name, exc)}"
         finally:
             self.meter.flush()
+            self.step_ms[name] = int((time.monotonic() - started) * 1000)
 
     def finish(self) -> None:
         self.meter.flush()
@@ -264,7 +267,10 @@ class Tick:
             "minute": s["minute"], "at": iso(self.now), "ms": s["ms"], "fetched": s["fetched"], "fresh": s["fresh"],
             "triaged": s["triaged"], "drafted": s["drafted"], "errors": s["errors"], "paused": s["paused"],
             "full": s["full"], "queue": s["queue"],
-            "errorSources": sorted({e["source"] for e in self.errors})[:10]})
+            "errorSources": sorted({e["source"] for e in self.errors})[:10],
+            # Each step's own time (analysis 18 Dec 2026: 83 of 492 ticks ran past 2 minutes, so the next one was
+            # skipped, and the doc could not say which step took the time).
+            "stepMs": {k: v for k, v in self.step_ms.items() if v >= 1000}})
 
     # ── results, stats and their cards (desk/results.py, desk/stats.py, desk/graphics.py) ──
     def photofetch(self) -> None:
