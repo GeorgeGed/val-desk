@@ -1430,11 +1430,35 @@ def _add_others(posts: list[dict]) -> Callable[[dict], dict]:
     return fn
 
 
-def unproven_moment(c: dict, v: dict, mentions: dict[str, str]) -> str:
+def club_player_named(c: dict, idx: Any) -> bool:
+    """A club's own post names one of its VALORANT players or staff by their handle (the roster at that club):
+    18 Dec 2026, "KOZZY LE PRODIGE #M8WIN" (@gentlemates, draft 497) and "Wo0t 🤝aspas again..." (@FUTesportsgg,
+    draft 487), two Project Blender plays held as "Check it is VALORANT". The club's Rocket League or Fortnite
+    players are not on the roster, and a handle under three letters proves nothing."""
+    author = str(c.get("author") or "")
+    club = TEAM_ACCOUNTS.get(author) or next((t for h, t in TEAM_ACCOUNTS.items() if h.lower() == author.lower()), "")
+    if not club or idx is None:
+        return False
+    try:
+        codes = news_roster.team_codes(club, idx)
+    except Exception:  # noqa: BLE001 - an index without the lookup tables proves nothing
+        return False
+    text = str(c.get("text") or "")
+    for row in idx.get("people") or []:
+        if not codes or str(row.get("team_code") or "").upper() not in codes:
+            continue
+        for n in [row.get("handle"), *(row.get("aliases") or [])]:
+            if n and len(str(n)) >= 3 and re.search(r"(?<![\w])" + re.escape(str(n)) + r"(?![\w])", text, re.I):
+                return True
+    return False
+
+
+def unproven_moment(c: dict, v: dict, mentions: dict[str, str], idx: Any = None) -> str:
     """A hold reason for a kept clip that shows no play (a celebration, a walkout, a reaction) when neither the
     post nor its account says VALORANT, else "". Clubs post the same moments for every game they play; on 14 Dec
     2026 the judge kept two Gentle Mates Rocket League posts (a title celebration and a walkout) as Red Bull
-    Home Ground moments, though the rules say a stage or a celebration is not evidence. Plays show the HUD."""
+    Home Ground moments, though the rules say a stage or a celebration is not evidence. Plays show the HUD. A
+    club's post that names its own VALORANT player is VALORANT (club_player_named)."""
     if str(v.get("play") or "").lower() not in ("moment", "other", ""):
         return ""
     if c.get("group") == "league" or any("valorant" in str(a or "").lower()
@@ -1445,6 +1469,8 @@ def unproven_moment(c: dict, v: dict, mentions: dict[str, str]) -> str:
         return ""
     if any(not str(mentions.get(h.lower()) or "(team)").endswith("(team)") for h in _MENTION.findall(text)):
         return ""                                # it names a VALORANT player, coach or caster from the roster
+    if club_player_named(c, idx):
+        return ""
     return "Check it is VALORANT: the clip shows no play and the post does not say VALORANT."
 
 
@@ -1471,7 +1497,7 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
         raise ClipError("the video file is not an mp4")
     credit = c.get("originalAuthor") or c["author"]
     caption, body, subjects, hold = render_caption(v.get("caption") or "", tick.idx, credit, str(v.get("team") or ""))
-    hold = hold or unproven_moment(c, v, mention_names(desk.people))
+    hold = hold or unproven_moment(c, v, mention_names(desk.people), tick.idx)
     draft_id, story_id = new_ids(desk)
     key = video_key(draft_id, c["mediaId"])
     videos_for(desk).put(key, data, MIME)

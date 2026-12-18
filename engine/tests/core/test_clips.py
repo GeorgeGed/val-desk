@@ -1146,6 +1146,25 @@ def test_a_kept_moment_that_never_says_valorant_is_held_for_george():
     assert desk_clips.unproven_moment(trio, {"play": "ace"}, mentions) == ""          # a play shows the HUD
 
 
+def test_a_clubs_post_naming_its_own_valorant_player_is_valorant(idx):
+    """18 Dec 2026, Project Blender: @gentlemates' "KOZZY LE PRODIGE #M8WIN" (497) and @FUTesportsgg's "Wo0t
+    🤝aspas again..." (487) were held as "Check it is VALORANT" though each names the club's own rostered
+    player. George posted the kozzy play himself. Another club's player, a Rocket League post and a club the
+    desk has no account for stay held."""
+    mentions = desk_clips.mention_names([])
+    other = {"play": "other"}
+    kozzy = {"author": "gentlemates", "group": "team", "text": "KOZZY LE PRODIGE #M8WIN https://t.co/uxFlL4rJYH"}
+    fut = {"author": "FUTesportsgg", "group": "team", "text": "Wo0t 🤝aspas again... https://t.co/aqiComj1kF"}
+    assert desk_clips.unproven_moment(kozzy, other, mentions, idx) == ""
+    assert desk_clips.unproven_moment(fut, other, mentions, idx) == ""
+    held = "Check it is VALORANT"
+    assert desk_clips.unproven_moment(kozzy, other, mentions).startswith(held)                  # no roster to read
+    assert desk_clips.unproven_moment({**kozzy, "text": "aspas LE PRODIGE"}, other, mentions, idx).startswith(held)
+    assert desk_clips.unproven_moment({**kozzy, "text": "Notre premier titre inter avec ce trio 🩷"}, other,
+                                      mentions, idx).startswith(held)
+    assert desk_clips.unproven_moment({**kozzy, "author": "someclub"}, other, mentions, idx).startswith(held)
+
+
 def test_the_held_moment_goes_to_the_held_column(clipdesk, fake, judge, monkeypatch):
     board.post(clipdesk, "/board/settings", {"clipMoments": True})
     walkout = video_tweet("2131990000000000041", "gentlemates", "We are unstoppable !", media="2131990000000000042",
