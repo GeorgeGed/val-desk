@@ -1,0 +1,91 @@
+"""Relayed quotes through the tick (round 3, ROUND3 contract 6; desk/relayquotes.py, news/relayquote.py).
+
+RocketBullets posted lukxo on SEN canezerra three times between 23:14 and 23:28 UTC on 17 Dec 2026; triage rejected
+all three as interview_without_event. Now the first is a Quotes-tab card and the reposts join it at no model cost."""
+from __future__ import annotations
+
+import news.relayquote
+import news.roster
+from desk.drafts import get_draft
+from desk.store import DRAFTS, ITEMS
+from desk.tick import run_tick
+
+LUKXO = ('lukxo 🇧🇷 on SEN canezerra 🇺🇸 :\n\n"Makes sense. But I think this... I\'m a Canezerra hater. [unclear] I\'m a '
+         "hater, I'm a hater. The team I most want to face is them, because I'm going to trash-talk this guy so much. "
+         "Like, man, I hate this guy. Congrats to the team that put him in competitive. Congrats. I'm going to "
+         'trash-talk everything. I hate this guy."\n\nshaW: "Has he annoyed you a lot in ranked?"\n\nIs he right?\n\n'
+         "clip via @LevialorantBR")
+CHOICE = {"usable": True, "reason": "the burn", "speaker": "lukxo", "passage": 1, "first": 4, "last": 9,
+          "topic": "on SEN's canezerra", "source": "@LevialorantBR"}
+QUOTE_VERDICT = {"quote": True, "is_news": True, "kind": "STATEMENT", "category": "other", "score": 50,
+                 "person": "lukxo", "headline": "lukxo says he hates SEN's canezerra",
+                 "subjects": [{"kind": "person", "name": "lukxo", "handle": "lukxo"}]}
+
+
+REAL_INDEX = news.roster.build_roster_index        # the core harness fakes it; the quote byline reads the roster
+
+
+def _quote_calls(monkeypatch, answer=CHOICE):
+    calls = []
+    monkeypatch.setattr(news.roster, "build_roster_index", REAL_INDEX)
+
+    def fake_call(api_key, *, model, system, user, tool, max_tokens, **kw):
+        calls.append({"model": model, "user": user, "tool": tool["name"]})
+        return dict(answer), {"usd": 0.006, "input_tokens": 1500, "output_tokens": 120, "model": model}
+    monkeypatch.setattr(news.relayquote, "call_tool", fake_call)
+    return calls
+
+
+def test_a_relayed_quote_is_one_quotes_card_and_its_reposts_join_it(desk, fake, monkeypatch):
+    calls = _quote_calls(monkeypatch)
+    fake.x_items = [fake.item(n, LUKXO, author="RocketBullets", source_key="x:RocketBullets",
+                              posted_at=f"2026-12-13T11:{50 + n}:00.000Z") for n in (1, 2, 3)]
+    for n in (1, 2, 3):
+        fake.verdicts[f"x:{n}"] = dict(QUOTE_VERDICT)
+    out = run_tick(desk)
+    assert out["drafted"] == 1 and out["duplicates"] == 2 and len(calls) == 1
+    assert fake.calls["write_draft"] == []                      # no news card is written for a quote
+    [d] = [d for d in desk.store.query(DRAFTS) if d.get("lane") == "quotes"]
+    assert (d["lane"], d["category"], d["via"], d["viaAccount"], d["label"]) == \
+        ("quotes", "quote", "xquote", "RocketBullets", "QUOTE")
+    assert d["caption"].startswith("🎙️ ") and d["caption"].endswith("[@LevialorantBR, Dec 13]")
+    assert "\n\nLike, man, I hate this guy.\n\n" in d["caption"] and d["quoteFull"] == d["caption"]
+    assert d["photoSubject"] == d["secondSubject"] == "lukxo" and d["photos"]["1"] and d["photos"]["2"]
+    assert d["headline"] == "lukxo says he hates SEN's canezerra" and d["score100"] == 50
+    assert fake.calls["pick_photos"][0]["primary"] == "lukxo"
+    # the desk drafts newest first: the last repost (RocketBullets' corrected one, on 17 Dec) is the card
+    assert [desk.store.get(ITEMS, f"x:{n}")["status"] for n in (1, 2, 3)] == ["duplicate", "duplicate", "drafted"]
+    assert d["itemKey"] == "x:3" and desk.store.get(ITEMS, "x:1")["draftId"] == d["id"]
+    assert len(d["sources"]) == 1 and d["sources"][0]["aggregator"] is True
+
+
+def test_an_unusable_quote_is_rejected_once(desk, fake, monkeypatch):
+    calls = _quote_calls(monkeypatch, {**CHOICE, "usable": False, "reason": "a joke exchange"})
+    fake.x_items = [fake.item(n, LUKXO, author="RocketBullets", source_key="x:RocketBullets") for n in (1, 2)]
+    for n in (1, 2):
+        fake.verdicts[f"x:{n}"] = dict(QUOTE_VERDICT)
+    out = run_tick(desk)
+    assert out["drafted"] == 0 and len(calls) == 1
+    assert [desk.store.get(ITEMS, f"x:{n}")["status"] for n in (1, 2)] == ["rejected", "rejected"]
+    assert desk.store.get(ITEMS, "x:2")["reason"].startswith("not a usable quote: a joke exchange")
+
+
+def test_a_retweeted_post_keeps_the_aggregator_on_its_news_card(desk, fake):
+    it = fake.item(7, "Fnatic sign Boaster", author="FNATIC", source_key="x:FNATIC")
+    it.update(via_account="RocketBullets", via_url="https://x.com/RocketBullets/status/70")
+    fake.x_items = [it]
+    run_tick(desk)
+    [d] = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "x:7"]
+    assert d["viaAccount"] == "RocketBullets" and d["lane"] == "news"
+
+
+def test_a_skipped_draft_s_title_is_triage_s_english_headline(desk, fake):
+    pt = fake.item(8, "Mago na Team Solid.\n\nO mid laner deve retornar ao competitivo", author="maisesportsbr",
+                   source_key="x:maisesportsbr")
+    pt["lang"] = "pt"
+    fake.x_items = [pt]
+    fake.verdicts["x:8"] = {"headline": "Mago joins Team Solid"}
+    fake.copies["x:8"] = {"caption": "", "title": "", "headline": "", "hold_reason": "not news: other_game"}
+    run_tick(desk)
+    [d] = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") == "x:8"]
+    assert d["title"] == "Mago joins Team Solid" and get_draft(desk, d["id"])["column"] == "skipped"

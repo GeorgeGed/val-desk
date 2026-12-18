@@ -40,6 +40,7 @@ from news import x as news_x
 from . import clips as desk_clips
 from . import graphics
 from . import newslane
+from . import relayquotes
 from . import photofetch
 from . import results as results_lane
 from . import stats as stats_lane
@@ -990,6 +991,9 @@ class Tick:
         doc = _strip(r)
         item = doc.get("item") or {}
         verdict = doc.get("verdict") or {}
+        if verdict.get("quote"):                # round 3, contract 6: a relayed quote is a Quotes-tab card
+            relayquotes.draft_quote(self, r["_id"], doc)
+            return
         source = self.by_key.get(item.get("source_key") or "")
         key = self.claude_key()
         certainty = str(verdict.get("certainty") or "")
@@ -1328,8 +1332,10 @@ class Tick:
                         detectedAt=detected or iso(self.now), itemKey=item.get("key") or "",
                         sourceKey=item.get("source_key") or "", eventKey=ek,
                         followupOf=int(follow["draftId"]) if follow and follow.get("draftId") else None, **fields)
+        if item.get("via_account"):
+            doc["viaAccount"] = str(item["via_account"])        # round 3: read from an aggregator's retweet
         if not doc["title"] and not doc["headline"]:
-            doc["title"] = first_line(item.get("text") or "", 120)
+            doc["title"] = news_triage.fallback_title(verdict, item)   # round 3: English, never the post's own line
         extras = {"copy": copy, "item": item, "verdict": verdict, "candidates": [], "photoNotes": []}
         put_draft(self.desk, doc, extras)
         team = str((copy.get("event") or {}).get("team") or "")
@@ -1502,7 +1508,7 @@ class Tick:
         draft_id, story_id = new_ids(self.desk)
         source = self.by_key.get(item.get("source_key") or "")
         new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE, via=lane,
-                        column=column, title=first_line(text, 120), caption=text, holdReason=hold[:400], category=category,
+                        column=column, title=news_triage.fallback_title(verdict, item), caption=text, holdReason=hold[:400], category=category,
                         score100=int(verdict.get("score") or 0), rumor=bool(verdict.get("rumor")),
                         sources=self._sources(item, None, source), sourcePostedAt=item.get("posted_at") or None,
                         detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",

@@ -118,9 +118,11 @@ def _patterns(path: str = str(FIELD_FILE)) -> tuple[tuple[str, str, re.Pattern[s
 
 
 def named_in(text: str, path: str = str(FIELD_FILE)) -> list[tuple[str, str]]:
-    """[(team name, group)] for every field team the text names, in the field file's order, once each."""
-    seen: dict[str, str] = {}
+    """[(team name, group)] for every field team the text names, in the order the text names them, once each
+    ("YFP DEFEAT LEONES": YFP first)."""
+    hits: dict[str, tuple[int, str]] = {}
     for name, group, pat in _patterns(path):
-        if name not in seen and pat.search(text or ""):
-            seen[name] = group
-    return list(seen.items())
+        m = pat.search(text or "")
+        if m and (name not in hits or m.start() < hits[name][0]):
+            hits[name] = (m.start(), group)
+    return [(name, group) for name, (_, group) in sorted(hits.items(), key=lambda kv: kv[1][0])]

@@ -171,8 +171,8 @@ QUALIFIER_RESULT_SCORE = 55
 
 
 def qualifier_series(text: str, posted_at: Any = None) -> str:
-    """The winning (first named) team when the post is a Kickoff qualifier or LCQ series result, while the
-    qualifiers run; "" otherwise."""
+    """The first team the post names (the winner, in a reporter's "YFP DEFEAT LEONES") when the post is a Kickoff
+    qualifier or LCQ series result, while the qualifiers run; "" otherwise."""
     if not news_field.qualifiers_open(posted_at):
         return ""
     words = re.split(r"\n\nQuoting @", text or "")[0]
@@ -219,6 +219,26 @@ def relays_quote(item: RawItem, text: str, aggregators: Any) -> bool:
 def headline_of(raw: dict[str, Any]) -> str:
     """The verdict's plain English sentence: no line breaks, at most 140 characters."""
     return re.sub(r"\s+", " ", str(raw.get("headline") or "")).strip()[:140]
+
+
+_ENGLISH_LANGS = ("en", "und", "zxx", "qme", "qht", "")
+_NON_LATIN = re.compile(r"[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u3000-\u303F\uFF00-\uFFEF]")
+
+
+def fallback_title(verdict: dict[str, Any] | None, item: RawItem, limit: int = 120) -> str:
+    """A card title when the writer gave none (round 3: #393 Turkish, #405, #412 and #415 Portuguese, each the post's
+    own first line): triage's English headline, else the post's first line when the post is English, else
+    "Post by @author"."""
+    head = headline_of(verdict or {})
+    if head:
+        return head[:limit]
+    lang = str(item.get("lang") or "").lower()
+    title, body = split_title(item)
+    first = next((ln.strip() for ln in (title or body or "").splitlines() if ln.strip()), "")
+    if first and lang in _ENGLISH_LANGS and not _NON_LATIN.search(first):
+        return first[:limit]
+    who = str(item.get("author") or "").strip()
+    return (f"Post by @{who.lstrip('@')}" if who and item.get("lane") == "x" else f"Post by {who}" if who else "Post")[:limit]
 
 
 def first_in_a_match(text: str) -> bool:

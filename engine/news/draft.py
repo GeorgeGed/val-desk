@@ -26,7 +26,7 @@ from .prefilter import split_title
 from .roster import find_person, written_flag
 from .prompts import (ALTS_INSTRUCTIONS, ALTS_TOOL, DRAFT_SYSTEM, DRAFT_TOOL, EVENT_PROPERTIES, LABELS,
                       REWRITE_INSTRUCTIONS, REWRITE_TOOL)
-from .triage import category_for
+from .triage import category_for, fallback_title
 from .types import DeskConfig, DraftCopy, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
 DRAFT_MAX_TOKENS = 3000
@@ -193,8 +193,7 @@ def _empty_copy(item: RawItem, verdict: Verdict | None, reason: str) -> DraftCop
     kind = (verdict or {}).get("kind") or "NONE"
     category = (verdict or {}).get("category") or category_for(kind)
     line, url = market_line(category, kind)
-    title, body = split_title(item)
-    head = _plain(title or body.split("\n")[0], 120)
+    head = _plain(fallback_title(verdict, item), 120)       # round 3: English (the verdict's headline)
     return {"caption": "", "caption_alts": [], "headline": head or "(no draft)", "title": head[:60],
             "label": "", "category": category, "rumor": bool((verdict or {}).get("rumor")),
             "score": int((verdict or {}).get("score") or 0), "kind": kind,
