@@ -438,7 +438,7 @@ def caption_cast(raw_description: Any, idx: RosterIndex) -> list[dict[str, Any]]
                 before = _fold_words(piece[:q.start()])[-1:]
                 after = _fold_words(piece[q.end():])[:1]
                 out.append({"keys": {handle_key(q.group(1))}, "quoted": True, "around": before + after,
-                            "team": row, "team_named": named})
+                            "team": row, "team_named": named, "of": named})
                 continue
             words = _WORDS.findall(piece)
             if not words or len(words) > 6:
@@ -452,12 +452,41 @@ def caption_cast(raw_description: Any, idx: RosterIndex) -> list[dict[str, Any]]
                 if 1 <= len(rest) <= 3:
                     out.append({"keys": {k for k in (handle_key("".join(rest[-n:])) for n in (1, 2, 3)
                                                      if len(rest) >= n) if k},
-                                "quoted": False, "around": [], "team": trow, "team_named": True})
+                                "quoted": False, "around": [], "team": trow, "team_named": True, "of": False})
                     continue
             keys = {handle_key("".join(words[-n:])) for n in (1, 2, 3) if len(words) >= n}
             out.append({"keys": {k for k in keys if k}, "quoted": False, "around": [], "team": row,
-                        "team_named": named})
+                        "team_named": named, "of": named})
     return out
+
+
+_GROUP_KEYS = {handle_key(w) for w in ("players", "members", "squad", "roster", "starters", "lineup", "teammates",
+                                        "coaches", "staff", "team", "teams")}
+
+
+def _roster_handle_keys(idx: RosterIndex) -> set[str]:
+    got = idx.get("_photo_handle_keys")
+    if got is None:
+        teams = {handle_key(n) for t in idx.get("teams") or [] for n in [t.get("name"), t.get("code"),
+                                                                        *(t.get("aliases") or [])] if n}
+        got = {handle_key(n) for p in idx.get("people") or [] for n in [p.get("handle"), *(p.get("aliases") or [])]
+               if n and handle_key(n)} - teams
+        idx["_photo_handle_keys"] = got
+    return got
+
+
+def lone_person(raw_description: Any, idx: RosterIndex) -> bool:
+    """Riot's caption names one person and nobody else: a quoted nickname, "<name> of <team>", or a handle the
+    roster knows ("FNATIC Veqaj"). That frame is the person's portrait, never the team (round 3, 18 Dec 2026:
+    draft 473's team slot could get "NoMan of Xi Lai Gaming" on a Sharks card). A one-word team before its verb
+    ("FNATIC bow onstage", "LOUD pose for a photo") and "Players of FNATIC" are not a person."""
+    cast = caption_cast(raw_description, idx)
+    if len(cast) != 1:
+        return False
+    c = cast[0]
+    if c["keys"] & _GROUP_KEYS:
+        return False
+    return bool(c["quoted"] or c.get("of") or c["keys"] & _roster_handle_keys(idx))
 
 
 def _team_forms_match(words: list[str], idx: RosterIndex) -> list[bool]:
@@ -1228,6 +1257,11 @@ def _team_photos(photos: list[_Photo], team: dict[str, Any] | None, idx: RosterI
     keep: list[tuple[_Photo, int, bool]] = []
     for x in photos:
         if not (recent(x) and names_team(x)) or CROWD.search(x.caption) or names_another(x):
+            continue
+        # One person in Riot's caption is that person's portrait, not the team: on a player's card it reads as the
+        # player, and someone who has since left still "names" the team. Teammates come later in the chain
+        # (people_shots(roster_people(...)), George's step 2), checked against the roster and the day of the shoot.
+        if lone_person(x.raw_description, idx):
             continue
         verb = team_verb_rank(x.raw_description)
         if verb is None:        # walking on or off, leaving, a huddle: backs to camera

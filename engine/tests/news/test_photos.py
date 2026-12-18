@@ -576,3 +576,24 @@ def test_identity_sides():
     assert not ph.own_side_leads('BOOM Esports Sheldon "NcSlasher" Andersen seen discussing the game with T1', ours, theirs)
     navi_ours = ph.own_side_marks("NAVI", SIDES_TEAMS, SIDES_PEOPLE)
     assert not ph.own_side_leads(TH_VS_NAVI_CAPTION, navi_ours, other("NAVI"))
+
+
+def test_a_caption_naming_one_person_is_never_the_team_photo(n8n_idx):
+    # Round 3 (18 Dec 2026, "100% accurate for the images"): draft 473's team slot could get "NoMan of Xi Lai
+    # Gaming" on a Sharks card. One person in Riot's caption is that person's portrait; teammates come later in the
+    # chain (people_shots), checked against the roster. Two or more named players, or the team itself, stay.
+    mk2 = lambda pid, desc: {  # noqa: E731
+        "id": pid, "owner": EMEA, "url_k": f"https://live.staticflickr.com/{pid}_k.jpg", "width_k": "2048",
+        "height_k": "1366", "tags": "vctemea", "description": {"_content": desc}, "title": "VCT EMEA",
+        "datetaken": "2026-06-19 12:00:00"}
+    r = resp(mk2("71", "Veqaj of FNATIC celebrates onstage at VCT EMEA"),
+             mk2("72", 'Pontus "Chronicle" Eek of FNATIC celebrates onstage at VCT EMEA'),
+             mk2("73", "Someone New of FNATIC celebrates onstage at VCT EMEA"),
+             mk2("74", "FNATIC celebrate onstage at VCT EMEA"),
+             mk2("75", "Veqaj and ENGH of FNATIC celebrate onstage at VCT EMEA"))
+    cands, _ = run(r, story(n8n_idx, team="FNATIC"), n8n_idx)
+    assert sorted(c["flickr_id"] for c in cands if c["card_type"] == "group") == ["74", "75"]
+    for desc in ("FNATIC bow onstage at VCT EMEA", "Players of FNATIC pose for a photo at VCT EMEA",
+                 "Sentinels celebrate at VALORANT Champions", "FNATIC celebrate onstage at VCT EMEA"):
+        assert ph.lone_person(desc, n8n_idx) is False, desc
+    assert ph.lone_person("FNATIC Veqaj at VCT EMEA Stage 1", n8n_idx) is True
