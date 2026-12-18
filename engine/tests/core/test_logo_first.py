@@ -333,3 +333,23 @@ def test_the_passing_mark_in_upgrades_same_shoot_and_the_stored_candidates():
     assert photojobs.same_shoot({**kicks, "passing": True}, beside), "not of someone named in passing"
     assert not photojobs.same_shoot({**kicks, "passing": True}, {**beside, "subject": "veqaj"})
     assert photojobs.lean_choice({**kicks, "passing": True})["passing"] is True
+
+
+def test_a_team_the_no_subject_plan_chose_keeps_the_arena_not_its_logo(desk, monkeypatch, idx):
+    """Drafts 471 and 528 named Unsettled Resentment in their text but had no subject of their own: the plan
+    (news/eventteams.py) chose the team, and a wrong team's logo is worse than a neutral arena (18 Dec 2026)."""
+    monkeypatch.setattr(ph, "pick_photos", real_pick_photos)
+    monkeypatch.setattr(ph, "STAGE_PHOTOS", REAL_STAGE)
+    monkeypatch.setattr(ph, "EVENT_PHOTOS", REAL_EVENTS)
+    monkeypatch.setattr(requests, "get", Flickr({}))
+    text = "Project Blender Phase 3 semi-finals set: Mandatory play on Friday"
+    doc = {"id": 900, "itemKey": "x:900", "photoSubject": "", "secondSubject": "", "subjects": [], "photoPeople": [],
+           "lane": "news", "title": text, "headline": text}
+    got, _spend, _errors = photopick.PhotoLane(desk, NOW).pick("fk", doc, None, None, uses=[], idx=idx)
+    assert got["notes"][0] == "the teams the card names (Mandatory)"
+    assert (got["slot1"]["card_type"], got["slot2"]["card_type"]) == ("stage", "stage")
+    assert "logo" not in {got["slot1"].get("src"), got["slot2"].get("src")}
+    # The same card with Mandatory as its own subject: the logo card first.
+    own = {**doc, "photoSubject": "Mandatory", "subjects": [SUBJECTS_475[1]]}
+    got, _spend, _errors = photopick.PhotoLane(desk, NOW).pick("fk", own, None, None, uses=[], idx=idx)
+    assert got["slot1"]["key"] == "logo:MDR"

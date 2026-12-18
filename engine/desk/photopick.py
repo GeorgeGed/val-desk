@@ -11,7 +11,8 @@ beyond its original arguments, the visible-desk filter and the Liquipedia cache.
   lp_lookup   a person's own VALORANT Liquipedia photo, cached in Firestore for 14 days (cache/lp-<handle>);
               a failed lookup is never cached.
   logo_lookup the team's logo card (desk/logos.py): a team story with no Riot photo of the team itself shows
-              it before anyone the post names in passing (George, 18 Dec 2026, #475).
+              it before anyone the post names in passing (George, 18 Dec 2026, #475). Only for the card's
+              own subjects: a team the no-subject plan below chose keeps the arena frames.
 
 A card with no subject of its own (Riot's Kickoff brackets, drafts 184 and 185) gets two teams instead:
 the ones it names, else its region's best-known teams this season (news/eventteams.py).
@@ -312,10 +313,14 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
+        kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
+        if args.get("note"):
+            # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
+            # (18 Dec 2026). The logo card is for the card's own subjects only.
+            kwargs.pop("logo_lookup", None)
         pick, spend, errors = news_photos.pick_photos(
             api_key, subjects=args["subjects"], primary=args["primary"], second=args["second"], uses=uses,
-            now=self.now, idx=idx, item_key=doc.get("itemKey") or "",
-            **self.kwargs(news_photos.pick_photos, doc, copy, item, own=own))
+            now=self.now, idx=idx, item_key=doc.get("itemKey") or "", **kwargs)
         pick = dict(pick or {})
         if args.get("note"):
             pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
