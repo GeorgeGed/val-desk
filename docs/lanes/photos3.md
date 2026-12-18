@@ -81,6 +81,9 @@ then this handoff. Suite: 826 passed, 4 skipped (the extra skip is the api.ts pa
   - A person's roster team is added as a team group.
   - A person with no rows gets at most one library search per request.
   - Flickr options with no thumbnail yet join that person's library list, so the helper's "lib" jobs fetch them.
+    Since 18 Dec 2026 `/board/opt64` makes the thumb itself on the first ask, and the tick's lib jobs fetch the
+    `_b` (never the `_k`) through the relay (`desk/previews.py`); the Mac gets lib jobs only while the engine is
+    not fetching.
 - `GET /board/opt64/<key>[?s=thumb]` returns exactly the `/board/img64` shape. Keys are `logo:`, `event:` and
   `flickr:` (from the bank or the library).
 - `POST /board/draft/<id>` `{action: "setphoto", slot, key}`:

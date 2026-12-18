@@ -10,7 +10,8 @@ card photo (mac/photo_helper.py) and cards waited whenever it slept. Each tick n
                    (news/relay.py). When the CDN refuses a URL (403/429/404/410), flickr.photos.getSizes
                    names the same photo in other sizes (3K, 4K, 1600, 2048, 5K, Original) and the first that
                    loads is used: the throttle is per URL. Liquipedia files keep the 2.1 s pacing and the
-                   30-minute pause after a 429 or 403 (news/lpphotos.py).
+                   30-minute pause after a 429 or 403 (news/lpphotos.py). A picker tile ("lib" job) is only a
+                   preview: its 1024 or 800 px rendition and the thumb alone (desk/previews.py), never a _k.
   3. the card      desk/facecrop.py: the Quote Desk's face rails, ported; a two-shot, a frame with no face in
                    focus or a photo too small is refused and the slot moves to its next candidate.
   4. the bytes     uploaded in-process (photojobs.upload: thumb, then full), exactly as the Mac's POSTs land.
@@ -34,7 +35,7 @@ import requests
 from news import lpphotos, relay
 from news import photos as news_photos
 
-from . import bank, facecrop, photojobs
+from . import bank, facecrop, photojobs, previews
 from .ops import record_errors
 from .store import CACHE
 from .util import iso, parse_iso
@@ -120,11 +121,13 @@ class Fetcher:
     """Downloads through the relay, paced, with the getSizes walk. Counts Flickr API calls and timings."""
 
     def __init__(self, flickr_key: str = "", *, sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.monotonic, deadline: float | None = None) -> None:
+                 clock: Callable[[], float] = time.monotonic, deadline: float | None = None,
+                 timeout: float = DOWNLOAD_TIMEOUT_S) -> None:
         self.flickr_key = flickr_key
         self.sleep = sleep
         self.clock = clock
         self.deadline = deadline
+        self.timeout = timeout
         self._last = None
         self.api_calls = 0
         self.timings: list[float] = []
@@ -151,7 +154,7 @@ class Fetcher:
         self._pace(fam)
         started = self.clock()
         try:
-            r = relay.relay_get(url, timeout=DOWNLOAD_TIMEOUT_S, headers={"Accept": "image/*"})
+            r = relay.relay_get(url, timeout=self.timeout, headers={"Accept": "image/*"})
         except relay.RelayOff as exc:
             return Fetched(None, None, str(exc))
         except requests.RequestException as exc:
@@ -271,7 +274,33 @@ class Run:
         self.fails[key] = {"n": n, "next": iso(self.now + timedelta(minutes=wait)), "why": why[:200],
                            "at": iso(self.now)}
 
+    def preview(self, job: dict) -> str:
+        """A picker tile (lib job): the photo option's preview from a small rendition, the thumb only."""
+        jid, slot, v = str(job.get("id")), str(job.get("slot")), str(job.get("v"))
+        urls = previews.sources(job)
+        if not urls:
+            return "skipped"
+        made = previews.make(urls, mode_of(job), self.fetcher.get)
+        if made.gone:
+            photojobs.reject(self.desk, jid, slot, v, made.reason)
+            self.log.append(f"refused {jid}/{slot}: {made.reason}" + (f" [{made.note}]" if made.note else ""))
+            return "rejected"
+        if not made.thumb:
+            self.failed(job, made.reason)
+            return "waiting" if "pause" in made.reason else "retry"
+        code, body = photojobs.upload(self.desk, jid, slot, "thumb", v, made.thumb)
+        if code in (404, 409):
+            return "stale"
+        if code != 200:
+            self.failed(job, f"the thumb upload failed ({code}: {body.get('error') if isinstance(body, dict) else ''})")
+            return "retry"
+        self.fails.pop(photojobs.job_key(job), None)
+        self.log.append(f"ok {jid}/{slot}: preview from {size_name(made.served)}, {made.note}")
+        return "ok"
+
     def process(self, job: dict) -> str:
+        if job.get("kind") == "lib":
+            return self.preview(job)
         url = str(job.get("url") or "")
         if not relay.allowed(url):
             return "skipped"

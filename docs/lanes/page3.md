@@ -24,6 +24,10 @@ connector, now also on the round 3 paths (ROUND3 contracts 1, 2, 3 and 6).
 - Thumbs come from `/board/opt64/<key>?s=thumb`, at most 3 at a time, the card's own two first. The key is
   URL-encoded in the path. The engine's `split_path` splits on `/` before it unquotes, so a key holding `/`
   or `?` arrives whole.
+- A thumb the desk has not made yet (`{missing, retry}`) shows as loading, never "No preview". While the panel
+  is open it is asked again after 3, 6, 12, 25 and 50 s with `cache: {refresh: true}`, and a "missing" the
+  platform kept (`result.cache` set) is asked past at once; each "missing" is also invalidated. A tile whose
+  photo is `gone`, or still not made after the last ask, is left out, and its group's count drops with it.
 - States: loading ("Finding other photos of BABYBAY..."), a subject with nothing ("No other photos of X
   yet."), an error with Try again, and a desk without these paths yet ("Other photos and logos are not on the
   desk yet. They come with the desk's photos update."). In that last state Swap is hidden and the two
@@ -112,6 +116,13 @@ each badge**: five card photos and five options say "Face checked". The real che
   in `desk/photooptions.py`: a card's options answer notes where its own photos' bytes are (`cache/optslots`),
   and `/board/opt64` serves them after the bank and the library (a Liquipedia photo in a slot too). The other
   12 still wait for the Mac helper's lib jobs.
+- Later that night George on #520: every alternative under VERNO · PLAYER read "NO PREVIEW". The lib jobs asked
+  Flickr's CDN for each photo's `_k`, which it 429s while a photo is cold (the Mac then paused all downloads after
+  6 refusals in a row), and the page kept every "missing" for 6 hours: the platform caches any answer that is not
+  an error, and `cached()` never asked again. Fixed in `engine/desk/previews.py` (thumbs made on the first ask from
+  the `_b`/`_c`, through the relay) and in the page (asks again, past the cache; no tiles that cannot show).
+  `mock.js` emulates the platform cache for `/board/opt64`, a refused photo (`__mockGone`) and a viewer stuck
+  on an old "missing" (`__mockStuck`); `deck_check.mjs` section I checks all four.
 - Also seen: the panel lost "You picked this one." once the desk's answer was in, because `/board/photos`
   slots carried only `INFO_KEYS` and `key`, and `panelSlot` reads the answer before the card's own
   `photoInfo`. Fixed the same evening: a slot George set carries `photoSetBy: "george"` in the answer too.

@@ -12,7 +12,9 @@ the Quote Desk's worker/cardcrop.py and hermes_images). Flickr's CDN now reaches
 
 A photo that would need more than 2.5x enlargement for a 1000x1400 card is rejected as too small. The card
 is a 1000x1400 full JPEG and a 360x504 thumb, quality 90 stepping down until each fits 280 KB, with the
-photo's ICC profile kept: the same bytes the Mac helper uploads.
+photo's ICC profile kept: the same bytes the Mac helper uploads. build_thumb() is the same rails for a photo
+option's preview (desk/previews.py): only the thumb, so "too small" is measured against the thumb and Flickr's
+800 and 1024 px renditions will do. Detection sees at most MAX_SIDE (960) px either way.
 
 Face detection is YuNet (opencv_zoo, MIT licence, face_detection_yunet_2023mar.onnx, 227 KB, in
 assets/models/), through OpenCV's FaceDetectorYN. Without OpenCV or the model, available() is False and
@@ -21,6 +23,7 @@ nothing is cropped blind: photofetch leaves the photo to the Mac helper.
 from __future__ import annotations
 
 import io
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -84,6 +87,7 @@ class Unreadable(ValueError):
 
 _detector = None
 _cv2 = None
+_DETECT = threading.Lock()      # one detector for the tick and /board/opt64's previews: one frame at a time
 
 
 def _load():
@@ -125,8 +129,9 @@ def detect(image: Image.Image) -> list[Face] | None:
         if scale < 1.0:     # exactly as faces.detect() shrinks what cv2.imread gave it
             bgr = cv2.resize(bgr, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
         sh, sw = bgr.shape[:2]
-        detector.setInputSize((sw, sh))
-        _, found = detector.detect(bgr)
+        with _DETECT:
+            detector.setInputSize((sw, sh))
+            _, found = detector.detect(bgr)
         if found is None:
             return []
         back = 1.0 / scale if scale else 1.0
@@ -322,12 +327,23 @@ def face_note(seen: list[Face] | None, mode: str) -> str:
 def build_card(data: bytes, mode: str) -> Card:
     """The photo as a 5:7 card (mode: solo, group or stage), or the reason it is not usable.
     Raises Unreadable when the bytes are not a photo."""
+    return _build(data, mode, thumb_only=False)
+
+
+def build_thumb(data: bytes, mode: str) -> Card:
+    """Only the 360x504 thumb, through the same rails (a photo option's preview, desk/previews.py). Card.full
+    stays empty. Raises Unreadable when the bytes are not a photo."""
+    return _build(data, mode, thumb_only=True)
+
+
+def _build(data: bytes, mode: str, thumb_only: bool) -> Card:
     image, icc = open_photo(data)
     w, h = image.size
     cw, _ = card_size(w, h)
-    if FULL_SIZE[0] / cw > MAX_UPSCALE:
-        return Card(reason=f"too small for a card: {w}x{h} would need {FULL_SIZE[0] / cw:.1f}x enlargement",
-                    source=(w, h))
+    target = THUMB_SIZE if thumb_only else FULL_SIZE
+    if target[0] / cw > MAX_UPSCALE:
+        return Card(reason=f"too small for a {'preview' if thumb_only else 'card'}: {w}x{h} would need "
+                           f"{target[0] / cw:.1f}x enlargement", source=(w, h))
     seen: list[Face] | None = None
     if mode == "stage":
         cut = centre_card(image)
@@ -346,5 +362,5 @@ def build_card(data: bytes, mode: str) -> Card:
                 return Card(reason=FACELESS, note=note, source=(w, h), faces=seen or [])
             cut = crop_to_card(image, primary(seen))
     thumb = cut.resize(THUMB_SIZE, Image.Resampling.LANCZOS)
-    full = cut.resize(FULL_SIZE, Image.Resampling.LANCZOS)
-    return Card(thumb=_jpeg(thumb, icc), full=_jpeg(full, icc), note=note, source=(w, h), faces=seen or [])
+    full = b"" if thumb_only else _jpeg(cut.resize(FULL_SIZE, Image.Resampling.LANCZOS), icc)
+    return Card(thumb=_jpeg(thumb, icc), full=full, note=note, source=(w, h), faces=seen or [])

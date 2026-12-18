@@ -26,6 +26,15 @@
 //   nophotos  the desk has no /board/photos, /board/opt64, setphoto or swapphotos (an engine before round 3,
 //             such as the val-desk-00016 rollback)
 //   optfail   /board/photos fails once (the panel's error state and Try again)
+//
+// Option thumbs (/board/opt64) as the engine makes them since 18 Dec 2026 (desk/previews.py, #520): an option the
+// capture had no thumb for ("Not downloaded yet.") answers {missing, retry} on the desk's first ask and has a
+// stand-in thumb (a plain "Preview made (mock)" tile) from the second; window.__mockOptHold (a Set of keys) keeps
+// answering missing. window.__mockGone is a photo the face rails refused ({missing, gone}). The platform's tool
+// cache is emulated for /board/opt64 (it keeps any answer that is not an error, a "missing" too; refresh skips the
+// read and stores the new answer; invalidate drops one), and holds on load a "missing" an older desk gave for
+// window.__mockStuck, an option whose thumb is there now: a viewer stuck on "No preview" before the fix. Every
+// opt64 ask is logged in window.__optAsks ({key, part, refresh, from: "cache" | "desk"}).
 (() => {
   "use strict";
   const FIX = window.__FIX;
@@ -184,12 +193,38 @@
     return { id: String(id), slots: slotsOf(d), options: a ? a.options : [],
       subjects: a ? a.subjects : [d.photoSubject, d.secondSubject].filter(Boolean) };
   }
+  // The options the capture had no thumb for; the first card's last one is a photo the rails refused, and the
+  // first card's first photo with a thumb is the one a viewer's cache is stuck on.
+  const firstOpts = (PHOTOS.answers[PHOTOS.ids[0]] || {}).options || [];
+  const NOT_MADE = (k) => /not downloaded/i.test(PHOTOS.missing[k] || "");
+  window.__mockGone = (firstOpts.filter((o) => NOT_MADE(o.key)).pop() || {}).key || "";
+  window.__mockStuck = (firstOpts.find((o) => o.kind === "photo" && PHOTOS.images[o.key]) || {}).key || "";
+  window.__mockOptHold = new Set();
+  window.__optAsks = [];
+  const asked = new Map();           // key -> the desk's asks for its part 0
+  let standIn = "";
+  function madeThumb() {             // a plain tile: a shot never passes it off as a real photo
+    if (standIn) return standIn;
+    const c = document.createElement("canvas");
+    c.width = 360; c.height = 504;
+    const g = c.getContext("2d");
+    g.fillStyle = "#2b2f36"; g.fillRect(0, 0, 360, 504);
+    g.fillStyle = "#9aa3b2"; g.font = "600 24px sans-serif"; g.textAlign = "center";
+    g.fillText("Preview made", 180, 248); g.fillText("(mock)", 180, 280);
+    standIn = c.toDataURL("image/jpeg", 0.8).split(",")[1];
+    return standIn;
+  }
   function opt64(key, q) {
+    const n = Number(q.part || 0) ? asked.get(key) || 1 : (asked.get(key) || 0) + 1;
+    asked.set(key, n);
+    if (key === window.__mockGone)
+      return { missing: true, gone: true, reason: "This photo cannot be shown: more than one face in focus, cannot tell which is the subject (3 faces)." };
     const stem = PHOTOS.images[key];
     let data = stem ? FIX.img[`${stem}-thumb`] : "";
     if (!data && /^(flickr|lp):/.test(key))           // desk/photooptions.py _note_slot_photos
       for (const [id, slots] of panelSlots) for (const s of ["1", "2"]) if (!data && slots[s].key === key) data = photoB64(id, s, "thumb");
-    if (!data) return { missing: true, reason: PHOTOS.missing[key] || "No image." };
+    if (!data && NOT_MADE(key) && n > 1 && !window.__mockOptHold.has(key)) data = madeThumb();
+    if (!data) return { missing: true, reason: PHOTOS.missing[key] || "No image.", retry: true };
     const PART = 300000, parts = Math.max(1, Math.ceil(data.length / PART)), part = Number(q.part || 0);
     if (!(part >= 0 && part < parts)) return { error: `This photo has ${parts} part${parts === 1 ? "" : "s"}, counted from 0.` };
     return { mime: "image/jpeg", bytes: Math.floor(data.length * 3 / 4), parts, part, data: data.slice(part * PART, (part + 1) * PART) };
@@ -299,6 +334,24 @@
     const obj = boardGet(w.input);
     w.handler({ type: "data", result: { ...result(obj), cache: { storedAt: Date.now(), revalidating: false } } });
   }
+  // ── the platform's tool cache, for /board/opt64 ──
+  const TOOL_CACHE = new Map();      // JSON input -> {res, at}
+  const optInput = (k) => ({ path: "/board/opt64/" + encodeURIComponent(k), query: { s: "thumb", part: "0" } });
+  if (window.__mockStuck)            // an older desk's answer, kept an hour ago for 6 hours
+    TOOL_CACHE.set(JSON.stringify(optInput(window.__mockStuck)), { res: result({ missing: true, reason: "Not downloaded yet." }), at: Date.now() - 3600e3 });
+  function cachedGet(input, c) {
+    const k = JSON.stringify(input), hit = TOOL_CACHE.get(k), now = Date.now();
+    const log = (from) => window.__optAsks.push({ key: decodeURIComponent(String(input.path).split("/")[3] || ""),
+      part: Number((input.query || {}).part || 0), refresh: !!c.refresh, from });
+    if (!c.refresh && hit && now - hit.at < (Number(c.staleTime) || 0)) {
+      log("cache");
+      return { ...hit.res, cache: { storedAt: hit.at, revalidating: false } };
+    }
+    log("desk");
+    const res = result(boardGet(input));
+    TOOL_CACHE.set(k, { res, at: now });
+    return res;
+  }
   async function callTool(server, tool, input, opts) {
     await lag();
     if (server === "Quote Desk Links") {
@@ -315,7 +368,11 @@
     }
     if (server !== "VAL Desk") throw fail("server_not_connected", `${server} is not connected.`);
     flags.delete("approval");            // the click's own call asks, and George says Allow
-    if (tool === "board_get") return result(boardGet(input || {}));
+    if (tool === "board_get") {
+      const c = opts && opts.cache;
+      if (c && typeof c === "object" && /^\/board\/opt64\//.test(String((input || {}).path || ""))) return cachedGet(input, c);
+      return result(boardGet(input || {}));
+    }
     if (tool === "board_image") return boardImage(input || {});
     if (tool === "board_post") {
       const out = boardPost(input || {});
@@ -335,6 +392,9 @@
       return () => { watches.delete(w); clearInterval(w.timer); };
     },
     async invalidate(server, tool, input) {
+      if ((!server || server === "VAL Desk") && (!tool || tool === "board_get")) {
+        if (input) TOOL_CACHE.delete(JSON.stringify(input)); else TOOL_CACHE.clear();
+      }
       for (const w of watches) {
         if (server && w.server !== server) continue;
         if (tool && w.tool !== tool) continue;

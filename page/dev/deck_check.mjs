@@ -223,25 +223,50 @@ try {
   const LABEL = { face: "Face checked", caption: "Caption only", logo: "Logo", event: "Event" };
   const want2 = LABEL[(cap.info["2"] || {}).check] || "";
   // A photo opens its options: the two photos with their checks, then people, teams (logo first), event frames.
+  // Its thumbs as they stand at 2.5 s (before the desk is asked again for the ones it had not made) and once they
+  // settle; "No preview" must never show (George, 18 Dec 2026, #520).
   let pp = await js(`location.hash = "news"; await new Promise((r) => setTimeout(r, 900));
     const shot = document.querySelector("#grid article[data-id='${P}'] .shot[data-slot='2']");
     const badge = (shot.querySelector(".ck") || {}).textContent || "";
-    let most = 0; const t = setInterval(() => { most = Math.max(most, window.__vd.active); }, 5);
-    shot.click(); await new Promise((r) => setTimeout(r, 2500)); clearInterval(t);
+    window.__optAsks.length = 0;
     const p = document.getElementById("pp");
-    return { open: !p.hidden, badge, focusIn: p.contains(document.activeElement), most,
+    const states = () => Object.fromEntries([...p.querySelectorAll(".ppthumb[data-opt]")].map((b) => [b.dataset.opt, b.dataset.state]));
+    let most = 0, noPreview = 0;
+    const t = setInterval(() => { most = Math.max(most, window.__vd.active); if (/no preview/i.test(p.textContent)) noPreview++; }, 5);
+    shot.click(); await new Promise((r) => setTimeout(r, 2500));
+    const early = states();
+    for (let i = 0; i < 60 && Object.values(states()).some((s) => s !== "ok" && s !== "error"); i++) await new Promise((r) => setTimeout(r, 250));
+    clearInterval(t);
+    return { open: !p.hidden, badge, focusIn: p.contains(document.activeElement), most, noPreview, early, late: states(),
+      asks: window.__optAsks.slice(), stuck: window.__mockStuck, gone: window.__mockGone,
+      notMade: ((window.__FIX.livePhotos.answers[${P}] || {}).options || []).map((o) => o.key)
+        .filter((k) => /not downloaded/i.test(window.__FIX.livePhotos.missing[k] || "") && k !== window.__mockGone),
       lead: p.querySelector(".ppslot[data-lead] .ppn").textContent,
+      counts: [...p.querySelectorAll(".ppgroup")].map((g) => [Number(g.querySelector("h3 .n").textContent), g.querySelectorAll(".pptile").length]),
       groups: [...p.querySelectorAll(".ppgroup")].map((g) => ({ name: g.getAttribute("aria-label"),
         kind: (g.querySelector("h3 > span:not(.n)") || {}).textContent || "event",
         first: (g.querySelector(".ppthumb") || { dataset: {} }).dataset.kind, logo: !!g.querySelector(".ppthumb[data-kind='logo']") })),
-      tiles: p.querySelectorAll(".pptile").length, thumbs: [...p.querySelectorAll(".ppthumb")].map((b) => b.dataset.state).join("") };`);
+      tiles: p.querySelectorAll(".pptile").length };`);
   ok(pp.open && pp.focusIn && pp.badge === want2 && /^Photo 2/.test(pp.lead),
     "I. clicking photo 2 opens the options, photo 2 leads, focus inside; its badge is the desk's check", { badge: pp.badge, want: want2, lead: pp.lead });
   const rank = pp.groups.map((g) => ({ Player: 0, Team: 1, event: 2 })[g.kind]);
   ok(rank.every((k, i) => !i || rank[i - 1] <= k) && [0, 1, 2].every((k) => rank.includes(k))
     && pp.groups.every((g) => g.kind === "event" || cap.names.includes(g.name)) && pp.groups.every((g) => !g.logo || g.first === "logo"),
     "I. people, then teams with the logo first, then event frames, named as on the card", pp.groups.map((g) => `${g.kind}:${g.name}`));
-  ok(pp.most <= 3 && pp.tiles > 0 && !/loading|queued|error/.test(pp.thumbs), "I. option thumbs loaded, never more than 3 at a time", { most: pp.most, tiles: pp.tiles });
+  const late = Object.values(pp.late);
+  ok(pp.most <= 3 && pp.tiles > 0 && late.length === pp.tiles && late.every((v) => v === "ok"),
+    "I. option thumbs loaded, never more than 3 at a time", { most: pp.most, tiles: pp.tiles, late: late.join(",") });
+  // The options the capture had no thumb for (the desk makes them when asked): loading, then asked again past the
+  // cache and in; never "No preview". One the face rails refused leaves the panel; a "missing" an older desk gave,
+  // kept by the platform, is asked past at once (the tiles stuck since 18 Dec 2026).
+  const asksOf = (k) => pp.asks.filter((a) => a.key === k && a.part === 0).map((a) => a.from + (a.refresh ? "+refresh" : ""));
+  const made = pp.notMade;
+  ok(made.length > 0 && made.every((k) => pp.early[k] === "loading" && pp.late[k] === "ok" && asksOf(k).join() === "desk,desk+refresh") && pp.noPreview === 0,
+    "I. a thumb the desk had not made shows as loading, never \"No preview\", and comes in when asked again", { made: made.length, asks: made.map(asksOf)[0], noPreview: pp.noPreview });
+  ok(pp.gone && !(pp.gone in pp.late) && asksOf(pp.gone).join() === "desk" && pp.counts.every(([n, t]) => n === t),
+    "I. a photo the desk says can never show leaves the panel, and the group counts what is left", { gone: pp.gone, asks: asksOf(pp.gone), counts: pp.counts });
+  ok(pp.stuck && pp.early[pp.stuck] === "ok" && asksOf(pp.stuck).join() === "cache,desk+refresh",
+    "I. a \"missing\" the platform kept from an older desk is asked past at once, and the thumb shows", { key: pp.stuck, early: pp.early[pp.stuck], asks: asksOf(pp.stuck) });
   // One click sets photo 1 to the team's logo card: the card and the panel show it at once.
   pp = await js(`const p = document.getElementById("pp");
     const btn = p.querySelector("button[data-set='1'][data-key^='logo:']:not([disabled])");
@@ -285,6 +310,29 @@ try {
   if (!st.own.length) skip("I. a photo the card already shows has its preview among the options", "no option of the card is in a slot");
   else ok(st.own.every((s) => s === "ok"), "I. a photo the card already shows has its preview among the options", { card: Q, own: st.own });
   await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));`);
+  // A thumb the desk still has not made after the panel's last ask leaves the panel (its waits cut to 0.2 s here),
+  // and the next opening asks for it again.
+  const held = await js(`const F = window.__FIX.livePhotos, k = ((F.answers[${Q}] || {}).options || []).map((o) => o.key)
+      .find((x) => /not downloaded/i.test(F.missing[x] || ""));
+    if (!k) return { none: true };
+    const W = window.__vd.OPT_WAIT, was = W.slice(); W.splice(0, W.length, 200, 200);
+    window.__mockOptHold.add(k);
+    const p = document.getElementById("pp"), sel = '.ppthumb[data-opt="' + CSS.escape(k) + '"]';
+    document.querySelector("#grid article[data-id='${Q}'] .shot").click();
+    let shown = false;
+    for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 150)); if (p.querySelector(sel)) shown = true; else if (shown) break; }
+    const out = { key: k, shown, after: !!p.querySelector(sel), noPreview: /no preview/i.test(p.textContent) };
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    W.splice(0, W.length, ...was); window.__mockOptHold.delete(k);
+    await new Promise((r) => setTimeout(r, 200));
+    document.querySelector("#grid article[data-id='${Q}'] .shot").click();
+    for (let i = 0; i < 30 && !(p.querySelector(sel) && p.querySelector(sel).dataset.state === "ok"); i++) await new Promise((r) => setTimeout(r, 150));
+    out.again = (p.querySelector(sel) || { dataset: {} }).dataset.state || "absent";
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    return out;`);
+  if (held.none) skip("I. a thumb still not made after the last ask leaves the panel; the next opening asks again", "the capture has no option without a thumb");
+  else ok(held.shown && !held.after && !held.noPreview && held.again === "ok",
+    "I. a thumb still not made after the last ask leaves the panel; the next opening asks again", held);
   // A relayed quote (contract 6): "via <account>" on the card in the Quotes tab. The capture may hold none yet.
   const rq = await js(`location.hash = "quotes"; await new Promise((r) => setTimeout(r, 1200));
     const card = [...document.querySelectorAll("#grid article")].find((a) => a.querySelector(".via"));

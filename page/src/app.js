@@ -304,15 +304,18 @@
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return new Blob([out], { type: mime || "image/jpeg" });
   };
-  // One image as JSON (/board/img64 and /board/opt64 answer alike): {blob} | {missing, reason} | {unknown}.
+  // One image as JSON (/board/img64 and /board/opt64 answer alike): {blob} | {missing, reason, gone, kept} |
+  // {unknown}. gone: the desk says it can never show; kept: the answer came from the platform's cache, not the desk.
   async function img64(path, q, cache) {
-    const first = await deskGet(path, { ...q, part: "0" }, cache);
+    const ask = (part) => read(() => mcp.callTool(DESK, "board_get", { path, query: { ...q, part: String(part) } }, cache));
+    const res = await ask(0);
+    const first = payloadOf(res);
     if (first && first.error && /^unknown (image )?path/i.test(first.error)) return { unknown: true };
     if (!first) throw { code: "no_image", message: "No photo came back." };
-    if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet.") };
+    if (first.missing) return { missing: true, reason: String(first.reason || "No photo yet."), gone: first.gone === true, kept: !!(res && res.cache) };
     if (first.error) throw { code: "desk_error", message: String(first.error) };
     const parts = [first];
-    for (let i = 1; i < (Number(first.parts) || 1); i++) parts.push(await deskGet(path, { ...q, part: String(i) }, cache));
+    for (let i = 1; i < (Number(first.parts) || 1); i++) parts.push(payloadOf(await ask(i)));
     const { mime, base64 } = VD.joinParts(parts);
     return { blob: b64Blob(base64, mime) };
   }
@@ -339,15 +342,16 @@
     if (code === "desk_error" || code === "no_image") return e.message;
     return code === "server_unavailable" || code === "upstream_error" ? "The desk did not answer." : readError(e, DESK);
   }
-  // A cached image fetch: the entry under `key` in IMG, filled once by `fetcher` ({blob} | {missing, reason}).
+  // A cached image fetch: the entry under `key` in IMG, filled once by `fetcher` ({blob} | {missing, reason, gone}).
   function cached(key, fetcher) {
     let e = IMG.get(key);
-    if (e && (e.state === "ok" || e.state === "missing")) return Promise.resolve(e);
+    if (e && (e.state === "ok" || e.state === "missing" || e.state === "gone")) return Promise.resolve(e);
     if (e && e.p) return e.p;
     e = { state: "loading" };
     IMG.set(key, e);
     e.p = fetcher().then((r) => {
-      if (r.missing || r.unknown) Object.assign(e, { state: "missing", reason: r.reason || "No preview." });
+      if (r.missing && r.gone) Object.assign(e, { state: "gone", reason: r.reason });
+      else if (r.missing || r.unknown) Object.assign(e, { state: "missing", reason: r.reason || "No preview." });
       else Object.assign(e, { state: "ok", blob: r.blob, url: URL.createObjectURL(r.blob), bytes: r.blob.size });
       return e;
     }, (err) => {
@@ -357,8 +361,51 @@
     return e.p;
   }
   const getPhoto = (id, slot, v, size) => cached(`${id}:${slot}:${v}:${size}`, () => fetchPhoto(id, slot, v, size));
-  // A photo option's thumb (ROUND3 contract 3): /board/opt64/<key>?s=thumb, the /board/img64 shape.
-  const getOpt = (key) => cached("opt:" + key, () => img64(VD.optPath(key), { s: "thumb" }, THUMB_CACHE));
+  // A photo option's thumb (ROUND3 contract 3): /board/opt64/<key>?s=thumb, the /board/img64 shape. The desk makes
+  // a thumb the first time it is asked (engine desk/previews.py) and says {missing} until it has one: the open panel
+  // asks again (optSettled), and never takes a "missing" from the platform's cache, which keeps every answer that is
+  // not an error for 6 hours (George, 18 Dec 2026, #520: "NO PREVIEW" on every alternative). {missing, gone}: that
+  // photo can never show, and its tile leaves the panel.
+  const OPT_FRESH = { cache: { ...THUMB_CACHE.cache, refresh: true } };
+  async function fetchOpt(key, fresh) {
+    const path = VD.optPath(key), q = { s: "thumb" };
+    let got = await img64(path, q, fresh ? OPT_FRESH : THUMB_CACHE);
+    // A "missing" the platform kept from an earlier ask: the desk is asked past it (this also clears the tiles
+    // stuck on "No preview" since 18 Dec 2026).
+    if (got.missing && !got.gone && got.kept) got = await img64(path, q, OPT_FRESH);
+    if (got.missing && !got.gone) forget(path, q);
+    return got;
+  }
+  // Drops the platform's copy of one image answer, so the next ask reaches the desk (a shell without invalidate
+  // has the retry's refresh do the same).
+  function forget(path, q) {
+    try {
+      if (mcp && typeof mcp.invalidate === "function")
+        Promise.resolve(mcp.invalidate(DESK, "board_get", { path, query: { ...q, part: "0" } })).catch(() => {});
+    } catch { /* an older shell */ }
+  }
+  const getOpt = (key, fresh) => cached("opt:" + key, () => fetchOpt(key, fresh)).then((e) => { optSettled(key, e); return e; });
+  const askOpt = (key, fresh) => { IMG.delete("opt:" + key); want("opt:" + key, () => getOpt(key, fresh), true); };
+  // Waits between the open panel's asks for a thumb the desk has not made yet; after the last, its tile goes.
+  const OPT_WAIT = [3000, 6000, 12000, 25000, 50000];
+  const optOpen = (key) => PP.state === "ready" && !ppEl().hidden
+    && !!ppEl().querySelector(`.ppthumb[data-opt="${CSS.escape(key)}"]`);
+  function optSettled(key, e) {
+    if (IMG.get("opt:" + key) !== e || !optOpen(key)) return;     // asked again meanwhile, or not on show
+    if (e.state === "gone") { drawPanel(); return; }
+    if (e.state !== "missing") return;
+    const n = PP.tries.get(key) || 0;
+    if (n >= OPT_WAIT.length) { PP.gaveUp.add(key); drawPanel(); return; }
+    PP.tries.set(key, n + 1);
+    clearTimeout(PP.timers.get(key));
+    PP.timers.set(key, setTimeout(() => { PP.timers.delete(key); if (optOpen(key)) askOpt(key, true); }, OPT_WAIT[n]));
+  }
+  function resetOptAsks() {
+    for (const t of PP.timers.values()) clearTimeout(t);
+    PP.timers.clear(); PP.tries.clear(); PP.gaveUp.clear();
+  }
+  // An option still being made paints as loading, never "No preview" (it leaves the panel if it never comes).
+  const paintOpt = (box, e) => paintBox(box, e && e.state === "missing" ? { state: "loading" } : e, "No preview");
   // Puts a fetch in the queue (first: ahead of the rest, for the panel George is looking at).
   function want(key, go, first) {
     const e = IMG.get(key);
@@ -416,7 +463,7 @@
   function paintKey(key) {
     if (key.startsWith("opt:")) {
       const k = key.slice(4);
-      for (const box of document.querySelectorAll(`.ppthumb[data-opt="${CSS.escape(k)}"]`)) paintBox(box, IMG.get(key), "No preview");
+      for (const box of document.querySelectorAll(`.ppthumb[data-opt="${CSS.escape(k)}"]`)) paintOpt(box, IMG.get(key));
       return;
     }
     if (!key.endsWith(":thumb")) return;
@@ -1299,6 +1346,9 @@
     state: "closed",             // loading | ready | error | none | closed
     data: null,                  // VD.photoOptions(answer)
     err: "", busy: "", seq: 0,
+    // This opening's asks for option thumbs the desk had not made yet: key -> asks again so far, key -> the
+    // timer of the next, and the keys still not made after the last (their tiles are left out).
+    tries: new Map(), timers: new Map(), gaveUp: new Set(),
   };
   const ppEl = () => $("#pp");
   function openPanel(id, slot, from) {
@@ -1306,6 +1356,7 @@
     if (!m || m.hasVideo) return;
     Object.assign(PP, { id: m.id, slot: slot === 2 ? 2 : 1, from: from || document.activeElement, state: "loading",
       data: null, err: "", busy: "" });
+    resetOptAsks();
     DK.acted.set(m.id, Date.now());
     const pp = ppEl();
     pp.hidden = false;
@@ -1323,6 +1374,7 @@
     document.documentElement.classList.remove("pp-open");
     const id = PP.id, slot = PP.slot, from = PP.from;
     Object.assign(PP, { id: 0, state: "closed", data: null, err: "", busy: "", from: null });
+    resetOptAsks();
     PP.seq++;
     // He is back on that card: the deck waits a moment before it settles anything that came in meanwhile.
     DK.pointerAt = Date.now();
@@ -1417,9 +1469,13 @@
       return `<p class="ppstate" data-tone="red">${esc(PP.err)}</p>`
         + `<p><button class="pt-btn pt-btn-outline" type="button" data-ppretry="1" data-fk="retry">Try again</button></p>`;
     }
-    if (!PP.data || !PP.data.count) return `<p class="ppstate">No other photos of ${esc(who)} yet.</p>`;
+    // Never a tile that cannot show: a photo the desk says never will (gone), or one still not made after the
+    // last ask of this opening (contract 3, George on #520).
+    const shown = (o) => { const e = IMG.get("opt:" + o.key); return !(e && e.state === "gone") && !PP.gaveUp.has(o.key); };
+    const groups = PP.data ? PP.data.groups.map((g) => ({ ...g, options: g.options.filter(shown) })).filter((g) => g.options.length) : [];
+    if (!groups.length) return `<p class="ppstate">No other photos of ${esc(who)} yet.</p>`;
     const kindName = { person: "Player", team: "Team", event: "" };
-    return PP.data.groups.map((g) => `<section class="ppgroup" aria-label="${esc(g.name)}">
+    return groups.map((g) => `<section class="ppgroup" aria-label="${esc(g.name)}">
         <h3>${esc(g.name)}${kindName[g.kind] ? ` <span>${kindName[g.kind]}</span>` : ""}<span class="n tnum">${g.options.length}</span></h3>
         <ul class="pptiles">${g.options.map((o) => tileHtml(m, o)).join("")}</ul>
       </section>`).join("");
@@ -1463,8 +1519,10 @@
     for (const box of boxes.slice().reverse()) {
       const key = box.dataset.opt;
       const e = IMG.get("opt:" + key);
-      paintBox(box, e, "No preview");
-      if (!e || e.state === "error") want("opt:" + key, () => getOpt(key), true);
+      paintOpt(box, e);
+      if (!e || e.state === "error") want("opt:" + key, () => getOpt(key, false), true);
+      // Not made yet, and no ask to come (an earlier opening asked): asked again now, past any cached answer.
+      else if (e.state === "missing" && !PP.timers.has(key)) { if (!PP.tries.has(key)) PP.tries.set(key, 0); askOpt(key, true); }
     }
   }
   // One click: an option into photo 1 or 2 (board_post setphoto), or swap the two (swapphotos).
@@ -1804,7 +1862,7 @@
   });
   setInterval(render, 30000);
   // Dev harness only (build.py sets the flag in dist/dev.html): a window onto the page's state.
-  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, PP, unFeeds, atWork, atTop, openPanel, closePanel, get active() { return active; } };
+  if (window.__VD_DEBUG) window.__vd = { S, IMG, queue, DK, PP, OPT_WAIT, unFeeds, atWork, atTop, openPanel, closePanel, get active() { return active; } };
 
   boot();
 })();
