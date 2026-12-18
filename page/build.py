@@ -5,14 +5,15 @@
 
 page/dist/index.html  the artifact page the coordinator publishes (one file, no fixtures; committed)
 page/dist/dev.html    the same page on mock connectors and the fixtures in page/fixtures (not committed).
-                      Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,nolanefilter,toolarge,
+                      Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,nolanefilter,toolarge,nophotos,optfail,
                       or, where the query is dropped (the Browser pane opens files as data: URLs), in the console:
                       window.__mockFlags.add("down"); window.__mockRefresh()
                       A new post arriving: window.__mockArrive() (window.__mockWaiting names the draft that waits).
 
-Fixtures: News and Clips come from the live desk on 18 Dec (page/fixtures/live, page/dev/capture_board.py), Quotes
-from the 13 Dec capture (feed.json, which the tests also read), Results, Stats and two edge-case clips from mocks,
-and the photos3/intake stand-in (photo info, photo options, two relayed quotes) from page/fixtures/photos3.
+Fixtures: News, Results, Stats and Clips come from the live desk on 18 Dec, with the desk's photo checks and the
+photo options of a few News cards (page/fixtures/live, page/dev/capture_board.py), Quotes from the 13 Dec capture
+(feed.json, which the tests also read), and two edge-case clips from mocks (mocks also fill a tab the live desk
+left empty).
 """
 from __future__ import annotations
 
@@ -56,18 +57,9 @@ def fixtures() -> dict:
         "mocks": json.loads((FIX / "mock_drafts.json").read_text(encoding="utf-8")),
         "img": img,
         "clip": base64.b64encode((FIX / "clip.mp4").read_bytes()).decode("ascii"),
-        "photos3": photos3(),       # the photos3/intake stand-in: delete with page/fixtures/photos3
+        # The desk's photo options for a few News cards (their thumbs are the opt-*.jpg in img-dev).
+        "livePhotos": json.loads((live / "photos.json").read_text(encoding="utf-8")) if (live / "photos.json").exists() else None,
     }
-
-
-def photos3() -> dict | None:
-    """ROUND3 stand-in (contracts 1, 3, 6) until photos3 and intake merge: page/fixtures/photos3."""
-    p3 = FIX / "photos3"
-    if not (p3 / "photos.json").exists():
-        return None
-    out = json.loads((p3 / "photos.json").read_text(encoding="utf-8"))
-    out["img"] = {p.stem: base64.b64encode(p.read_bytes()).decode("ascii") for p in sorted(p3.glob("*.jpg"))}
-    return out
 
 
 DEV_MARK = ('<div style="position:fixed;left:8px;bottom:8px;z-index:80;pointer-events:none;font:600 10px/1.2 '

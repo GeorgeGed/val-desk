@@ -1,7 +1,8 @@
 // Behaviour checks of the deck (masonry, holds, NEW, Older, clip views) and of round 3 (photo options, badges,
 // never "on its way", relayed quotes) on page/dist/dev.html, in a headless Chrome with its own temporary
-// profile, muted, over the DevTools protocol. No packages. The cards it works with are read from the page
-// (the first two on the deck, and the post the mock holds back), so a new capture needs no edit here.
+// profile, muted, over the DevTools protocol. No packages. The cards it works with are read from the page and
+// the fixtures (the first two on the deck, the post the mock holds back, the cards whose photo options the capture
+// holds, a relayed quote or a card without photos when the capture has one), so a new capture needs no edit here.
 //   python3 page/build.py && node page/dev/deck_check.mjs page/dist/dev.html
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -52,8 +53,10 @@ async function open(width, height) {
   await sleep(3000);
   await js(`window.__vd.DK.pointerAt = 0; window.__vd.DK.scrollAt = 0;`);
 }
-let fails = 0;
+let fails = 0, skips = 0;
 const ok = (cond, what, detail) => { console.log(`${cond ? "PASS" : "FAIL"}  ${what}${detail !== undefined ? "  " + JSON.stringify(detail) : ""}`); if (!cond) fails++; };
+// A check the capture has nothing for (no relayed quote yet, say): said, not counted as a pass.
+const skip = (what, why) => { console.log(`SKIP  ${what}  (${why})`); skips++; };
 const state = `const DK = window.__vd.DK; const g = document.getElementById("grid");
   const arts = [...g.children].filter((a) => a.tagName === "ARTICLE");
   const boxes = arts.map((a) => { const r = a.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
@@ -188,15 +191,18 @@ try {
   ok(presets.narrow === "7x227" && presets.medium === "5x323" && presets.wide === "4x407" && presets.one === "1x720", "H. Narrow 7, Medium 5, Wide 4, One 1 at 2000 px", presets);
   const clips = await js(`[...document.querySelectorAll("#lanetabs button")].find((b) => b.dataset.lane === "clips").click();
     await new Promise((r) => setTimeout(r, 400));
-    const views = () => [...document.querySelectorAll("#grid article")].map((a) => (a.querySelector(".vstats b") || {}).textContent || "-");
+    const arts = () => [...document.querySelectorAll("#grid article")];
+    const views = () => arts().filter((a) => a.dataset.held !== "true").map((a) => (a.querySelector(".vstats b") || {}).textContent || "-");
     const out = { sort: [...document.querySelectorAll("#sort button")].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(" "), first: views().slice(0, 6), last: views().slice(-3),
+      order: arts().map((a) => (a.dataset.held === "true" ? "H" : "r")).join(""),
       line: document.querySelector("#grid .vstats").textContent.replace(/\\s+/g, " ").trim() };
     document.querySelector('#sort [data-v="event"]').click(); await new Promise((r) => setTimeout(r, 300));
     out.latestFirst = [...document.querySelectorAll("#grid article")].slice(0, 3).map((a) => a.querySelector(".age").textContent);
     return out;`);
   const num = (v) => (v === "-" ? -1 : parseFloat(v) * ({ K: 1e3, M: 1e6, B: 1e9 }[v.slice(-1)] || 1));
   const desc = clips.first.every((v, i, a) => i === 0 || num(a[i - 1]) >= num(v));
-  ok(clips.sort === "Most viewed* Latest" && desc && clips.last.at(-1) === "-", "H. Clips: Most viewed by default, highest first, no count last", clips);
+  ok(clips.sort === "Most viewed* Latest" && desc && clips.last.at(-1) === "-" && !/Hr/.test(clips.order),
+    "H. Clips: Most viewed by default, highest first, no count last, held clips after the rest", clips);
 
   // I. Round 3. Never "on its way" (contract 2), on any tab.
   await open(1440, 900);
@@ -204,72 +210,106 @@ try {
       location.hash = lane; await new Promise((r) => setTimeout(r, 1500));
       out[lane] = (document.body.innerText.match(/on its way|looking for (more )?photos/gi) || []).length; } return out;`);
   ok(!said.news && !said.clips && !said.quotes, "I. no card says a photo is on its way", said);
+  // The Photos panel on the cards whose options the capture holds (page/dev/capture_board.py, window.__mockPhotoIds):
+  // P offers a player's photos, a team logo and event frames, Q is another. Checks and options are the desk's own.
+  const cap = await js(`const F = window.__FIX, ids = window.__mockPhotoIds || [];
+    const rows = Object.values(F.live ? F.live.lanes : {}).flatMap((f) => f.drafts);
+    const answer = (id) => (F.livePhotos && F.livePhotos.answers[id]) || { subjects: [] };
+    return { P: ids[0], Q: ids[1], info: ids[0] ? (rows.find((d) => d.id === ids[0]) || {}).photoInfo || {} : {},
+      names: answer(ids[0]).subjects.map((s) => s.replace(/^(team|event):\\s*/i, "")),
+      groupsQ: ids[1] ? window.VD.photoOptions(answer(ids[1])).groups.length : 0 };`);
+  const { P, Q } = cap;
+  ok(P && Q, "I. the capture holds the photo options of two cards or more", { P, Q });
+  const LABEL = { face: "Face checked", caption: "Caption only", logo: "Logo", event: "Event" };
+  const want2 = LABEL[(cap.info["2"] || {}).check] || "";
   // A photo opens its options: the two photos with their checks, then people, teams (logo first), event frames.
   let pp = await js(`location.hash = "news"; await new Promise((r) => setTimeout(r, 900));
-    const shot = document.querySelector("#grid article[data-id='473'] .shot[data-slot='2']");
-    const badge = shot.querySelector(".ck").textContent;
+    const shot = document.querySelector("#grid article[data-id='${P}'] .shot[data-slot='2']");
+    const badge = (shot.querySelector(".ck") || {}).textContent || "";
     let most = 0; const t = setInterval(() => { most = Math.max(most, window.__vd.active); }, 5);
     shot.click(); await new Promise((r) => setTimeout(r, 2500)); clearInterval(t);
     const p = document.getElementById("pp");
     return { open: !p.hidden, badge, focusIn: p.contains(document.activeElement), most,
-      lead: p.querySelector(".ppslot[data-lead] .ppn").textContent, groups: [...p.querySelectorAll(".ppgroup h3")].map((h) => h.firstChild.textContent.trim()),
-      firstTeamTile: (p.querySelectorAll(".ppgroup")[1].querySelector(".pplabel") || {}).textContent,
-      thumbs: [...p.querySelectorAll(".ppthumb")].map((b) => b.dataset.state).join(""), checks: [...p.querySelectorAll(".ppn b")].map((b) => b.textContent) };`);
-  ok(pp.open && pp.focusIn && pp.badge === "Caption only" && /^Photo 2/.test(pp.lead), "I. clicking photo 2 opens the options, photo 2 leads, focus inside", pp);
-  ok(JSON.stringify(pp.groups) === JSON.stringify(["Sharks", "Xi Lai Gaming", "Event frames"]) && pp.firstTeamTile === "Xi Lai Gaming logo",
-    "I. people, then teams with the logo first, then event frames", pp.groups);
-  ok(pp.most <= 3 && !/loading|queued/.test(pp.thumbs), "I. option thumbs loaded, never more than 3 at a time", { most: pp.most });
+      lead: p.querySelector(".ppslot[data-lead] .ppn").textContent,
+      groups: [...p.querySelectorAll(".ppgroup")].map((g) => ({ name: g.getAttribute("aria-label"),
+        kind: (g.querySelector("h3 > span:not(.n)") || {}).textContent || "event",
+        first: (g.querySelector(".ppthumb") || { dataset: {} }).dataset.kind, logo: !!g.querySelector(".ppthumb[data-kind='logo']") })),
+      tiles: p.querySelectorAll(".pptile").length, thumbs: [...p.querySelectorAll(".ppthumb")].map((b) => b.dataset.state).join("") };`);
+  ok(pp.open && pp.focusIn && pp.badge === want2 && /^Photo 2/.test(pp.lead),
+    "I. clicking photo 2 opens the options, photo 2 leads, focus inside; its badge is the desk's check", { badge: pp.badge, want: want2, lead: pp.lead });
+  const rank = pp.groups.map((g) => ({ Player: 0, Team: 1, event: 2 })[g.kind]);
+  ok(rank.every((k, i) => !i || rank[i - 1] <= k) && [0, 1, 2].every((k) => rank.includes(k))
+    && pp.groups.every((g) => g.kind === "event" || cap.names.includes(g.name)) && pp.groups.every((g) => !g.logo || g.first === "logo"),
+    "I. people, then teams with the logo first, then event frames, named as on the card", pp.groups.map((g) => `${g.kind}:${g.name}`));
+  ok(pp.most <= 3 && pp.tiles > 0 && !/loading|queued|error/.test(pp.thumbs), "I. option thumbs loaded, never more than 3 at a time", { most: pp.most, tiles: pp.tiles });
   // One click sets photo 1 to the team's logo card: the card and the panel show it at once.
   pp = await js(`const p = document.getElementById("pp");
-    const was = document.querySelector("#grid article[data-id='473'] .shot[data-slot='1']").dataset.img;
-    p.querySelector("button[data-set='1'][data-key='logo:XLG']").click(); await new Promise((r) => setTimeout(r, 1500));
-    const card = document.querySelector("#grid article[data-id='473']");
-    const now = card.querySelector(".shot[data-slot='1']").dataset.img;
-    return { cardBadge: card.querySelector(".shot[data-slot='1'] .ck").textContent, was, now,
-      newer: Number(now.split(".").pop()) === Number(was.split(".").pop()) + 1, cardState: card.querySelector(".shot[data-slot='1']").dataset.state,
-      slot1: p.querySelector(".ppslot .ppn").textContent, inOne: p.querySelector("button[data-set='1'][data-key='logo:XLG']").textContent.trim(),
-      disabled: p.querySelector("button[data-set='1'][data-key='logo:XLG']").disabled, toast: document.getElementById("toast").textContent };`);
-  ok(pp.cardBadge === "Logo" && pp.newer && pp.cardState === "ok" && /Logo/.test(pp.slot1) && pp.inOne === "In 1" && pp.disabled,
-    "I. Photo 1 set to the logo: on the card (new image version) and in the panel", pp);
+    const btn = p.querySelector("button[data-set='1'][data-key^='logo:']:not([disabled])");
+    if (!btn) return { none: true };
+    const key = btn.dataset.key, shot = (s) => document.querySelector("#grid article[data-id='${P}'] .shot[data-slot='" + s + "']");
+    const was = shot(1).dataset.img;
+    btn.click(); await new Promise((r) => setTimeout(r, 1500));
+    const b = p.querySelector("button[data-set='1'][data-key='" + key + "']");
+    return { key, was, now: shot(1).dataset.img, cardState: shot(1).dataset.state, cardBadge: (shot(1).querySelector(".ck") || {}).textContent,
+      two: (shot(2).querySelector(".ck") || {}).textContent || "", slot1: p.querySelector(".ppslot .ppn").textContent,
+      inOne: b.textContent.trim(), disabled: b.disabled, toast: document.getElementById("toast").textContent };`);
+  const imgV = (img) => Number(String(img || "").split(".").pop());
+  ok(!pp.none && pp.cardBadge === "Logo" && imgV(pp.now) === imgV(pp.was) + 1 && pp.cardState === "ok" && /Logo/.test(pp.slot1) && pp.inOne === "In 1" && pp.disabled,
+    "I. Photo 1 set to the team's logo card: on the card (new image version) and in the panel", pp);
   // Swap: photo 1 and photo 2 trade places.
+  const two = pp.two;
   pp = await js(`const p = document.getElementById("pp"); p.querySelector("button[data-swap]").click();
     await new Promise((r) => setTimeout(r, 1500));
-    const card = document.querySelector("#grid article[data-id='473']");
-    return { one: card.querySelector(".shot[data-slot='1'] .ck").textContent, two: card.querySelector(".shot[data-slot='2'] .ck").textContent };`);
-  ok(pp.one === "Caption only" && pp.two === "Logo", "I. Swap photos: the logo moves to photo 2", pp);
+    const card = document.querySelector("#grid article[data-id='${P}']");
+    return { one: (card.querySelector(".shot[data-slot='1'] .ck") || {}).textContent || "", two: (card.querySelector(".shot[data-slot='2'] .ck") || {}).textContent || "" };`);
+  ok(two && pp.one === two && pp.two === "Logo", "I. Swap photos: the logo moves to photo 2", { before: { one: "Logo", two }, after: pp });
   // Keyboard: Tab stays inside, Escape closes and gives focus back to the photo.
   pp = await js(`const p = document.getElementById("pp"); const out = { inside: 0 };
     for (let i = 0; i < 40; i++) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
       if (p.contains(document.activeElement)) out.inside++; }
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await new Promise((r) => setTimeout(r, 300));
-    out.closed = p.hidden; out.back = document.activeElement && document.activeElement.matches("#grid article[data-id='473'] .shot[data-slot='2']");
+    out.closed = p.hidden; out.back = document.activeElement && document.activeElement.matches("#grid article[data-id='${P}'] .shot[data-slot='2']");
     return out;`);
   ok(pp.inside === 40 && pp.closed && pp.back, "I. Tab stays in the panel; Escape closes it and focus is back on the photo", pp);
   // The deck holds still behind the panel: an arrival waits until it closes.
-  st = await js(`window.__vd.DK.pointerAt = 0; document.querySelector("#grid article[data-id='451'] .shot").click();
+  st = await js(`window.__vd.DK.pointerAt = 0; document.querySelector("#grid article[data-id='${Q}'] .shot").click();
     await new Promise((r) => setTimeout(r, 400)); window.__mockArrive(); await new Promise((r) => setTimeout(r, 3000));
     const s = { held: window.__vd.DK.held, atWork: window.__vd.atWork() }; return s;`);
   ok(st.held && st.atWork, "I. an arrival waits while the photo options are open", st);
   await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));`);
-  // A relayed quote: "via RocketBullets" on the card, never in what Copy + images or Text only copies.
+  // A relayed quote (contract 6): "via <account>" on the card in the Quotes tab. The capture may hold none yet.
   const rq = await js(`location.hash = "quotes"; await new Promise((r) => setTimeout(r, 1200));
-    const first = document.querySelector("#grid article");
-    const card = () => document.querySelector("#grid article[data-id='911']");
+    const card = [...document.querySelectorAll("#grid article")].find((a) => a.querySelector(".via"));
+    if (!card) return { none: true };
+    const d = Object.values(window.__FIX.live.lanes).flatMap((f) => f.drafts).find((x) => String(x.id) === card.dataset.id) || {};
+    return { id: card.dataset.id, via: card.querySelector(".via").textContent, want: d.viaAccount ? "via " + String(d.viaAccount).replace(/^@/, "") : "via X" };`);
+  if (rq.none) skip("I. relayed quotes sit in the Quotes tab, labelled via the aggregator", "the capture holds no relayed quote");
+  else ok(rq.via === rq.want, "I. relayed quotes sit in the Quotes tab, labelled via the aggregator", rq);
+  // Text only and Copy + images copy exactly the copy: never a badge, nor the via label (on the relayed quote, else on Q).
+  const C = rq.none ? Q : Number(rq.id);
+  const cp = await js(`location.hash = "${rq.none ? "news" : "quotes"}"; await new Promise((r) => setTimeout(r, 1200));
+    const card = () => document.querySelector("#grid article[data-id='${C}']");
     window.__copied.length = 0;
     card().querySelector("[data-copy]").click(); await new Promise((r) => setTimeout(r, 900));
     card().querySelector("[data-grab]").click(); await new Promise((r) => setTimeout(r, 2500));
-    const ph = document.querySelector("#grid article[data-id='912'] .shot[data-slot='1']");
-    return { first: first.dataset.id, via: (card().querySelector(".via") || {}).textContent, copies: window.__copied.slice(),
-      quote: card().querySelector(".quote").textContent, saved: (window.__saved || []).map((x) => x.filename),
-      placeholder: ph.dataset.state + ":" + ph.textContent.trim() };`);
-  ok(["911", "912"].includes(rq.first) && rq.via === "via RocketBullets", "I. relayed quotes lead the Quotes tab, labelled via RocketBullets", { first: rq.first, via: rq.via });
-  ok(rq.copies.length === 2 && rq.copies.every((c) => c === rq.quote && !/RocketBullets|Face checked|Caption only/.test(c)),
-    "I. Text only and Copy + images copy exactly the copy, never the label or a badge", { copies: rq.copies.length });
-  ok(rq.placeholder === "missing:Choose a photo", "I. a slot without bytes is a quiet 'Choose a photo'", rq.placeholder);
-  // Before photos3 merges: the panel says so, and the two photos still open full size.
+    return { copies: window.__copied.slice(), quote: card().querySelector(".quote").textContent,
+      marks: [...card().querySelectorAll(".ck, .via")].map((b) => b.textContent) };`);
+  ok(cp.copies.length === 2 && cp.marks.length > 0 && cp.copies.every((c) => c === cp.quote && cp.marks.filter((m) => /\s/.test(m)).every((m) => !c.includes(m))),
+    "I. Text only and Copy + images copy exactly the copy, never a badge or the via label", { card: C, copies: cp.copies.length, marks: cp.marks });
+  // A slot without bytes (a card held with no photo) is a quiet "Choose a photo". The capture may hold none.
+  const ph = await js(`const rows = Object.values(window.__FIX.live.lanes).flatMap((f) => f.drafts);
+    const d = rows.find((x) => !x.hasImages && !x.hasVideo && !["posted", "skipped", "duplicate"].includes(x.column));
+    if (!d) return { none: true };
+    location.hash = window.VD.laneOf(d); await new Promise((r) => setTimeout(r, 1200));
+    const shot = document.querySelector("#grid article[data-id='" + d.id + "'] .shot[data-slot='1']");
+    return { id: d.id, lane: window.VD.laneOf(d), placeholder: shot ? shot.dataset.state + ":" + shot.textContent.trim() : "not on the deck" };`);
+  if (ph.none) skip("I. a slot without bytes is a quiet 'Choose a photo'", "every card in the capture has its photos");
+  else ok(ph.placeholder === "missing:Choose a photo", "I. a slot without bytes is a quiet 'Choose a photo'", ph);
+  // An engine without the photo paths (before round 3, or the val-desk-00016 rollback): the panel says so, and the
+  // two photos still open full size.
   const pre = await js(`window.__mockFlags.add("nophotos"); location.hash = "news"; await new Promise((r) => setTimeout(r, 900));
-    document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
+    document.querySelector("#grid article[data-id='${Q}'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
     const p = document.getElementById("pp"); const out = { text: p.querySelector(".ppstate").textContent, swap: !!p.querySelector("[data-swap]") };
     p.querySelector(".ppshot").click(); await new Promise((r) => setTimeout(r, 900));
     out.lb = !document.getElementById("lb").hidden; out.lbcap = document.getElementById("lbcap").textContent;
@@ -278,19 +318,19 @@ try {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((r) => setTimeout(r, 200));
     window.__mockFlags.delete("nophotos"); return out;`);
   ok(/not on the desk yet/.test(pre.text) && !pre.swap && pre.lb && /^Photo 1/.test(pre.lbcap) && pre.panelStill,
-    "I. no /board/photos yet: the panel says so; a photo opens full size above it; Escape closes that first", pre);
+    "I. no /board/photos on the desk: the panel says so; a photo opens full size above it; Escape closes that first", pre);
   // An error, then Try again.
   const err = await js(`window.__mockFlags.add("optfail");
-    document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
+    document.querySelector("#grid article[data-id='${Q}'] .shot").click(); await new Promise((r) => setTimeout(r, 1200));
     const p = document.getElementById("pp"); const out = { err: p.querySelector(".ppstate").textContent };
     p.querySelector("[data-ppretry]").click(); await new Promise((r) => setTimeout(r, 1500));
     out.groups = p.querySelectorAll(".ppgroup").length;
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); window.__mockFlags.delete("optfail"); return out;`);
-  ok(err.groups === 3 && /did not answer|desk/i.test(err.err), "I. an error says so, and Try again loads the options", err);
+  ok(err.groups > 0 && err.groups === cap.groupsQ && /did not answer|desk/i.test(err.err), "I. an error says so, and Try again loads the options", { ...err, want: cap.groupsQ });
   // A phone: the panel fills the screen, nothing wider than it.
   await S("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await sleep(400);
-  const phone = await js(`document.querySelector("#grid article[data-id='451'] .shot").click(); await new Promise((r) => setTimeout(r, 1500));
+  const phone = await js(`document.querySelector("#grid article[data-id='${Q}'] .shot").click(); await new Promise((r) => setTimeout(r, 1500));
     const sh = document.querySelector("#pp .ppsheet").getBoundingClientRect();
     const tile = document.querySelector("#pp .pptile button").getBoundingClientRect();
     const out = { w: Math.round(sh.width), vw: innerWidth, docW: document.documentElement.scrollWidth, wide: document.querySelector("#pp .ppbody").scrollWidth <= document.querySelector("#pp .ppbody").clientWidth, btnH: Math.round(tile.height) };
@@ -299,7 +339,7 @@ try {
 
   ok(errors.length === 0, "no page errors", errors);
 } finally {
-  console.log(fails ? `${fails} FAILED` : "ALL PASSED");
+  console.log((fails ? `${fails} FAILED` : "ALL PASSED") + (skips ? `, ${skips} skipped (nothing in the capture for them)` : ""));
   ws.close();
   chrome.kill("SIGTERM");
   await sleep(500);

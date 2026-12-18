@@ -85,7 +85,7 @@ Smaller: busy labels read "Loading" (was "Getting photos") and "Clip 1 of 3" (wa
 - Until photos3 merges, the live page works as today, plus: no badges (no `photoInfo`), and clicking a photo
   opens the panel with the "not on the desk yet" note, so full size is one click further away.
 
-## The stand-in, and dropping it once photos3 and intake merge
+## The stand-in (dropped 18 Dec, once photos3 and intake merged)
 
 `page/fixtures/photos3/` copies the contract shapes for the dev page: `photoInfo` for 36 cards (the capture's
 and the two relayed quotes), options for #451, #473, #467, #450, #911 and #912, and two relayed quotes (#911
@@ -94,17 +94,26 @@ keys are the desk's own from 18 Dec. The extra thumbs are 10 real Riot Flickr ph
 with `board_get /board/img64`) and 6 logos from `seed/logos-kickoff-2027`. **The checks are made up to show
 each badge**: five card photos and five options say "Face checked". The real checks come from photos3.
 
-To drop it:
-1. `git rm -r page/fixtures/photos3`.
-2. `page/dev/mock.js`: delete the two blocks marked "photos3 stand-in, part 1 of 2" and "part 2 of 2", the
-   `/board/photos` and `/board/opt64` branches in `boardGet`, the `setphoto` / `swapphotos` branch in
-   `boardPost`, the `p3rows(...)` wrapper where `drafts` is built, and the `nophotos` / `optfail` flag lines.
-3. `page/build.py`: the `"photos3": photos3()` line and the `photos3()` function.
-4. `page/dev/deck_check.mjs` section I: keep "no card says a photo is on its way" and the no-paths check.
-   The rest uses the stand-in's ids (473, 451, 911, 912). `page/dev/audit_shots.mjs`: the panel, badges,
-   relayed and placeholder scenes use the same ids.
-5. `page/dev/capture_board.py`: the three lines that keep the stand-in's thumbs.
-6. Rebuild and run the checks below.
+**Dropped on 18 Dec, after photos3 and intake were live.** `page/fixtures/photos3`, its blocks in `mock.js`,
+`build.py` and `capture_board.py` are gone. In their place the dev page runs on a live capture (18 Dec, 19:27 UTC):
+- `capture_board.py --options 3` also records `/board/photos/<id>` for three News cards still to post (the
+  newest that offers a player's photos, a team logo and event frames, then the newest others with a logo) and
+  `/board/opt64` for their options: `page/fixtures/live/photos.json` and `img-dev/opt-<key>-thumb.jpg`. The feed
+  rows carry the desk's own `photoInfo`, so every badge is a real check (no "Face checked" yet: `faceMatch` is
+  off). `live/thumbs.json` keeps the `imgV` of each card thumb, so a re-picked photo is taken again.
+- `mock.js` answers `/board/photos` and `/board/opt64` from that capture, and `setphoto` / `swapphotos` as
+  `desk/photooptions.py` does. The `nophotos` (an engine before round 3) and `optfail` flags stay for the
+  no-paths and error checks.
+- `deck_check.mjs` section I and the `audit_shots.mjs` close-ups read their cards from the page and the
+  fixtures (`window.__mockPhotoIds`), so a new capture needs no edit. With no relayed quote on the desk yet,
+  the relayed-quote check and close-up say SKIP; the placeholder uses a real card without photos (#501).
+- Seen on the live desk: 13 of the 33 distinct options for #480, #494 and #490 have no preview yet ("Not downloaded
+  yet."), among them #494's own photo 2, which the card shows through `/board/img64`.
+- Also seen, on the dev page and in the engine code: the panel loses "You picked this one." once the desk's
+  answer is in. `/board/photos` slots carry only `INFO_KEYS` and `key` (`desk/photooptions.py`, the
+  `slots[s] = ...` line), so the slot's `photoSetBy` is dropped, and `panelSlot` reads the answer before the
+  card's own `photoInfo`. After a pick on #494 the line shows for a moment, then goes with the quiet re-read.
+  Not fixed here: it needs an engine or page change.
 
 ## Checks
 
@@ -120,11 +129,15 @@ To drop it:
   which failed D twice on unchanged code.
 - Engine: 783 passed, 4 skipped (no engine file touched).
 - `page/dev/audit_shots.mjs` at 2000 / 1440 / 390 px, light and dark: no page errors.
+- After the stand-in was dropped (18 Dec, live capture of 19:27 UTC): `index.html` unchanged, 162,196 bytes;
+  `dev.html` 1,595,546 bytes. Page tests 42 pass. `deck_check.mjs`: 37 pass, 1 skip (no relayed quote yet);
+  check H now expects held clips after the rest, as `sortModels` puts them. `audit_shots.mjs`: no page errors,
+  the relayed close-up skipped. Engine on a clean copy of HEAD: 894 passed, 4 skipped.
 
 ## Tools added
 
-- `page/dev/capture_board.py --call <board-call script>`: records the live tab feeds and thumbs, `board_get`
-  only.
+- `page/dev/capture_board.py --call <board-call script> [--options 3]`: records the live tab feeds, thumbs and
+  the photo options of a few News cards, `board_get` only.
 - `page/dev/audit_shots.mjs <dev.html> <out dir> <prefix>`: the audit screens.
 - `page/dev/shrink_shots.py <in> <out> [prefix]` (engine venv, Pillow): small PNGs for docs.
 

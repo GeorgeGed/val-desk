@@ -1,10 +1,10 @@
 // Dev harness only (page/dist/dev.html): a stand-in for claude.ai's window.claude with the
 // "VAL Desk" and "Quote Desk Links" connectors and the downloads capability, answering from the
-// fixtures captured from the live desk (page/fixtures): News and Clips as they were on 18 Dec 2026 at
-// 11:57 UTC (fixtures/live, page/dev/capture_board.py; Results and Stats were empty that morning), Quotes
-// from 13 Dec, Results, Stats and two edge-case clips from mocks, and the photos3 stand-in below. Every
-// time reads as if the capture was 30 s ago. Nothing here reaches a network: mint_link answers a made-up
-// polymarket.com/r/MOCK link.
+// fixtures captured from the live desk (page/fixtures): News, Results, Stats and Clips as they were on 18 Dec
+// 2026 at 19:27 UTC, with the desk's own photo checks and the photo options of three News cards (fixtures/live,
+// page/dev/capture_board.py), Quotes from 13 Dec (the live desk had none in the two days before), and two
+// edge-case clips from mocks (mocks also fill a tab the live desk leaves empty). Every time reads as if the
+// capture was 30 s ago. Nothing here reaches a network: mint_link answers a made-up polymarket.com/r/MOCK link.
 //
 // NEW arrivals: on load the newest news post, the two newest clips and quotes count as arrived since
 // the last poll (the page's remembered ids are seeded without them). The newest news post still to post
@@ -23,7 +23,8 @@
 //   slow      every call takes 700 ms more
 //   nolanefilter  the desk ignores ?lane= and sends no `lane` (beta 1): every tab gets the whole feed
 //   toolarge  two days of quotes are response_too_large (the Quotes tab falls back to 24 hours)
-//   nophotos  the desk has no /board/photos or /board/opt64 yet (before photos3 merges)
+//   nophotos  the desk has no /board/photos, /board/opt64, setphoto or swapphotos (an engine before round 3,
+//             such as the val-desk-00016 rollback)
 //   optfail   /board/photos fails once (the panel's error state and Try again)
 (() => {
   "use strict";
@@ -54,12 +55,10 @@
   const liveIds = new Set(live.map((d) => d.id));
   const liveLanes = new Set(live.map(laneOf));
   const mocks = FIX.mocks.drafts.filter((d) => d.lane === "clips" || !liveLanes.has(laneOf(d)));
-  // ── photos3 stand-in, part 1 of 2 (delete with page/fixtures/photos3 once photos3 and intake merge) ──
-  const P3 = FIX.photos3 || null;
-  const p3rows = (rows) => (P3 ? [...rows.map((d) => (P3.photoInfo[d.id] ? { ...d, photoInfo: P3.photoInfo[d.id] } : d)), ...P3.relayed] : rows);
-  if (P3) Object.assign(FIX.img, P3.img);
-  // ── end of part 1 ──
-  const drafts = flags.has("empty") ? [] : shift(p3rows([...live, ...mocks, ...FIX.feed.drafts.filter((d) => !liveIds.has(d.id))]));
+  // The desk's photo options for a few of the captured News cards (fixtures/live/photos.json, capture_board.py).
+  const PHOTOS = FIX.livePhotos || { ids: [], answers: {}, images: {}, missing: {} };
+  const drafts = flags.has("empty") ? [] : shift([...live, ...mocks, ...FIX.feed.drafts.filter((d) => !liveIds.has(d.id))]);
+  window.__mockPhotoIds = PHOTOS.ids.filter((id) => drafts.some((d) => d.id === id));
   window.__mockFlags = flags;
   const baseHealth = FIX.liveHealth || FIX.health;
   const health = shift(baseHealth);
@@ -67,7 +66,7 @@
   // A post that has not reached the desk yet: __mockArrive() lets it in. The newest news post still to post
   // (not the one the 18 Dec capture shows NEW on load).
   const newsTodo = drafts.filter((d) => laneOf(d) === "news" && !["posted", "skipped", "duplicate", "held"].includes(d.column)
-    && !(P3 && P3.answers[d.id]))     // a card the photo options are shown on stays on the deck
+    && !PHOTOS.answers[d.id])     // a card with captured photo options stays on the deck
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.id - a.id);
   const waiting = new Set(newsTodo.length > 2 ? [newsTodo[0].id] : []);
   window.__mockWaiting = [...waiting];
@@ -135,7 +134,6 @@
   }
   function photoB64(id, slot, size) {
     const key = slotImg.get(`${id}-${slot}`) || FIX.mocks.images[`${id}-${slot}`] || `${id}-${slot}`;
-    if (slotImg.get(`${id}-${slot}`) === "") return "";
     return FIX.img[`${key}-${size}`] || (size === "full" ? FIX.img[`${key}-thumb`] : "") || "";
   }
   function img64(id, slot, q) {
@@ -155,59 +153,80 @@
     if (!(part >= 0 && part < parts)) return { error: `This clip has ${parts} parts, counted from 0.` };
     return { mime: "video/mp4", bytes: Math.floor(data.length * 3 / 4), parts, part, data: data.slice(part * PART, (part + 1) * PART) };
   }
-  // ── photos3 stand-in, part 2 of 2 (ROUND3 contracts 1 and 3; delete with page/fixtures/photos3) ──
-  // /board/photos/<id>: the fixture's answer, or the card's own slots and no options. /board/opt64/<key>:
-  // the option's thumb, in the img64 shape. setphoto and swapphotos change the slot's image and photoInfo
-  // and bump imgV, as the engine will.
-  const slotImg = new Map(Object.entries((P3 && P3.slotImages) || {}));
+  // ── photo options (ROUND3 contract 3), as the live desk answered them ──
+  // /board/photos/<id>: the captured answer, its slots as they stand after a pick or a swap here; a card the
+  // capture holds no answer for gets its own two slots and no options. /board/opt64/<key>: the option's captured
+  // thumb in the img64 shape, or the desk's reason when it had no bytes. setphoto and swapphotos change the row
+  // as desk/photooptions.py does: the slot takes the option's photo and info, marked George's (a photo not
+  // downloaded yet leaves the old one showing until the Mac helper brings it), imgV goes up and rev stays.
+  const slotImg = new Map();         // "<id>-<slot>" -> the thumb a slot shows after a pick or a swap here
+  const panelSlots = new Map();      // id -> {1, 2}: /board/photos slots, keys included
+  const NO_SLOT = { kind: "", caption: "", credit: "", check: "", subject: "", key: "" };
+  const lean = (s) => (s.length > 120 ? s.slice(0, 119).trimEnd() + "…" : s);     // desk/photoinfo.py LEAN_CAPTION
   let optFailed = false;
+  function slotsOf(d) {
+    if (!panelSlots.has(d.id)) {
+      const a = PHOTOS.answers[d.id], info = d.photoInfo || {};
+      const fields = (x) => ({ ...NO_SLOT, kind: x.kind || "", caption: x.caption || "", credit: x.credit || "",
+        check: x.check || "", subject: x.subject || "" });
+      const own = (s) => (a && a.slots && a.slots[s]) || (info[s] ? fields(info[s]) : NO_SLOT);
+      panelSlots.set(d.id, { 1: own("1"), 2: own("2") });
+    }
+    return panelSlots.get(d.id);
+  }
   function photosOf(id) {
     const d = drafts.find((x) => x.id === id);
     if (!d) return { error: `Draft ${id} not found.` };
-    const a = (P3 && P3.answers[id]) || { id, options: [], subjects: [d.photoSubject, d.secondSubject].filter(Boolean) };
-    const info = d.photoInfo || {};
-    return { ...a, slots: { ...(info["1"] ? { 1: info["1"] } : {}), ...(info["2"] ? { 2: info["2"] } : {}) } };
+    const a = PHOTOS.answers[id];
+    return { id: String(id), slots: slotsOf(d), options: a ? a.options : [],
+      subjects: a ? a.subjects : [d.photoSubject, d.secondSubject].filter(Boolean) };
   }
   function opt64(key, q) {
-    const stem = P3 && P3.images[key];
+    const stem = PHOTOS.images[key];
     const data = stem ? FIX.img[`${stem}-thumb`] : "";
-    if (!data) return { missing: true, reason: `No image for ${key}.` };
+    if (!data) return { missing: true, reason: PHOTOS.missing[key] || "No image." };
     const PART = 300000, parts = Math.max(1, Math.ceil(data.length / PART)), part = Number(q.part || 0);
+    if (!(part >= 0 && part < parts)) return { error: `This photo has ${parts} part${parts === 1 ? "" : "s"}, counted from 0.` };
     return { mime: "image/jpeg", bytes: Math.floor(data.length * 3 / 4), parts, part, data: data.slice(part * PART, (part + 1) * PART) };
   }
   function setPhoto(d, body) {
+    const slots = slotsOf(d), info = d.photoInfo || {};
+    const mine = (x) => (x ? { ...x, photoSetBy: "george" } : null);
     if (body.action === "swapphotos") {
-      const a = slotImg.get(`${d.id}-1`) ?? (FIX.mocks.images[`${d.id}-1`] || `${d.id}-1`);
-      const b = slotImg.get(`${d.id}-2`) ?? (FIX.mocks.images[`${d.id}-2`] || `${d.id}-2`);
+      const a = slotImg.get(`${d.id}-1`) || FIX.mocks.images[`${d.id}-1`] || `${d.id}-1`;
+      const b = slotImg.get(`${d.id}-2`) || FIX.mocks.images[`${d.id}-2`] || `${d.id}-2`;
       slotImg.set(`${d.id}-1`, b); slotImg.set(`${d.id}-2`, a);
-      const info = d.photoInfo || {};
-      d.photoInfo = { ...(info["2"] ? { 1: info["2"] } : {}), ...(info["1"] ? { 2: info["1"] } : {}) };
+      d.photoInfo = { 1: mine(info["2"]), 2: mine(info["1"]) };
+      panelSlots.set(d.id, { 1: slots["2"], 2: slots["1"] });
     } else {
-      const slot = String(body.slot);
-      const answer = photosOf(d.id);
-      const o = (answer.options || []).find((x) => x.key === body.key);
-      if (!o || !["1", "2"].includes(slot)) return `No option ${body.key} for slot ${slot}.`;
-      slotImg.set(`${d.id}-${slot}`, P3.images[o.key]);
-      d.photoInfo = { ...(d.photoInfo || {}), [slot]: { kind: o.kind, caption: o.caption, credit: o.credit, check: o.check,
-        subject: o.subject, key: o.key } };
-      d.photoSetBy = { ...(d.photoSetBy || {}), [slot]: "george" };
+      const slot = String(body.slot || "");
+      if (!["1", "2"].includes(slot)) return 'Send slot "1" or "2".';
+      const o = ((PHOTOS.answers[d.id] || {}).options || []).find((x) => x.key === body.key);
+      if (!o) return "That option is gone. Open the photo options again.";
+      if (PHOTOS.images[o.key]) {          // a logo card, a banked photo or a downloaded event frame: in at once
+        const got = { kind: o.kind, caption: o.kind === "logo" ? "" : o.caption, credit: o.credit, check: o.check, subject: o.subject };
+        slotImg.set(`${d.id}-${slot}`, PHOTOS.images[o.key]);
+        d.photoInfo = { ...info, [slot]: { ...got, caption: lean(got.caption), photoSetBy: "george" } };
+        panelSlots.set(d.id, { ...slots, [slot]: { ...got, key: o.key } });
+        d.hasImages = true;
+      } else {
+        d.photoInfo = { ...info, [slot]: mine(info[slot]) };
+      }
     }
     d.imgV = String((Number(d.imgV) || 1) + 1);
-    d.hasImages = true;
     d.imgMsg = "";
     return "";
   }
-  // ── end of part 2 ──
   function boardGet(input) {
     const path = String(input.path || ""), q = input.query || {};
     const segs = path.split("?")[0].split("/").filter(Boolean);
     if (path === "/board/feed") return feed(q);
     if (path === "/board/health") return healthNow();
-    if (segs[1] === "photos" && segs.length === 3 && P3 && !flags.has("nophotos")) {
+    if (segs[1] === "photos" && segs.length === 3 && !flags.has("nophotos")) {
       if (flags.has("optfail") && !optFailed) { optFailed = true; throw fail("upstream_error", "The desk did not answer."); }
       return photosOf(Number(segs[2]));
     }
-    if (segs[1] === "opt64" && segs.length === 3 && P3 && !flags.has("nophotos")) return opt64(decodeURIComponent(segs[2]), q);
+    if (segs[1] === "opt64" && segs.length === 3 && !flags.has("nophotos")) return opt64(decodeURIComponent(segs[2]), q);
     if (segs[1] === "img64" && segs.length === 4 && !flags.has("noimg64")) return img64(Number(segs[2]), Number(segs[3]), q);
     if (segs[1] === "video" && segs.length === 3) return video(Number(segs[2]), q);
     return { error: `Unknown path: ${path}.` };
@@ -233,7 +252,7 @@
     else if (a === "posted") Object.assign(d, { column: "posted", posting: { via: "board", status: "posted", at: now, url: "" } });
     else if (a === "skip") Object.assign(d, { column: "skipped", posting: null });
     else if (a === "restore") Object.assign(d, { column: "unsorted", posting: null });
-    else if ((a === "setphoto" || a === "swapphotos") && P3 && !flags.has("nophotos")) {
+    else if ((a === "setphoto" || a === "swapphotos") && !flags.has("nophotos")) {
       const err = setPhoto(d, body);
       if (err) return { error: err };
     }
