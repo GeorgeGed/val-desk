@@ -28,7 +28,14 @@ URL = re.compile(r"https?://[^\s<>()\[\]\"']+", re.I)
 # (relay-only, rate-limited per IP).
 NOT_A_SOURCE = re.compile(r"(^|\.)(reddit\.com|redd\.it|vlr\.gg|imgur\.com|youtube\.com|youtu\.be|twitch\.tv|"
                           r"streamable\.com|instagram\.com|tiktok\.com|liquipedia\.net|discord\.gg|discord\.com|"
-                          r"x\.com|twitter\.com|t\.co|pbs\.twimg\.com|video\.twimg\.com|gfycat\.com|medal\.tv)$", re.I)
+                          r"x\.com|twitter\.com|t\.co|pbs\.twimg\.com|video\.twimg\.com|gfycat\.com|medal\.tv|"
+                          r"google\.com|tracker\.gg|sooplive\.com|kick\.com)$", re.I)
+# An article from these sites is a report (the desk's own news sources and the outlets Reddit linked on 14-18 Dec:
+# TalkEsport on Fnatic's sale, Lion Esports on qpert); one from Riot's own sites is official. Any other site's
+# article stays a discovery source, so a claim about a person from it is held for George (news/_validate.py).
+NEWS_HOSTS = re.compile(r"(^|\.)(thespike\.gg|sheepesports\.com|dotesports\.com|dexerto\.com|hltv\.org|hotspawn\.com|"
+                        r"esportsinsider\.com|valorantzone\.gg|talkesport\.com|lionesports\.com)$", re.I)
+RIOT_HOSTS = re.compile(r"(^|\.)(playvalorant\.com|riotgames\.com|valorantesports\.com)$", re.I)
 PAGE_TIMEOUT_S = 15.0
 PAGE_MAX_CHARS = 400_000
 NAMES_REDDIT = re.compile(r"\b(?:r/\w+|reddit\w*|subreddit\w*|vlr(?:\.gg)?\s+forums?|forum\s+(?:post|thread|user)s?)\b",
@@ -107,6 +114,19 @@ def read_article(url: str, *, get: Callable[..., Any] = web.get) -> tuple[dict[s
             "published": meta.get("article:published_time") or ""}, ""
 
 
+def article_source(url: str, site: str, recs: list[SourceRec] | None = None) -> SourceRec:
+    """The source row of an article: the desk's own RSS row for that site, else a web row whose tier says whether
+    the site reports (NEWS_HOSTS), is Riot's (RIOT_HOSTS) or is unknown (discovery)."""
+    host = web.host_of(url)
+    bare = host[4:] if host.startswith("www.") else host
+    for r in recs or []:
+        feed = web.host_of(str(r.get("url") or r.get("feed") or ""))
+        if r.get("kind") == "rss" and feed and (feed == host or feed.endswith("." + bare) or feed[4:] == bare):
+            return r
+    tier = "official" if RIOT_HOSTS.search(host) else ("trusted_report" if NEWS_HOSTS.search(host) else "discovery")
+    return {"key": f"web:{host}", "kind": "web", "handle": site, "tier": tier, "on": True}
+
+
 def _reported(item: RawItem, source: SourceRec | None) -> tuple[RawItem, SourceRec]:
     """The post itself, with no author for the copy to credit."""
     d = dict(item)
@@ -148,8 +168,7 @@ def primary_item(item: RawItem, source: SourceRec | None, *, x_key: str, recs: l
             d.update(lane="web", source_key=None, author=got["site"], url=article, title=got["title"],
                      text=got["title"] + ("\n" + body if body else ""), quoted=None, media=[],
                      posted_at=item.get("posted_at"))
-            return d, {"key": f"web:{web.host_of(article)}", "kind": "web", "handle": got["site"],
-                       "tier": "discovery", "on": True}, "article", spend, errors
+            return d, article_source(article, got["site"], recs), "article", spend, errors
         errors.append({"source": str(item.get("source_key") or "discovery"),
                        "error": f"the article this {item.get('lane')} post links could not be read ({why})"})
     d, row = _reported(item, source)

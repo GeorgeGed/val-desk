@@ -126,5 +126,5 @@ def test_a_reddit_post_is_drafted_from_the_article_it_links_else_as_reported(des
     assert fake.calls["read_article"] == [url]
     drafts = {d["itemKey"]: d for d in desk.store.query(DRAFTS) if str(d.get("itemKey")).startswith("reddit:")}
     assert drafts["reddit:1"]["sources"][0]["who"] == "TalkEsport"
-    assert drafts["reddit:2"]["sources"][0]["who"] == ""             # reported: nobody is credited in the copy
+    assert [x["who"] for x in drafts["reddit:2"]["sources"]] == ["r/ValorantCompetitive"]   # reported: no credit
     assert all(d["sources"][-1]["aggregator"] for d in drafts.values())

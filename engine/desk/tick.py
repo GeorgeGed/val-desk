@@ -1072,7 +1072,7 @@ class Tick:
             replaces = weak
         follow = story2 if outcome2 == "update" else follow
         draft_id = self._store_draft(d_item, copy, verdict, lane=item.get("lane") or "x",
-                                     sources=self._sources(d_item, copy, d_source) + d_extra, follow=follow,
+                                     sources=self._with_post(self._sources(d_item, copy, d_source), d_extra), follow=follow,
                                      detected=doc.get("detectedAt"), dedupe=True, event_key=key2)
         if replaces:
             self._replace(replaces, draft_id)
@@ -1097,6 +1097,11 @@ class Tick:
         d_item["discovery_how"] = how
         return d_item, d_source, [source_entry(str(item.get("author") or ""), str(item.get("lane") or ""),
                                                str(item.get("url") or ""), aggregator=True)]
+
+    @staticmethod
+    def _with_post(sources: list[dict], post: list[dict]) -> list[dict]:
+        """A card's sources plus the Reddit or forum post it came from; a post drafted as reported credits nobody."""
+        return [s for s in sources if s.get("who")] + post if post else sources
 
     @staticmethod
     def _key_args(copy: dict | None) -> dict:

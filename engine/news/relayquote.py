@@ -37,6 +37,9 @@ from .roster import find_person, find_team
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SpendRow, Verdict
 
 QUOTE_MODEL = "claude-sonnet-5-5"
+# Sonnet 5.5 thinks before it answers (383 of 500 tokens on the saadhak post of 17 Dec, so the answer was cut
+# off three times in the round-3 replay); the cap only bounds what it may spend, and an answer uses ~150.
+QUOTE_MAX_TOKENS = 1500
 MIN_WORDS = 35            # George's cards run about 35-80 words (quote-card-tight-format)
 MAX_WORDS = 80
 SHORT_OK = 12             # a passage shorter than MIN_WORDS is used whole when it has this many
@@ -195,6 +198,9 @@ def source_line(source: str, aggregators: list[str], item: RawItem) -> tuple[str
         banned.add(str(item.get("author") or "").lower())   # the aggregator's own post: its author only relays
     if src.lower().lstrip("@") in banned - {""}:
         src = ""
+    q_author = str(quoted.get("author") or "").lstrip("@") if isinstance(quoted, dict) else ""
+    if not src and q_author and q_author.lower() not in banned:
+        src = "@" + q_author        # the post quotes the interview's own post (trentFPS via @hotspawnval, 12 Dec)
     if not src:
         return f"[Source, {day}]", "Name the interview or stream: the post does not say where the quote is from."
     return f"[{src}, {day}]", ""
@@ -325,7 +331,7 @@ def write_relayed_quote(api_key: str, item: RawItem, verdict: Verdict | None, *,
     user = prompt_for(item, lead, ps, str((verdict or {}).get("person") or ""))
     model = str(cfg.get("draft_model") or QUOTE_MODEL)
     try:
-        choice, meta = call_tool(api_key, model=model, system=QUOTE_SYSTEM, user=user, tool=QUOTE_TOOL, max_tokens=500)
+        choice, meta = call_tool(api_key, model=model, system=QUOTE_SYSTEM, user=user, tool=QUOTE_TOOL, max_tokens=QUOTE_MAX_TOKENS)
     except ClaudeError as e:
         meta = getattr(e, "meta", None)
         if meta:

@@ -262,3 +262,12 @@ def test_a_long_run_is_trimmed_at_whole_sentences(seed_idx):
     card = _card(SAADHAK_LONG, choice, seed_idx)
     assert card["ok"] and 35 <= card["words"] <= 80 and card["notes"][0].startswith("trimmed to sentence")
     assert card["caption"].endswith("[@valesportsbr, Dec 18]")
+
+
+def test_the_quoted_interview_post_is_the_source_when_the_post_names_none():
+    trent = {"key": "x:2131599928891687302", "author": "RocketBullets", "posted_at": "2026-12-13T03:56:00.000Z",
+             "text": 'G2 @trentFPS on 2027 rebuild:\n\n"We were looking for an IGL."',
+             "quoted": {"author": "hotspawnval", "posted_at": "2026-12-12T22:10:00.000Z", "text": "trent on G2"}}
+    assert relayquote.source_line("", ["RocketBullets"], trent) == ("[@hotspawnval, Dec 12]", "")
+    own = {**trent, "quoted": {**trent["quoted"], "author": "RocketBullets"}}
+    assert relayquote.source_line("", ["RocketBullets"], own)[0] == "[Source, Dec 12]"   # never the aggregator

@@ -33,6 +33,20 @@ def test_the_links_a_post_carries():
     assert discovery.linked_article(FNATIC["text"]).startswith("https://www.talkesport.com/business/")
     assert discovery.linked_article(QPERT["text"]) == "https://lionesports.com/article/qpert-is-set-to-join-weibo"
     assert discovery.linked_article(VISA["text"]) == "" and discovery.linked_article(SELF["text"]) == ""
+    sheet = "(Rough) eDPI Data [https://docs.google.com/spreadsheets/d/1wsN/edit](https://docs.google.com/spreadsheets/d/1wsN/edit)"
+    assert discovery.linked_article(sheet) == ""
+    assert discovery.linked_article("LFT EU https://tracker.gg/valorant/profile/riot/x/overview") == ""
+
+
+def test_an_article_counts_as_its_sites_report():
+    spike = {"key": "rss:thespike", "kind": "rss", "handle": "THESPIKE.GG", "tier": "trusted_report",
+             "url": "https://www.thespike.gg/rss.xml"}
+    assert discovery.article_source("https://www.thespike.gg/br/valorant/news/mibr-bstrdd/9425", "Thespike",
+                                    [spike]) is spike
+    talk = discovery.article_source("https://www.talkesport.com/business/fnatic-sold", "TalkEsport", [spike])
+    assert (talk["tier"], talk["handle"]) == ("trusted_report", "TalkEsport")
+    assert discovery.article_source("https://playvalorant.com/en-us/news/dev/gg-wp/", "VALORANT")["tier"] == "official"
+    assert discovery.article_source("https://southasiagaming.com/valorant/x", "Southasiagaming")["tier"] == "discovery"
 
 
 def test_a_linked_tweet_is_drafted_from(seed_sources):
@@ -72,6 +86,7 @@ def test_a_linked_article_is_drafted_from_its_own_headline():
     assert how == "article" and len(asked) == 1 and errors == []
     assert d["title"] == "Fnatic sold in pre-pack deal, Anna Baumann named CEO" and d["author"] == "TalkEsport"
     assert d["text"].endswith("keeps its VALORANT partner slot.") and src["handle"] == "TalkEsport"
+    assert src["tier"] == "trusted_report"          # a news site's article is a report, not a community post
     assert d["key"] == FNATIC["key"] and d["url"].startswith("https://www.talkesport.com/")
 
     def down(url, **kw):
