@@ -309,3 +309,14 @@ def test_the_quoted_interview_post_is_the_source_when_the_post_names_none():
     assert relayquote.source_line("", ["RocketBullets"], retweeted) == ("[@hotspawnval, Dec 12]", "")
     assert relayquote.source_line("", ["RocketBullets"], {**retweeted, "via_account": None, "author": "RocketBullets"}
                                   )[0] == "[Source, Dec 12]"
+
+
+# ── George's answers, 18 Dec evening ──────────────────────────────────────────
+def test_vcttracker_is_a_trusted_aggregator_by_default():
+    import json
+    from pathlib import Path
+    from desk.settings import DESK_DEFAULTS
+    assert DESK_DEFAULTS["trustedAggregators"] == ["RocketBullets", "VCTTracker"]
+    rows = json.loads((Path(__file__).resolve().parents[2] / "data" / "sources.json").read_text(encoding="utf-8"))
+    on = {str(r.get("handle")) for r in rows if r.get("enabled") and str(r.get("id", "x:")).startswith("x:")}
+    assert set(DESK_DEFAULTS["trustedAggregators"]) <= on     # an aggregator that is not an enabled X source is ignored
