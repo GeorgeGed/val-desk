@@ -10,7 +10,7 @@ import pytest
 
 from desk import bank, board, logos, photojobs, photooptions, photopick
 from desk.drafts import board_draft, get_draft
-from desk.store import LIB
+from desk.store import CACHE, LIB
 from news.roster import build_roster_index as real_roster_index      # bound before the fake replaces it
 from tests.core.conftest import choice, make_draft
 
@@ -95,6 +95,57 @@ def test_an_option_image_comes_in_the_img64_shape(odesk):
     assert board.get(odesk, "/board/opt64/nope:1") == {"missing": True, "reason": "Unknown option key."}
 
 
+def test_a_photo_on_the_card_has_a_preview_from_the_cards_own_slot(odesk):
+    # Draft 494, 18 Dec 2026: photo 2 showed on the card through /board/img64 while /board/opt64 said "Not
+    # downloaded yet." for the same photo. Its bytes sit under the card's own keys, not the bank's or the library's.
+    d = card(odesk)
+    board.post(odesk, f"/board/draft/{d['id']}", {"action": "setphoto", "slot": "1", "key": "flickr:3002"})
+    v = str(get_draft(odesk, d["id"])["photos"]["1"]["v"])
+    thumb = JPEG[:-2] + b"1" * 40 + b"\xff\xd9"
+    assert photojobs.upload(odesk, str(d["id"]), "1", "full", v, JPEG)[0] == 200
+    assert photojobs.upload(odesk, str(d["id"]), "1", "thumb", v, thumb)[0] == 200
+    assert board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"}) == {"missing": True,
+                                                                            "reason": "Not downloaded yet."}
+    assert board.get(odesk, f"/board/photos/{d['id']}")["slots"]["1"]["key"] == "flickr:3002"
+    assert base64.b64decode(board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"})["data"]) == thumb
+    assert base64.b64decode(board.get(odesk, "/board/opt64/flickr:3002")["data"]) == JPEG
+    # Reading the options again writes nothing new; a photo on no card stays missing.
+    before = odesk.store.get(CACHE, photooptions.SLOT_PHOTOS_DOC)
+    board.get(odesk, f"/board/photos/{d['id']}")
+    assert odesk.store.get(CACHE, photooptions.SLOT_PHOTOS_DOC) == before and len(before["rows"]) == 1
+    assert board.get(odesk, "/board/opt64/flickr:3001", {"s": "thumb"})["missing"] is True
+    # The library's own copy of the photo still comes first.
+    odesk.images.put("lib/3002-thumb.jpg", JPEG, "image/jpeg")
+    assert base64.b64decode(board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"})["data"]) == JPEG
+
+
+def test_a_liquipedia_photo_on_the_card_has_a_preview_and_the_notes_stay_short(odesk, monkeypatch):
+    from desk.drafts import mutate_draft
+    d = card(odesk)
+    url = "https://liquipedia.net/commons/images/1/12/Boaster_at_Champions_2026.jpg"
+    key = f"img/{d['id']}/2-5-full.jpg"
+    odesk.images.put(key, JPEG, "image/jpeg")
+
+    def lp(doc):
+        doc["photos"] = {**(doc.get("photos") or {}), "2": {
+            "src": "liquipedia", "url": url, "v": 5, "has": {"full": True}, "keys": {"full": key},
+            "subject": "Boaster", "kind": "photo", "caption": "", "credit": "Liquipedia", "check": "caption"}}
+        return doc
+    mutate_draft(odesk, d["id"], lp)
+    lp_key = "lp:Boaster_at_Champions_2026.jpg"
+    assert board.get(odesk, f"/board/opt64/{lp_key}", {"s": "thumb"})["reason"] == \
+        "Liquipedia photos show once they are in a slot."
+    assert board.get(odesk, f"/board/photos/{d['id']}")["slots"]["2"]["key"] == lp_key
+    assert base64.b64decode(board.get(odesk, f"/board/opt64/{lp_key}", {"s": "thumb"})["data"]) == JPEG
+    # The notes keep the newest SLOT_PHOTOS_MAX photos, one row per option key.
+    monkeypatch.setattr(photooptions, "SLOT_PHOTOS_MAX", 2)
+    for n in (1, 2, 3):
+        photooptions._note_slot_photos(odesk, {"photos": {"1": {
+            "src": "flickr", "flickrId": str(9000 + n), "has": {"full": True}, "keys": {"full": f"img/x/{n}.jpg"}}}})
+    rows = odesk.store.get(CACHE, photooptions.SLOT_PHOTOS_DOC)["rows"]
+    assert [r["key"] for r in rows] == ["flickr:9002", "flickr:9003"] and rows[-1]["thumb"] == "img/x/3.jpg"
+
+
 def _jobs(desk):
     from desk.photojobs import pending
     return [type("J", (), {"draft": str(j.get("id")), "slot": str(j.get("slot"))}) for j in pending(desk)]
@@ -113,6 +164,9 @@ def test_setphoto_with_a_logo_is_ready_at_once_and_stays_georges(odesk):
     assert photopick.upgrades(slot, choice(3009, "FNATIC")) is False
     slots = board.get(odesk, f"/board/photos/{d['id']}")["slots"]
     assert slots["2"]["key"] == "logo:FNC" and slots["2"]["check"] == "logo"
+    # The panel's answer says so too (contract 2), so "You picked this one." stays after the panel reads again.
+    assert slots["2"]["photoSetBy"] == "george" and set(slots["2"]) == SLOT_INFO | {"photoSetBy"}
+    assert set(slots["1"]) == SLOT_INFO
 
 
 def test_setphoto_with_a_banked_photo_is_ready_at_once(odesk):
@@ -156,6 +210,8 @@ def test_swapphotos_swaps_slots_cards_and_subjects_and_strands_old_downloads(ode
     assert after["slotSubjects"] == {"1": "FNATIC", "2": "Boaster"}
     assert int(after["photos"]["2"]["v"]) > int(one["v"]) and int(out["draft"]["imgV"]) > int(before["imgV"])
     assert {after["photos"][s]["photoSetBy"] for s in ("1", "2")} == {"george"}
+    slots = board.get(odesk, f"/board/photos/{d['id']}")["slots"]
+    assert {slots[s].get("photoSetBy") for s in ("1", "2")} == {"george"}
     # The download the Mac helper started for the old slot 1 lands nowhere.
     assert photojobs.upload(odesk, str(d["id"]), "1", "full", str(one["v"]), JPEG)[0] == 409
 

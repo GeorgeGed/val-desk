@@ -107,13 +107,15 @@ each badge**: five card photos and five options say "Face checked". The real che
 - `deck_check.mjs` section I and the `audit_shots.mjs` close-ups read their cards from the page and the
   fixtures (`window.__mockPhotoIds`), so a new capture needs no edit. With no relayed quote on the desk yet,
   the relayed-quote check and close-up say SKIP; the placeholder uses a real card without photos (#501).
-- Seen on the live desk: 13 of the 33 distinct options for #480, #494 and #490 have no preview yet ("Not downloaded
-  yet."), among them #494's own photo 2, which the card shows through `/board/img64`.
-- Also seen, on the dev page and in the engine code: the panel loses "You picked this one." once the desk's
-  answer is in. `/board/photos` slots carry only `INFO_KEYS` and `key` (`desk/photooptions.py`, the
-  `slots[s] = ...` line), so the slot's `photoSetBy` is dropped, and `panelSlot` reads the answer before the
-  card's own `photoInfo`. After a pick on #494 the line shows for a moment, then goes with the quiet re-read.
-  Not fixed here: it needs an engine or page change.
+- Seen on the live desk: 13 of the 33 distinct options for #480, #494 and #490 had no preview yet ("Not downloaded
+  yet."), among them #494's own photo 2, which the card shows through `/board/img64`. Fixed the same evening
+  in `desk/photooptions.py`: a card's options answer notes where its own photos' bytes are (`cache/optslots`),
+  and `/board/opt64` serves them after the bank and the library (a Liquipedia photo in a slot too). The other
+  12 still wait for the Mac helper's lib jobs.
+- Also seen: the panel lost "You picked this one." once the desk's answer was in, because `/board/photos`
+  slots carried only `INFO_KEYS` and `key`, and `panelSlot` reads the answer before the card's own
+  `photoInfo`. Fixed the same evening: a slot George set carries `photoSetBy: "george"` in the answer too.
+  `mock.js` answers both ways, and `deck_check.mjs` checks the pick, the swap and #494's own photo.
 
 ## Checks
 
@@ -133,6 +135,8 @@ each badge**: five card photos and five options say "Face checked". The real che
   `dev.html` 1,595,546 bytes. Page tests 42 pass. `deck_check.mjs`: 37 pass, 1 skip (no relayed quote yet);
   check H now expects held clips after the rest, as `sortModels` puts them. `audit_shots.mjs`: no page errors,
   the relayed close-up skipped. Engine on a clean copy of HEAD: 894 passed, 4 skipped.
+- After the two engine fixes (18 Dec evening): `index.html` unchanged; `dev.html` 1,596,281 bytes.
+  `deck_check.mjs`: 39 pass, 1 skip. Engine on a clean copy of main with the fix: 929 passed, 4 skipped.
 
 ## Tools added
 

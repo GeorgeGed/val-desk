@@ -4,9 +4,11 @@ George, 18 Dec 2026: "double check the photos or have some alternative options..
 
   GET  /board/photos/<draftId>         {id, slots: {"1": <slot info>, "2": <slot info>}, options: [<option>],
                                         subjects: [..]}
-                                        <slot info> = {kind, caption, credit, check, subject, key}
+                                        <slot info> = {kind, caption, credit, check, subject, key}, and
+                                                      photoSetBy "george" on a slot George set himself
                                         <option>    = {key, kind, subject, label, caption, credit, check}
-  GET  /board/opt64/<key>?s=thumb      one option's image in the /board/img64 shape
+  GET  /board/opt64/<key>?s=thumb      one option's image in the /board/img64 shape; a photo a card already
+                                        shows comes from that card's slot (its options answer notes where)
   POST /board/draft/<id> {action: "setphoto", slot, key}   the option in that slot, George's from then on
   POST /board/draft/<id> {action: "swapphotos"}            slots 1 and 2 change places
 
@@ -33,15 +35,17 @@ from news import roster as news_roster
 from . import bank, logos, photoinfo
 from . import images as img
 from .context import Desk
-from .drafts import get_draft, get_extras, mutate_draft, needs_photos, set_extras
+from .drafts import get_draft, get_extras, mutate_draft, needs_photos, served_key, set_extras
 from .photojobs import (assign, card_region, lean_choice, record_use, stage_photo, stock_cache, stock_keys,
                         recent_uses)
-from .store import LIB
-from .util import safe_id, slug
+from .store import CACHE, LIB
+from .util import iso, safe_id, slug
 
 GROUP_MAX = 8
 EVENT_MAX = 8
 IMG64_PART = 300_000            # desk/board.py image_json: the same parts
+SLOT_PHOTOS_DOC = "optslots"    # cache/optslots: {rows: [{key, full, thumb, at}]}, where the cards' own photos are
+SLOT_PHOTOS_MAX = 400
 
 
 class OptionError(ValueError):
@@ -323,6 +327,9 @@ def options(desk: Desk, draft_id: int) -> dict:
         got = photoinfo.info(slot)
         slots[s] = ({**{k: got[k] for k in photoinfo.INFO_KEYS}, "key": photoinfo.shown_key(slot)} if got else
                     {"kind": "", "caption": "", "credit": "", "check": "", "subject": "", "key": ""})
+        if got and got.get("photoSetBy") == "george":     # contract 2: the panel says George picked it
+            slots[s]["photoSetBy"] = "george"
+    _note_slot_photos(desk, doc)
     return {"id": str(doc["id"]), "slots": slots, "options": options_,
             "subjects": people + [f"team:{t['name']}" for t in teams]}
 
@@ -351,10 +358,50 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
             got = desk.images.get(k)
             if got:
                 return got, ""
-        return None, "Not downloaded yet."
+        got = _slot_photo(desk, f"flickr:{pid}", want)
+        return (got, "") if got else (None, "Not downloaded yet.")
     if kind == "lp":
-        return None, "Liquipedia photos show once they are in a slot."
+        got = _slot_photo(desk, str(key), want)
+        return (got, "") if got else (None, "Liquipedia photos show once they are in a slot.")
     return None, "Unknown option key."
+
+
+def _note_slot_photos(desk: Desk, doc: dict) -> None:
+    """A card's own photo is one of its options, but its bytes sit under the card's keys (img/<id>/...), not the
+    bank's or the library's, and /board/opt64 names no card. The card's options answer notes where they are."""
+    rows = []
+    for s in ("1", "2"):
+        slot = (doc.get("photos") or {}).get(s)
+        key, full = photoinfo.shown_key(slot), served_key(slot, "full")
+        if key.partition(":")[0] in ("flickr", "lp") and full:
+            rows.append({"key": key, "full": full, "thumb": served_key(slot, "thumb") or full})
+    if not rows:
+        return
+    try:
+        have = {(r.get("key"), r.get("full"), r.get("thumb"))
+                for r in (desk.store.get(CACHE, SLOT_PHOTOS_DOC) or {}).get("rows") or [] if isinstance(r, dict)}
+        if all((r["key"], r["full"], r["thumb"]) in have for r in rows):
+            return                                                  # noted already: no write
+        at = iso(desk.now())
+
+        def fn(cur: dict | None) -> dict:
+            keys = {r["key"] for r in rows}
+            old = [r for r in (cur or {}).get("rows") or [] if isinstance(r, dict) and r.get("key") not in keys]
+            return {"rows": (old + [{**r, "at": at} for r in rows])[-SLOT_PHOTOS_MAX:]}
+        desk.store.mutate(CACHE, SLOT_PHOTOS_DOC, fn)
+    except Exception:  # noqa: BLE001 - only a preview: the options answer still goes out
+        pass
+
+
+def _slot_photo(desk: Desk, key: str, want: str) -> tuple[bytes, str] | None:
+    """The bytes a card shows for this option key (noted by _note_slot_photos), or None."""
+    rows = (desk.store.get(CACHE, SLOT_PHOTOS_DOC) or {}).get("rows") or []
+    row = next((r for r in reversed(rows) if isinstance(r, dict) and r.get("key") == key), None)
+    for k in dict.fromkeys(x for x in ((row or {}).get(want), (row or {}).get("full")) if x):
+        got = desk.images.get(str(k))
+        if got:
+            return got
+    return None
 
 
 def option_json(desk: Desk, key: str, q: dict) -> dict:
