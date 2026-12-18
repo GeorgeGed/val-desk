@@ -413,6 +413,13 @@ def test_a_quote_speaker_is_found_by_their_x_account(desk_idx):
     assert relayquote.speaker_row("nobody_at_all_123", desk_idx) is None
 
 
+@pytest.mark.parametrize("handle,shown", [("saadhak", "Saadhak"), ("lukxo", "Lukxo"), ("trent", "Trent"),
+                                          ("iiTzTimmy", "iiTzTimmy"), ("Rob Moore", "Rob Moore")])
+def test_bylines_title_case_a_lower_case_handle(handle, shown):
+    # George, 18 Dec: "Saadhak", as the Quote Desk's cards write it (ROUND3 contract 6)
+    assert relayquote.display_handle(handle) == shown
+
+
 def test_the_roster_flags_from_liquipedia(desk_idx):
     from news.roster import find_person
     rob = find_person("Rob Moore", desk_idx)
