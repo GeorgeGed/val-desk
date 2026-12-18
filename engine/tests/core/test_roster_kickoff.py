@@ -29,9 +29,10 @@ NEW_TEAMS = {
     "NOVA": ("Nova Esports", "🇭🇰", "china", "partner"),
 }
 # still playing for an open Kickoff slot on 14 Dec (LATAM final, the Americas and Pacific Last Chance Qualifiers,
-# China's Omega slots): on the roster with their own tier, so they count for nothing a partner counts for
+# China's Omega slots): on the roster with their own tier, so they count for nothing a partner counts for. Elevate
+# is 🇧🇷, not the org's 🇺🇸: George's call of 18 Dec (news/roster.py TEAM_FLAG_CALLS, as for G2's 🇺🇸)
 CONTENDERS = {
-    "9Z": ("9z Team", "🇦🇷", "americas"), "YFP": ("YFP", "🇺🇸", "americas"), "ELV": ("Elevate", "🇺🇸", "americas"),
+    "9Z": ("9z Team", "🇦🇷", "americas"), "YFP": ("YFP", "🇺🇸", "americas"), "ELV": ("Elevate", "🇧🇷", "americas"),
     "SHP": ("Sharper Esports", "🇹🇭", "pacific"), "RNTX": ("Revenant XSpark", "🇮🇳", "pacific"),
     "AQ": ("Any Questions Gaming", "🇨🇳", "china"), "URS": ("Unsettled Resentment", "🇨🇳", "china"),
 }

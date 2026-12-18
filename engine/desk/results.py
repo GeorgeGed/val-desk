@@ -93,7 +93,8 @@ def team_name(name: str, idx: Any) -> str:
 
 
 def team_flag(name: str, cc: str, idx: Any) -> str:
-    """The roster's flag (G2 is 🇺🇸 whatever the org's home), else the country vlr.gg shows for the team."""
+    """The roster's flag (George's calls win: G2 🇺🇸, Elevate 🇧🇷, news/roster.py TEAM_FLAG_CALLS), else the country
+    vlr.gg shows for the team."""
     row = team_row(name, idx)
     if row and row.get("flag"):
         return str(row["flag"])
