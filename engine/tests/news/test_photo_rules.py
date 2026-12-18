@@ -308,6 +308,20 @@ def test_moments_are_two_different_trophies_and_only_when_the_story_fits():
     assert len({m["flickr_id"] for m in mo.moment_photos()}) == len(mo.moment_photos())
 
 
+def test_a_year_or_a_grand_final_is_no_fit_for_a_trophy():
+    """18 Dec 2026: an LCQ result (478, "GRAND FINAL"), a League of Legends post (481), a Game Changers staff move
+    (485) and Riot's revenue letter (493, "In 2026, we shared $96 million") each got two random trophy lifts."""
+    assert mo.pick_moments("MEATZN ARE GOING TO THE PACIFIC LCQ GRAND FINAL! 🔥", "x:478") == []
+    assert mo.pick_moments("LEONES 🌐 beats ELEVATE 🇧🇷 2-0. LEONES 🌐 goes to the Grand Final.", "x:469") == []
+    assert mo.pick_moments("Another record-breaking year for the VCT. In 2026, we shared $96 million with teams "
+                           "from digital goods alone.", "x:493") == []
+    # A team or the event still fits; so does the game's history with a year
+    assert mo.pick_moments("Masters London set a VCT record of 10.2M peak viewers", "x:495")[0]["moment"]["place"] \
+        == "London"
+    assert mo.pick_moments("LOUD re-sign their 2026 world champions", "x:486")[0]["moment"]["teams"] == ["LOUD"]
+    assert len(mo.pick_moments("A look back at the history of 2026", "x:1")) == 2
+
+
 # ---- Liquipedia ---------------------------------------------------------------------------------------
 
 def page(title, text):
