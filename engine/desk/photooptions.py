@@ -194,11 +194,12 @@ def _row_day(row: dict) -> str:
 
 def identity_ok(row: dict, handle: str, idx: Any) -> bool:
     """ROUND3 (George, 18 Dec 2026: "100% accurate for the images"): a person option obeys the picker's rule.
-    Banked photos passed it when banked; library and card rows were found by the older text search, so draft
-    473 offered YNG Sharks frames of fra and prozin for XLG's Sharks. A rostered person's photo now needs Riot's
-    caption to name that person alone, in a team right for the day of the shoot. George's uploads and
-    off-roster subjects are left as they are."""
-    if row.get("banked") or idx is None or str(row.get("src") or "flickr") != "flickr":
+    Library and card rows were found by the older text search, and the bank keeps photos it downloaded before
+    the rule existed (bank.plan_one carries old downloads over), so draft 473 offered YNG Sharks frames of fra and
+    prozin for XLG's Sharks. A rostered person's photo now needs Riot's caption to name that person alone, in a
+    team right for the day of the shoot, banked or not. George's uploads and off-roster subjects are left as
+    they are."""
+    if idx is None or str(row.get("src") or "flickr") != "flickr":
         return True
     if not str(row.get("caption") or "").strip():
         return True                                         # nothing to judge by: the panel shows it as before

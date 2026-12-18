@@ -208,7 +208,7 @@ def test_photo_info_marks_a_slot_george_picked_by_hand():
 
 def test_photo_options_for_a_rostered_player_obey_the_identity_rule():
     # Draft 473 offered YNG Sharks frames (fra, prozin; May 2021) for XLG's Sharks: the old library search matched
-    # the word. Options now pass the picker's own rule; banked photos and George's uploads are left as they are.
+    # the word, and the bank kept 2021 downloads. Options now pass the picker's own rule; George's uploads are left alone.
     import json
     from pathlib import Path
     from desk import photooptions as po
@@ -222,7 +222,8 @@ def test_photo_options_for_a_rostered_player_obey_the_identity_rule():
     right = {"src": "flickr", "caption": "Sharks of Xi Lai Gaming poses during Features Day on August 1, 2026"}
     assert po.identity_ok(wrong, "Sharks", idx) is False
     assert po.identity_ok(right, "Sharks", idx) is True
-    assert po.identity_ok({**wrong, "banked": True}, "Sharks", idx) is True
+    assert po.identity_ok({**wrong, "banked": True}, "Sharks", idx) is False    # banked before the rule existed
+    assert po.identity_ok({**right, "banked": True}, "Sharks", idx) is True
     assert po.identity_ok({**wrong, "src": "user"}, "Sharks", idx) is True
     assert po.identity_ok(wrong, "Sharks", None) is True
     assert po._row_day({"shoot": "valorantesports:2021-05-22"}) == "2021-05-22"
