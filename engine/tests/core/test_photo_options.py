@@ -195,3 +195,12 @@ def test_a_team_without_a_logo_card_has_no_logo_option(odesk):
     opts = board.get(odesk, f"/board/photos/{d['id']}")["options"]
     assert not [o for o in opts if o["kind"] == "logo"]
     assert logos.code_of("Nobody FC") is None
+
+
+def test_photo_info_marks_a_slot_george_picked_by_hand():
+    from desk import photoinfo
+    slot = {"key": "img/1-full.jpg", "keys": {"full": "img/1-full.jpg"}, "has": {"full": True},
+            "kind": "photo", "caption": "x", "credit": "y", "check": "caption", "subject": "s", "photoSetBy": "george"}
+    assert photoinfo.info(slot)["photoSetBy"] == "george"
+    slot.pop("photoSetBy")
+    assert "photoSetBy" not in photoinfo.info(slot)

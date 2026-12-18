@@ -115,6 +115,8 @@ def info(slot: Any, lean: bool = False) -> dict | None:
         shown = {**shown, **{k: str(slot["prevInfo"].get(k) or "") for k in INFO_KEYS}}
     if lean and len(shown.get("caption") or "") > LEAN_CAPTION:
         shown["caption"] = shown["caption"][:LEAN_CAPTION - 1].rstrip() + "…"
+    if slot.get("photoSetBy") == "george":                 # contract 2: the page marks George's own picks
+        shown["photoSetBy"] = "george"
     return shown
 
 
