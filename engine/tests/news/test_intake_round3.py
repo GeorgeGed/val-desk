@@ -88,15 +88,53 @@ def test_other_series_stay_out(event, teams, seed_idx):
     assert results.covered(event, teams, {"tierFilter": True}, seed_idx) == (False, None)
 
 
-# ── Triage: a news page's qualifier or LCQ series is a report ─────────────────
+# ── Triage: a news page's qualifier or LCQ series is the Results tab's ───────
+# George, 18 Dec evening: qualifier and LCQ series get the Results card only.
 @pytest.mark.parametrize("text,winner", [(YFP_ELEVATE, "YFP"), (YFP_LEONES, "YFP"), (LEONES_ELEVATE, "LEONES")])
-def test_a_reporter_s_lcq_series_result_is_news(text, winner, seed_idx):
+def test_a_reporter_s_lcq_series_result_is_the_results_tab_s(text, winner, seed_idx):
     assert triage.qualifier_series(text, DEC18) == winner
-    raw = verdict("x:1", is_news=False, reject_reason="match_chatter", kind="RESULT", category="other", score=30)
-    v = triage.finish_verdict(raw, _rb(text), RB, seed_idx, 40)
-    assert v["is_news"] and v["kind"] == "REPORT" and v["score"] >= 55 and v["qualifier"] == winner
-    off = triage.finish_verdict(raw, _rb(text, posted_at=AFTER), RB, seed_idx, 40)
-    assert not off["is_news"] and off["qualifier"] == ""                      # after the qualifiers: chatter again
+    # the model's answers on the replay (match_chatter, NONE) and a REPORT it might give instead
+    for raw in (verdict("x:1", is_news=False, reject_reason="match_chatter", kind="NONE", category="other", score=10),
+                verdict("x:1", kind="REPORT", category="official", score=62, team=winner)):
+        v = triage.finish_verdict(raw, _rb(text), RB, seed_idx, 40)
+        assert not v["is_news"] and v["reject_reason"] == triage.RESULTS_TAB
+        assert "the Results tab's card" in v["reason"]
+    off = triage.finish_verdict(verdict("x:1", is_news=False, reject_reason="match_chatter", kind="RESULT"),
+                                _rb(text, posted_at=AFTER), RB, seed_idx, 40)
+    assert not off["is_news"] and off["reject_reason"] == "match_chatter"     # after the qualifiers: chatter
+
+
+NINEZ_QUALIFIED = ("9Z GLOBANT 🇦🇷 HAVE QUALIFIED FOR VCT AMERICAS KICKOFF\n\nTacolilla 🇨🇱 Duelist\ndantedeu5 🇦🇷 Flex\n"
+                   "They beat LEONES 3-0 in the LATAM Final")
+
+
+def test_qualifying_rosters_and_drama_at_the_qualifiers_stay_news(seed_idx):
+    qualified = verdict("x:1", kind="REPORT", category="official", score=75, team="9z Team")
+    v = triage.finish_verdict(qualified, _rb(NINEZ_QUALIFIED), RB, seed_idx, 40)
+    assert v["is_news"] and v["kind"] == "REPORT"                              # going through to Kickoff: news
+    signing = verdict("x:1", kind="SIGNING", category="roster", score=70, person="Saadhak", team="YFP")
+    stand_in = "YFP 🇺🇸 DEFEAT ELEVATE 🇧🇷 with Saadhak 🇦🇷 standing in for flyuh 🇺🇸, who has no visa for the LCQ"
+    assert triage.finish_verdict(signing, _rb(stand_in), RB, seed_idx, 40)["is_news"]
+    person = verdict("x:1", kind="REPORT", category="drama", score=60, person="flyuh", team="YFP")
+    assert triage.finish_verdict(person, _rb(stand_in), RB, seed_idx, 40)["is_news"]
+    protest = verdict("x:1", kind="REPORT", category="drama", score=58, team="ELEVATE")
+    pause = "LEONES 🇲🇽 DEFEAT ELEVATE 🇧🇷 2-1 after a 40-minute pause; ELEVATE's protest to Riot was denied"
+    assert triage.qualifier_series(pause, DEC18) == "LEONES"
+    assert triage.finish_verdict(protest, _rb(pause), RB, seed_idx, 40)["is_news"]       # drama at the LCQ
+    # notunked's own LCQ gameday post, as RocketBullets retweeted it: the model said "other"
+    notunked = _rb("Kickoff LCQ Gameday.\n\nI'd be lying if I said it didn't hurt knowing I won't be present at the "
+                   "first international LAN I've qualified for. It's disappointing that no efforts were made by the "
+                   "organizers to make it possible.\n\nvs YFP at 18 GMT\n\nvs LEONES at aprox 21 GMT\n\n#ElevateVAL")
+    notunked.update(author="notunked", via_account="RocketBullets", retweeted_at=DEC18)
+    other = verdict("x:1", is_news=False, reject_reason="other", kind="NONE", category="other", score=10)
+    v = triage.finish_verdict(other, notunked, RB, seed_idx, 40, aggregators=["RocketBullets"])
+    assert v["is_news"] and v["kind"] == "STATEMENT" and v["score"] >= 45
+    assert [x["name"] for x in v["subjects"] if x["kind"] == "person"] == ["notunked"]        # not RocketBullets
+    assert not triage.finish_verdict(other, notunked, RB, seed_idx, 40)["is_news"]   # not a trusted aggregator's
+    more = verdict("x:1", kind="REPORT", category="official", score=60, team="YFP",
+                   other_stories=[{"kind": "SIGNING", "person": "Saadhak", "team": "YFP", "region": "americas",
+                                   "action": "stands in for flyuh", "new": True}])
+    assert triage.finish_verdict(more, _rb(stand_in), RB, seed_idx, 40)["is_news"]
 
 
 @pytest.mark.parametrize("text", [NINEZ_MAP1, FUT_EF, "SEN 🇺🇸 DEFEAT G2 🇺🇸 in the LCQ"])
@@ -309,3 +347,84 @@ def test_the_quoted_interview_post_is_the_source_when_the_post_names_none():
     assert relayquote.source_line("", ["RocketBullets"], retweeted) == ("[@hotspawnval, Dec 12]", "")
     assert relayquote.source_line("", ["RocketBullets"], {**retweeted, "via_account": None, "author": "RocketBullets"}
                                   )[0] == "[Source, Dec 12]"
+
+
+# ── George's answers, 18 Dec evening ──────────────────────────────────────────
+def test_vcttracker_is_a_trusted_aggregator_by_default():
+    import json
+    from pathlib import Path
+    from desk.settings import DESK_DEFAULTS
+    assert DESK_DEFAULTS["trustedAggregators"] == ["RocketBullets", "VCTTracker"]
+    rows = json.loads((Path(__file__).resolve().parents[2] / "data" / "sources.json").read_text(encoding="utf-8"))
+    on = {str(r.get("handle")) for r in rows if r.get("enabled") and str(r.get("id", "x:")).startswith("x:")}
+    assert set(DESK_DEFAULTS["trustedAggregators"]) <= on     # an aggregator that is not an enabled X source is ignored
+
+
+NOW = datetime(2026, 12, 13, 22, 0, tzinfo=timezone.utc)
+
+
+def _rt(posted_at, retweeted_at):
+    it = item("x:2133300000000000001", "x:FNATIC", "Recently, Fnatic was the target of a sophisticated, AI-assisted "
+              "cyber attack which impacted our systems.", author="FNATIC", posted_at=posted_at)
+    it.update(via_account="RocketBullets", via_url="https://x.com/RocketBullets/status/9", retweeted_at=retweeted_at)
+    return it
+
+
+def test_a_retweet_counts_its_freshness_from_the_retweet():
+    team = {"key": "x:FNATIC", "kind": "x", "handle": "FNATIC", "tier": "official"}
+    # 12 Dec 21:30 statement, retweeted 26 h later: fresh from the retweet
+    keep, why = prefilter.prefilter(_rt("2026-12-12T20:00:00.000Z", "2026-12-13T21:30:00.000Z"), now=NOW, blocked=[],
+                                    source=team, max_age_hours=12)
+    assert keep, why
+    old, why = prefilter.prefilter(_rt("2026-12-11T20:00:00.000Z", "2026-12-13T21:30:00.000Z"), now=NOW, blocked=[],
+                                   source=team, max_age_hours=12)
+    assert not old and why.startswith("stale: the post @RocketBullets retweeted is 50h old")
+    late, why = prefilter.prefilter(_rt("2026-12-13T08:00:00.000Z", "2026-12-13T09:00:00.000Z"), now=NOW, blocked=[],
+                                    source=team, max_age_hours=12)
+    assert not late and why == "stale: 13h old since the retweet"
+    plain = {**_rt("2026-12-12T20:00:00.000Z", ""), "via_account": None}
+    assert prefilter.prefilter(plain, now=NOW, blocked=[], source=team, max_age_hours=12) == (False, "stale: 26h old")
+
+
+def test_the_retweet_bound_is_the_same_story_window():
+    from desk import newslane
+    assert prefilter.RETWEET_ORIGINAL_MAX_HOURS == newslane.RECENT_HOURS
+    doc = {"postedAt": "2026-12-12T20:00:00.000Z", "item": _rt("2026-12-12T20:00:00.000Z", "2026-12-13T21:30:00.000Z")}
+    assert newslane.news_time(doc) == datetime(2026, 12, 13, 21, 30, tzinfo=timezone.utc)
+    assert newslane.news_time({"postedAt": "2026-12-12T20:00:00.000Z", "item": {"posted_at": "x"}}) == \
+        datetime(2026, 12, 12, 20, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(scope="module")
+def desk_idx():
+    """The roster the desk runs on (engine/data; the repo's seed/ copy is the beta-1 baseline)."""
+    import json
+    from pathlib import Path
+    data = Path(__file__).resolve().parents[2] / "data"
+    return build_roster_index(json.loads((data / "roster_people.json").read_text(encoding="utf-8")),
+                              json.loads((data / "roster_teams.json").read_text(encoding="utf-8")))
+
+
+def test_a_quote_speaker_is_found_by_their_x_account(desk_idx):
+    # 13 Dec, @hotspawnval's trentFPS interview: the roster knows him as trent (twitter trentFPS), verified 🇺🇸
+    person = relayquote.speaker_row("trentFPS", desk_idx)
+    assert person and person["handle"] == "trent"
+    assert relayquote.byline_for(person, "trentFPS", desk_idx) == ("G2 Trent 🇺🇸", "trent", "")
+    assert relayquote.speaker_row("nobody_at_all_123", desk_idx) is None
+
+
+@pytest.mark.parametrize("handle,shown", [("saadhak", "Saadhak"), ("lukxo", "Lukxo"), ("trent", "Trent"),
+                                          ("iiTzTimmy", "iiTzTimmy"), ("Rob Moore", "Rob Moore")])
+def test_bylines_title_case_a_lower_case_handle(handle, shown):
+    # George, 18 Dec: "Saadhak", as the Quote Desk's cards write it (ROUND3 contract 6)
+    assert relayquote.display_handle(handle) == shown
+
+
+def test_the_roster_flags_from_liquipedia(desk_idx):
+    from news.roster import find_person
+    rob = find_person("Rob Moore", desk_idx)
+    assert rob["flag"] == "🇺🇸" and rob["flag_verified"]          # Liquipedia, Sentinels organisation: flag=us
+    timmy = find_person("iiTzTimmy", desk_idx)
+    assert timmy["flag"] == "🇺🇸" and timmy["flag_verified"]      # Liquipedia (Apex Legends wiki): United States
+    assert relayquote.byline_for(rob, "Rob Moore", desk_idx) == ("Rob Moore 🇺🇸", "Rob Moore", "")
+    assert relayquote.byline_for(timmy, "iiTzTimmy", desk_idx) == ("iiTzTimmy 🇺🇸", "iiTzTimmy", "")

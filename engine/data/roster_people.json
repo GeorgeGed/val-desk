@@ -3307,8 +3307,8 @@
   "handle": "Rob Moore",
   "team_code": "SEN",
   "role": "owner",
-  "flag": null,
-  "flag_verified": false,
+  "flag": "🇺🇸",
+  "flag_verified": true,
   "aliases": [
    "rob more",
    "robmoore"
@@ -9699,6 +9699,19 @@
   "twitter": "GodspeedxD",
   "liquipedia_page": "GodspeedxD",
   "squad_status": "active",
+  "birthdate": null
+ },
+ {
+  "handle": "iiTzTimmy",
+  "team_code": null,
+  "role": "streamer",
+  "flag": "🇺🇸",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Timothy An",
+  "twitter": "iiTzTimmy",
+  "liquipedia_page": null,
+  "squad_status": null,
   "birthdate": null
  }
 ]

@@ -26,6 +26,12 @@ _DEADLOCK = re.compile(r"\bdeadlock\b", re.I)
 VALORANT_CONTEXT = re.compile(r"\b(agents?|sentinels?|initiators?|controllers?|duelists?|champions|masters|kickoff|"
                               r"gekko|killjoy|cypher|chamber|vyse|veto|tejo|clove|brimstone|viper|astra|harbor|"
                               r"jett|raze|reyna|neon|yoru|iso|waylay|sova|skye|fade|kay/?o|breach)\b", re.I)
+# A post a trusted aggregator retweeted (news/x.py normalize_retweets) is fresh for newsMaxAgeHours from the retweet
+# (George, 18 Dec; FNATIC's cyber-attack statement was 26 h old when RocketBullets retweeted it), but the post itself
+# may be at most this old: the same-story check only sees the last 48 hours of cards (desk/newslane.py RECENT_HOURS),
+# so an older story the desk carded at the time could come back as a new card, and aggregators also retweet
+# throwbacks (a 2017 clip on 12 Dec).
+RETWEET_ORIGINAL_MAX_HOURS = 48.0
 GAME_CHANGERS = js("(#vctgamechangers|\\bgame ?changers?\\b|\\bgcc?\\b)", "i")
 SELF_NEWS = js("\\b(lft|looking for (a |new )?team|free agent|exploring options|explore options|explore my options|contract|signed|signing|sign with|joining|joined|leaving|left the team|part(ing)? ways|parted ways|benched|inactive|stepping down|step down|retir\\w*|new team|next chapter|my time (at|with)|trial|tryout|loan|announce\\w*|officially|unveil\\w*|new era|new roster|our roster|line-?up|welcom\\w*|bem-vind\\w*|bienvenid\\w*|apresenta\\w*|nova line|novo time)\\b", "i")
 # News lane calibration (docs/lanes/news.md, 13 Dec 2026). The n8n rules above stay verbatim; these widen them.
@@ -138,10 +144,17 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
         return False, "retweet"
     if not attempts and item.get("posted_at"):
         posted = parse_when(item.get("posted_at"))
+        retweeted = parse_when(item.get("retweeted_at")) if item.get("via_account") and item.get("retweeted_at") else None
+        if posted and retweeted:
+            original_hours = (now - posted).total_seconds() / 3600
+            if original_hours > RETWEET_ORIGINAL_MAX_HOURS:
+                return False, (f"stale: the post @{item.get('via_account')} retweeted is {js_round(original_hours)}h old "
+                               f"(a retweet's post may be up to {RETWEET_ORIGINAL_MAX_HOURS:g}h old)")
+            posted = retweeted
         if posted:
             age_hours = (now - posted).total_seconds() / 3600
             if age_hours > max_age_hours:
-                return False, f"stale: {js_round(age_hours)}h old"
+                return False, f"stale: {js_round(age_hours)}h old" + (" since the retweet" if retweeted else "")
     speaker = src.get("speaker")
     own_grievance = bool(speaker) and grievance(text)
     # A player's post a trusted aggregator retweeted (news/x.py normalize_retweets) goes on to triage: the retweet

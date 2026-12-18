@@ -83,6 +83,20 @@ def when_text(when: datetime) -> str:
     return f"{when.day} {when.strftime('%b %H:%M')} UTC"
 
 
+def news_time(doc: dict[str, Any] | None) -> datetime | None:
+    """When the post reached the desk's sources: for a post a trusted aggregator retweeted (news/x.py
+    normalize_retweets; an item's via_account / retweeted_at, a draft's viaAccount / retweetedAt), the retweet;
+    else posted_time. Freshness counts from it (George, 18 Dec); the post's own age is bounded once, at intake
+    (news/prefilter.py RETWEET_ORIGINAL_MAX_HOURS)."""
+    d = doc or {}
+    item = d.get("item") if isinstance(d.get("item"), dict) else d
+    for via, when in ((item.get("via_account"), item.get("retweeted_at")), (d.get("viaAccount"), d.get("retweetedAt"))):
+        t = parse_iso(when) if via and when else None
+        if t is not None:
+            return t
+    return posted_time(doc)
+
+
 def too_old(posted: datetime | None, now: datetime, hours: float) -> bool:
     return posted is not None and now - posted > timedelta(hours=hours)
 
