@@ -81,8 +81,8 @@ Six fixes on lane/analysis, one commit each. Each has a test, and each was repla
    VCT EMEA's own off-season event, like Red Bull Home Ground. Replay on vlr.gg's results page at 19:50: the four
    quarter-finals of the day are now covered, and nothing else changes. George can remove it in Settings.
 
-The branch also has main up to 1c9b7e9 merged in (5b60db7). Tests: 902 passed, 4 skipped (engine, after merging
-main).
+The branch also has main merged in up to 314a3ab (intake phase 2), and every replay above still holds on it.
+Tests: 916 passed, 4 skipped (engine).
 
 ## Still wrong, left alone (owner in brackets)
 
