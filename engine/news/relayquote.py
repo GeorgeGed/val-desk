@@ -156,6 +156,18 @@ def display_handle(handle: str) -> str:
     return h[:1].upper() + h[1:] if h and h == h.lower() else h
 
 
+def speaker_row(name: str, idx: RosterIndex, body: str = "") -> dict[str, Any] | None:
+    """The roster person the quote is by: by handle or alias (news/roster.py find_person), else by their X account
+    (13 Dec: @hotspawnval's "trentFPS" is the roster's trent, twitter trentFPS, so his card held for a flag the
+    roster has)."""
+    person = find_person(name, idx, body)
+    if person:
+        return person
+    h = str(name or "").strip().lstrip("@").lower()
+    hits = [r for r in idx.get("people") or [] if h and str(r.get("twitter") or "").strip().lstrip("@").lower() == h]
+    return hits[0] if len(hits) == 1 else None
+
+
 def byline_for(person: dict[str, Any] | None, name: str, idx: RosterIndex) -> tuple[str, str, str]:
     """(byline name with team and flag, the handle, hold reason). 'LEV Lukxo 🇧🇷'; 'Saadhak 🇦🇷' (no team)."""
     handle = str((person or {}).get("handle") or name or "").strip().lstrip("@")
@@ -288,8 +300,8 @@ def build_card(choice: dict[str, Any], *, item: RawItem, verdict: Verdict | None
     p = ps[k - 1]
     speaker = str(choice.get("speaker") or "").strip().lstrip("@") or str((verdict or {}).get("person") or "")
     if p.get("label") and not _same_name(p["label"], speaker):
-        person_l = find_person(p["label"], idx)
-        person_s = find_person(speaker, idx)
+        person_l = speaker_row(p["label"], idx)
+        person_s = speaker_row(speaker, idx)
         if not (person_l and person_s and person_l.get("handle") == person_s.get("handle")):
             return {"ok": False, "reason": f"P{k} is {p['label']}'s, not {speaker}'s: a card never crosses a speaker turn"}
     sents = sentences(p)
@@ -300,7 +312,7 @@ def build_card(choice: dict[str, Any], *, item: RawItem, verdict: Verdict | None
         return {"ok": False, "reason": f"the quote is {n} words: too short to stand as a card"}
     if n < MIN_WORDS and sum(words(s["text"]) for s in sents) >= MIN_WORDS:
         notes.append(f"a {n}-word run of a longer passage")
-    person = find_person(speaker, idx, own_words(item.get("text") or ""))
+    person = speaker_row(speaker, idx, own_words(item.get("text") or ""))
     name, handle, hold = byline_for(person, speaker, idx)
     topic = re.sub(r"\s+", " ", _EMOJI.sub("", str(choice.get("topic") or ""))).strip().strip(":").strip()
     topic = topic.replace('"', "").replace("“", "").replace("”", "")

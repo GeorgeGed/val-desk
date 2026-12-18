@@ -393,3 +393,31 @@ def test_the_retweet_bound_is_the_same_story_window():
     assert newslane.news_time(doc) == datetime(2026, 12, 13, 21, 30, tzinfo=timezone.utc)
     assert newslane.news_time({"postedAt": "2026-12-12T20:00:00.000Z", "item": {"posted_at": "x"}}) == \
         datetime(2026, 12, 12, 20, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(scope="module")
+def desk_idx():
+    """The roster the desk runs on (engine/data; the repo's seed/ copy is the beta-1 baseline)."""
+    import json
+    from pathlib import Path
+    data = Path(__file__).resolve().parents[2] / "data"
+    return build_roster_index(json.loads((data / "roster_people.json").read_text(encoding="utf-8")),
+                              json.loads((data / "roster_teams.json").read_text(encoding="utf-8")))
+
+
+def test_a_quote_speaker_is_found_by_their_x_account(desk_idx):
+    # 13 Dec, @hotspawnval's trentFPS interview: the roster knows him as trent (twitter trentFPS), verified 🇺🇸
+    person = relayquote.speaker_row("trentFPS", desk_idx)
+    assert person and person["handle"] == "trent"
+    assert relayquote.byline_for(person, "trentFPS", desk_idx) == ("G2 Trent 🇺🇸", "trent", "")
+    assert relayquote.speaker_row("nobody_at_all_123", desk_idx) is None
+
+
+def test_the_roster_flags_from_liquipedia(desk_idx):
+    from news.roster import find_person
+    rob = find_person("Rob Moore", desk_idx)
+    assert rob["flag"] == "🇺🇸" and rob["flag_verified"]          # Liquipedia, Sentinels organisation: flag=us
+    timmy = find_person("iiTzTimmy", desk_idx)
+    assert timmy["flag"] == "🇺🇸" and timmy["flag_verified"]      # Liquipedia (Apex Legends wiki): United States
+    assert relayquote.byline_for(rob, "Rob Moore", desk_idx) == ("Rob Moore 🇺🇸", "Rob Moore", "")
+    assert relayquote.byline_for(timmy, "iiTzTimmy", desk_idx) == ("iiTzTimmy 🇺🇸", "iiTzTimmy", "")
