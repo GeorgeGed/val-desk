@@ -16,6 +16,7 @@ from news._resolve import RETIRED_OPENER, with_opener
 from . import clips as desk_clips
 from . import feed as desk_feed
 from . import library
+from . import photooptions
 from . import shrink
 from . import settings as desk_settings
 from .context import SOURCES_STATE, Desk
@@ -127,6 +128,16 @@ def _get(desk: Desk, segs: list[str], q: dict) -> dict:
         return desk_clips.video_part(desk, _draft_id(segs[2]), q)
     if route == "img64" and len(segs) == 4:
         return image_json(desk, segs, q)
+    if route == "photos" and len(segs) == 3:            # ROUND3 contract 3 (photos lane)
+        try:
+            return photooptions.options(desk, _draft_id(segs[2]))
+        except photooptions.OptionError as exc:
+            raise BoardError(str(exc)) from exc
+    if route == "opt64" and len(segs) == 3:
+        try:
+            return photooptions.option_json(desk, segs[2], q)
+        except photooptions.OptionError as exc:
+            raise BoardError(str(exc)) from exc
     raise BoardError(f"Unknown path: /{'/'.join(segs)}.")
 
 
@@ -342,6 +353,15 @@ def act(desk: Desk, draft_id: int, body: Any) -> dict:
         return _result(desk, new)
     if action == "quote":
         return _quote(desk, doc, body)
+    if action in ("setphoto", "swapphotos"):           # ROUND3 contract 3 (photos lane)
+        try:
+            if action == "setphoto":
+                new = photooptions.set_photo(desk, draft_id, str(body.get("slot") or ""), str(body.get("key") or ""))
+            else:
+                new = photooptions.swap_photos(desk, draft_id)
+        except photooptions.OptionError as exc:
+            raise BoardError(str(exc)) from exc
+        return _result(desk, new)
     if action in ("redraw", "alts"):
         if doc.get("lane") == "quote" or doc.get("category") == "quote":
             raise BoardError("Quote posts keep the speaker's own words. Edit the text instead.")
@@ -439,7 +459,8 @@ def upload_photo(desk: Desk, draft_id: int, slot: str, body: Any) -> dict:
         photos = dict(d.get("photos") or {})
         photos[slot] = {"src": "upload", "url": "", "thumb": "", "flickrId": "", "key": "", "owner": "", "shoot": "",
                         "subject": "", "title": "", "event": "", "v": v, "has": {"full": True, "thumb": True},
-                        "keys": {"full": key, "thumb": tkey}, "prev": None}
+                        "keys": {"full": key, "thumb": tkey}, "prev": None, "photoSetBy": "george",
+                        "kind": "photo", "caption": "", "credit": "Your photo", "check": "caption"}
         d["photos"] = photos
         d["imgV"] = v
         d["imgMsg"] = ""
@@ -598,7 +619,7 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
                 return shrink.serve(key, got[0], got[1], thumb=thumb), ""
             return None, "The photo file is missing from storage."
         if s and s.get("url"):
-            return None, "Photo on its way."
+            return None, "No photo in this slot yet."          # ROUND3 contract 2: never "on its way"
         return None, doc.get("imgMsg") or f"No image {slot} for this draft."
     if route == "video":
         return None, "No video."
@@ -616,8 +637,17 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
                 if got:
                     return shrink.serve(f"stock/{segs[3]}", got[0], got[1]), ""
             return None, "Stock image on its way."
-        if kind == "logo":
-            return None, "Team logos are off in this beta."
+        if kind == "logo" and len(segs) in (4, 5):         # George's logo cards (photos lane, round 3)
+            from . import logos                            # /board/lib/logo/team/<name> or /board/lib/logo/<CODE>
+            if len(segs) == 5 and segs[3] != "team":
+                return None, f"Unknown image path: /{'/'.join(segs)}."
+            try:
+                idx = desk.roster_index()[0]
+            except Exception:  # noqa: BLE001 - codes and the pack's own names still resolve
+                idx = None
+            code = logos.code_of(segs[4], idx) if len(segs) == 5 else (logos.code_of(segs[3], idx) or segs[3].upper())
+            data = logos.card_bytes(code or "", "thumb")
+            return ((data, "image/jpeg"), "") if data else (None, "No logo card for that team.")
         if kind == "plate":
             return None, "Event plates are off in this beta."
     return None, f"Unknown image path: /{'/'.join(segs)}."

@@ -30,7 +30,21 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from news import photos as news_photos
-from news.roster import find_person, find_team
+from news import roster as news_roster
+
+
+def find_person(name: Any, idx: Any) -> dict | None:
+    try:
+        return news_roster.find_person(name, idx)
+    except (KeyError, TypeError, AttributeError):    # a bare index: the roster did not build
+        return None
+
+
+def find_team(name: Any, idx: Any) -> dict | None:
+    try:
+        return news_roster.find_team(name, idx)
+    except (KeyError, TypeError, AttributeError):
+        return None
 
 from . import images as img
 from . import logos

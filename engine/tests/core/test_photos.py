@@ -194,7 +194,10 @@ def test_missing_images_explain_themselves(desk):
     assert board.image(desk, f"/board/img/{d['id']}/1") == (None, "No image 1 for this draft.")
     assert board.image(desk, "/board/img/999/1") == (None, "Draft 999 not found.")
     assert board.image(desk, "/board/video/1") == (None, "No video.")
-    assert board.image(desk, "/board/lib/logo/team/Fnatic") == (None, "Team logos are off in this beta.")
+    # Round 3: George's logo cards are on (contract 4); a team without a card has none.
+    got, _ = board.image(desk, "/board/lib/logo/team/Fnatic")
+    assert got is not None and got[1] == "image/jpeg" and got[0][:2] == b"\xff\xd8"
+    assert board.image(desk, "/board/lib/logo/team/Nobody%20FC") == (None, "No logo card for that team.")
     assert board.image(desk, "/board/lib/plate/event/Masters") == (None, "Event plates are off in this beta.")
     assert board.image(desk, "/nowhere")[0] is None
 
@@ -226,7 +229,8 @@ def test_every_job_parses_in_the_mac_helper(desk, fake):
     photojobs.assign(desk, d["id"], "2", {**fake_choice(77, "Fnatic"), "card_type": "group"})
     board.get(desk, "/board/lib/player", {"name": "aspas", "find": "1"})
     listed = photojobs.jobs(desk)["jobs"]
-    assert {j["kind"] for j in listed} == {"draft", "lib", "stock"}
+    # Round 3: the photo bank's downloads ride the same queue, and today's helper reads them as it is.
+    assert {j["kind"] for j in listed} == {"draft", "lib", "stock", "bank"}
     helper = _helper()
     parsed = [helper.parse_job(j) for j in listed]
     assert all(p is not None for p in parsed), [j for j, p in zip(listed, parsed) if p is None]

@@ -199,7 +199,7 @@ def pick(desk: Desk, doc: dict, slot_no: str, body: Any) -> dict:
         p = stage_photo(safe_id(name))
         if not p:
             return {"error": f"No stock image {name}."}
-        assign(desk, doc["id"], slot_no, {**p, "src": "stock"})
+        assign(desk, doc["id"], slot_no, {**p, "src": "stock"}, set_by="george")
         return {"ok": True}
     if kind == "player":
         return _pick_player(desk, doc, slot_no, name, str(body.get("photo") or ""))
@@ -218,7 +218,8 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
         for u in lib.get("user") or []:
             if u.get("id") == pid:
                 assign(desk, doc["id"], slot_no, {"src": "user", "url": "", "thumb": "", "gcs_key": u["key"],
-                                                   "subject": name, "event": "Your photo", "flickr_id": pid})
+                                                   "subject": name, "event": "Your photo", "flickr_id": pid},
+                       set_by="george")
                 return {"ok": True}
         for p in lib.get("photos") or []:
             if safe_id(p.get("flickr_id")) == pid:
@@ -226,7 +227,7 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
                 if p.get("fullKey"):
                     choice["gcs_key"] = p["fullKey"]
                     choice["gcs_thumb"] = p.get("thumbKey") or p["fullKey"]
-                assign(desk, doc["id"], slot_no, choice)
+                assign(desk, doc["id"], slot_no, choice, set_by="george")
                 _used(desk, doc, choice)
                 return {"ok": True}
         api_key = desk.key("FLICKR_KEY")
@@ -241,7 +242,7 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
         record_errors(desk, errors)
         if not got:
             return {"error": "That photo is gone. Pick another."}
-        assign(desk, doc["id"], slot_no, {**got, "subject": got.get("subject") or name})
+        assign(desk, doc["id"], slot_no, {**got, "subject": got.get("subject") or name}, set_by="george")
         _used(desk, doc, got)
         return {"ok": True}
     # "Next photo of <name>": the best search result this draft has not shown yet
@@ -254,7 +255,7 @@ def _pick_player(desk: Desk, doc: dict, slot_no: str, name: str, photo: str) -> 
     for p in lib.get("photos") or []:
         if p.get("rejected") or safe_id(p.get("flickr_id")) in skip:
             continue
-        assign(desk, doc["id"], slot_no, {**p, "subject": p.get("subject") or name})
+        assign(desk, doc["id"], slot_no, {**p, "subject": p.get("subject") or name}, set_by="george")
         _used(desk, doc, {**p, "subject": p.get("subject") or name})
         return {"ok": True}
     return {"error": f"No more photos of {name}. Try Find more photos or add your own."}

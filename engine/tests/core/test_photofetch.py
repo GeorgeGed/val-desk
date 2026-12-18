@@ -462,4 +462,5 @@ def test_the_sweep_runs_on_full_ticks_only(desk, fake_relay, sizes, rails):
     full = tick_for(desk)
     full.summary = {"full": True}
     photofetch.run(full)
-    assert get_draft(desk, d["id"])["photos"]["1"]["src"] == "stock"
+    slot = get_draft(desk, d["id"])["photos"]["1"]
+    assert (slot["src"], slot["key"]) == ("logo", "logo:XIP")     # round 3: the team's logo card before an arena

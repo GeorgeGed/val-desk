@@ -21,6 +21,7 @@ trophy lifts (news/moments.py); and nothing already on the visible desk (`avoid`
 """
 from __future__ import annotations
 
+import html as _html
 import re
 import time
 import unicodedata
@@ -1036,7 +1037,7 @@ CAPTION_MAX = 300
 def caption_text(raw_description: Any, title: Any = "") -> str:
     """Riot's caption as a reader sees it: no markup, no photographer credit, at most CAPTION_MAX characters
     (ROUND3 contract 1). The photo's title when the description is empty (Riot's 2021 uploads)."""
-    text = unescape_html(_HTML_TAG.sub(" ", str(raw_description or "")))
+    text = _html.unescape(_HTML_TAG.sub(" ", str(raw_description or "")))      # "Jing&#8217;an" reads Jing’an
     text = _PHOTO_BY_SPLIT.split(text, maxsplit=1)[0]
     text = re.split(r"\s*Photo by\b", text, maxsplit=1)[0]
     text = _WS.sub(" ", text).strip(" .,;:-") or _WS.sub(" ", unescape_html(str(title or ""))).strip()

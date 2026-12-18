@@ -76,7 +76,10 @@ def code_of(team: Any, idx: Any = None) -> str | None:
     if text.upper() in manifest():
         return text.upper()
     if idx is not None:
-        row = find_team(text, idx)
+        try:
+            row = find_team(text, idx)
+        except (KeyError, TypeError):            # a bare index (the roster failed to build): names still match
+            row = None
         code = str((row or {}).get("code") or "").upper()
         if code in manifest():
             return code
