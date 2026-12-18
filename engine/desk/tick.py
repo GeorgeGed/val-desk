@@ -969,7 +969,12 @@ class Tick:
         for r in ready:
             seen = parse_iso(r.get("detectedAt")) or self.now
             posted = newslane.news_time(r)
-            if posted is not None and newslane.too_old(posted, self.now, max_age):
+            teams = [s.get("name") for s in (r.get("verdict") or {}).get("subjects") or [] if isinstance(s, dict)
+                     and s.get("kind") == "team"]
+            if news_prefilter.game_changers(r.get("item") or {}, teams=teams):     # judged before 18 Dec's rule
+                self.store.set(ITEMS, r["_id"], {**_strip(r), "status": "rejected",
+                                                 "reason": news_prefilter.GAME_CHANGERS_OUT})
+            elif posted is not None and newslane.too_old(posted, self.now, max_age):
                 doc = _strip(r)
                 doc["status"] = "lead"
                 self._lead_draft(doc, r.get("verdict") or {}, newslane.older_reason(posted, max_age)

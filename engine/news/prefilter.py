@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from typing import Any
 
 from ._jsre import js
 from ._util import js_round, parse_when
@@ -32,7 +33,24 @@ VALORANT_CONTEXT = re.compile(r"\b(agents?|sentinels?|initiators?|controllers?|d
 # so an older story the desk carded at the time could come back as a new card, and aggregators also retweet
 # throwbacks (a 2017 clip on 12 Dec).
 RETWEET_ORIGINAL_MAX_HOURS = 48.0
-GAME_CHANGERS = js("(#vctgamechangers|\\bgame ?changers?\\b|\\bgcc?\\b)", "i")
+# Game Changers is out again (George, 14 Dec 2026: "we dont need game changers"; confirmed 18 Dec, when it was 4 of
+# the 9 held news cards). Only the circuit's own names count: "Game Changers" written as a name or in capitals,
+# "VCT GC", "GC Championship", the #VCTGameChangers and #GameChangers tags, vlr.gg's event names (every one says
+# "Game Changers": "Game Changers 2026: EMEA Cash Cup December", "VCT 2026: Game Changers EMEA: Cash Cup 10") and an
+# organisation's GC side ("MIBR GC"), which Brazilian outlets also call its inclusive lineup (THESPIKEBR's "MIBR decide
+# dispensar conir da lineup inclusiva", card 488, never says Game Changers). Never the phrase: "a game changer",
+# "these buffs are game changers", and never "GCC" (Riot's MENA Challengers has a GCC split). The old pattern
+# matched all of those.
+GAME_CHANGERS = re.compile(r"(?<![a-z])Game ?Changers\b|\bGAME ?CHANGERS\b|(?i:\bvct ?gc\b)"
+                           r"|\bGC (?:Championship|20\d\d)\b")
+_GC_INCLUSIVE = re.compile(r"\b(?:line-?ups?|lines?|elencos?|times?|equipes?|equipos?|rosters?|plantel)"
+                           r"\s+inclusiv[ao]s?\b|\binclusive\s+(?:rosters?|line-?ups?|squads?)\b", re.I)
+GAME_CHANGERS_TAG = re.compile(r"#(?:vct)?gamechangers\b|#vctgc\b", re.I)
+_GC_SIDE = re.compile(r"(?<![\w@#/])([A-Z0-9][\w.&'’-]*) GC\b")
+_NOT_A_SIDE = {"the", "our", "my", "your", "his", "her", "their", "this", "that", "a", "team", "no", "vct", "in", "of"}
+_QUOTED_HEAD = re.compile(r"^[A-Za-z0-9_]{1,15} on [^()\n]*\([^)\n]*\):\s*")
+LEAD_KICKER = 40          # a first line this short ("Gameday! 🔥", "🚨 BREAKING") leads into the next one
+GAME_CHANGERS_OUT = "a Game Changers story: not covered"
 SELF_NEWS = js("\\b(lft|looking for (a |new )?team|free agent|exploring options|explore options|explore my options|contract|signed|signing|sign with|joining|joined|leaving|left the team|part(ing)? ways|parted ways|benched|inactive|stepping down|step down|retir\\w*|new team|next chapter|my time (at|with)|trial|tryout|loan|announce\\w*|officially|unveil\\w*|new era|new roster|our roster|line-?up|welcom\\w*|bem-vind\\w*|bienvenid\\w*|apresenta\\w*|nova line|novo time)\\b", "i")
 # News lane calibration (docs/lanes/news.md, 13 Dec 2026). The n8n rules above stay verbatim; these widen them.
 # A player's own move or future in other words: xavi8k's "Excited to play for the Kingdom. VIVA RRQ!" (12 Dec)
@@ -118,13 +136,46 @@ def split_title(item: RawItem) -> tuple[str, str]:
     return title, text
 
 
+def gc_name(s: str) -> bool:
+    """The words name Game Changers or a GC side ("MIBR GC"), as a team name or a post's lead."""
+    s = str(s or "")
+    return bool(GAME_CHANGERS.search(s) or _GC_INCLUSIVE.search(s)) or \
+        any(m.group(1).lower() not in _NOT_A_SIDE for m in _GC_SIDE.finditer(s))
+
+
+def _lead(part: str, *, titled: bool = False) -> str:
+    """The first paragraph of a post, and the next one when the first is only a kicker. Under a title (an article),
+    the first paragraph of the body."""
+    paras = [p.strip() for p in part.split("\n") if p.strip() and not _URL_ONLY.match(p.strip())]
+    if not paras:
+        return ""
+    if not titled and len(paras[0]) < LEAD_KICKER and len(paras) > 1:
+        return paras[0] + "\n" + paras[1]
+    return paras[0]
+
+
+def game_changers(item: RawItem, *, teams: Any = ()) -> bool:
+    """A Game Changers story (GAME_CHANGERS above): its lead names the circuit or a GC side, it carries a Game
+    Changers tag, or the story's team is a GC side. The lead is the title and first paragraph, or a post's first
+    paragraph (and the quoted post's), because a post that names the circuit further down is about something else
+    (18 Dec: nandoshowww compared LEONES's LCQ final with the Game Changers LCQ's in a second paragraph, and
+    THESPIKE's Verno story listed "MIBR GC tem acordo..." under LEIA MAIS)."""
+    title, body = split_title(item)
+    body = TRAILER.sub("", body, count=1)
+    own, _, quoted = body.partition("\n\nQuoting @")
+    lead = "\n".join(x for x in (title, _lead(own, titled=bool(title)), _lead(_QUOTED_HEAD.sub("", quoted, count=1)))
+                     if x)
+    return bool(GAME_CHANGERS_TAG.search(f"{title}\n{body}") or gc_name(lead)
+                or any(gc_name(str(t or "")) for t in teams or ()))
+
+
 def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: SourceRec | None,
               max_age_hours: float = 24.0, attempts: int = 0, preset_event: bool = False,
-              exclude_game_changers: bool = False) -> tuple[bool, str]:
+              exclude_game_changers: bool = True) -> tuple[bool, str]:
     """(keep, reason). reason is shown on the board for skipped items ("" when kept).
 
-    Game Changers news is in since round 2 (14 Dec 2026: "as much news as possible", roster moves of any VCT,
-    Challengers or Game Changers player count); n8n dropped it, and exclude_game_changers=True still does."""
+    Game Changers is out (George, 14 and 18 Dec 2026: "we dont need game changers"; it was in for round 2), so
+    exclude_game_changers is on unless a caller turns it off."""
     src = source or {}
     title, raw_body = split_title(item)
     body = raw_body.strip()
@@ -165,8 +216,8 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
         return False, "player account, no roster news"
     if other_game(text):
         return False, "other game"
-    if exclude_game_changers and GAME_CHANGERS.search(text):
-        return False, "Game Changers excluded"
+    if exclude_game_changers and game_changers(item):
+        return False, GAME_CHANGERS_OUT
     if AD.search(text):
         return False, "advertisement or promotion"
     if THROWBACK.search(text):
