@@ -25,7 +25,7 @@ from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFIC
                         clean_name, handle_of)
 from .claude import ClaudeError, call_tool
 from . import field as news_field
-from .prefilter import split_title
+from .prefilter import grievance, split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
 from .roster import find_person, find_team, resolve_subjects, team_names_of
@@ -194,6 +194,10 @@ def qualifier_series(text: str, posted_at: Any = None) -> str:
 _QUOTE_PASSAGE = re.compile(r"[\"“]([^\"”]{30,})[\"”]?")
 QUOTE_MIN_WORDS = 12
 QUOTE_SCORE = 50
+# A player's complaint about an event, its organiser or Riot is news (George, 1 Oct: player drama is caught by the
+# desk itself). The prefilter lets it through (news/prefilter.py grievance); triage called @totallynotbalax's post on
+# what LCQ prize money leaves players after costs "opinion" on 17 Dec, so a rejected one is a STATEMENT at this score.
+GRIEVANCE_SCORE = 45
 
 
 def via_aggregator(item: RawItem, aggregators: Any) -> str:
@@ -387,8 +391,17 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if aggregator_news and is_news and kind == "REPORT" and table_only(text, raw):
         is_news, reject = False, "vague_no_event"
         notes.append("only says a table is out (the table is an image): nothing for a card to say")
-    quote = bool(raw.get("relayed_quote")) and bool(clean_name(raw.get("person"))) and \
-        relays_quote(item, text, aggregators)
+    speaker = str((src or {}).get("speaker") or "")
+    if not is_news and speaker and reject in ("question_or_speculation", "other", "interview_without_event",
+                                              "hype_or_promo") and grievance(text):
+        is_news, reject, kind = True, "none", "STATEMENT"
+        score = max(score, GRIEVANCE_SCORE)
+        raw = {**raw, "person": raw.get("person") or (src or {}).get("handle") or item.get("author")}
+        notes.append("a player's complaint about an event or Riot: news")
+    # The model names the speaker only when it calls the post news (lukxo on canezerra, Ludwig on overtime: person
+    # null, relayed_quote true); the quote writer picks the speaker itself, so the flag alone is enough.
+    quote_news = is_news
+    quote = bool(raw.get("relayed_quote")) and relays_quote(item, text, aggregators)
     if quote:
         is_news, reject, kind = True, "none", "STATEMENT"
         score = max(score, QUOTE_SCORE)
@@ -429,7 +442,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         "category": category_for(kind, str(raw.get("category") or "")) if is_news else "other",
         "kind": kind, "certainty": certainty, "rumor": rumor, "score": score, "subjects": subjects,
         "region": region, "others": others, "reason": reason, "headline": headline_of(raw), "quote": quote,
-        "qualifier": winner if is_news else "",
+        "quote_news": bool(quote and quote_news), "qualifier": winner if is_news else "",
     }
 
 

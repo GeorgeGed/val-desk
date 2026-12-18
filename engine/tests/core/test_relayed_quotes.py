@@ -70,6 +70,19 @@ def test_an_unusable_quote_is_rejected_once(desk, fake, monkeypatch):
     assert desk.store.get(ITEMS, "x:2")["reason"].startswith("not a usable quote: a joke exchange")
 
 
+def test_an_unusable_quote_in_a_news_post_drafts_as_news(desk, fake, monkeypatch):
+    # 16 Dec, S1Mon "VCT CN, I'm coming!": four English words of quote, but his old teammates' new teams are news
+    calls = _quote_calls(monkeypatch, {**CHOICE, "usable": False, "reason": "four words"})
+    fake.x_items = [fake.item(n, LUKXO, author="RocketBullets", source_key="x:RocketBullets") for n in (1, 2)]
+    for n in (1, 2):
+        fake.verdicts[f"x:{n}"] = {**QUOTE_VERDICT, "quote_news": True}
+    run_tick(desk)
+    assert len(calls) == 1 and [w["key"] for w in fake.calls["write_draft"]][:1] in (["x:1"], ["x:2"])
+    cards = [d for d in desk.store.query(DRAFTS) if d.get("itemKey") in ("x:1", "x:2")]
+    assert len(cards) == 1 and cards[0]["lane"] == "news"                     # the second joins the first
+    assert sorted(desk.store.get(ITEMS, f"x:{n}")["status"] for n in (1, 2)) == ["drafted", "duplicate"]
+
+
 def test_a_retweeted_post_keeps_the_aggregator_on_its_news_card(desk, fake):
     it = fake.item(7, "Fnatic sign Boaster", author="FNATIC", source_key="x:FNATIC")
     it.update(via_account="RocketBullets", via_url="https://x.com/RocketBullets/status/70")

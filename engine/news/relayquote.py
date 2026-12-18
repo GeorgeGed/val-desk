@@ -198,9 +198,12 @@ def source_line(source: str, aggregators: list[str], item: RawItem) -> tuple[str
         banned.add(str(item.get("author") or "").lower())   # the aggregator's own post: its author only relays
     if src.lower().lstrip("@") in banned - {""}:
         src = ""
+    # The post names none: the account that published the words is the source, that is the post it quotes, or the
+    # post an aggregator retweeted (RocketBullets retweeting @hotspawnval's trentFPS interview, 12 Dec).
     q_author = str(quoted.get("author") or "").lstrip("@") if isinstance(quoted, dict) else ""
-    if not src and q_author and q_author.lower() not in banned:
-        src = "@" + q_author        # the post quotes the interview's own post (trentFPS via @hotspawnval, 12 Dec)
+    publisher = q_author or (str(item.get("author") or "").lstrip("@") if item.get("via_account") else "")
+    if not src and publisher and publisher.lower() not in banned:
+        src = "@" + publisher
     if not src:
         return f"[Source, {day}]", "Name the interview or stream: the post does not say where the quote is from."
     return f"[{src}, {day}]", ""

@@ -64,8 +64,9 @@ def draft_quote(t: "Tick", row_id: str, doc: dict) -> None:
             t._fold(doc, {"draftId": have["draftId"], "title": have.get("title") or ""},
                     why=f"Same quote as #{have['draftId']}: {have.get('title') or ''}".strip())
         elif have.get("status") == "rejected":
-            doc.update(status="rejected", reason=str(have.get("reason") or "not a usable quote")[:400])
-            t.store.set(ITEMS, row_id, doc)
+            if not _as_news(t, row_id, doc):
+                doc.update(status="rejected", reason=str(have.get("reason") or "not a usable quote")[:400])
+                t.store.set(ITEMS, row_id, doc)
         return                                  # "creating": another post of it is being written right now
     try:
         card, spend, errors = relayquote.write_relayed_quote(t.claude_key(), item, verdict, idx=t.idx,
@@ -85,8 +86,9 @@ def draft_quote(t: "Tick", row_id: str, doc: dict) -> None:
         reason = str(card.get("reason") or "not a usable quote")[:400]
         t.store.set(ITEMS, key, {"key": key, "lane": VIA, "status": "rejected", "reason": reason,
                                  "itemKey": item.get("key") or "", "detectedAt": iso(t.now)})
-        doc.update(status="rejected", reason=reason)
-        t.store.set(ITEMS, row_id, doc)
+        if not _as_news(t, row_id, doc):
+            doc.update(status="rejected", reason=reason)
+            t.store.set(ITEMS, row_id, doc)
         return
     draft_id = store_quote(t, item, verdict, card, via=via, detected=doc.get("detectedAt"))
     t.store.set(ITEMS, key, {"key": key, "lane": VIA, "status": "drafted", "draftId": draft_id,
@@ -95,6 +97,17 @@ def draft_quote(t: "Tick", row_id: str, doc: dict) -> None:
     t.store.set(ITEMS, row_id, doc)
     if item.get("source_key"):
         t.used_sources[item["source_key"]] = t.used_sources.get(item["source_key"], 0) + 1
+
+
+def _as_news(t: "Tick", row_id: str, doc: dict) -> bool:
+    """A post that is news without its quote (S1Mon's "VCT CN, I'm coming!" with his old teammates' new teams, 16 Dec:
+    four English words of quote) drafts as a news card when no quote card can be made from it. False otherwise."""
+    verdict = doc.get("verdict") or {}
+    if not verdict.get("quote_news"):
+        return False
+    doc["verdict"] = {**verdict, "quote": False, "quote_news": False}
+    t._draft_one({**doc, "_id": row_id})
+    return True
 
 
 def relayquote_via(item: dict, aggregators: list[str]) -> str:

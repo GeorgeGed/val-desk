@@ -118,6 +118,33 @@ def test_a_quote_an_aggregator_relays_is_a_quote(seed_idx):
     assert not triage.finish_verdict(raw, short, RB, seed_idx, 40, aggregators=["RocketBullets"])["quote"]
 
 
+def test_a_quote_counts_when_the_model_names_no_speaker(seed_idx):
+    # 17 Dec, lukxo on canezerra (three posts) and 14 Dec, Ludwig on overtime: relayed_quote true, person null
+    raw = verdict("x:1", is_news=False, reject_reason="question_or_speculation", kind="NONE", person=None,
+                  relayed_quote=True, score=15)
+    v = triage.finish_verdict(raw, _rb(SAADHAK, lang="en"), RB, seed_idx, 40, aggregators=["RocketBullets"])
+    assert v["quote"] and v["is_news"] and not v["quote_news"]          # not news without its quote
+    news = verdict("x:1", kind="STATEMENT", category="official", score=50, person="S1Mon", relayed_quote=True)
+    assert triage.finish_verdict(news, _rb(SAADHAK, lang="en"), RB, seed_idx, 40,
+                                 aggregators=["RocketBullets"])["quote_news"]
+
+
+def test_a_players_complaint_about_an_event_is_news(seed_idx):
+    # 17 Dec, @totallynotbalax: triage called it "opinion" (question_or_speculation, 10)
+    text = ("i hope this is not true\nafter riot preaching and financially rewarding teams and players for qualifying "
+            "to cups\ni crunched the numbers below and it doesnt look good for the players: after visas and flights "
+            "the LCQ prize money is not even paying rent")
+    balax = {"key": "x:totallynotbalax", "kind": "x", "handle": "totallynotbalax", "tier": "official",
+             "speaker": "player"}
+    raw = verdict("x:1", is_news=False, reject_reason="question_or_speculation", kind="NONE", person=None, score=10)
+    it = item("x:1", "x:totallynotbalax", text, author="totallynotbalax", posted_at=DEC18)
+    v = triage.finish_verdict(raw, it, balax, seed_idx, 40)
+    assert v["is_news"] and v["kind"] == "STATEMENT" and v["score"] == 45
+    assert [s["name"] for s in v["subjects"] if s["kind"] == "person"] == ["totallynotbalax"]
+    banter = item("x:2", "x:totallynotbalax", "gg wp, what a game tonight", author="totallynotbalax", posted_at=DEC18)
+    assert not triage.finish_verdict(raw, banter, balax, seed_idx, 40)["is_news"]
+
+
 def test_a_retweeted_quote_counts_through_the_aggregator(seed_idx):
     raw = verdict("x:1", is_news=False, reject_reason="interview_without_event", kind="NONE", person="saadhak",
                   relayed_quote=True)
@@ -271,3 +298,8 @@ def test_the_quoted_interview_post_is_the_source_when_the_post_names_none():
     assert relayquote.source_line("", ["RocketBullets"], trent) == ("[@hotspawnval, Dec 12]", "")
     own = {**trent, "quoted": {**trent["quoted"], "author": "RocketBullets"}}
     assert relayquote.source_line("", ["RocketBullets"], own)[0] == "[Source, Dec 12]"   # never the aggregator
+    retweeted = {"key": "x:2131599928891687302", "author": "hotspawnval", "via_account": "RocketBullets",
+                 "posted_at": "2026-12-12T04:00:00.000Z", "quoted": None, "text": trent["text"]}
+    assert relayquote.source_line("", ["RocketBullets"], retweeted) == ("[@hotspawnval, Dec 12]", "")
+    assert relayquote.source_line("", ["RocketBullets"], {**retweeted, "via_account": None, "author": "RocketBullets"}
+                                  )[0] == "[Source, Dec 12]"

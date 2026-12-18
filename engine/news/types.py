@@ -71,6 +71,7 @@ class Verdict(TypedDict, total=False):
     others: list[dict]  # the post's other stories (news/splits.py): kind, person, team, region, action, subjects
     headline: str       # one plain English sentence (round 3): the board's title when no draft writes one
     quote: bool         # an aggregator's relayed interview or stream quote: a Quotes-tab draft (ROUND3 contract 6)
+    quote_news: bool    # the post is news without the quote too: an unusable quote drafts as a news card
     qualifier: str      # the winner, when the post is a Kickoff qualifier or LCQ series result (round 3): a REPORT
 
 
