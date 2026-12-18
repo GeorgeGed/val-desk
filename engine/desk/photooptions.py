@@ -178,7 +178,18 @@ def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view:
     lib = desk.store.get(LIB, slug(handle)) or {}
     rows += [{**p, "src": "flickr", "subject": p.get("subject") or handle} for p in lib.get("photos") or []
              if not p.get("rejected")]
-    return [r for r in rows if identity_ok(r, handle, idx)]
+    sub = card_subject(doc, handle)
+    return [r for r in rows if identity_ok(r, handle, idx, sub)]
+
+
+def card_subject(doc: dict, handle: str) -> dict | None:
+    """The card's own subject entry for this handle (its team_code and flag pick between namesakes)."""
+    want = str(handle or "").strip().lower()
+    for s in doc.get("subjects") or []:
+        if isinstance(s, dict) and str(s.get("kind") or "person") == "person" and \
+                want in (str(s.get("handle") or "").lower(), str(s.get("name") or "").lower()):
+            return s
+    return None
 
 
 def _said(row: dict) -> str:
@@ -198,7 +209,7 @@ def _row_day(row: dict) -> str:
     return ""
 
 
-def identity_ok(row: dict, handle: str, idx: Any) -> bool:
+def identity_ok(row: dict, handle: str, idx: Any, sub: dict | None = None) -> bool:
     """ROUND3 (George, 18 Dec 2026: "100% accurate for the images"): a person option obeys the picker's rule.
     Library and card rows were found by the older text search, and the bank keeps photos it downloaded before
     the rule existed (bank.plan_one carries old downloads over), so draft 473 offered YNG Sharks frames of fra and
@@ -210,7 +221,14 @@ def identity_ok(row: dict, handle: str, idx: Any) -> bool:
     if not _said(row).strip():
         return True                                         # nothing to judge by: the panel shows it as before
     try:
-        person = news_photos._person_of(handle, None, idx)
+        person = news_photos._person_of(handle, sub, idx)
+        # Namesakes (analysis 18 Dec 2026, two Laz): the bank and the library keep photos by name, so Sharper's
+        # Laz could be offered ZETA's Laz. A frame naming another same-named person's team, and none of ours,
+        # is them, whether ours is on the roster or not.
+        home = news_photos.find_team(person.get("team_code"), idx) if person.get("team_code") else None
+        own = [n for n in [(home or {}).get("name"), (home or {}).get("code"), *((home or {}).get("aliases") or [])] if n]
+        if news_photos.homonym_conflict(_said(row), [], person, idx, own):
+            return False
         if person.get("unrostered"):
             return True
         entry, count = news_photos.caption_person(_said(row), person, idx)

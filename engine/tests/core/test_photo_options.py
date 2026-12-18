@@ -231,3 +231,24 @@ def test_photo_options_for_a_rostered_player_obey_the_identity_rule():
     titled = {"src": "flickr", "title": 'YNG Sharks, Matheus "fra" Fragozo', "shoot": "valorantesports:2021-05-26",
               "banked": True}
     assert po.identity_ok(titled, "Sharks", idx) is False
+
+
+def test_photo_options_never_offer_a_namesakes_frames():
+    # Analysis 18 Dec 2026: the bank and the library keep photos by name, so Sharper's Thai Laz could be offered
+    # ZETA DIVISION's Japanese Laz (Koji Ushida). The card's own subject entry picks the person.
+    import json
+    from pathlib import Path
+    from desk import photooptions as po
+    from news.roster import build_roster_index
+    data = Path(__file__).resolve().parents[2] / "data"
+    people = json.loads((data / "roster_people.json").read_text("utf-8"))
+    teams = json.loads((data / "roster_teams.json").read_text("utf-8"))
+    idx = build_roster_index(people, teams)
+    idx.update({"people": people, "teams": teams})
+    zeta = {"src": "flickr", "caption": "Laz of ZETA DIVISION poses during VCT Pacific Features Day on March 20, 2026"}
+    sharper = {"src": "flickr", "caption": "Laz of Sharper Esports poses during Features Day on August 1, 2026"}
+    thai = {"name": "Laz", "handle": "Laz", "kind": "person", "flag": "🇹🇭", "team_code": "SHP"}
+    assert po.identity_ok(zeta, "Laz", idx, thai) is False
+    assert po.identity_ok(sharper, "Laz", idx, thai) is True
+    doc = {"subjects": [thai]}
+    assert po.card_subject(doc, "laz") is thai and po.card_subject(doc, "Sharks") is None
