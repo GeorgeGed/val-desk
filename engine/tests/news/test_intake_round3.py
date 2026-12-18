@@ -428,3 +428,74 @@ def test_the_roster_flags_from_liquipedia(desk_idx):
     assert timmy["flag"] == "🇺🇸" and timmy["flag_verified"]      # Liquipedia (Apex Legends wiki): United States
     assert relayquote.byline_for(rob, "Rob Moore", desk_idx) == ("Rob Moore 🇺🇸", "Rob Moore", "")
     assert relayquote.byline_for(timmy, "iiTzTimmy", desk_idx) == ("iiTzTimmy 🇺🇸", "iiTzTimmy", "")
+
+
+# ── Board analysis, 18 Dec: official VCT figures and own LFT posts ────────────
+LEAKS = {"key": "x:VALORANTLeaksEN", "kind": "x", "handle": "VALORANTLeaksEN", "tier": "signal"}
+NANDO = {"key": "x:nandoshowww", "kind": "x", "handle": "nandoshowww", "tier": "trusted_report"}
+FARIA = {"key": "x:lhfaria", "kind": "x", "handle": "lhfaria", "tier": "official"}
+LEAGUES = {"lhfaria": {"kind": "league", "team": None, "person": None, "names": []},
+           "fnatic": {"kind": "team", "team": "FNC", "person": None, "names": ["FNATIC"]}}
+RECORD_495 = ("Riot announced that Masters London set a VCT viewership record with 10.2 million peak viewers. // "
+              "#VALORANT https://t.co/IibF4UDox6")
+NANDO_ARTICLE = ("Segundo o artigo publicado por Leo Faria, o 🇬🇧 VALORANT Masters Londres 2026, que terminou com "
+                 "título da 🇦🇷 Leviatán, teve o maior pico de audiência da história do VCT: 10.2 milhões de pessoas."
+                 "\n\nA antiga marca era do Champions Seoul 2024, com 9,1 milhões de aparelhos conectados.")
+
+
+def test_riot_s_own_figures_are_news_and_draft():
+    # #495 stayed a lead at 35 (signal source, under the bar of 40); George posted the story himself
+    lead = verdict("x:1", kind="REPORT", category="other", score=35, certainty="reported")
+    v = triage.finish_verdict(lead, item("x:1", "x:VALORANTLeaksEN", RECORD_495), LEAKS, {}, 40, LEAGUES)
+    assert v["is_news"] and v["kind"] == "REPORT" and v["score"] == triage.OFFICIAL_FIGURES_SCORE
+    assert v["category"] == "official" and "signal source" not in v["reason"]      # not capped as a lead
+    old = verdict("x:2", is_news=False, reject_reason="throwback_or_old", kind="NONE", category="other", score=15)
+    v = triage.finish_verdict(old, item("x:2", "x:nandoshowww", NANDO_ARTICLE), NANDO, {}, 40, LEAGUES)
+    assert v["is_news"] and v["reject_reason"] == "none" and v["score"] >= 40
+    own = verdict("x:3", is_news=False, reject_reason="other", kind="NONE", category="other", score=20)
+    shared = "In November, more than 2,500 teams registered for our Kickoff open qualifiers."
+    assert triage.finish_verdict(own, item("x:3", "x:lhfaria", shared), FARIA, {}, 40, LEAGUES)["is_news"]
+
+
+def test_figures_nobody_at_riot_gave_stay_as_the_model_said():
+    chatter = verdict("x:4", is_news=False, reject_reason="other", kind="NONE", category="other", score=20)
+    team = item("x:4", "x:FNATIC", "Our Masters London watch party peaked at 120K viewers, a record for us!")
+    assert not triage.finish_verdict(chatter, team, {"tier": "official"}, {}, 40, LEAGUES)["is_news"]
+    charts = item("x:5", "x:VALORANTLeaksEN", "The LCQ grand final peaked at 1.2 million viewers (Esports Charts)")
+    lead = verdict("x:5", kind="REPORT", category="other", score=35, certainty="reported")
+    assert triage.finish_verdict(lead, charts, LEAKS, {}, 40, LEAGUES)["score"] == 35
+    bare = item("x:6", "x:VALORANTLeaksEN", "Riot announced a record: 13 agents were picked at Masters London")
+    assert triage.finish_verdict(lead, bare, LEAKS, {}, 40, LEAGUES)["score"] == 35          # no sum or count
+
+
+NOTUNKED_LFT = ("LFT F/A\n\nAfter a successful run with Elevate once again ending up top 2 in Brazil and qualifying to "
+                "LCQ I am still not under contract so I am open for offers in any region.\n\n- Open to all coaching "
+                "positions ( AC / HC / Analyst )\n- Open to ALL regions\n- Have both 🇧🇷 Brazil & 🇪🇺 EU passports\n\n"
+                "📩For inquiries, DM me or reach out to @999albe or @AFoxxxxxx\nDiscord: notunked\n\nReferences:\n"
+                "@zapvlr @FLSHgg")
+
+
+def test_a_coach_s_own_lft_post_is_roster_news_not_an_ad():
+    ad = verdict("x:7", is_news=False, reject_reason="advertisement", kind="NONE", category="other", score=10)
+    lft = _rb(NOTUNKED_LFT)
+    lft.update(author="notunked", via_account="RocketBullets", retweeted_at=DEC18)
+    v = triage.finish_verdict(ad, lft, RB, {}, 40, LEAGUES, aggregators=["RocketBullets"])
+    assert v["is_news"] and v["kind"] == "LFT" and v["category"] == "roster" and v["score"] >= 40
+    assert [x["name"] for x in v["subjects"] if x["kind"] == "person"] == ["notunked"]
+    player = {"key": "x:1artzin", "kind": "x", "handle": "1artzin", "tier": "official", "speaker": "artzin"}
+    mine = item("x:8", "x:1artzin", "I'm officially a free agent! Open to offers, DMs open 🙏")
+    assert triage.finish_verdict(ad, mine, player, {}, 40, LEAGUES)["kind"] == "LFT"
+
+
+def test_recruiting_calls_and_reporters_lft_posts_are_left_alone():
+    ad = verdict("x:9", is_news=False, reject_reason="advertisement", kind="NONE", category="other", score=10)
+    team = item("x:9", "x:RocketBullets", "LFT F/A? We are LFT an IGL for 2027. Apply here, DM us", author="FNATIC",
+                via_account="RocketBullets", retweeted_at=DEC18)
+    assert not triage.finish_verdict(ad, team, RB, {}, 40, LEAGUES, aggregators=["RocketBullets"])["is_news"]
+    reporter = item("x:10", "x:RocketBullets", "LFT: c0m 🇺🇸 is now a free agent after leaving EG",
+                    author="somereporter", via_account="RocketBullets", retweeted_at=DEC18)
+    assert not triage.finish_verdict(ad, reporter, RB, {}, 40, LEAGUES, aggregators=["RocketBullets"])["is_news"]
+    ask = verdict("x:11", is_news=False, reject_reason="question_or_speculation", kind="NONE", score=10)
+    player = {"key": "x:1artzin", "kind": "x", "handle": "1artzin", "tier": "official", "speaker": "artzin"}
+    asked = item("x:11", "x:1artzin", "Should I go LFT? I am looking for a team that wants me")
+    assert not triage.finish_verdict(ask, asked, player, {}, 40, LEAGUES)["is_news"]
