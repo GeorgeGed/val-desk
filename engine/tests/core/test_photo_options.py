@@ -82,17 +82,17 @@ def test_an_option_image_comes_in_the_img64_shape(odesk):
     got = board.get(odesk, "/board/opt64/logo:FNC", {"s": "thumb"})
     assert set(got) == {"mime", "bytes", "parts", "part", "data"} and got["mime"] == "image/jpeg"
     assert base64.b64decode(got["data"])[:2] == b"\xff\xd8" and got["parts"] == 1
-    # A Riot photo nobody downloaded yet: missing for now, and it joins Boaster's library list so the Mac
-    # helper's lib jobs bring its thumbnail.
+    # A Riot photo nobody downloaded yet: missing for now (no relay here to make its preview), worth asking
+    # again, and it joins Boaster's library list so the tick's lib jobs bring its thumbnail.
     board.get(odesk, f"/board/photos/{d['id']}")
-    assert board.get(odesk, "/board/opt64/flickr:3001", {"s": "thumb"}) == {"missing": True,
+    assert board.get(odesk, "/board/opt64/flickr:3001", {"s": "thumb"}) == {"missing": True, "retry": True,
                                                                             "reason": "Not downloaded yet."}
     lib = odesk.store.get(LIB, "boaster")
     assert "3001" in [p["flickr_id"] for p in lib["photos"]] and lib["needsThumbs"] is True
     assert any(j.draft == "lib-boaster" and j.slot == "3001" for j in _jobs(odesk))
     odesk.images.put("lib/3001-thumb.jpg", JPEG, "image/jpeg")
     assert board.get(odesk, "/board/opt64/flickr:3001", {"s": "thumb"})["bytes"] == len(JPEG)
-    assert board.get(odesk, "/board/opt64/nope:1") == {"missing": True, "reason": "Unknown option key."}
+    assert board.get(odesk, "/board/opt64/nope:1") == {"missing": True, "reason": "Unknown option key.", "gone": True}
 
 
 def test_a_photo_on_the_card_has_a_preview_from_the_cards_own_slot(odesk):
@@ -104,7 +104,7 @@ def test_a_photo_on_the_card_has_a_preview_from_the_cards_own_slot(odesk):
     thumb = JPEG[:-2] + b"1" * 40 + b"\xff\xd9"
     assert photojobs.upload(odesk, str(d["id"]), "1", "full", v, JPEG)[0] == 200
     assert photojobs.upload(odesk, str(d["id"]), "1", "thumb", v, thumb)[0] == 200
-    assert board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"}) == {"missing": True,
+    assert board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"}) == {"missing": True, "retry": True,
                                                                             "reason": "Not downloaded yet."}
     assert board.get(odesk, f"/board/photos/{d['id']}")["slots"]["1"]["key"] == "flickr:3002"
     assert base64.b64decode(board.get(odesk, "/board/opt64/flickr:3002", {"s": "thumb"})["data"]) == thumb

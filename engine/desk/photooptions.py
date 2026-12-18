@@ -8,7 +8,10 @@ George, 18 Dec 2026: "double check the photos or have some alternative options..
                                                       photoSetBy "george" on a slot George set himself
                                         <option>    = {key, kind, subject, label, caption, credit, check}
   GET  /board/opt64/<key>?s=thumb      one option's image in the /board/img64 shape; a photo a card already
-                                        shows comes from that card's slot (its options answer notes where)
+                                        shows comes from that card's slot (its options answer notes where).
+                                        Without bytes yet, the preview is made then (desk/previews.py); when
+                                        it cannot be, {missing, reason} carries retry: true (ask again soon)
+                                        or gone: true (it can never show: drop the tile)
   POST /board/draft/<id> {action: "setphoto", slot, key}   the option in that slot, George's from then on
   POST /board/draft/<id> {action: "swapphotos"}            slots 1 and 2 change places
 
@@ -17,8 +20,10 @@ the card, then each team (its logo card first), then event frames; at most GROUP
 first, then the newest shoot. A person's photos are the ones the desk already holds for them: the photo bank
 (ready at once), this card's own candidates and the player library (desk/library.py, BOARD-CONTRACT §5). A
 person with none of those gets one library search per request (Flickr, at most once in 10 minutes per name);
-photos whose thumbnails are not in the bucket yet join that person's library list, so the Mac helper's "lib"
-jobs bring them.
+photos whose thumbnails are not in the bucket yet join that person's library list (the tick's "lib" jobs), and
+/board/opt64 makes each one's preview the first time the page asks (desk/previews.py, George 18 Dec 2026 on
+#520: "NO PREVIEW" on every alternative). A photo the rails or Flickr turned down (the draft's, the bank's or
+the library's refusals, or a preview that was refused) is never offered: no blank tiles.
 
 Picking is George's: setphoto marks the slot photoSetBy "george", so no pick made again replaces it (contract 2).
 A logo card, a banked photo or a downloaded event frame is in the slot at once; any other photo shows a stand-in
@@ -32,7 +37,7 @@ from typing import Any
 from news import photos as news_photos
 from news import roster as news_roster
 
-from . import bank, logos, photoinfo
+from . import bank, logos, photoinfo, previews
 from . import images as img
 from .context import Desk
 from .drafts import get_draft, get_extras, mutate_draft, needs_photos, served_key, set_extras
@@ -250,13 +255,56 @@ def team_rows(desk: Desk, team: dict, card_rows: list[dict], view: Any) -> list[
 
 
 def event_rows(desk: Desk, doc: dict, idx: Any) -> list[dict]:
-    """The event frames the desk would use for this card, downloaded ones first."""
+    """The event frames the desk would use for this card, downloaded ones first (marked cached)."""
     cache = stock_cache(desk)
     have, refused = cache.get("keys") or {}, set((cache.get("rejected") or {}).keys())
     rows = news_photos.event_rows(card_region(doc, idx), str(doc.get("itemKey") or doc.get("id") or ""))
-    rows = [r for r in rows if safe_id(r.get("key")) not in refused]
-    rows.sort(key=lambda r: 0 if (have.get(safe_id(r.get("key"))) or {}).get("full") else 1)
-    return [{**r, "src": "stock"} for r in rows]
+    rows = [{**r, "src": "stock", "cached": bool((have.get(safe_id(r.get("key"))) or {}).get("full"))}
+            for r in rows if safe_id(r.get("key")) not in refused]
+    rows.sort(key=lambda r: 0 if r["cached"] else 1)
+    return rows
+
+
+# ── what can be shown ─────────────────────────────────────────────────────────
+def _on_card(doc: dict) -> set[str]:
+    """Option keys of this card's own photos with bytes: /board/opt64 serves them from the card (optslots)."""
+    out = set()
+    for s in ("1", "2"):
+        slot = (doc.get("photos") or {}).get(s)
+        if isinstance(slot, dict) and served_key(slot, "full"):
+            out.add(photoinfo.shown_key(slot))
+    return out - {""}
+
+
+def _turned_down(doc: dict, *docs: dict) -> set[str]:
+    """Photo ids the rails or Flickr refused: this draft's refusals and those of the bank or library docs given."""
+    out = {str(x) for x in doc.get("rejected") or []}
+    for d in docs:
+        out |= {safe_id(p.get("flickr_id")) for p in (d or {}).get("photos") or []
+                if isinstance(p, dict) and p.get("rejected")}
+    return out - {""}
+
+
+def _key_of(c: dict) -> str:
+    return photoinfo.option_key({**c, "src": c.get("src") or "flickr"})
+
+
+def _has_bytes(c: dict, thumbs: set[str], on_card: set[str]) -> bool:
+    pid = safe_id(c.get("flickr_id"))
+    return bool(c.get("banked") or c.get("thumbKey") or c.get("cached") or (pid and pid in thumbs)
+                or _key_of(c) in on_card)
+
+
+def _showable(rows: list[dict], down: set[str], refused: set[str], thumbs: set[str], on_card: set[str]) -> list[dict]:
+    """The rows the panel can show: never a refused photo, and never one with no bytes and nowhere to fetch a
+    preview from (ROUND3 contract 3: no blank tiles)."""
+    out = []
+    for c in rows:
+        if str(c.get("flickr_id") or c.get("url") or "") in down or _key_of(c) in refused:
+            continue
+        if _has_bytes(c, thumbs, on_card) or previews.sources(c):
+            out.append(c)
+    return out
 
 
 def _queue_thumbs(desk: Desk, handle: str, rows: list[dict]) -> None:
@@ -292,7 +340,11 @@ def options(desk: Desk, draft_id: int) -> dict:
     view = bank.View(desk)
     card_rows = _card_choices(desk, doc)
     used = {str(u.get("photo_key") or "") for u in recent_uses(desk, desk.now(), days=365)}
+    noted = previews.notes(desk)
+    refused = {k for k, r in noted.items() if r.get("refused")}
+    down, on_card = _turned_down(doc), _on_card(doc)
     out: list[dict] = []
+    waiting: list[dict] = []                # listed without bytes: where each preview comes from (cache/optsrc)
     searched = False
     for handle in people:
         rows = person_rows(desk, doc, handle, card_rows, view, idx)
@@ -303,18 +355,30 @@ def options(desk: Desk, draft_id: int) -> dict:
             if library._claim(desk, key, handle, desk.now()):
                 library._search(desk, key, handle)
             rows = person_rows(desk, doc, handle, card_rows, view, idx)
+        lib = desk.store.get(LIB, slug(handle)) or {}
+        thumbs = {safe_id(p.get("flickr_id")) for p in lib.get("photos") or [] if p.get("thumbKey")}
+        rows = _showable(rows, down | _turned_down({}, lib, view.doc(handle)), refused, thumbs, on_card)
         ranked = _ranked(rows, used)[:GROUP_MAX]
-        _queue_thumbs(desk, handle, ranked)
+        bare = [c for c in ranked if not _has_bytes(c, thumbs, on_card)]
+        _queue_thumbs(desk, handle, bare)
         out += [_option(c, handle) for c in ranked]
+        waiting += [previews.entry(_key_of(c), c, slug(handle)) for c in bare]
     for team in teams:
         group: list[dict] = []
         code = logos.code_of(team.get("code") or team["name"], idx) or logos.code_of(team["name"], idx)
         if code and logos.card_bytes(code, "thumb"):
             group.append({**logos.info(code), "key": f"logo:{code}", "label": f"{logos.team_name(code)} logo"})
-        for c in _ranked(team_rows(desk, team, card_rows, view), used)[:GROUP_MAX - len(group)]:
+        rows = _showable(team_rows(desk, team, card_rows, view), down, refused, set(), on_card)
+        for c in _ranked(rows, used)[:GROUP_MAX - len(group)]:
             group.append(_option(c, f"team:{team['name']}"))
+            if not _has_bytes(c, set(), on_card):
+                waiting.append(previews.entry(_key_of(c), c))
         out += group
-    out += [_option(r, "") for r in event_rows(desk, doc, idx)[:EVENT_MAX]]
+    for r in _showable(event_rows(desk, doc, idx), set(), refused, set(), on_card)[:EVENT_MAX]:
+        out.append(_option(r, ""))
+        if not r.get("cached"):
+            waiting.append(previews.entry(_key_of(r), r))
+    previews.note(desk, waiting, have=noted)
     seen: set[str] = set()
     options_ = []
     for o in out:
@@ -335,23 +399,28 @@ def options(desk: Desk, draft_id: int) -> dict:
 
 
 # ── an option's image ─────────────────────────────────────────────────────────
+NO_LOGO, NO_PHOTO, UNKNOWN = "No logo card for that team.", "No such photo.", "Unknown option key."
+NEVER = (NO_LOGO, NO_PHOTO, UNKNOWN)     # misses no preview can mend: the page drops the tile
+
+
 def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] | None, str]:
     kind, _, rest = str(key or "").partition(":")
     want = "thumb" if thumb else "full"
     if kind == "logo":
         data = logos.card_bytes(safe_id(rest).upper(), want)
-        return ((data, "image/jpeg"), "") if data else (None, "No logo card for that team.")
+        return ((data, "image/jpeg"), "") if data else (None, NO_LOGO)
     if kind == "event":
         cached = stock_keys(desk, safe_id(rest))
         if cached:
             got = desk.images.get(cached.get(want) or cached["full"]) or desk.images.get(cached["full"])
             if got:
                 return got, ""
-        return None, "This event photo is not downloaded yet."
+        got = desk.images.get(previews.preview_key(str(key)))
+        return (got, "") if got else (None, "This event photo is not downloaded yet.")
     if kind == "flickr":
         pid = safe_id(rest)
         if not pid:
-            return None, "No such photo."
+            return None, NO_PHOTO
         for k in ((bank.bank_key(pid, want), bank.bank_key(pid, "full")) +
                   ((img.lib_key(pid, "thumb"), img.lib_key(pid, "full")) if thumb else
                    (img.lib_key(pid, "full"), img.lib_key(pid, "thumb")))):
@@ -361,9 +430,9 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
         got = _slot_photo(desk, f"flickr:{pid}", want)
         return (got, "") if got else (None, "Not downloaded yet.")
     if kind == "lp":
-        got = _slot_photo(desk, str(key), want)
+        got = _slot_photo(desk, str(key), want) or desk.images.get(previews.preview_key(str(key)))
         return (got, "") if got else (None, "Liquipedia photos show once they are in a slot.")
-    return None, "Unknown option key."
+    return None, UNKNOWN
 
 
 def _note_slot_photos(desk: Desk, doc: dict) -> None:
@@ -405,11 +474,18 @@ def _slot_photo(desk: Desk, key: str, want: str) -> tuple[bytes, str] | None:
 
 
 def option_json(desk: Desk, key: str, q: dict) -> dict:
-    """The /board/img64 JSON shape for an option's image."""
+    """The /board/img64 JSON shape for an option's image. A thumb not made yet is made now (desk/previews.py);
+    a miss says retry (ask again soon) or gone (it never shows: the page drops the tile, contract 3)."""
     from .util import to_int  # noqa: PLC0415
-    got, reason = option_bytes(desk, key, q.get("s") == "thumb")
+    thumb = q.get("s") == "thumb"
+    got, reason = option_bytes(desk, key, thumb)
+    if not got and reason not in NEVER and thumb and str(key).partition(":")[0] in previews.KINDS:
+        got, why = previews.for_key(desk, str(key), reason)
+        if not got:
+            return {"missing": True, **why}
     if not got:
-        return {"missing": True, "reason": reason or "No image."}
+        return {"missing": True, "reason": reason or "No image.", **({"gone": True} if reason in NEVER else
+                                                                      {"retry": True})}
     data, mime = got
     if q.get("s") == "thumb":
         from . import shrink  # noqa: PLC0415

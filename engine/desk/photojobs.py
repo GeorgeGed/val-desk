@@ -30,7 +30,7 @@ from news import photos as news_photos
 from . import bank
 from . import images as img
 from . import logos
-from . import photoinfo
+from . import photoinfo, previews
 from .context import Desk
 from .drafts import (choice_id, desk_lane, get_draft, get_extras, mutate_draft, needs_photos, photo_ids, replace_slot,
                      served_key, set_extras, slot_from_choice, slot_wants, slot_with_bytes)
@@ -283,6 +283,8 @@ def recent_uses(desk: Desk, now: datetime, days: int = 365) -> list[dict]:
 
 # ── the helper's API ──────────────────────────────────────────────────────────
 LIB_V = 1      # player tiles and stage photos never change under a job; the helper still needs a version
+PREVIEW_V = 2  # a player tile asks for a small rendition since 18 Dec 2026 (desk/previews.py): a new version, so
+               # the backoff its _k refusals earned in cache/photofetch does not hold it back
 
 
 def _paths(job_id: str, slot: str, v: int) -> dict:
@@ -350,10 +352,13 @@ def pending(desk: Desk) -> list[dict]:
             pid = safe_id(p.get("flickr_id"))
             if not pid:
                 continue
-            out.append({"id": f"lib-{slug}", "slot": pid, "v": LIB_V, "kind": "lib", "want": ["thumb"],
-                        "url": p.get("url") or "", "thumb": p.get("thumb") or "", "flickrId": pid,
-                        "subject": doc.get("name") or "", "src": "flickr", "crop": "5:7",
-                        **_mode(str(p.get("card_type") or ""), "flickr"), **_paths(f"lib-{slug}", pid, LIB_V)})
+            # A tile is a preview: its 1024 px rendition (_b), never the _k that Flickr's CDN 429s while a photo
+            # is cold (George, 18 Dec 2026, #520). The Mac gets the same URL; the engine also tries the _c.
+            small = previews.sources({**p, "src": "flickr"})
+            out.append({"id": f"lib-{slug}", "slot": pid, "v": PREVIEW_V, "kind": "lib", "want": ["thumb"],
+                        "url": (small[0] if small else p.get("url")) or "", "thumb": p.get("thumb") or "",
+                        "flickrId": pid, "subject": doc.get("name") or "", "src": "flickr", "crop": "5:7",
+                        **_mode(str(p.get("card_type") or ""), "flickr"), **_paths(f"lib-{slug}", pid, PREVIEW_V)})
             if len(out) >= JOB_LIMIT * 2:
                 break
     cache = stock_cache(desk)
@@ -374,9 +379,13 @@ def pending(desk: Desk) -> list[dict]:
 
 def jobs(desk: Desk) -> dict:
     """GET /photos/jobs, the Mac helper's queue: every job at once (round 3). The engine's relay downloads work
-    the same card jobs; whichever lands first fills the slot and the other's upload is turned away as stale."""
+    the same card jobs; whichever lands first fills the slot and the other's upload is turned away as stale.
+    Picker tiles (lib jobs) stay with the engine while it fetches through the relay: it makes them the moment
+    the Photos panel asks (desk/previews.py), and the Mac waking up is not needed for a preview."""
     out = pending(desk)
     now = desk.now()
+    if engine_fetching(fetch_state(desk), now):
+        out = [j for j in out if j.get("kind") != "lib"]
     banked = sum(1 for j in out if j.get("kind") == "bank")
     set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out) - banked} waiting"
                                    + (f", {banked} for the photo bank." if banked else ".")})
@@ -477,6 +486,11 @@ def _upload_lib(desk: Desk, slug: str, pid: str, kind: str, mime: str, data: byt
     doc = desk.store.get(LIB, slug)
     if not doc or not any(safe_id(p.get("flickr_id")) == pid for p in doc.get("photos") or []):
         return 404, {"error": "No such player photo."}
+    if kind == "full":
+        # A tile's job fetches a preview-sized rendition since 18 Dec 2026 (desk/previews.py), and the Mac helper
+        # uploads a full card from whatever it fetched: an upscaled 1024 px is not kept as the photo. A pick
+        # downloads the photo itself at full size (photooptions.set_photo).
+        return 200, {"ok": True, "key": "", "kept": "thumb only"}
     gcs = img.lib_key(pid, kind, mime)
     desk.images.put(gcs, data, mime)
 
