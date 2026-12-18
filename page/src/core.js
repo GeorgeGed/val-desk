@@ -138,6 +138,14 @@
     return fmt({ weekday: "short", day: "numeric", month: "short" }).format(ms) + " " + hm(ms);
   }
   const londonDay = (ms) => fmt({ weekday: "short", day: "numeric", month: "short" }).format(ms);
+  // The card's clock, short enough to share a row with the age: "14:05", "Thu 20:44", "12 Dec".
+  function shortTime(ms, now) {
+    if (!ms) return "";
+    now = now || Date.now();
+    if (dayKey(ms) === dayKey(now)) return hm(ms);
+    if (now - ms < 6 * DAY) return fmt({ weekday: "short" }).format(ms) + " " + hm(ms);
+    return fmt({ day: "numeric", month: "short" }).format(ms);
+  }
 
   function ago(ms, now) {
     if (!ms) return "never";
@@ -184,6 +192,126 @@
   }
   const viewText = (m) => viewParts(m).map((p) => p.n + " " + p.label).join(" · ");
 
+  // ── photos: what each slot shows and how it was checked (ROUND3 contract 1) ──────────────
+  // A slot's check, as a small badge on the photo, so George can double-check at a glance.
+  const CHECKS = {
+    face: { label: "Face checked", tone: "green", title: "The face matches this person's reference photo." },
+    caption: { label: "Caption only", tone: "amber", title: "Picked by Riot's caption and the desk's rules. Nobody checked the face." },
+    logo: { label: "Logo", tone: "plain", title: "The team's logo card." },
+    event: { label: "Event", tone: "plain", title: "An event or arena frame, no person in it." },
+  };
+  const PHOTO_KINDS = ["photo", "logo", "event"];
+  const text = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max || 300);
+  // One slot's or option's info: {kind, caption, credit, check, subject, key, label}, or null.
+  function photoInfoOne(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+    const kind = PHOTO_KINDS.includes(x.kind) ? x.kind : "photo";
+    const check = CHECKS[x.check] ? x.check : kind === "logo" ? "logo" : kind === "event" ? "event" : "";
+    return { kind, check, caption: text(x.caption), credit: text(x.credit, 200), subject: text(x.subject, 80),
+      key: text(x.key, 400), label: text(x.label, 120), byHand: /^george$/i.test(String(x.photoSetBy || x.setBy || "")) };
+  }
+  // `photoInfo` on a feed row: {"1": {...}, "2": {...}} -> {1: info|null, 2: info|null}. A slot George set by
+  // hand (contract 2: photoSetBy "george", on the slot or as {"1": "george"} on the row) says so.
+  function photoInfoOf(d) {
+    const p = d && d.photoInfo && typeof d.photoInfo === "object" ? d.photoInfo : {};
+    const by = d && d.photoSetBy && typeof d.photoSetBy === "object" ? d.photoSetBy : {};
+    const one = (s) => {
+      const i = photoInfoOne(p[s] || p[Number(s)]);
+      if (i && /^george$/i.test(String(by[s] || ""))) i.byHand = true;
+      return i;
+    };
+    return { 1: one("1"), 2: one("2") };
+  }
+  const checkInfo = (check) => CHECKS[check] || null;
+  // "team:Weibo Gaming" -> "Weibo Gaming"; a person's handle stays as it is.
+  const subjectName = (s) => text(s, 80).replace(/^(team|event):\s*/i, "");
+  const subjectKind = (s) => (/^team:/i.test(String(s || "")) ? "team" : /^event:/i.test(String(s || "")) ? "event" : "person");
+
+  // The /board/photos/<id> answer (contract 3), checked and grouped as George reads it: each person on the
+  // card, then each team (its logo card first), then event frames. At most 8 photos a group besides the logo;
+  // a key shows once. {id, slots: {1, 2}, groups: [{key, name, kind, options}], subjects, count} or null.
+  const GROUP_MAX = 8;
+  function photoOptions(p) {
+    if (!p || typeof p !== "object" || Array.isArray(p) || p.error) return null;
+    const slotsIn = p.slots && typeof p.slots === "object" ? p.slots : {};
+    const slots = { 1: photoInfoOne(slotsIn["1"] || slotsIn[1]), 2: photoInfoOne(slotsIn["2"] || slotsIn[2]) };
+    const subjects = (Array.isArray(p.subjects) ? p.subjects : []).map((s) => text(s, 80)).filter(Boolean);
+    const groups = new Map();
+    const seen = new Set();
+    for (const raw of Array.isArray(p.options) ? p.options : []) {
+      const o = photoInfoOne(raw);
+      if (!o || !o.key || seen.has(o.key)) continue;
+      seen.add(o.key);
+      const kind = o.kind === "event" ? "event" : o.kind === "logo" || subjectKind(o.subject) === "team" ? "team" : "person";
+      const gkey = kind === "event" ? "event:" : kind + ":" + subjectName(o.subject).toLowerCase();
+      if (!groups.has(gkey)) {
+        // The card's own spelling of the name ("Sharks", not the library's "sharks").
+        const own = subjects.find((s) => subjectName(s).toLowerCase() === subjectName(o.subject).toLowerCase());
+        groups.set(gkey, { key: gkey, kind, name: kind === "event" ? "Event frames" : subjectName(own || o.subject) || "Other photos",
+          subject: o.subject, logo: null, options: [] });
+      }
+      const g = groups.get(gkey);
+      if (o.kind === "logo" && !g.logo) g.logo = o;
+      else if (g.options.length < GROUP_MAX) g.options.push(o);
+    }
+    // The card's own subjects first, in the desk's order, within people and within teams.
+    const rank = (g) => {
+      const i = subjects.findIndex((s) => subjectName(s).toLowerCase() === g.name.toLowerCase());
+      return i < 0 ? subjects.length : i;
+    };
+    const order = { person: 0, team: 1, event: 2 };
+    const list = [...groups.values()].map((g, i) => ({ g, i }))
+      .sort((a, b) => order[a.g.kind] - order[b.g.kind] || rank(a.g) - rank(b.g) || a.i - b.i)
+      .map(({ g }) => ({ key: g.key, kind: g.kind, name: g.name, subject: g.subject,
+        options: g.logo ? [g.logo, ...g.options] : g.options }));
+    return { id: Number(p.id) || 0, slots, groups: list, subjects, count: list.reduce((n, g) => n + g.options.length, 0) };
+  }
+  // An option's image: /board/opt64/<key>, the key as one path segment (the desk unquotes each segment).
+  const optPath = (key) => "/board/opt64/" + encodeURIComponent(String(key || ""));
+
+  // ROUND3 contract 2: the page never prints "Photo on its way". A slot without bytes is a quiet placeholder
+  // that opens the card's photo options, and the desk's notes that promise a photo later are not shown.
+  const WAIT_NOTE = /on its way|looking for (more |a |another )?(photo|poster|image)s?/i;
+  function slotNote(reason) {
+    const s = text(reason, 300);
+    if (!s || WAIT_NOTE.test(s) || /^no (image|photo|poster)|no photos? yet/i.test(s)) return "No photo yet";
+    if (/missing from storage/i.test(s)) return "Photo file missing";
+    if (/not found/i.test(s)) return "Draft gone";
+    return s.length > 60 ? s.slice(0, 57) + "…" : s;
+  }
+  // The desk's photo note for a card (imgMsg), or "" when it only says a photo is coming.
+  const photoNote = (msg) => (WAIT_NOTE.test(String(msg || "")) ? "" : text(msg, 200));
+
+  // The desk's hold reasons, in plain words (the original stays in the tooltip).
+  const HOLDS = [
+    [/^team "([^"]+)" is not in roster_teams and the post gives no flag/i, (m) => `No flag for ${m[1]}: the team is not in the desk's roster yet.`],
+    [/^person "([^"]+)" is not in roster_people and the post gives no flag/i, (m) => `No flag for ${m[1]}: not in the desk's roster yet.`],
+    [/^team is not named in the post/i, () => "The post does not name the team."],
+    [/^copy still fails after one rewrite:\s*/i, (m, s) => "The copy failed the desk's checks twice: " + s.slice(m[0].length)],
+  ];
+  function holdText(reason) {
+    const s = String(reason || "").replace(/^held:\s*/i, "").trim();
+    for (const [re, fn] of HOLDS) { const m = s.match(re); if (m) return fn(m, s); }
+    return s;
+  }
+
+  // A clip's shape and length from the desk's video meta (w, h, durationMs): "1280 / 720", "0:40".
+  function videoShape(v) {
+    const w = Number(v && v.w) || 0, h = Number(v && v.h) || 0;
+    return w > 0 && h > 0 ? `${w} / ${h}` : "";
+  }
+  function videoLength(v) {
+    const s = Math.round((Number(v && v.durationMs) || 0) / 1000);
+    return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "";
+  }
+
+  // ROUND3 contract 6: a quote an aggregator relayed carries "via RocketBullets", outside the copy.
+  function viaLabel(d) {
+    const acct = text(d && d.viaAccount, 60).replace(/^@/, "");
+    if (acct) return "via " + acct;
+    return String((d && d.via) || "") === "xquote" ? "via X" : "";
+  }
+
   // ── the card model ──────────────────────────────────────────────────────
   // ctx: {now, newAt: Map id -> when the page saw it arrive, local: Map id -> {edit, linkLine, copiedAt}}
   function model(d, ctx) {
@@ -198,14 +326,16 @@
     const copiedAt = Math.max(ts(d.copiedAt), ts(local.copiedAt));
     const subject = String(d.photoSubject || "").trim();
     const second = String(d.secondSubject || "").trim();
-    const text = pasteText(d, local);
+    const copy = pasteText(d, local);
     const v = `${Math.max(1, Number(d.rev) || 1)}.${String(d.imgV || "1")}`;
+    const via = viaLabel(d);
     return {
       id: Number(d.id),
       lane,
       laneLabel: laneInfo(lane).one,
       status,
-      held: status === "held" ? String(d.holdReason || "").replace(/^held:\s*/i, "") || "Held by the desk" : "",
+      held: status === "held" ? holdText(d.holdReason) || "Held by the desk" : "",
+      heldRaw: status === "held" ? String(d.holdReason || "").replace(/^held:\s*/i, "") : "",
       dupe: d.column === "duplicate",
       label: String(d.label || "").trim(),
       rumor: !!d.rumor && String(d.label || "").toUpperCase() !== "RUMOR",
@@ -235,12 +365,17 @@
       viewsAt: ts(d.viewsAt),
       viewsPerHour: Number.isFinite(Number(d.viewsPerHour)) && d.viewsPerHour != null ? Number(d.viewsPerHour) : null,
       imgMsg: String(d.imgMsg || ""),
+      photoNote: photoNote(d.imgMsg),
+      photoInfo: photoInfoOf(d),
+      posterShape: videoShape(d.video),
+      clipLength: videoLength(d.video),
+      via,
       v,
-      text,
+      text: copy,
       caption: String(d.caption || ""),
       edited: typeof local.edit === "string" && local.edit !== String(d.caption || ""),
-      link: linkIn(text) ? bare(linkIn(text)) : "",
-      search: [text, subject, second, sourcesOf(d).map((s) => s.who).join(" "), d.title || ""].join(" ").toLowerCase(),
+      link: linkIn(copy) ? bare(linkIn(copy)) : "",
+      search: [copy, subject, second, sourcesOf(d).map((s) => s.who).join(" "), d.title || "", via].join(" ").toLowerCase(),
     };
   }
 
@@ -449,10 +584,11 @@
 
   const api = {
     LANES, LANE_KEYS, TZ, FRESH_MS, FRESH_LANES, NEW_MS, laneOf, laneInfo, ts, eventAt, freshAt, statusOf, safeUrl,
-    sourcesOf, LINK_RE, linkIn, bare, withoutLink, withLink, pasteText, londonTime, londonDay, dayKey, hm, ago, age,
+    sourcesOf, LINK_RE, linkIn, bare, withoutLink, withLink, pasteText, londonTime, londonDay, shortTime, dayKey, hm, ago, age,
     compact, viewParts, viewText, model, sortModels, SHOW, laneCounts, laneName, healthSummary, slug, photoName,
     videoName, joinParts, feedQuery, laneFeed, mergeLanes, arrivals, remember, DENSITY, DENSITY_KEYS, columns,
-    masonry, restack,
+    masonry, restack, CHECKS, GROUP_MAX, photoInfoOne, photoInfoOf, checkInfo, subjectName, subjectKind, photoOptions,
+    optPath, slotNote, photoNote, holdText, videoShape, videoLength, viaLabel,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.VD = api;

@@ -8,10 +8,11 @@ page/dist/dev.html    the same page on mock connectors and the fixtures in page/
                       Open it from disk. Edge cases: ?mock=nomcp,approval,down,noimg64,nolinks,declined,empty,slow,nolanefilter,toolarge,
                       or, where the query is dropped (the Browser pane opens files as data: URLs), in the console:
                       window.__mockFlags.add("down"); window.__mockRefresh()
-                      A new post arriving: window.__mockArrive() (draft 210 waits for it).
+                      A new post arriving: window.__mockArrive() (window.__mockWaiting names the draft that waits).
 
-Fixtures: News, Results and Clips come from the live desk on 14 Dec (page/fixtures/live, page/dev/capture_live.py),
-Quotes from the 13 Dec capture (feed.json, which the tests also read), Stats and two edge-case clips from mocks.
+Fixtures: News and Clips come from the live desk on 18 Dec (page/fixtures/live, page/dev/capture_board.py), Quotes
+from the 13 Dec capture (feed.json, which the tests also read), Results, Stats and two edge-case clips from mocks,
+and the photos3/intake stand-in (photo info, photo options, two relayed quotes) from page/fixtures/photos3.
 """
 from __future__ import annotations
 
@@ -55,12 +56,23 @@ def fixtures() -> dict:
         "mocks": json.loads((FIX / "mock_drafts.json").read_text(encoding="utf-8")),
         "img": img,
         "clip": base64.b64encode((FIX / "clip.mp4").read_bytes()).decode("ascii"),
+        "photos3": photos3(),       # the photos3/intake stand-in: delete with page/fixtures/photos3
     }
+
+
+def photos3() -> dict | None:
+    """ROUND3 stand-in (contracts 1, 3, 6) until photos3 and intake merge: page/fixtures/photos3."""
+    p3 = FIX / "photos3"
+    if not (p3 / "photos.json").exists():
+        return None
+    out = json.loads((p3 / "photos.json").read_text(encoding="utf-8"))
+    out["img"] = {p.stem: base64.b64encode(p.read_bytes()).decode("ascii") for p in sorted(p3.glob("*.jpg"))}
+    return out
 
 
 DEV_MARK = ('<div style="position:fixed;left:8px;bottom:8px;z-index:80;pointer-events:none;font:600 10px/1.2 '
             'system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:5px 8px;border-radius:4px;'
-            'background:#0e1422;color:#fff;opacity:.72">Dev harness · mock connectors · fixtures of 13-14 Dec</div>')
+            'background:#0e1422;color:#fff;opacity:.72">Dev harness · mock connectors · desk of 18 Dec</div>')
 
 
 def page(dev: bool = False) -> str:

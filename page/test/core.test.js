@@ -436,3 +436,145 @@ test("parts join in order and refuse a gap", () => {
   const two = { mime: "video/mp4", parts: 2, part: 2, data: "RR" };
   assert.equal(VD.joinParts([two, one]).base64, "QQRR");  // parts counted from 1 work too
 });
+
+// ── round 3: photo info, photo options, never "on its way", relayed quotes ──────────
+const PHOTOS = {
+  id: 451,
+  slots: {
+    "1": { kind: "photo", caption: "VCT Americas 2026 Stage 2 Day 6", credit: "Riot Flickr · VCT Americas · 25 Jul 2026",
+      check: "face", subject: "BABYBAY", key: "flickr:55418500577" },
+    "2": { kind: "logo", caption: "", credit: "Logo · Weibo Gaming", check: "logo", subject: "team:Weibo Gaming", key: "logo:WBG" },
+  },
+  subjects: ["BABYBAY", "team:Weibo Gaming"],
+  options: [
+    { key: "event:event-55592675451", kind: "event", subject: "event:arena", label: "Champions Shanghai arena", caption: "", credit: "Riot Flickr", check: "event" },
+    { key: "flickr:3", kind: "photo", subject: "team:Weibo Gaming", label: "Team photo", caption: "Weibo Gaming", credit: "Riot Flickr", check: "caption" },
+    { key: "logo:WBG", kind: "logo", subject: "team:Weibo Gaming", label: "Weibo Gaming logo", caption: "", credit: "Logo · Weibo Gaming", check: "logo" },
+    { key: "flickr:1", kind: "photo", subject: "BABYBAY", label: "Stage 2 Day 6", caption: "VCT Americas 2026 Stage 2 Day 6", credit: "Riot Flickr", check: "face" },
+    { key: "flickr:1", kind: "photo", subject: "BABYBAY", label: "again", caption: "", credit: "", check: "face" },
+    { key: "", kind: "photo", subject: "BABYBAY", label: "no key" },
+    { key: "flickr:9", kind: "photo", subject: "Zellsis", label: "someone else", caption: "", credit: "", check: "caption" },
+    ...Array.from({ length: 10 }, (_, i) => ({ key: `flickr:b${i}`, kind: "photo", subject: "BABYBAY", label: `b${i}`, check: "caption" })),
+  ],
+};
+
+test("photo info: each slot's kind, caption, credit and check; a missing check follows the kind", () => {
+  const info = VD.photoInfoOf({ photoInfo: PHOTOS.slots });
+  assert.equal(info[1].check, "face");
+  assert.equal(info[1].caption, "VCT Americas 2026 Stage 2 Day 6");
+  assert.equal(info[2].kind, "logo");
+  assert.equal(VD.checkInfo(info[1].check).label, "Face checked");
+  assert.equal(VD.checkInfo("caption").label, "Caption only");
+  assert.equal(VD.photoInfoOne({ kind: "event" }).check, "event");
+  assert.equal(VD.photoInfoOne({ kind: "logo", check: "bogus" }).check, "logo");
+  assert.equal(VD.photoInfoOne({ kind: "nonsense", check: "nonsense" }).kind, "photo");
+  assert.equal(VD.photoInfoOne({ kind: "photo" }).check, "");       // no check sent: no badge, never invented
+  assert.deepEqual(VD.photoInfoOf({}), { 1: null, 2: null });       // a desk before photos3: nothing to show
+  assert.deepEqual(VD.photoInfoOf({ photoInfo: { "1": "x", "2": [1] } }), { 1: null, 2: null });
+  assert.equal(VD.subjectName("team:Weibo Gaming"), "Weibo Gaming");
+  assert.equal(VD.subjectKind("team:Weibo Gaming"), "team");
+  assert.equal(VD.subjectKind("BABYBAY"), "person");
+});
+
+test("photo options: people first, then teams with the logo first, then event frames; 8 a group; a key once", () => {
+  const o = VD.photoOptions(PHOTOS);
+  assert.equal(o.id, 451);
+  assert.deepEqual(o.groups.map((g) => [g.kind, g.name]),
+    [["person", "BABYBAY"], ["person", "Zellsis"], ["team", "Weibo Gaming"], ["event", "Event frames"]]);
+  const baby = o.groups[0].options.map((x) => x.key);
+  assert.equal(baby[0], "flickr:1");                     // the desk's order kept
+  assert.equal(baby.length, VD.GROUP_MAX);               // 11 sent, 8 shown
+  assert.equal(new Set(baby).size, baby.length);         // flickr:1 once
+  assert.deepEqual(o.groups[2].options.map((x) => x.key), ["logo:WBG", "flickr:3"]);   // the logo card leads its team
+  assert.equal(o.slots[2].key, "logo:WBG");
+  assert.deepEqual(o.subjects, ["BABYBAY", "team:Weibo Gaming"]);
+  // the library's lower-case subject reads as the card spells it
+  const lower = VD.photoOptions({ id: 1, subjects: ["Sharks"], options: [{ key: "flickr:5", kind: "photo", subject: "sharks" }] });
+  assert.equal(lower.groups[0].name, "Sharks");
+  // nothing usable: null, so the panel says so instead of drawing an empty list
+  assert.equal(VD.photoOptions({ error: "Unknown path: /board/photos/451." }), null);
+  assert.equal(VD.photoOptions(null), null);
+  assert.equal(VD.photoOptions([]), null);
+  const empty = VD.photoOptions({ id: 5, slots: {}, options: [], subjects: ["nobody"] });
+  assert.equal(empty.count, 0);
+  assert.deepEqual(empty.groups, []);
+  assert.deepEqual(empty.slots, { 1: null, 2: null });
+});
+
+test("option images: the key goes as one path segment", () => {
+  assert.equal(VD.optPath("flickr:55418500577"), "/board/opt64/flickr%3A55418500577");
+  assert.equal(VD.optPath("lp:File:Sharks 2024 (1).jpg"), "/board/opt64/lp%3AFile%3ASharks%202024%20(1).jpg");
+  assert.equal(VD.optPath("logo:QT/DIG"), "/board/opt64/logo%3AQT%2FDIG");
+});
+
+test("never 'Photo on its way': a slot without bytes is quiet, and waiting notes are not shown", () => {
+  for (const r of ["Photo on its way.", "Stock image on its way.", "Thumbnail on its way.", "Poster on its way from the clips lane.",
+    "Looking for more photos of zekken.", "Looking for a photo of aspas.", "No image 2 for this draft.", "", null]) {
+    assert.equal(VD.slotNote(r), "No photo yet", String(r));
+    assert.doesNotMatch(VD.slotNote(r), /on its way/i);
+  }
+  assert.equal(VD.slotNote("The photo file is missing from storage."), "Photo file missing");
+  assert.equal(VD.slotNote("Draft 9 not found."), "Draft gone");
+  assert.equal(VD.photoNote("Photo on its way"), "");
+  assert.equal(VD.photoNote("Looking for more photos of BABYBAY."), "");
+  assert.equal(VD.photoNote("No photo found for MEATZN."), "No photo found for MEATZN.");
+  // the live 18 Dec clip #479 said "Photo on its way": the card shows no note
+  const m = VD.model({ id: 479, lane: "clips", hasVideo: true, hasImages: true, imgMsg: "Photo on its way", caption: "x" }, {});
+  assert.equal(m.photoNote, "");
+});
+
+test("hold reasons read plainly", () => {
+  assert.equal(VD.holdText('team "MEATZN" is not in roster_teams and the post gives no flag'),
+    "No flag for MEATZN: the team is not in the desk's roster yet.");
+  assert.equal(VD.holdText('held: person "TroizyVAL" is not in roster_people and the post gives no flag'),
+    "No flag for TroizyVAL: not in the desk's roster yet.");
+  assert.equal(VD.holdText("team is not named in the post"), "The post does not name the team.");
+  assert.match(VD.holdText("copy still fails after one rewrite: copy is a close paraphrase"), /^The copy failed the desk's checks twice: copy is a close/);
+  assert.equal(VD.holdText("something new"), "something new");
+  const m = VD.model({ id: 478, column: "held", holdReason: 'team "MEATZN" is not in roster_teams and the post gives no flag', caption: "x" }, {});
+  assert.match(m.held, /^No flag for MEATZN/);
+  assert.match(m.heldRaw, /roster_teams/);
+});
+
+test("clips: the poster keeps the video's shape, and its length", () => {
+  assert.equal(VD.videoShape({ w: 1280, h: 720 }), "1280 / 720");
+  assert.equal(VD.videoShape({}), "");
+  assert.equal(VD.videoLength({ durationMs: 40350 }), "0:40");
+  assert.equal(VD.videoLength({ durationMs: 75000 }), "1:15");
+  assert.equal(VD.videoLength(null), "");
+});
+
+test("relayed quotes: 'via RocketBullets' outside the copy; the copy is exactly the caption", () => {
+  const caption = "🎙️ saadhak 🇦🇷 on LEVIATÁN's 2027 roster:\n\n\"I don't think so.\n\nControversial, controversial.\"\n\n[saadhak Stream, Dec 16]";
+  const d = { id: 911, lane: "quotes", category: "quote", via: "xquote", viaAccount: "RocketBullets", caption,
+    photoInfo: PHOTOS.slots };
+  const m = VD.model(d, {});
+  assert.equal(m.via, "via RocketBullets");
+  assert.equal(m.lane, "quotes");
+  assert.equal(m.text, caption);                           // Copy + images and Text only copy exactly this
+  assert.doesNotMatch(m.text, /RocketBullets|Face checked|Caption only/);
+  assert.match(m.search, /rocketbullets/);                 // but a search finds it
+  assert.equal(VD.viaLabel({ via: "xquote" }), "via X");
+  assert.equal(VD.viaLabel({ via: "x" }), "");             // an ordinary X post has no label
+  assert.equal(VD.viaLabel({ viaAccount: "@RocketBullets" }), "via RocketBullets");
+  // with a link line, the link goes above the [source] line and the label still stays out
+  const linked = VD.pasteText(d, { linkLine: "Predict roster moves: polymarket.com/r/ABCD" });
+  assert.match(linked, /polymarket\.com\/r\/ABCD\n\n\[saadhak Stream, Dec 16\]$/);
+  assert.doesNotMatch(linked, /RocketBullets/);
+});
+
+test("the card's clock is short: today's time, a weekday this week, a date before", () => {
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  assert.equal(VD.shortTime(Date.parse("2026-12-18T09:05:00Z"), now), "09:05");
+  assert.equal(VD.shortTime(Date.parse("2026-12-17T20:44:00Z"), now), "Thu 20:44");
+  assert.equal(VD.shortTime(Date.parse("2026-12-03T20:44:00Z"), now), "3 Dec");
+  assert.equal(VD.shortTime(0, now), "");
+});
+
+test("a slot George set by hand says so (photoSetBy on the slot or on the row)", () => {
+  const row = VD.photoInfoOf({ photoInfo: { "1": { kind: "logo", key: "logo:XLG" }, "2": { kind: "photo", photoSetBy: "george" } },
+    photoSetBy: { "1": "george" } });
+  assert.equal(row[1].byHand, true);
+  assert.equal(row[2].byHand, true);
+  assert.equal(VD.photoInfoOf({ photoInfo: { "1": { kind: "photo" } } })[1].byHand, false);
+});

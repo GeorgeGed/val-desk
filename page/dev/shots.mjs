@@ -100,7 +100,7 @@ try {
   // meanwhile waits behind the "1 new post" button.
   await js(tab("news") + `
     const deck = document.getElementById("deck");
-    const art = deck.querySelector("article[data-id='190']");
+    const art = deck.querySelector("article[data-id]");      // the first card on the deck
     const btn = art.querySelector('[data-act="posted"]');
     btn.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
     btn.click();

@@ -1,0 +1,1227 @@
+{
+ "_about": "ROUND3 stand-in for the photos3 and intake lanes (contracts 1, 3, 6). Dev page only. Delete this folder, the photos3 block in page/dev/mock.js and the photos3 line in page/build.py once the real endpoints merge. Slots, captions and keys are the desk's own (18 Dec); the face/caption checks are invented to show each badge.",
+ "photoInfo": {
+  "478": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55332197641"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Masters Santiago arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55135578507"
+   }
+  },
+  "475": {
+   "1": {
+    "kind": "event",
+    "caption": "VCT EMEA arena, Berlin",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55477379100"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Champions Shanghai arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55550972667"
+   }
+  },
+  "473": {
+   "1": {
+    "kind": "photo",
+    "caption": "YNG Sharks, Matheus \"fra\" Fragozo",
+    "credit": "Riot Games via Flickr · 24 May 2021",
+    "check": "caption",
+    "subject": "sharks",
+    "key": "flickr:51200624007"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "YNG Sharks, Wallacy \"prozin\" Sales",
+    "credit": "Riot Games via Flickr · 26 May 2021",
+    "check": "caption",
+    "subject": "sharks",
+    "key": "flickr:51204796967"
+   }
+  },
+  "470": {
+   "1": {
+    "kind": "photo",
+    "caption": "VALORANT Masters Santiago - Grand Finals",
+    "credit": "Riot Games via Flickr · 15 Mar 2026",
+    "check": "caption",
+    "subject": "team:Nongshim Redforce",
+    "key": "flickr:55149465656"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Masters Santiago - Playoffs Day 6",
+    "credit": "Riot Games via Flickr · 13 Mar 2026",
+    "check": "caption",
+    "subject": "team:Nongshim Redforce",
+    "key": "flickr:55146165044"
+   }
+  },
+  "467": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Champions Shanghai arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55592675451"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VCT Pacific arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55527644654"
+   }
+  },
+  "463": {
+   "1": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Champions Shanghai Playoffs - Day 5",
+    "credit": "Riot Games via Flickr · 10 Oct 2026",
+    "check": "caption",
+    "subject": "valyn",
+    "key": "flickr:55583064060"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 1 Finals",
+    "credit": "Riot Games via Flickr · 24 May 2026",
+    "check": "caption",
+    "subject": "valyn",
+    "key": "flickr:55295861293"
+   }
+  },
+  "462": {
+   "1": {
+    "kind": "photo",
+    "caption": "VCT EMEA 2026 Stage 2 Play-Ins Day 5",
+    "credit": "Riot Games via Flickr · 12 Aug 2026",
+    "check": "caption",
+    "subject": "marteen",
+    "key": "flickr:55459428581"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT 2026 Stage 1 Week 1 Day 2",
+    "credit": "Riot Games via Flickr · 2 Apr 2026",
+    "check": "caption",
+    "subject": "marteen",
+    "key": "flickr:55182986812"
+   }
+  },
+  "461": {
+   "1": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Champions Shanghai Playoffs - Day 5",
+    "credit": "Riot Games via Flickr · 10 Oct 2026",
+    "check": "caption",
+    "subject": "valyn",
+    "key": "flickr:55583064060"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Masters London - Features Day",
+    "credit": "Riot Games via Flickr · 5 Jun 2026",
+    "check": "caption",
+    "subject": "valyn",
+    "key": "flickr:55332718874"
+   }
+  },
+  "452": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:stage-55348491838"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55339047479"
+   }
+  },
+  "451": {
+   "1": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Day 6",
+    "credit": "Riot Games via Flickr · 24 Jul 2026",
+    "check": "face",
+    "subject": "babybay",
+    "key": "flickr:55418500577"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 5",
+    "credit": "Riot Games via Flickr · 19 Aug 2026",
+    "check": "caption",
+    "subject": "babybay",
+    "key": "flickr:55474720142"
+   }
+  },
+  "450": {
+   "1": {
+    "kind": "photo",
+    "caption": "VALORANT Champions Seoul - Features",
+    "credit": "Riot Games via Flickr · 30 Jun 2024",
+    "check": "face",
+    "subject": "hiro",
+    "key": "flickr:53897310814"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Champions Seoul - Groups",
+    "credit": "Riot Games via Flickr · 10 Aug 2024",
+    "check": "face",
+    "subject": "hiro",
+    "key": "flickr:53912979137"
+   }
+  },
+  "449": {
+   "1": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Masters London - Broll",
+    "credit": "Riot Games via Flickr · 5 Jun 2026",
+    "check": "caption",
+    "subject": "team:Xi Lai Gaming",
+    "key": "flickr:55317846909"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Masters Santiago - Swiss Stage Day 1",
+    "credit": "Riot Games via Flickr · 28 Feb 2026",
+    "check": "caption",
+    "subject": "team:Xi Lai Gaming",
+    "key": "flickr:55121500793"
+   }
+  },
+  "445": {
+   "1": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Champions Shanghai Grand Finals",
+    "credit": "Riot Games via Flickr · 18 Oct 2026",
+    "check": "caption",
+    "subject": "team:Loud",
+    "key": "flickr:55597249894"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+    "credit": "Riot Games via Flickr · 30 Aug 2026",
+    "check": "caption",
+    "subject": "team:Loud",
+    "key": "flickr:55499081398"
+   }
+  },
+  "444": {
+   "1": {
+    "kind": "photo",
+    "caption": "VCT EMEA 2026 Stage 2 Week 3 Day 4",
+    "credit": "Riot Games via Flickr · 1 Aug 2026",
+    "check": "face",
+    "subject": "derke",
+    "key": "flickr:55436071940"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT 2026 Stage 1 Week 5 Day 1",
+    "credit": "Riot Games via Flickr · 29 Apr 2026",
+    "check": "caption",
+    "subject": "derke",
+    "key": "flickr:55238992918"
+   }
+  },
+  "442": {
+   "1": {
+    "kind": "event",
+    "caption": "VCT EMEA arena, Berlin",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55480940753"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VCT EMEA arena, Berlin",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55478874818"
+   }
+  },
+  "436": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Masters Santiago arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55135578507"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Masters Santiago arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55134914855"
+   }
+  },
+  "434": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55336929193"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Masters Santiago – Features and B-roll",
+    "credit": "Riot Games via Flickr · 27 Feb 2026",
+    "check": "caption",
+    "subject": "team:Xi Lai Gaming",
+    "key": "flickr:55123253054"
+   }
+  },
+  "431": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Champions Shanghai arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55592835919"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VCT EMEA arena, Berlin",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55477379100"
+   }
+  },
+  "429": {
+   "1": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Masters London Playoffs Stage- Day 8",
+    "credit": "Riot Games via Flickr · 14 Jun 2026",
+    "check": "caption",
+    "subject": "boo",
+    "key": "flickr:55334614313"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Champions Paris Playoffs Stage - Day 5",
+    "credit": "Riot Games via Flickr · 29 Sep 2025",
+    "check": "caption",
+    "subject": "boo",
+    "key": "flickr:54818999352"
+   }
+  },
+  "377": {
+   "1": {
+    "kind": "event",
+    "caption": "VCT EMEA arena, Berlin",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55480940753"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VCT Pacific arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55527644654"
+   }
+  },
+  "370": {
+   "1": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55336929193"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55332197641"
+   }
+  },
+  "368": {
+   "1": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+    "credit": "Riot Games via Flickr · 30 Aug 2026",
+    "check": "caption",
+    "subject": "team:Loud",
+    "key": "flickr:55497986432"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Playoffs Day 2",
+    "credit": "Riot Games via Flickr · 28 Aug 2026",
+    "check": "caption",
+    "subject": "davih",
+    "key": "flickr:55495009160"
+   }
+  },
+  "477": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Pacific Kickoff Last Chance Qualifier",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Laz",
+    "key": "video:477"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Champions Los Angeles - Features",
+    "credit": "Riot Games via Flickr · 4 Aug 2023",
+    "check": "caption",
+    "subject": "laz",
+    "key": "flickr:53103115511"
+   }
+  },
+  "476": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Pacific Kickoff Last Chance Qualifier",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Laz",
+    "key": "video:476"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Masters London Playoffs Stage- Day 11",
+    "credit": "Riot Games via Flickr · 19 Jun 2026",
+    "check": "caption",
+    "subject": "laz",
+    "key": "flickr:55345219491"
+   }
+  },
+  "472": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Pacific Kickoff Last Chance Qualifier",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "rinsat",
+    "key": "video:472"
+   },
+   "2": {
+    "kind": "event",
+    "caption": "VALORANT Masters London arena",
+    "credit": "Riot Games via Flickr",
+    "check": "event",
+    "subject": "event:arena",
+    "key": "event:event-55336929193"
+   }
+  },
+  "464": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff LCQ",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Jerrwin",
+    "key": "video:464"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Day 15",
+    "credit": "Riot Games via Flickr · 8 Aug 2026",
+    "check": "caption",
+    "subject": "jerrwin",
+    "key": "flickr:55451841889"
+   }
+  },
+  "458": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff LCQ",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Jerrwin",
+    "key": "video:458"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 3",
+    "credit": "Riot Games via Flickr · 15 Aug 2026",
+    "check": "caption",
+    "subject": "jerrwin",
+    "key": "flickr:55465630292"
+   }
+  },
+  "457": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff LCQ",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Saadhak",
+    "key": "video:457"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Play-Ins day 7",
+    "credit": "Riot Games via Flickr · 20 Aug 2026",
+    "check": "caption",
+    "subject": "saadhak",
+    "key": "flickr:55477678101"
+   }
+  },
+  "456": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · TESFED Türkiye Kupası 2026",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Lar0k",
+    "key": "video:456"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VALORANT Masters Santiago - Playoffs Stage Day 5",
+    "credit": "Riot Games via Flickr · 10 Mar 2026",
+    "check": "caption",
+    "subject": "lar0k",
+    "key": "flickr:55140619524"
+   }
+  },
+  "455": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff LCQ",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Jerrwin",
+    "key": "video:455"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Day 6",
+    "credit": "Riot Games via Flickr · 24 Jul 2026",
+    "check": "caption",
+    "subject": "jerrwin",
+    "key": "flickr:55419583378"
+   }
+  },
+  "454": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff LCQ",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Jerrwin",
+    "key": "video:454"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Day 8",
+    "credit": "Riot Games via Flickr · 30 Jul 2026",
+    "check": "caption",
+    "subject": "jerrwin",
+    "key": "flickr:55432420508"
+   }
+  },
+  "453": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · VCT Americas Kickoff",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "Notexxd",
+    "key": "video:453"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 1 Day 14",
+    "credit": "Riot Games via Flickr · 9 May 2026",
+    "check": "caption",
+    "subject": "notexxd",
+    "key": "flickr:55260576455"
+   }
+  },
+  "443": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · TESFED Türkiye Kupası 2026",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "s0pp",
+    "key": "video:443"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "2026 VALORANT Masters London - Features Day",
+    "credit": "Riot Games via Flickr · 5 Jun 2026",
+    "check": "caption",
+    "subject": "s0pp",
+    "key": "flickr:55319883484"
+   }
+  },
+  "398": {
+   "1": {
+    "kind": "photo",
+    "caption": "Frame from the clip · TESFED Türkiye Kupası 2026",
+    "credit": "Clip frame",
+    "check": "caption",
+    "subject": "KROSTALY",
+    "key": "video:398"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT EMEA 2026 Stage 2 Play-Ins Day 8",
+    "credit": "Riot Games via Flickr · 15 Aug 2026",
+    "check": "caption",
+    "subject": "krostaly",
+    "key": "flickr:55466152443"
+   }
+  },
+  "911": {
+   "1": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Day 5",
+    "credit": "Riot Games via Flickr · 24 Jul 2026",
+    "check": "face",
+    "subject": "saadhak",
+    "key": "flickr:55416286497"
+   },
+   "2": {
+    "kind": "photo",
+    "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+    "credit": "Riot Games via Flickr · 22 Aug 2026",
+    "check": "caption",
+    "subject": "saadhak",
+    "key": "flickr:55481717881"
+   }
+  },
+  "912": {
+   "2": {
+    "kind": "logo",
+    "caption": "",
+    "credit": "Team logo · Kickoff 2027 pack",
+    "check": "logo",
+    "subject": "team:Sentinels",
+    "key": "logo:SEN"
+   }
+  }
+ },
+ "answers": {
+  "451": {
+   "id": 451,
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Day 6",
+     "credit": "Riot Games via Flickr · 24 Jul 2026",
+     "check": "face",
+     "subject": "babybay",
+     "key": "flickr:55418500577"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 5",
+     "credit": "Riot Games via Flickr · 19 Aug 2026",
+     "check": "caption",
+     "subject": "babybay",
+     "key": "flickr:55474720142"
+    }
+   },
+   "subjects": [
+    "BABYBAY",
+    "team:Weibo Gaming"
+   ],
+   "options": [
+    {
+     "key": "flickr:55499163884",
+     "kind": "photo",
+     "subject": "babybay",
+     "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+     "credit": "Riot Games via Flickr · 30 Aug 2026",
+     "check": "face",
+     "label": "VCT Americas 2026 Stage 2 Playoffs Day 4"
+    },
+    {
+     "key": "flickr:55497041305",
+     "kind": "photo",
+     "subject": "babybay",
+     "caption": "VCT Americas 2026 Stage 2 Playoffs Day 3",
+     "credit": "Riot Games via Flickr · 29 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Playoffs Day 3"
+    },
+    {
+     "key": "flickr:55481912733",
+     "kind": "photo",
+     "subject": "babybay",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8"
+    },
+    {
+     "key": "flickr:55474720142",
+     "kind": "photo",
+     "subject": "babybay",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 5",
+     "credit": "Riot Games via Flickr · 19 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 5"
+    },
+    {
+     "key": "flickr:55418500577",
+     "kind": "photo",
+     "subject": "babybay",
+     "caption": "VCT Americas 2026 Stage 2 Day 6",
+     "credit": "Riot Games via Flickr · 24 Jul 2026",
+     "check": "face",
+     "label": "VCT Americas 2026 Stage 2 Day 6"
+    },
+    {
+     "key": "logo:WBG",
+     "kind": "logo",
+     "subject": "team:Weibo Gaming",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "Weibo Gaming logo"
+    },
+    {
+     "key": "event:event-55592675451",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Champions Shanghai arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Champions Shanghai arena"
+    },
+    {
+     "key": "event:event-55527644654",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VCT Pacific arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VCT Pacific arena"
+    }
+   ]
+  },
+  "473": {
+   "id": 473,
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "YNG Sharks, Matheus \"fra\" Fragozo",
+     "credit": "Riot Games via Flickr · 24 May 2021",
+     "check": "caption",
+     "subject": "sharks",
+     "key": "flickr:51200624007"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "YNG Sharks, Wallacy \"prozin\" Sales",
+     "credit": "Riot Games via Flickr · 26 May 2021",
+     "check": "caption",
+     "subject": "sharks",
+     "key": "flickr:51204796967"
+    }
+   },
+   "subjects": [
+    "Sharks",
+    "team:Xi Lai Gaming"
+   ],
+   "options": [
+    {
+     "key": "flickr:51200624007",
+     "kind": "photo",
+     "subject": "sharks",
+     "caption": "YNG Sharks, Matheus \"fra\" Fragozo",
+     "credit": "Riot Games via Flickr · 24 May 2021",
+     "check": "caption",
+     "label": "YNG Sharks, Matheus \"fra\" Fragozo"
+    },
+    {
+     "key": "flickr:51204796967",
+     "kind": "photo",
+     "subject": "sharks",
+     "caption": "YNG Sharks, Wallacy \"prozin\" Sales",
+     "credit": "Riot Games via Flickr · 26 May 2021",
+     "check": "caption",
+     "label": "YNG Sharks, Wallacy \"prozin\" Sales"
+    },
+    {
+     "key": "logo:XLG",
+     "kind": "logo",
+     "subject": "team:Xi Lai Gaming",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "Xi Lai Gaming logo"
+    },
+    {
+     "key": "flickr:55325089819",
+     "kind": "photo",
+     "subject": "team:Xi Lai Gaming",
+     "caption": "2026 VALORANT Masters London - Day 4",
+     "credit": "Riot Games via Flickr · 9 Jun 2026",
+     "check": "caption",
+     "label": "2026 VALORANT Masters London - Day 4"
+    },
+    {
+     "key": "flickr:55317846909",
+     "kind": "photo",
+     "subject": "team:Xi Lai Gaming",
+     "caption": "2026 VALORANT Masters London - Broll",
+     "credit": "Riot Games via Flickr · 5 Jun 2026",
+     "check": "caption",
+     "label": "2026 VALORANT Masters London - Broll"
+    },
+    {
+     "key": "flickr:55121500793",
+     "kind": "photo",
+     "subject": "team:Xi Lai Gaming",
+     "caption": "VALORANT Masters Santiago - Swiss Stage Day 1",
+     "credit": "Riot Games via Flickr · 28 Feb 2026",
+     "check": "caption",
+     "label": "VALORANT Masters Santiago - Swiss Stage Day 1"
+    },
+    {
+     "key": "flickr:55123253054",
+     "kind": "photo",
+     "subject": "team:Xi Lai Gaming",
+     "caption": "VALORANT Masters Santiago – Features and B-roll",
+     "credit": "Riot Games via Flickr · 27 Feb 2026",
+     "check": "caption",
+     "label": "VALORANT Masters Santiago – Features and B-roll"
+    },
+    {
+     "key": "event:event-55550972667",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Champions Shanghai arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Champions Shanghai arena"
+    },
+    {
+     "key": "event:event-55336929193",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Masters London arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Masters London arena"
+    }
+   ]
+  },
+  "467": {
+   "id": 467,
+   "slots": {
+    "1": {
+     "kind": "event",
+     "caption": "VALORANT Champions Shanghai arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "subject": "event:arena",
+     "key": "event:event-55592675451"
+    },
+    "2": {
+     "kind": "event",
+     "caption": "VCT Pacific arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "subject": "event:arena",
+     "key": "event:event-55527644654"
+    }
+   },
+   "subjects": [
+    "team:Elevate"
+   ],
+   "options": [
+    {
+     "key": "logo:ELV",
+     "kind": "logo",
+     "subject": "team:Elevate",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "Elevate logo"
+    },
+    {
+     "key": "event:event-55592675451",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Champions Shanghai arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Champions Shanghai arena"
+    },
+    {
+     "key": "event:event-55527644654",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VCT Pacific arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VCT Pacific arena"
+    },
+    {
+     "key": "event:event-55550972667",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Champions Shanghai arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Champions Shanghai arena"
+    },
+    {
+     "key": "event:event-55336929193",
+     "kind": "event",
+     "subject": "event:arena",
+     "caption": "VALORANT Masters London arena",
+     "credit": "Riot Games via Flickr",
+     "check": "event",
+     "label": "VALORANT Masters London arena"
+    }
+   ]
+  },
+  "450": {
+   "id": 450,
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "VALORANT Champions Seoul - Features",
+     "credit": "Riot Games via Flickr · 30 Jun 2024",
+     "check": "face",
+     "subject": "hiro",
+     "key": "flickr:53897310814"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "VALORANT Champions Seoul - Groups",
+     "credit": "Riot Games via Flickr · 10 Aug 2024",
+     "check": "face",
+     "subject": "hiro",
+     "key": "flickr:53912979137"
+    }
+   },
+   "subjects": [
+    "hiro",
+    "team:Team Heretics"
+   ],
+   "options": [
+    {
+     "key": "flickr:53897310814",
+     "kind": "photo",
+     "subject": "hiro",
+     "caption": "VALORANT Champions Seoul - Features",
+     "credit": "Riot Games via Flickr · 30 Jun 2024",
+     "check": "face",
+     "label": "VALORANT Champions Seoul - Features"
+    },
+    {
+     "key": "flickr:53912979137",
+     "kind": "photo",
+     "subject": "hiro",
+     "caption": "VALORANT Champions Seoul - Groups",
+     "credit": "Riot Games via Flickr · 10 Aug 2024",
+     "check": "face",
+     "label": "VALORANT Champions Seoul - Groups"
+    },
+    {
+     "key": "logo:TH",
+     "kind": "logo",
+     "subject": "team:Team Heretics",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "Team Heretics logo"
+    }
+   ]
+  },
+  "911": {
+   "id": 911,
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Day 5",
+     "credit": "Riot Games via Flickr · 24 Jul 2026",
+     "check": "face",
+     "subject": "saadhak",
+     "key": "flickr:55416286497"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "subject": "saadhak",
+     "key": "flickr:55481717881"
+    }
+   },
+   "subjects": [
+    "saadhak",
+    "team:LEVIATÁN"
+   ],
+   "options": [
+    {
+     "key": "flickr:55477678101",
+     "kind": "photo",
+     "subject": "saadhak",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins day 7",
+     "credit": "Riot Games via Flickr · 20 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins day 7"
+    },
+    {
+     "key": "flickr:55481717881",
+     "kind": "photo",
+     "subject": "saadhak",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8"
+    },
+    {
+     "key": "flickr:55416286497",
+     "kind": "photo",
+     "subject": "saadhak",
+     "caption": "VCT Americas 2026 Stage 2 Day 5",
+     "credit": "Riot Games via Flickr · 24 Jul 2026",
+     "check": "face",
+     "label": "VCT Americas 2026 Stage 2 Day 5"
+    },
+    {
+     "key": "logo:LEV",
+     "kind": "logo",
+     "subject": "team:LEVIATÁN",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "LEVIATÁN logo"
+    }
+   ]
+  },
+  "912": {
+   "id": 912,
+   "slots": {
+    "2": {
+     "kind": "logo",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "subject": "team:Sentinels",
+     "key": "logo:SEN"
+    }
+   },
+   "subjects": [
+    "lukxo",
+    "team:Sentinels"
+   ],
+   "options": [
+    {
+     "key": "logo:SEN",
+     "kind": "logo",
+     "subject": "team:Sentinels",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "label": "Sentinels logo"
+    },
+    {
+     "key": "flickr:55481836673",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8"
+    },
+    {
+     "key": "flickr:55480732272",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8"
+    }
+   ]
+  }
+ },
+ "images": {
+  "flickr:55497041305": "p3-287-2",
+  "flickr:55499163884": "p3-439-1",
+  "flickr:55481912733": "p3-439-2",
+  "event:event-55550972667": "p3-350-1",
+  "flickr:55325089819": "p3-350-2",
+  "flickr:55416286497": "p3-416-1",
+  "flickr:55481717881": "p3-416-2",
+  "flickr:55477678101": "p3-457-2",
+  "flickr:55481836673": "p3-295-1",
+  "flickr:55480732272": "p3-358-1",
+  "logo:WBG": "p3-logo-WBG",
+  "logo:XLG": "p3-logo-XLG",
+  "logo:LEV": "p3-logo-LEV",
+  "logo:SEN": "p3-logo-SEN",
+  "logo:TH": "p3-logo-TH",
+  "logo:ELV": "p3-logo-ELV",
+  "flickr:55418500577": "451-1",
+  "flickr:55474720142": "451-2",
+  "event:event-55592675451": "467-1",
+  "event:event-55527644654": "467-2",
+  "flickr:51200624007": "473-1",
+  "flickr:51204796967": "473-2",
+  "flickr:55317846909": "449-1",
+  "flickr:55121500793": "449-2",
+  "flickr:55123253054": "434-2",
+  "event:event-55336929193": "434-1",
+  "flickr:53897310814": "450-1",
+  "flickr:53912979137": "450-2"
+ },
+ "relayed": [
+  {
+   "id": 911,
+   "storyId": 911,
+   "rev": 1,
+   "kind": "new",
+   "status": "",
+   "column": "unsorted",
+   "category": "quote",
+   "lane": "quotes",
+   "label": "QUOTE",
+   "format": "two_image",
+   "rumor": false,
+   "title": "MOCK · saadhak on LEVIATÁN 2027",
+   "caption": "🎙️ saadhak 🇦🇷 on whether LEVIATÁN's 2027 roster will dominate the Americas:\n\n\"I don't think so.\n\nControversial, controversial.\n\nLook, let's be honest.\n\nWe've seen star teams get put together and said, man, they're going to win everything, my God.\n\nThey never won anything.\n\nCould this be different? For sure.\n\nBut history tells us it's hard, man.\"\n\n[Source, Dec 17]",
+   "captionAlts": [],
+   "quoteMode": "full",
+   "holdReason": "",
+   "photoSubject": "saadhak",
+   "secondSubject": "LEVIATÁN",
+   "via": "xquote",
+   "viaAccount": "RocketBullets",
+   "sources": [
+    {
+     "who": "RocketBullets",
+     "lane": "x",
+     "url": "https://x.com/RocketBullets/status/2133426947891908773",
+     "aggregator": true
+    }
+   ],
+   "createdAt": "2026-12-17T04:59:56.000Z",
+   "detectedAt": "2026-12-17T04:59:56.000Z",
+   "sourcePostedAt": "2026-12-17T04:59:56.000Z",
+   "posting": null,
+   "imgV": "1",
+   "hasImages": true,
+   "imgMsg": "",
+   "photoInfo": {
+    "1": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Day 5",
+     "credit": "Riot Games via Flickr · 24 Jul 2026",
+     "check": "face",
+     "subject": "saadhak",
+     "key": "flickr:55416286497"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+     "credit": "Riot Games via Flickr · 22 Aug 2026",
+     "check": "caption",
+     "subject": "saadhak",
+     "key": "flickr:55481717881"
+    }
+   }
+  },
+  {
+   "id": 912,
+   "storyId": 912,
+   "rev": 1,
+   "kind": "new",
+   "status": "",
+   "column": "unsorted",
+   "category": "quote",
+   "lane": "quotes",
+   "label": "QUOTE",
+   "format": "two_image",
+   "rumor": false,
+   "title": "MOCK · lukxo on SEN canezerra",
+   "caption": "🎙️ lukxo 🇧🇷 on SEN canezerra 🇺🇸:\n\n\"Makes sense.\n\nBut I think this... I'm a Canezerra hater.\n\nThe team I most want to face is them, because I'm going to trash-talk this guy so much.\n\nCongrats to the team that put him in competitive.\"\n\n[Source, Dec 17]",
+   "captionAlts": [],
+   "quoteMode": "full",
+   "holdReason": "",
+   "photoSubject": "lukxo",
+   "secondSubject": "Sentinels",
+   "via": "xquote",
+   "viaAccount": "RocketBullets",
+   "sources": [
+    {
+     "who": "RocketBullets",
+     "lane": "x",
+     "url": "https://x.com/RocketBullets/status/2133705895041184211",
+     "aggregator": true
+    }
+   ],
+   "createdAt": "2026-12-17T23:28:22.000Z",
+   "detectedAt": "2026-12-17T23:28:22.000Z",
+   "sourcePostedAt": "2026-12-17T23:28:22.000Z",
+   "posting": null,
+   "imgV": "1",
+   "hasImages": true,
+   "imgMsg": "Photo on its way",
+   "photoInfo": {
+    "2": {
+     "kind": "logo",
+     "caption": "",
+     "credit": "Team logo · Kickoff 2027 pack",
+     "check": "logo",
+     "subject": "team:Sentinels",
+     "key": "logo:SEN"
+    }
+   }
+  }
+ ],
+ "slotImages": {
+  "911-1": "p3-416-1",
+  "911-2": "p3-416-2",
+  "912-2": "p3-logo-SEN"
+ }
+}
