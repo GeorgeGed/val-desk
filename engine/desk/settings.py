@@ -18,7 +18,10 @@ BOARD_DEFAULTS: dict[str, Any] = {
     "t2FlagScore": 8,
     "famousTopN": 20,
     "famousTeams": [],
-    "tier1Events": [],
+    # Project Blender since the 18 Dec analysis: George posted two of its quarter-final results by hand that day
+    # (FUT-Aurora, M8-BBL) while the news lane skipped the same results as "the Results tab posts these", which it
+    # did not. It is VCT EMEA's own off-season event, like Red Bull Home Ground. Settings -> tier1Events drops it.
+    "tier1Events": ["Project Blender"],
     "autoClips": True,
     "autoResults": False,
     "teamClips": True,

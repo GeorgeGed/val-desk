@@ -409,3 +409,17 @@ def test_player_flag_reads_the_series_side_for_namesakes(rdesk):
         "kind": "person", "name": "Laz", "handle": "Laz", "team_code": "SHP", "flag": "🇹🇭", "verified": True}
     mzn = {"name": "MeatZn", "code": "MZN", "flag": "🇵🇭"}
     assert results.person_subject({"name": "Laz", "cc": "ph"}, mzn, idx)["verified"] is False
+
+
+def test_project_blender_is_covered_by_default(rdesk):
+    """18 Dec 2026: George posted two Project Blender quarter-final results by hand; the news lane skipped the
+    same results (503, 504) as "the Results tab posts these" though the Results tab did not cover the event.
+    The default tier1Events now lists it; George can drop it in Settings."""
+    from desk.settings import BOARD_DEFAULTS
+    idx, _ = rdesk.roster_index()
+    s = {**BOARD_DEFAULTS}
+    assert results.covered("Project Blender 2026", ["FUT Esports", "Aurora Gaming"], s, idx) == (True, None)
+    assert results.covered("Project Blender 2026", ["Team Liquid", "CGN Esports"], s, idx) == (True, None)
+    assert results.covered("Project Blender 2026", ["FUT Esports", "Aurora Gaming"], {**s, "tier1Events": []},
+                           idx) == (False, None)
+    assert rdesk.settings()["tier1Events"] == ["Project Blender"]
