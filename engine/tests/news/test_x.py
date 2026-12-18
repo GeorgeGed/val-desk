@@ -213,6 +213,68 @@ def test_a_failing_query_waits_at_the_back_while_the_others_run(monkeypatch):
     assert out["errors"] == [] and all(out["cursors"][f"x:{h.lower()}"] == str(now_s) for h in handles)
 
 
+def test_the_sweep_s_time_counts_its_settle(monkeypatch):
+    """Board analysis, 18 Dec: the tick gives the sweep its time (desk/tick.py X_SWEEP_END_S), so the settle before
+    the first read is inside it, and the queries left wait for the next sweep with their watermarks."""
+    clock = _FakeClock(monkeypatch)
+    monkeypatch.setattr(x, "_wall", lambda: 61.0)            # the tick starts at :01, the settle waits 11 s
+
+    def answer(call):
+        clock.t += 4.0
+        return _posted(call)
+
+    rec = Recorder(answer)
+    monkeypatch.setattr(requests, "get", rec)
+    srcs = _many()
+    out = x.collect_x("tk", srcs, full=True, now=NOW, cursors={}, budget_s=20.0)
+    assert clock.slept == [11.0] and len(x.sweep_packs(x._x_sources(srcs), {}, full=True)) == 5
+    assert len(rec.calls) == 3, "11 s of settle, then reads until the 20 s were used"
+    assert out["errors"] == [{"source": "x", "error": "X sweep stopped after 20 s; 2 queries left for the next tick"}]
+    assert sum(1 for s in out["stats"] if not s["ok"]) == sum(len(p) for p in x.sweep_packs(x._x_sources(srcs), {},
+                                                                                          full=True)[3:])
+
+
+def test_retries_stop_a_while_after_the_last_first_read(monkeypatch):
+    """18 Dec, 19:14: a fast sweep whose packs and halves failed read its handles one by one, a 169 s tick. The
+    retries now get SWEEP_RETRY_TAIL_S after the first reads; the handles not reached keep their watermarks."""
+    clock = _FakeClock(monkeypatch)
+
+    def answer(call):
+        clock.t += 4.0                                       # a slow, failing API
+        return FakeResponse(503, None, text="This search couldn't be completed right now.")
+
+    rec = Recorder(answer)
+    monkeypatch.setattr(requests, "get", rec)
+    srcs = [dict(s, priority="fast") if s["kind"] == "x" else s for s in SOURCES]
+    out = x.collect_x("tk", srcs, full=False, now=NOW, cursors={"x:rocketbullets": "123"}, settle_s=0)
+    sizes = [c["params"]["query"].count("from:") for c in rec.calls]
+    assert sizes == [6, 6, 3, 3, 1], "the pack twice, its halves, then one handle before the 30 s were up"
+    assert clock.t <= 1000 + 4 + x.SWEEP_RETRY_TAIL_S + 4, "the last first read, the tail, one read in flight"
+    assert len(out["errors"]) == 6 and all("keeps its watermark" in e["error"] for e in out["errors"])
+    assert out["cursors"] == {"x:rocketbullets": "123"} and not any(s["ok"] for s in out["stats"])
+
+
+def test_a_read_still_paging_when_the_time_is_up_stops_and_queues_the_rest(monkeypatch):
+    clock = _FakeClock(monkeypatch)
+    now_s = int(NOW.timestamp())
+
+    def answer(call):
+        clock.t += 10.0
+        n = len(rec.calls)
+        return FakeResponse(200, {"tweets": [_tweet(100 + n, "RocketBullets", now_s - 3600 * n)],
+                                  "has_next_page": True, "next_cursor": f"c{n}"})
+
+    rec = Recorder(answer)
+    monkeypatch.setattr(requests, "get", rec)
+    srcs = [dict(s, priority="fast") if s["kind"] == "x" else s for s in SOURCES]
+    out = x.collect_x("tk", srcs, full=False, now=NOW, cursors={}, settle_s=0, budget_s=25.0)
+    assert len(rec.calls) == 3, "a 24 h first read may take 20 pages; it stops at the first page past the end"
+    assert [e["error"] for e in out["errors"]] == ["the sweep's time ran out after 3 pages; the older posts in the "
+                                                   "window are queued and read on the next full sweeps"]
+    assert out["cursors"]["x:rocketbullets"] == str(now_s)
+    assert out["cursors"]["xhole:rocketbullets"].startswith(f"{now_s - 24 * 3600}:{now_s - 3 * 3600}:")
+
+
 def test_a_full_sweep_reads_the_fast_tier_first_then_the_stalest(monkeypatch):
     now_s = int(NOW.timestamp())
     srcs = _many(70)

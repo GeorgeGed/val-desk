@@ -72,6 +72,11 @@ CLOCKS: dict[str, tuple[int, str]] = {
     "lptransfers": (30, "lpTransfersOn"),
 }
 SOURCE_MIN_LEFT_S = 60.0                # a due source waits for the next tick when less time than this is left
+# The X sweep ends X_SWEEP_END_S after the tick starts, its settle included, so the steps after it fit the 2 min
+# slot (18 Dec: 83 of 492 ticks ran over, most of them on twitterapi.io 503s). What it does not read keeps its
+# watermarks for the next sweep (news/x.py collect_x); it gets X_SWEEP_MIN_S even after slow earlier steps.
+X_SWEEP_END_S = 90.0
+X_SWEEP_MIN_S = 25.0
 PRUNE_EVERY = timedelta(hours=1)
 OLD_SWEEP_EVERY = timedelta(minutes=30)
 MAX_SOURCES = 8                    # a card lists at most this many sources, the first post first
@@ -646,6 +651,7 @@ class Tick:
             lookback = self.backfill_s or (news_x.SAFETY_LOOKBACK_S if safety else 0)
             extra = {"lookback_s": lookback} if lookback else {}
             extra["aggregators"] = self.cfg()["trusted_aggregators"]
+            extra["budget_s"] = max(X_SWEEP_MIN_S, X_SWEEP_END_S - (time.monotonic() - self.t0))
             got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
                                                                    full=full, now=self.now, cursors=cur, **extra), "x")
             items += got[0]

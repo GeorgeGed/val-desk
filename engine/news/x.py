@@ -45,6 +45,13 @@ MIN_GAP_S = 0.25                # at most 4 requests a second from the desk
 SWEEP_RETRY_WAITS = (3.0, 6.0, 12.0)
 SWEEP_TRIES = 4
 SINGLES_MAX = 25
+# Board analysis, 18 Dec: the retries then ran on at the end of the sweep for as long as its 100 s allowed (at 19:14
+# a fast sweep whose packs and halves failed read its fast-tier handles one by one, 8 of them in vain: a 169 s tick,
+# and the 19:16 tick was skipped). The tick now gives the sweep its time, the settle included (desk/tick.py
+# X_SWEEP_END_S); once every query has been read once, the retries get SWEEP_RETRY_TAIL_S more at most, and a read
+# still paging when the time is up stops there, its older posts queued like a page-capped read. What is not read
+# keeps its watermarks for the next sweep.
+SWEEP_RETRY_TAIL_S = 30.0
 RETRYABLE = {None, 500, 502, 503, 504, 520, 522, 524}
 # Round 3: twitterapi.io's search leaves out native retweets, and include:nativeretweets returns nothing (tested 18
 # Dec, 3 tries); filter:nativeretweets returns only the retweets, packed queries included. One such query per sweep
@@ -222,14 +229,18 @@ def pages_for(since: int, now_s: int, until: int | None = None) -> int:
 
 
 def _read(api_key: str, query: str, max_pages: int, timeout: float,
-          waits_503: tuple[float, ...] = RETRY_WAITS) -> dict[str, Any]:
+          waits_503: tuple[float, ...] = RETRY_WAITS, deadline: float | None = None) -> dict[str, Any]:
     """One search, newest first, up to max_pages pages of 20.
-    {pages, calls, tweets, failed, stop (402), capped, oldest (unix s of the oldest post read)}.
-    waits_503: the in-place waits before trying a 503 again (the sweep passes none: it retries later itself)."""
+    {pages, calls, tweets, failed, stop (402), capped, cut, oldest (unix s of the oldest post read)}.
+    waits_503: the in-place waits before trying a 503 again (the sweep passes none: it retries later itself).
+    deadline (_clock time): no further page once it has passed; the read is then capped and "cut"."""
     out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "status": None, "stop": "",
-                           "capped": False, "oldest": None}
+                           "capped": False, "cut": False, "oldest": None}
     cursor = ""
     for page_no in range(max_pages):
+        if page_no and deadline is not None and _clock() >= deadline:
+            out["capped"] = out["cut"] = True
+            break
         status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout,
                                  waits_503=waits_503)
         if status == 402:
@@ -486,7 +497,8 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     by one filter:nativeretweets query with its own watermarks ("xrt:<handle lower>"); see normalize_retweets.
     A query that fails with a 503, a 5xx or a timeout is tried again later in the sweep (SWEEP_RETRY_WAITS), then
     in halves, then its fast-tier handles one by one; result["retries"] counts the retries, result["recovered"]
-    the queries a retry saved."""
+    the queries a retry saved. budget_s counts from the call, the settle included: the first reads stop there,
+    and the retries SWEEP_RETRY_TAIL_S after the last first read at the latest."""
     chosen = _x_sources(sources) if full else fast_sources(sources)
     out_cursors = dict(cursors or {})
     result: CollectResult = {"items": [], "stats": [], "spend": [], "errors": [], "cursors": out_cursors}
@@ -512,11 +524,14 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     pages_rt: list[dict[str, Any]] = []
     status_of: dict[str, tuple[bool, str | None]] = {}
     stop_reason = ""
-    _settle(settle_s)
     started = _clock()
+    _settle(settle_s)
+    end = started + budget_s
+    retry_end = end
     queue = list(jobs)
     waiting: list[tuple[float, int, dict[str, Any]]] = []
     seq = 0
+    first_pass = True
 
     def label(job: dict[str, Any]) -> str:
         if job["rt"]:
@@ -544,18 +559,22 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         if queue:
             job = queue.pop(0)
         else:
+            if first_pass:                                     # every query read once: the retries' own time
+                first_pass = False
+                retry_end = min(end, _clock() + SWEEP_RETRY_TAIL_S)
             waiting.sort(key=lambda w: (w[0], w[1]))
             ready_at, _, job = waiting[0]
-            wait = ready_at - _clock()
-            if wait > 0 and _clock() - started + wait > budget_s:
+            if max(ready_at, _clock()) > retry_end:
                 break                                          # the retries left wait for the next sweep
             waiting.pop(0)
+            wait = ready_at - _clock()
             if wait > 0:
                 _sleep(wait)
         key = _rt_cursor_key if job["rt"] else _cursor_key
         since = since_for(job["handles"], out_cursors, now_s, lookback_s, key=key)
         max_pages = pages_for(since, now_s)
-        got = _read(api_key, build_query(job["handles"], since, retweets=job["rt"]), max_pages, timeout, waits_503=())
+        got = _read(api_key, build_query(job["handles"], since, retweets=job["rt"]), max_pages, timeout, waits_503=(),
+                    deadline=None if job["rt"] else retry_end)
         tally["calls"] += got["calls"]
         tally["tweets"] += got["tweets"]
         (pages_rt if job["rt"] else pages_x).extend(got["pages"])
@@ -579,9 +598,11 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         if job["tries"]:
             tally["recovered"] += 1
         if got["capped"] and not job["rt"]:
+            why = (f"the sweep's time ran out after {got['calls']} pages" if got["cut"]
+                   else f"page cap hit: {max_pages} pages of 20")
             result["errors"].append({"source": label(job),
-                                     "error": f"page cap hit: {max_pages} pages of 20; the older posts in the window "
-                                              f"are queued and read on the next full sweeps"})
+                                     "error": f"{why}; the older posts in the window are queued and read on the next "
+                                              f"full sweeps"})
         for h in job["handles"]:
             out_cursors[key(h)] = str(now_s if got["tweets"] else max(_num(out_cursors.get(key(h))), now_s - EMPTY_HOLD_S))
             if not job["rt"]:
@@ -592,7 +613,7 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         give_up(job, job["handles"], str(job.get("last") or "not read this tick"))
     if full and not stop_reason:
         waiting_holes = [s["handle"] for s in chosen if _hole_key(s["handle"]) in (cursors or {})]
-        hole = _fill_holes(api_key, waiting_holes, out_cursors, now_s, timeout, budget_s - (_clock() - started))
+        hole = _fill_holes(api_key, waiting_holes, out_cursors, now_s, timeout, end - _clock())
         tally["calls"] += hole["calls"]
         tally["tweets"] += hole["tweets"]
         pages_x.extend(hole["pages"])
@@ -675,7 +696,8 @@ def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s
         for pack in pack_handles(group, MAX_QUERY_CHARS - UNTIL_CHARS):
             if _clock() - started > budget_s:
                 return out
-            got = _read(api_key, build_query(pack, since, until + 1), CATCHUP_PAGES, timeout)
+            got = _read(api_key, build_query(pack, since, until + 1), CATCHUP_PAGES, timeout,
+                        deadline=started + budget_s)
             out["calls"] += got["calls"]
             out["tweets"] += got["tweets"]
             out["pages"].extend(got["pages"])

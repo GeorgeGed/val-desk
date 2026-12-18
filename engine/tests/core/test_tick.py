@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from desk import board
+from desk import tick as tick_mod
 from desk.drafts import get_draft, get_extras
 from desk.ops import add_spend
 from desk.store import ERRORS, ITEMS, STORIES, TICKS, acquire_lock
@@ -362,6 +363,17 @@ def test_a_lead_says_its_real_score_and_the_bar(desk, fake):
     run_tick(desk)
     [lead] = feed(desk)
     assert lead["holdReason"].startswith("Lead only: scored 35 of 100, under the drafting bar of 40. ")
+
+
+def test_the_x_sweep_gets_the_tick_s_time(desk, fake, monkeypatch):
+    # 18 Dec: the sweep ran up to 100 s after its settle, whatever the tick had left; it now ends X_SWEEP_END_S into
+    # the tick, and gets X_SWEEP_MIN_S after slow earlier steps
+    run_tick(desk)
+    budget = fake.calls["collect_x"][-1]["budget_s"]
+    assert tick_mod.X_SWEEP_END_S - 5 < budget <= tick_mod.X_SWEEP_END_S
+    monkeypatch.setattr(tick_mod, "X_SWEEP_END_S", 10.0)    # as if the steps before it had taken 80 s
+    run_tick(desk, now=desk.now() + timedelta(minutes=10))
+    assert fake.calls["collect_x"][-1]["budget_s"] == tick_mod.X_SWEEP_MIN_S
 
 
 def test_error_rows_are_capped_per_tick(desk, fake, monkeypatch):
