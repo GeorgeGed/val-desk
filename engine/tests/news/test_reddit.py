@@ -10,6 +10,8 @@ the same window (the only Esports one and the eleven newest).
 """
 from __future__ import annotations
 
+import re
+
 import json
 from datetime import datetime, timezone
 from urllib.parse import quote
@@ -227,15 +229,34 @@ def test_a_full_page_reads_the_next_older_one(monkeypatch, no_sleep):
     assert len(net.calls) == 2 and net.calls[1]["url"].endswith(f"&before={1797215000 - 60 * 24}")
 
 
-def test_the_archive_busy_answer_is_tried_twice_more(monkeypatch, no_sleep):
-    # 14 Dec, 03:10 UTC: two quick "Timeout" answers, then the posts five seconds on
+def test_the_archive_busy_answer_is_tried_twice_more_asking_for_less(monkeypatch, no_sleep):
+    # 14 Dec, 03:10 UTC: two quick "Timeout" answers, then the posts five seconds on. Round 3: each retry asks for
+    # fewer posts a page (the archive's timeout is its own query time), and skips the run's re-read.
     busy = arctic({"data": None, "error": "Timeout. Maybe slow down a bit"}, 422, reset=33)
-    answers = iter([busy, busy, arctic(ARCTIC_VAL)])
+    answers = iter([busy, busy, arctic({"data": ARCTIC_VAL["data"][:4]})])
     net = Recorder(lambda c: next(answers))
     monkeypatch.setattr(requests, "get", net)
-    out = reddit.collect_reddit([AVAL], now=DEC14, cursors={})
-    assert len(net.calls) == 3 and len({c["url"] for c in net.calls}) == 1 and out["stats"][0]["ok"]
+    read = "2026-12-14T02:20:00.000Z"
+    out = reddit.collect_reddit([AVC], now=DEC14, cursors={"reddit:read:valorantcompetitive": read})
+    assert len(net.calls) == 3 and out["stats"][0]["ok"]
+    assert [re.search(r"limit=(\d+)", c["url"]).group(1) for c in net.calls] == ["25", "10", "5"]
+    six_hours_back = reddit.arctic_url("ValorantCompetitive", datetime(2026, 12, 13, 20, 20, tzinfo=timezone.utc))
+    since_last = reddit.arctic_url("ValorantCompetitive", datetime(2026, 12, 14, 2, 20, tzinfo=timezone.utc), limit=10)
+    assert net.calls[0]["url"] == six_hours_back and net.calls[1]["url"] == since_last
     assert no_sleep == [5.0, 10.0]
+
+
+def test_a_busy_archive_soon_after_a_read_is_a_delay_not_an_error(monkeypatch, no_sleep):
+    # 16-17 Dec: 25 "Timeout" error rows, each alone: the next run, 5 or 10 minutes on, read the posts.
+    busy = arctic({"data": None, "error": "Timeout. Maybe slow down a bit"}, 422, reset=33)
+    monkeypatch.setattr(requests, "get", Recorder(lambda c: busy))
+    recent = {"reddit:read:valorantcompetitive": "2026-12-14T02:27:30.000Z"}
+    out = reddit.collect_reddit([AVC], now=DEC14, cursors=recent)
+    assert out["errors"] == [] and out["stats"][0]["error"].startswith("Arctic Shift: HTTP 422")
+    assert out["cursors"] == recent                 # the window stays open for the next run
+    stale = {"reddit:read:valorantcompetitive": "2026-12-14T01:37:30.000Z"}   # an hour without a read: an error
+    out = reddit.collect_reddit([AVC], now=DEC14, cursors=stale)
+    assert [e["error"] for e in out["errors"]] == ["Arctic Shift: HTTP 422: Timeout. Maybe slow down a bit"]
 
 
 def test_an_archive_still_busy_leaves_the_other_subreddit_for_the_next_run(monkeypatch, no_sleep):
@@ -275,3 +296,29 @@ def test_an_archive_error_keeps_the_window_for_the_next_run(monkeypatch, no_slee
     assert out["cursors"] == {"reddit:read:valorant": "2026-12-14T02:37:30.000Z"}
     assert out["errors"] == [{"source": "reddit:ValorantCompetitive",
                               "error": "Arctic Shift: HTTP 400: Timeout. Maybe slow down a bit"}]
+
+
+def test_an_archive_that_stopped_taking_in_posts_is_an_error_once_an_hour(monkeypatch, no_sleep):
+    # 18 Dec 2026, 12:44 UTC: every query answered 200 with no posts; the newest r/VALORANT post the archive had was
+    # from 17 Dec 18:04, so the lane said "ok" for 18 hours with nothing to read.
+    newest = int(datetime(2026, 12, 17, 18, 4, tzinfo=timezone.utc).timestamp())
+
+    def answer(c):
+        if "after=" not in c["url"]:
+            return arctic({"data": [{"id": "1pz0", "created_utc": newest}]})
+        return arctic({"data": []})
+    net = Recorder(answer)
+    monkeypatch.setattr(requests, "get", net)
+    now = datetime(2026, 12, 18, 12, 44, tzinfo=timezone.utc)
+    out = reddit.collect_reddit([AVC, AVAL], now=now, cursors={})
+    assert [s["ok"] for s in out["stats"]] == [True, True]
+    assert out["errors"] == [{"source": "reddit", "error": "Arctic Shift has taken in no Reddit post since 17 Dec "
+                                                           "18:04 UTC (18 h, newest r/VALORANT post): Reddit news is "
+                                                           "not reaching the desk"}]
+    assert sum("after=" not in c["url"] for c in net.calls) == 1
+    again = reddit.collect_reddit([AVC, AVAL], now=now.replace(minute=54), cursors=out["cursors"])
+    assert again["errors"] == [] and sum("after=" not in c["url"] for c in net.calls) == 1
+    # A fresh archive with a quiet window says nothing.
+    newest = int(datetime(2026, 12, 18, 12, 30, tzinfo=timezone.utc).timestamp())
+    fresh = reddit.collect_reddit([AVC, AVAL], now=now, cursors={})
+    assert fresh["errors"] == []

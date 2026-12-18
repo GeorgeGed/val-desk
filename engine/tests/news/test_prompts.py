@@ -53,14 +53,14 @@ def test_tool_schemas_are_valid_and_forced_by_name():
 def test_triage_verdict_fields():
     v = prompts.TRIAGE_VERDICT_SCHEMA
     assert set(v["required"]) == {"key", "is_news", "reject_reason", "kind", "certainty", "person", "team",
-                                  "category", "region", "score", "other_stories", "reason"}
+                                  "category", "region", "score", "other_stories", "reason", "headline", "relayed_quote"}
     assert v["properties"]["score"]["minimum"] == 0 and v["properties"]["score"]["maximum"] == 100
     assert v["properties"]["category"]["enum"] == prompts.NEWS_CATEGORIES
     ok = {"verdicts": [{"key": "x:1", "is_news": True, "reject_reason": "none", "kind": "SIGNING", "certainty": "confirmed",
                         "person": "pho", "team": "RRQ", "category": "roster", "region": None, "score": 88,
                         "other_stories": [{"kind": "SIGNING", "person": "autumn", "team": "RRQ", "region": None,
                                            "action": "joins from Global Esports", "new": False}],
-                        "reason": "signing"}]}
+                        "reason": "signing", "headline": "RRQ sign pho", "relayed_quote": False}]}
     jsonschema.validate(ok, prompts.TRIAGE_TOOL["input_schema"])
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({"verdicts": [dict(ok["verdicts"][0], score=101)]}, prompts.TRIAGE_TOOL["input_schema"])

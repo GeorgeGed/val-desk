@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 from news import birthdays as news_birthdays
 from news import copycheck as news_copycheck
+from news import discovery as news_discovery
 from news import draft as news_draft
 from news import eventkey as news_eventkey
 from news import lptransfers as news_lptransfers
@@ -40,6 +41,7 @@ from news import x as news_x
 from . import clips as desk_clips
 from . import graphics
 from . import newslane
+from . import relayquotes
 from . import photofetch
 from . import results as results_lane
 from . import stats as stats_lane
@@ -637,6 +639,7 @@ class Tick:
             safety = full and not self.backfill_s and newslane.safety_due(state, self.settings, self.now)
             lookback = self.backfill_s or (news_x.SAFETY_LOOKBACK_S if safety else 0)
             extra = {"lookback_s": lookback} if lookback else {}
+            extra["aggregators"] = self.cfg()["trusted_aggregators"]
             got = self._collect(lane, lambda cur: news_x.collect_x(x_key, [r for r in on if r["kind"] == "x"],
                                                                    full=full, now=self.now, cursors=cur, **extra), "x")
             items += got[0]
@@ -989,6 +992,9 @@ class Tick:
         doc = _strip(r)
         item = doc.get("item") or {}
         verdict = doc.get("verdict") or {}
+        if verdict.get("quote"):                # round 3, contract 6: a relayed quote is a Quotes-tab card
+            relayquotes.draft_quote(self, r["_id"], doc)
+            return
         source = self.by_key.get(item.get("source_key") or "")
         key = self.claude_key()
         certainty = str(verdict.get("certainty") or "")
@@ -1019,8 +1025,9 @@ class Tick:
             elif card is not None:
                 self._fold(doc, {"draftId": card["id"], "title": card.get("title") or card.get("headline") or ""})
                 return
+        d_item, d_source, d_extra = self._primary(item, source)    # round 3: Reddit/forum posts, from their link
         try:
-            copy, spend, errors = self.write(key, item, verdict=verdict, source=source)
+            copy, spend, errors = self.write(key, d_item, verdict=verdict, source=d_source)
             self.absorb(spend, errors)
         except CapReached:
             raise
@@ -1064,8 +1071,8 @@ class Tick:
                 return
             replaces = weak
         follow = story2 if outcome2 == "update" else follow
-        draft_id = self._store_draft(item, copy, verdict, lane=item.get("lane") or "x",
-                                     sources=self._sources(item, copy, source), follow=follow,
+        draft_id = self._store_draft(d_item, copy, verdict, lane=item.get("lane") or "x",
+                                     sources=self._with_post(self._sources(d_item, copy, d_source), d_extra), follow=follow,
                                      detected=doc.get("detectedAt"), dedupe=True, event_key=key2)
         if replaces:
             self._replace(replaces, draft_id)
@@ -1073,6 +1080,28 @@ class Tick:
         self.store.set(ITEMS, r["_id"], doc)
         if item.get("source_key"):
             self.used_sources[item["source_key"]] = self.used_sources.get(item["source_key"], 0) + 1
+
+    def _primary(self, item: dict, source: dict | None) -> tuple[dict, dict | None, list[dict]]:
+        """(item, source, extra sources) to draft from (round 3, intake): a Reddit or VLR-forum post is drafted
+        from the X post or article it links, else as reported with no credit; the post itself rides along as an
+        aggregator source. Every other item drafts as it is."""
+        if not news_discovery.is_discovery(item):
+            return item, source, []
+        try:
+            d_item, d_source, how, spend, errors = news_discovery.primary_item(
+                item, source, x_key=self.desk.key("TWITTERAPI_KEY"), recs=self.recs)
+        except Exception as exc:  # noqa: BLE001 - the post drafts as it is
+            self.err("discovery", exc)
+            return item, source, []
+        self.absorb(spend, errors)
+        d_item["discovery_how"] = how
+        return d_item, d_source, [source_entry(str(item.get("author") or ""), str(item.get("lane") or ""),
+                                               str(item.get("url") or ""), aggregator=True)]
+
+    @staticmethod
+    def _with_post(sources: list[dict], post: list[dict]) -> list[dict]:
+        """A card's sources plus the Reddit or forum post it came from; a post drafted as reported credits nobody."""
+        return [s for s in sources if s.get("who")] + post if post else sources
 
     @staticmethod
     def _key_args(copy: dict | None) -> dict:
@@ -1327,8 +1356,10 @@ class Tick:
                         detectedAt=detected or iso(self.now), itemKey=item.get("key") or "",
                         sourceKey=item.get("source_key") or "", eventKey=ek,
                         followupOf=int(follow["draftId"]) if follow and follow.get("draftId") else None, **fields)
+        if item.get("via_account"):
+            doc["viaAccount"] = str(item["via_account"])        # round 3: read from an aggregator's retweet
         if not doc["title"] and not doc["headline"]:
-            doc["title"] = first_line(item.get("text") or "", 120)
+            doc["title"] = news_triage.fallback_title(verdict, item)   # round 3: English, never the post's own line
         extras = {"copy": copy, "item": item, "verdict": verdict, "candidates": [], "photoNotes": []}
         put_draft(self.desk, doc, extras)
         team = str((copy.get("event") or {}).get("team") or "")
@@ -1504,7 +1535,7 @@ class Tick:
         draft_id, story_id = new_ids(self.desk)
         source = self.by_key.get(item.get("source_key") or "")
         new = new_draft(draft_id=draft_id, story_id=story_id, now=self.now, lane=newslane.LANE, via=lane,
-                        column=column, title=first_line(text, 120), caption=text, holdReason=hold[:400], category=category,
+                        column=column, title=news_triage.fallback_title(verdict, item), caption=text, holdReason=hold[:400], category=category,
                         score100=int(verdict.get("score") or 0), rumor=bool(verdict.get("rumor")),
                         sources=self._sources(item, None, source), sourcePostedAt=item.get("posted_at") or None,
                         detectedAt=doc.get("detectedAt") or iso(self.now), itemKey=item.get("key") or "",

@@ -36,6 +36,27 @@ RETRY_WAITS = (5, 10)           # a 503 is not charged; retry twice, then leave 
 RATE_WAITS = (1, 2, 4)
 RETRY_AFTER_MAX_S = 10.0
 MIN_GAP_S = 0.25                # at most 4 requests a second from the desk
+# Round 3 (18 Dec 2026): 59 "This search couldn't be completed right now" answers (HTTP 503, not charged) and 16
+# sweeps cut short by the 100 s budget in 48 h. A 503 now costs no wait in place: the query goes to the back of the
+# sweep and is tried again 3, 6 and 12 s after each failure while the other queries run. Its second retry reads
+# the handles in two halves (smaller OR groups) and its third reads the fast-tier handles one by one (at most
+# SINGLES_MAX a sweep); only then do its handles keep their watermarks for the next sweep. A full sweep reads the
+# fast-tier handles first and then the rest stalest first, so a sweep cut short never starves the same handles.
+SWEEP_RETRY_WAITS = (3.0, 6.0, 12.0)
+SWEEP_TRIES = 4
+SINGLES_MAX = 25
+RETRYABLE = {None, 500, 502, 503, 504, 520, 522, 524}
+# Round 3: twitterapi.io's search leaves out native retweets, and include:nativeretweets returns nothing (tested 18
+# Dec, 3 tries); filter:nativeretweets returns only the retweets, packed queries included. One such query per sweep
+# reads the trusted aggregators' retweets (setting trustedAggregators): each becomes the original post, read as if
+# its author had posted it, with the aggregator in via_account.
+RT_FILTER = " filter:nativeretweets"
+# Round 3: twitterapi.io sometimes answers 200 with no posts for a query that has them (18 Dec 12:15 UTC: 22 handles'
+# retweets came back empty after 8 s; the same query 6 min later held 19). An empty answer therefore moves a
+# watermark no later than EMPTY_HOLD_S ago, so the next sweeps read that stretch again at no extra call; a true
+# empty answer stays empty and costs nothing.
+EMPTY_HOLD_S = 30 * 60
+TIER_RANK = {"official": 4, "trusted_report": 3, "signal": 2, "discovery": 1, "stats": 0}
 
 # The Riot and league accounts plus every trusted_report account (NEWS-PORT §1, priority='fast').
 FAST_HANDLES = (
@@ -96,6 +117,11 @@ def _cursor_key(handle: str) -> str:
     return "x:" + handle.lower()
 
 
+def _rt_cursor_key(handle: str) -> str:
+    """The watermark of an aggregator's retweets: its own, so a failed retweet read never moves "x:<handle>"."""
+    return "xrt:" + str(handle).lstrip("@").lower()
+
+
 def source_kind(s: SourceRec | dict[str, Any]) -> str:
     """"x" | "rss": SourceRec.kind, else the seed row's lane, else the key's prefix."""
     key = str(s.get("key") or s.get("id") or "")
@@ -119,17 +145,19 @@ def fast_sources(sources: list[SourceRec]) -> list[SourceRec]:
     return [s for s in xs if str(s["handle"]).lower() in fast]
 
 
-def build_query(handles: list[str], since: int, until: int | None = None) -> str:
-    q = "(" + " OR ".join("from:" + h for h in handles) + ") since_time:" + str(int(since))
+def build_query(handles: list[str], since: int, until: int | None = None, retweets: bool = False) -> str:
+    q = "(" + " OR ".join("from:" + h for h in handles) + ")" + (RT_FILTER if retweets else "")
+    q += " since_time:" + str(int(since))
     return q + (" until_time:" + str(int(until)) if until else "")
 
 
-def pack_handles(handles: list[str], limit: int = MAX_QUERY_CHARS) -> list[list[str]]:
-    """Handles sorted case-insensitively, packed so each query stays within limit (10-digit since_time)."""
+def pack_handles(handles: list[str], limit: int = MAX_QUERY_CHARS, keep_order: bool = False) -> list[list[str]]:
+    """Handles sorted case-insensitively (or kept in the given order), packed so each query stays within limit
+    (10-digit since_time)."""
     seen: dict[str, str] = {}
     for h in handles:
         seen.setdefault(str(h).lstrip("@").lower(), str(h).lstrip("@"))
-    ordered = sorted(seen.values(), key=str.lower)
+    ordered = list(seen.values()) if keep_order else sorted(seen.values(), key=str.lower)
     batches: list[list[str]] = []
     cur: list[str] = []
     for h in ordered:
@@ -144,7 +172,29 @@ def pack_handles(handles: list[str], limit: int = MAX_QUERY_CHARS) -> list[list[
     return batches
 
 
-def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_s: int = LOOKBACK_S) -> int:
+def _mark(cursors: dict[str, str], handle: str) -> int:
+    try:
+        return int(float(cursors.get(_cursor_key(handle))))
+    except (TypeError, ValueError):
+        return -1
+
+
+def sweep_packs(chosen: list[SourceRec], cursors: dict[str, str], *, full: bool) -> list[list[str]]:
+    """The sweep's queries in reading order. A fast sweep packs the fast-tier handles as before. A full sweep reads
+    the fast-tier handles first, then every other handle stalest first (no watermark first), packed in that order: a
+    sweep the budget cuts short leaves the freshest handles for the next one, and each query's handles share a
+    watermark, so none drags a fresh handle into a long catch-up read."""
+    handles = [str(s["handle"]) for s in chosen]
+    if not full:
+        return pack_handles(handles)
+    fast = {str(s["handle"]).lower() for s in fast_sources(chosen)}
+    first = [h for h in handles if h.lower() in fast]
+    rest = sorted((h for h in handles if h.lower() not in fast), key=lambda h: (_mark(cursors, h), h.lower()))
+    return pack_handles(first) + pack_handles(rest, keep_order=True)
+
+
+def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_s: int = LOOKBACK_S,
+              key: Any = None) -> int:
     """Where one packed query starts reading.
 
     A backfill or the safety sweep (lookback_s above 30 min) reads its whole window. Otherwise the query
@@ -156,7 +206,7 @@ def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_
     floor = now_s - CATCHUP_MAX_S
     marks: list[int] = []
     for h in handles:
-        raw = cursors.get(_cursor_key(h))
+        raw = cursors.get((key or _cursor_key)(h))
         try:
             marks.append(int(float(raw)))
         except (TypeError, ValueError):
@@ -171,14 +221,17 @@ def pages_for(since: int, now_s: int, until: int | None = None) -> int:
     return MAX_PAGES if (until or now_s) - since <= LOOKBACK_S + OVERLAP_S else CATCHUP_PAGES
 
 
-def _read(api_key: str, query: str, max_pages: int, timeout: float) -> dict[str, Any]:
+def _read(api_key: str, query: str, max_pages: int, timeout: float,
+          waits_503: tuple[float, ...] = RETRY_WAITS) -> dict[str, Any]:
     """One search, newest first, up to max_pages pages of 20.
-    {pages, calls, tweets, failed, stop (402), capped, oldest (unix s of the oldest post read)}."""
+    {pages, calls, tweets, failed, stop (402), capped, oldest (unix s of the oldest post read)}.
+    waits_503: the in-place waits before trying a 503 again (the sweep passes none: it retries later itself)."""
     out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "status": None, "stop": "",
                            "capped": False, "oldest": None}
     cursor = ""
     for page_no in range(max_pages):
-        status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout)
+        status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout,
+                                 waits_503=waits_503)
         if status == 402:
             out["stop"] = out["failed"] = "402 Credits is not enough — X lane off"
             break
@@ -308,6 +361,51 @@ def normalize_x(pages: list[dict[str, Any]], sources: list[SourceRec]) -> list[R
     return rows
 
 
+def _rank(src: SourceRec | dict[str, Any] | None) -> int:
+    return TIER_RANK.get(str((src or {}).get("tier") or ""), -1)
+
+
+def normalize_retweets(pages: list[dict[str, Any]], aggregators: dict[str, SourceRec],
+                       sources: list[SourceRec]) -> list[RawItem]:
+    """The trusted aggregators' native retweets as the original posts (round 3).
+
+    Each retweet becomes the post it repeats: its author, text, time and URL, key "x:<original id>", so it dedupes
+    against the same post read from its author. Its trust is the higher of the aggregator's and the author's: a
+    source row for the author at least as trusted as the aggregator is used (its tier, speaker and team), else the
+    aggregator's row. via_account names the aggregator, via_url the retweet. The aggregator's choice to retweet
+    stands for the reply and org-account rules: a retweeted reply is kept, and a multi-game org's post is not held
+    to its VALORANT filter (the prefilter still drops other games)."""
+    by_handle = {str(s["handle"]).lower(): s for s in _x_sources(sources)}
+    rows: list[RawItem] = []
+    seen: set[str] = set()
+    for page in pages or []:
+        for t in (page or {}).get("tweets") or []:
+            if not isinstance(t, dict):
+                continue
+            by = str((t.get("author") or {}).get("userName") or "")
+            agg = aggregators.get(by.lower())
+            rt = t.get("retweeted_tweet")
+            if agg is None or not isinstance(rt, dict):
+                continue
+            oid = str(rt.get("id") or "")
+            author = str((rt.get("author") or {}).get("userName") or "")
+            if not oid or not author or oid in seen or author.lower() == by.lower():
+                continue                    # a retweet of his own post: his own search reads it
+            seen.add(oid)
+            own = by_handle.get(author.lower())
+            src = own if own is not None and _rank(own) >= _rank(agg) else agg
+            item = normalize_tweet(rt, src)
+            if item is None:
+                continue
+            when = parse_when(t.get("createdAt"))
+            item["via_account"] = str(agg["handle"])
+            item["via_key"] = str(agg.get("key") or agg.get("id") or f"x:{agg['handle']}")
+            item["via_url"] = str(t.get("url") or f"https://x.com/{by}/status/{t.get('id')}")
+            item["retweeted_at"] = iso(when) if when else ""
+            rows.append(item)
+    return rows
+
+
 def _pace() -> None:
     """Space requests at least MIN_GAP_S apart."""
     wait = MIN_GAP_S - (_clock() - _last_request["at"])
@@ -324,10 +422,11 @@ def _retry_after(r: Any, default: float) -> float:
         return float(default)
 
 
-def _get(url: str, api_key: str, params: dict[str, Any], timeout: float) -> tuple[int | None, Any, str]:
+def _get(url: str, api_key: str, params: dict[str, Any], timeout: float,
+         waits_503: tuple[float, ...] = RETRY_WAITS) -> tuple[int | None, Any, str]:
     """(status, json, error). Retries a 429 (too many requests a second) after 1, 2 and 4 s or its
-    Retry-After, and a 503 after 5 s, then 10 s. Never retries a 402."""
-    waits = list(RETRY_WAITS)
+    Retry-After, and a 503 after each of waits_503 (5 s, then 10 s). Never retries a 402."""
+    waits = list(waits_503)
     rate_waits = list(RATE_WAITS)
     while True:
         _pace()
@@ -375,17 +474,25 @@ def _settle(settle_s: float) -> None:
 
 def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: datetime,
               cursors: dict[str, str], timeout: float = 20.0, budget_s: float = 100.0,
-              settle_s: float = 12.0, lookback_s: int = LOOKBACK_S) -> CollectResult:
+              settle_s: float = 12.0, lookback_s: int = LOOKBACK_S,
+              aggregators: list[str] | None = None) -> CollectResult:
     """Fast sweep (priority "fast" sources) when full is False; every enabled X source when True.
     cursors holds one watermark per handle ("x:<handle lower>" -> unix seconds of the last good read)
     and, for a read the page cap cut short, the stretch it did not reach ("xhole:<handle lower>").
     lookback_s above 30 min is a backfill or the safety sweep: every query reads back that far.
     Each query reads from its handles' watermarks (up to 24 h back after a gap), with 20 pages instead
-    of 5 when the window is longer than 30 min; full sweeps then re-read the capped stretches."""
+    of 5 when the window is longer than 30 min; full sweeps then re-read the capped stretches.
+    aggregators (setting trustedAggregators): enabled X handles whose native retweets are read first, every sweep,
+    by one filter:nativeretweets query with its own watermarks ("xrt:<handle lower>"); see normalize_retweets.
+    A query that fails with a 503, a 5xx or a timeout is tried again later in the sweep (SWEEP_RETRY_WAITS), then
+    in halves, then its fast-tier handles one by one; result["retries"] counts the retries, result["recovered"]
+    the queries a retry saved."""
     chosen = _x_sources(sources) if full else fast_sources(sources)
     out_cursors = dict(cursors or {})
     result: CollectResult = {"items": [], "stats": [], "spend": [], "errors": [], "cursors": out_cursors}
-    if not chosen:
+    every = {str(s["handle"]).lower(): s for s in _x_sources(sources)}
+    aggs = {h: every[h] for h in dict.fromkeys(str(a).lstrip("@").lower() for a in aggregators or []) if h in every}
+    if not chosen and not aggs:
         return result
     if not api_key:
         result["errors"].append({"source": "x", "error": "no twitterapi.io key: X lane off"})
@@ -393,52 +500,112 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     now_s = int(now.timestamp())
     at = iso(now)
     by_handle = {str(s["handle"]).lower(): s for s in chosen}
-    batches = pack_handles([s["handle"] for s in chosen])
-    calls = tweets = 0
-    pages_all: list[dict[str, Any]] = []
+    fast_set = {str(s["handle"]).lower() for s in fast_sources(chosen)} if full else set(by_handle)
+    jobs: list[dict[str, Any]] = []
+    for pack in pack_handles([str(s["handle"]) for s in aggs.values()], MAX_QUERY_CHARS - len(RT_FILTER)):
+        jobs.append({"handles": pack, "rt": True, "n": 0, "part": "", "tries": 0})
+    for n, pack in enumerate(sweep_packs(chosen, out_cursors, full=full), 1):
+        jobs.append({"handles": pack, "rt": False, "n": n, "part": "", "tries": 0})
+    n_queries = sum(1 for j in jobs if not j["rt"])
+    tally = {"calls": 0, "tweets": 0, "retries": 0, "recovered": 0, "singles": 0}
+    pages_x: list[dict[str, Any]] = []
+    pages_rt: list[dict[str, Any]] = []
     status_of: dict[str, tuple[bool, str | None]] = {}
     stop_reason = ""
     _settle(settle_s)
     started = _clock()
-    for bi, handles in enumerate(batches):
-        if stop_reason:
-            break
+    queue = list(jobs)
+    waiting: list[tuple[float, int, dict[str, Any]]] = []
+    seq = 0
+
+    def label(job: dict[str, Any]) -> str:
+        if job["rt"]:
+            return "x:retweets"
+        return f"x:query{job['n']}" + (f"{job['part']}" if job["part"] else "")
+
+    def give_up(job: dict[str, Any], handles: list[str], why: str) -> None:
+        if not handles:
+            return
+        what = "retweet watermark" if job["rt"] else "watermark"
+        who = (f"{len(handles)} handles keep their {what}s" if len(handles) != 1
+               else f"@{handles[0]} keeps its {what}")
+        result["errors"].append({"source": label(job), "error": f"{why} ({who}; the next sweep reads the gap)"})
+        if not job["rt"]:
+            for h in handles:
+                status_of[h.lower()] = (False, why)
+
+    while queue or waiting:
         if _clock() - started > budget_s:
-            stop_reason = f"X sweep stopped after {int(budget_s)} s; {len(batches) - bi} queries left for the next tick"
-            result["errors"].append({"source": "x", "error": stop_reason})
+            left = sum(1 for j in queue if not j["rt"] and not j["tries"] and not j["part"])
+            if left:
+                stop_reason = f"X sweep stopped after {int(budget_s)} s; {left} queries left for the next tick"
+                result["errors"].append({"source": "x", "error": stop_reason})
             break
-        since = since_for(handles, out_cursors, now_s, lookback_s)
+        if queue:
+            job = queue.pop(0)
+        else:
+            waiting.sort(key=lambda w: (w[0], w[1]))
+            ready_at, _, job = waiting[0]
+            wait = ready_at - _clock()
+            if wait > 0 and _clock() - started + wait > budget_s:
+                break                                          # the retries left wait for the next sweep
+            waiting.pop(0)
+            if wait > 0:
+                _sleep(wait)
+        key = _rt_cursor_key if job["rt"] else _cursor_key
+        since = since_for(job["handles"], out_cursors, now_s, lookback_s, key=key)
         max_pages = pages_for(since, now_s)
-        got = _read(api_key, build_query(handles, since), max_pages, timeout)
-        calls += got["calls"]
-        tweets += got["tweets"]
-        failed = got["failed"]
+        got = _read(api_key, build_query(job["handles"], since, retweets=job["rt"]), max_pages, timeout, waits_503=())
+        tally["calls"] += got["calls"]
+        tally["tweets"] += got["tweets"]
+        (pages_rt if job["rt"] else pages_x).extend(got["pages"])
         if got["stop"]:
             stop_reason = got["stop"]
             result["errors"].append({"source": "x", "error": stop_reason})
-        elif failed:
-            result["errors"].append({"source": f"x:query{bi + 1}",
-                                     "error": f"{failed} ({len(handles)} handles keep their watermarks; the next "
-                                              f"sweep reads the gap)"})
-        if got["capped"]:
-            result["errors"].append({"source": f"x:query{bi + 1}",
+            break
+        if got["failed"]:
+            job = dict(job, tries=job["tries"] + 1, last=got["failed"])
+            if got["status"] not in RETRYABLE or job["tries"] >= SWEEP_TRIES:
+                give_up(job, job["handles"], got["failed"])
+                continue
+            parts, dropped = _retry_parts(job, fast_set, SINGLES_MAX - tally["singles"])
+            tally["singles"] += sum(1 for pt in parts if pt["part"].startswith(":"))
+            give_up(job, dropped, got["failed"])
+            for pt in parts:
+                seq += 1
+                waiting.append((_clock() + SWEEP_RETRY_WAITS[job["tries"] - 1], seq, pt))
+            tally["retries"] += 1
+            continue
+        if job["tries"]:
+            tally["recovered"] += 1
+        if got["capped"] and not job["rt"]:
+            result["errors"].append({"source": label(job),
                                      "error": f"page cap hit: {max_pages} pages of 20; the older posts in the window "
                                               f"are queued and read on the next full sweeps"})
-        pages_all.extend(got["pages"])
-        for h in handles:
-            status_of[h.lower()] = (not failed, failed or None)
-            if not failed:
-                out_cursors[_cursor_key(h)] = str(now_s)
+        for h in job["handles"]:
+            out_cursors[key(h)] = str(now_s if got["tweets"] else max(_num(out_cursors.get(key(h))), now_s - EMPTY_HOLD_S))
+            if not job["rt"]:
+                status_of[h.lower()] = (True, None)
                 if got["capped"]:
                     _add_hole(out_cursors, h, since, got["oldest"] or now_s)
+    for _, _, job in waiting:
+        give_up(job, job["handles"], str(job.get("last") or "not read this tick"))
     if full and not stop_reason:
-        waiting = [s["handle"] for s in chosen if _hole_key(s["handle"]) in (cursors or {})]   # from earlier sweeps
-        hole = _fill_holes(api_key, waiting, out_cursors, now_s, timeout, budget_s - (_clock() - started))
-        calls += hole["calls"]
-        tweets += hole["tweets"]
-        pages_all.extend(hole["pages"])
+        waiting_holes = [s["handle"] for s in chosen if _hole_key(s["handle"]) in (cursors or {})]
+        hole = _fill_holes(api_key, waiting_holes, out_cursors, now_s, timeout, budget_s - (_clock() - started))
+        tally["calls"] += hole["calls"]
+        tally["tweets"] += hole["tweets"]
+        pages_x.extend(hole["pages"])
         result["errors"].extend(hole["errors"])
-    items = normalize_x(pages_all, chosen)
+    items = normalize_x(pages_x, chosen)
+    if aggs:
+        known = {it["key"]: it for it in items}
+        for it in normalize_retweets(pages_rt, aggs, sources):
+            if it["key"] in known:                      # read from its author this sweep too: one item
+                known[it["key"]].setdefault("via_account", it["via_account"])
+            else:
+                items.append(it)
+                known[it["key"]] = it
     per_source: dict[str, int] = {}
     for it in items:
         per_source[str(it["author"]).lower()] = per_source.get(str(it["author"]).lower(), 0) + 1
@@ -448,9 +615,37 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
                             "items": per_source.get(h, 0)}
         result["stats"].append(stat)
     result["items"] = items
-    if calls:
-        result["spend"].append({"purpose": "x", "usd": round((calls + tweets) * USD_PER_UNIT, 6), "n": calls})
+    result["retries"] = tally["retries"]             # type: ignore[typeddict-unknown-key]
+    result["recovered"] = tally["recovered"]         # type: ignore[typeddict-unknown-key]
+    result["queries"] = n_queries                    # type: ignore[typeddict-unknown-key]
+    if tally["calls"]:
+        result["spend"].append({"purpose": "x", "usd": round((tally["calls"] + tally["tweets"]) * USD_PER_UNIT, 6),
+                                "n": tally["calls"]})
     return result
+
+
+def _num(raw: Any) -> int:
+    try:
+        return int(float(raw))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _retry_parts(job: dict[str, Any], fast_set: set[str], singles_left: int) -> tuple[list[dict[str, Any]], list[str]]:
+    """What a failed query tries next: the same query after its first failure; two halves after its second (smaller
+    OR groups); after its third, each fast-tier handle on its own (up to singles_left), the others waiting for the
+    next sweep. Returns (queries to try, handles given up for this sweep). A retweet query is retried whole."""
+    hs = list(job["handles"])
+    tries = int(job["tries"])
+    if tries <= 1 or job["rt"] or (len(hs) == 1 and tries < SWEEP_TRIES):
+        return [job], []
+    if tries == 2:
+        mid = (len(hs) + 1) // 2
+        base = job["part"] or ""
+        return [dict(job, handles=hs[:mid], part=base + "a"), dict(job, handles=hs[mid:], part=base + "b")], []
+    fast = [h for h in hs if h.lower() in fast_set][:max(0, singles_left)]
+    rest = [h for h in hs if h not in fast]
+    return [dict(job, handles=[h], part=":" + h) for h in fast], rest
 
 
 def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s: int, timeout: float,

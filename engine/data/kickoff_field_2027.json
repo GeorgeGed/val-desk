@@ -1,0 +1,384 @@
+{
+ "year": 2027,
+ "qualifiers_until": "2027-01-11",
+ "about": "The 2027 VCT Kickoff field (ROUND3 contract 7): George's logo pack seed/logos-kickoff-2027, 18 Dec 2026. 32 partner teams, 11 qualified, 12 still in contention. File name = team name. desk/results.covered uses it for Kickoff qualifier and LCQ series; aliases are vlr.gg and roster spellings. qualifiers_until: the first 2027 Kickoff (Pacific, 11 Jan in George's Q1 2027 calendar); after it the triage rule for qualifier results switches itself off.",
+ "teams": [
+  {
+   "name": "100 Thieves",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/100-Thieves.png"
+  },
+  {
+   "name": "G2 Esports",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/G2-Esports.png"
+  },
+  {
+   "name": "KRÜ Visa",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/KRÜ-Visa.png",
+   "aliases": [
+    "KRÜ Esports",
+    "KRU Esports",
+    "KRÜ"
+   ]
+  },
+  {
+   "name": "LOUD",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/LOUD.png"
+  },
+  {
+   "name": "Leviatán Esports",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/Leviatán-Esports.png",
+   "aliases": [
+    "LEVIATÁN",
+    "Leviatan"
+   ]
+  },
+  {
+   "name": "MIBR",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/MIBR.png"
+  },
+  {
+   "name": "NRG",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/NRG.png",
+   "aliases": [
+    "NRG Esports"
+   ]
+  },
+  {
+   "name": "Sentinels",
+   "group": "partner",
+   "region": "americas",
+   "logo": "01-Partners/Americas/Sentinels.png"
+  },
+  {
+   "name": "All Gamers",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/All-Gamers.png"
+  },
+  {
+   "name": "Bilibili Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/Bilibili-Gaming.png",
+   "aliases": [
+    "BLG"
+   ]
+  },
+  {
+   "name": "EDward Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/EDward-Gaming.png",
+   "aliases": [
+    "EDG"
+   ]
+  },
+  {
+   "name": "JD Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/JD-Gaming.png",
+   "aliases": [
+    "JDG"
+   ]
+  },
+  {
+   "name": "TYLOO Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/TYLOO-Gaming.png",
+   "aliases": [
+    "TYLOO"
+   ]
+  },
+  {
+   "name": "Trace Esports",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/Trace-Esports.png"
+  },
+  {
+   "name": "Weibo Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/Weibo-Gaming.png"
+  },
+  {
+   "name": "Xi Lai Gaming",
+   "group": "partner",
+   "region": "china",
+   "logo": "01-Partners/China/Xi-Lai-Gaming.png",
+   "aliases": [
+    "XLG"
+   ]
+  },
+  {
+   "name": "BBL Esports",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/BBL-Esports.png"
+  },
+  {
+   "name": "FUT Esports",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/FUT-Esports.png"
+  },
+  {
+   "name": "Fnatic",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Fnatic.png"
+  },
+  {
+   "name": "Gentle Mates",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Gentle-Mates.png"
+  },
+  {
+   "name": "Karmine Corp",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Karmine-Corp.png"
+  },
+  {
+   "name": "Team Heretics",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Team-Heretics.png"
+  },
+  {
+   "name": "Team Liquid",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Team-Liquid.png"
+  },
+  {
+   "name": "Team Vitality",
+   "group": "partner",
+   "region": "emea",
+   "logo": "01-Partners/EMEA/Team-Vitality.png"
+  },
+  {
+   "name": "Crazy Raccoon",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/Crazy-Raccoon.png"
+  },
+  {
+   "name": "FULL SENSE",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/FULL-SENSE.png"
+  },
+  {
+   "name": "GAM Esports",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/GAM-Esports.png"
+  },
+  {
+   "name": "Gen.G",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/Gen.G.png",
+   "aliases": [
+    "Gen.G Esports"
+   ]
+  },
+  {
+   "name": "Paper Rex",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/Paper-Rex.png"
+  },
+  {
+   "name": "Rex Regum Qeon",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/Rex-Regum-Qeon.png",
+   "aliases": [
+    "RRQ"
+   ]
+  },
+  {
+   "name": "T1",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/T1.png"
+  },
+  {
+   "name": "ZETA DIVISION",
+   "group": "partner",
+   "region": "pacific",
+   "logo": "01-Partners/Pacific/ZETA-DIVISION.png"
+  },
+  {
+   "name": "2GAME Esports",
+   "group": "qualified",
+   "region": "americas",
+   "logo": "02-Qualified/Americas/2GAME-Esports.png"
+  },
+  {
+   "name": "Shopify Rebellion Black",
+   "group": "qualified",
+   "region": "americas",
+   "logo": "02-Qualified/Americas/Shopify-Rebellion-Black.png",
+   "aliases": [
+    "SRB"
+   ]
+  },
+  {
+   "name": "Dragon Ranger Gaming",
+   "group": "qualified",
+   "region": "china",
+   "logo": "02-Qualified/China/Dragon-Ranger-Gaming.png"
+  },
+  {
+   "name": "Nova Esports",
+   "group": "qualified",
+   "region": "china",
+   "logo": "02-Qualified/China/Nova-Esports.png"
+  },
+  {
+   "name": "Barça Esports",
+   "group": "qualified",
+   "region": "emea",
+   "logo": "02-Qualified/EMEA/Barça-Esports.png",
+   "aliases": [
+    "Barça eSports",
+    "FC Barcelona eSports"
+   ]
+  },
+  {
+   "name": "Galatasaray Esports",
+   "group": "qualified",
+   "region": "emea",
+   "logo": "02-Qualified/EMEA/Galatasaray-Esports.png"
+  },
+  {
+   "name": "Mandatory",
+   "group": "qualified",
+   "region": "emea",
+   "logo": "02-Qualified/EMEA/Mandatory.png"
+  },
+  {
+   "name": "Mix My Miks",
+   "group": "qualified",
+   "region": "emea",
+   "logo": "02-Qualified/EMEA/Mix-My-Miks.png"
+  },
+  {
+   "name": "QT DIG∞",
+   "group": "qualified",
+   "region": "pacific",
+   "logo": "02-Qualified/Pacific/QT-DIG∞.png",
+   "aliases": [
+    "QT DIG"
+   ]
+  },
+  {
+   "name": "VARREL",
+   "group": "qualified",
+   "region": "pacific",
+   "logo": "02-Qualified/Pacific/VARREL.png"
+  },
+  {
+   "name": "Xipto Esports",
+   "group": "qualified",
+   "region": "pacific",
+   "logo": "02-Qualified/Pacific/Xipto-Esports.png"
+  },
+  {
+   "name": "9z Globant",
+   "group": "contention",
+   "region": "americas",
+   "logo": "03-Still-in-Contention/Americas/9z-Globant.png",
+   "aliases": [
+    "9z Team",
+    "9z"
+   ]
+  },
+  {
+   "name": "ELEVATE",
+   "group": "contention",
+   "region": "americas",
+   "logo": "03-Still-in-Contention/Americas/ELEVATE.png"
+  },
+  {
+   "name": "LEONES",
+   "group": "contention",
+   "region": "americas",
+   "logo": "03-Still-in-Contention/Americas/LEONES.png"
+  },
+  {
+   "name": "YFP",
+   "group": "contention",
+   "region": "americas",
+   "logo": "03-Still-in-Contention/Americas/YFP.png"
+  },
+  {
+   "name": "A-Team",
+   "group": "contention",
+   "region": "china",
+   "logo": "03-Still-in-Contention/China/A-Team.png"
+  },
+  {
+   "name": "Any Questions Gaming",
+   "group": "contention",
+   "region": "china",
+   "logo": "03-Still-in-Contention/China/Any-Questions-Gaming.png"
+  },
+  {
+   "name": "Unsettled Resentment",
+   "group": "contention",
+   "region": "china",
+   "logo": "03-Still-in-Contention/China/Unsettled-Resentment.png"
+  },
+  {
+   "name": "Victory No Limits Gaming",
+   "group": "contention",
+   "region": "china",
+   "logo": "03-Still-in-Contention/China/Victory-No-Limits-Gaming.png"
+  },
+  {
+   "name": "Kryon Esports",
+   "group": "contention",
+   "region": "pacific",
+   "logo": "03-Still-in-Contention/Pacific/Kryon-Esports.png"
+  },
+  {
+   "name": "MeatZn",
+   "group": "contention",
+   "region": "pacific",
+   "logo": "03-Still-in-Contention/Pacific/MeatZn.png"
+  },
+  {
+   "name": "Revenant XSpark",
+   "group": "contention",
+   "region": "pacific",
+   "logo": "03-Still-in-Contention/Pacific/Revenant-XSpark.png"
+  },
+  {
+   "name": "Sharper Esports",
+   "group": "contention",
+   "region": "pacific",
+   "logo": "03-Still-in-Contention/Pacific/Sharper-Esports.png"
+  }
+ ]
+}

@@ -9,6 +9,9 @@ Deterministic rules on top of the model's verdicts:
     naming its subject: that is their own announcement, confirmed (round 2, draft 180).
   - A signal (or discovery) source stays a lead: its score is capped below draft_min_score unless the
     post relays a report (credits, a quoted post, an X status link or a news-site link; §4 gate 20).
+    Round 3: discovery posts (Reddit, the VLR forum) may draft while the setting discoveryDrafts is on.
+  - Round 3: a Kickoff qualifier or LCQ series result from a news page or a team is a REPORT while the
+    qualifiers run (news/field.py); a quote a trusted aggregator relays is a Quotes-tab draft (verdict "quote").
 """
 from __future__ import annotations
 
@@ -21,7 +24,8 @@ from ._text import has_word
 from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFICIAL_RELAY, _X_STATUS, account_is_about,
                         clean_name, handle_of)
 from .claude import ClaudeError, call_tool
-from .prefilter import split_title
+from . import field as news_field
+from .prefilter import grievance, split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
 from .roster import find_person, find_team, resolve_subjects, team_names_of
@@ -149,6 +153,103 @@ _SEEDS = re.compile(r"\bseed(?:s|ed|ing)?\b|\bstandings\b|\bbye\b|\b(?:won|wins|
                     r"|\bfinish(?:es|ed|ing)?\s+(?:at\s+the\s+)?(?:top|first|1st)\b|順位|classifica\w*|clasificaci\w*", re.I)
 
 
+# Intake lane, round 3 (18 Dec 2026). The Kickoff qualifiers and LCQs are the VCT's only matches this off-season, and
+# RocketBullets posted every series while triage threw them away as match_chatter: "YFP DEFEAT LEONES ... THEY ARE IN
+# GRAND FINALS", "LEONES DEFEAT ELEVATE ... LATAM NORTH IS GOING TO GRAND FINALS", "YFP DEFEAT ELEVATE". While the
+# qualifiers run (news/field.py), a news page's or a team's series result is a REPORT when it names a team still in
+# contention and no partner team (partners play no qualifiers, so FUT's and BBL's TESFED Turkish Cup and T1's Red
+# Bull Home Ground matches stay chatter), or names the qualifier itself and a team of the field that is not a partner.
+# One map ("9Z GLOBANT TAKE MAP 1 OF LATAM FINALS") is still the results lane's.
+_SERIES_RESULT = re.compile(
+    r"\b(?:defeat(?:s|ed)?|beat(?:s|en)?|sweep(?:s|ing)?|swept|reverse[- ]sweep\w*|eliminat\w*|knocked\s+out|"
+    r"advance[sd]?|(?:take|takes|took|win|wins|won)\s+the\s+series|(?:grand|upper|lower)\s+finals?|qualif\w*)\b", re.I)
+_ONE_MAP = re.compile(r"\b(?:take|takes|took|win|wins|won|grab\w*|steal\w*)\s+map\s+[1-5]\b"
+                      r"|\bmap\s+[1-5]\s+(?:of|to|goes)\b", re.I)
+_WHOLE_SERIES = re.compile(r"\b(?:defeat\w*|beat(?:s|en)?|series|sweep\w*|swept)\b", re.I)
+_QUALIFIER_NAMED = re.compile(r"\b(?:lcq|last\s+chance|qualifiers?|latam\s+(?:north\s+|south\s+)?finals?)\b", re.I)
+QUALIFIER_RESULT_SCORE = 55
+
+
+def qualifier_series(text: str, posted_at: Any = None) -> str:
+    """The first team the post names (the winner, in a reporter's "YFP DEFEAT LEONES") when the post is a Kickoff
+    qualifier or LCQ series result, while the qualifiers run; "" otherwise."""
+    if not news_field.qualifiers_open(posted_at):
+        return ""
+    words = re.split(r"\n\nQuoting @", text or "")[0]
+    if not _SERIES_RESULT.search(words):
+        return ""
+    if _ONE_MAP.search(words) and not _WHOLE_SERIES.search(words):
+        return ""
+    named = news_field.named_in(words)
+    if not named or any(g == "partner" for _, g in named):
+        return ""
+    if any(g == "contention" for _, g in named) or _QUALIFIER_NAMED.search(words):
+        return named[0][0]
+    return ""
+
+
+# Round 3: a quote a trusted aggregator relays (setting trustedAggregators) is a Quotes-tab draft (ROUND3 contract 6):
+# saadhak on LEVIATÁN 2027 and lukxo on SEN canezerra were rejected as interview_without_event. The words must be
+# in quote marks, in English and long enough to be a statement (12+ words); a non-English quote stays a news post.
+_QUOTE_PASSAGE = re.compile(r"[\"“]([^\"”]{30,})[\"”]?")
+QUOTE_MIN_WORDS = 12
+QUOTE_SCORE = 50
+# A player's complaint about an event, its organiser or Riot is news (George, 1 Oct: player drama is caught by the
+# desk itself). The prefilter lets it through (news/prefilter.py grievance); triage called @totallynotbalax's post on
+# what LCQ prize money leaves players after costs "opinion" on 17 Dec, so a rejected one is a STATEMENT at this score.
+GRIEVANCE_SCORE = 45
+
+
+def via_aggregator(item: RawItem, aggregators: Any) -> str:
+    """The aggregator (as configured) that posted or retweeted this item, or ""."""
+    aggs = {str(a).strip().lstrip("@").lower(): str(a).strip().lstrip("@") for a in aggregators or [] if str(a).strip()}
+    for who in (item.get("via_account"), item.get("author")):
+        w = str(who or "").strip().lstrip("@").lower()
+        if w and w in aggs:
+            return aggs[w]
+    return ""
+
+
+def relays_quote(item: RawItem, text: str, aggregators: Any) -> bool:
+    if not via_aggregator(item, aggregators):
+        return False
+    lang = str(item.get("lang") or "").lower()
+    if lang and lang not in ("en", "und", "zxx", "qme", "qht"):
+        return False
+    own = re.split(r"\n\nQuoting @", text or "")[0]
+    return any(len(m.group(1).split()) >= QUOTE_MIN_WORDS for m in _QUOTE_PASSAGE.finditer(own))
+
+
+def headline_of(raw: dict[str, Any]) -> str:
+    """The verdict's plain English sentence: no line breaks, at most 140 characters."""
+    return re.sub(r"\s+", " ", str(raw.get("headline") or "")).strip()[:140]
+
+
+_ENGLISH_LANGS = ("en", "und", "zxx", "qme", "qht", "")
+_TRAILING_QUOTE = re.compile(r"\s*[:,\u2013\u2014-]?\s*[\"'\u201c\u2018\u00ab][^\"'\u201c\u201d\u2018\u2019\u00ab\u00bb]+[\"'\u201d\u2019\u00bb]\s*$")
+_NON_LATIN = re.compile(r"[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u3000-\u303F\uFF00-\uFFEF]")
+
+
+def fallback_title(verdict: dict[str, Any] | None, item: RawItem, limit: int = 120) -> str:
+    """A card title when the writer gave none (round 3: #393 Turkish, #405, #412 and #415 Portuguese, each the post's
+    own first line): triage's English headline, else the post's first line when the post is English, else
+    "Post by @author"."""
+    head = headline_of(verdict or {})
+    lang = str(item.get("lang") or "").lower()
+    if head and lang not in _ENGLISH_LANGS:
+        # triage keeps a quote in the post's language at the end of its English headline (#415, 16 Dec: "artzin says
+        # he feels no pressure replacing erde at LOUD: 'Não me importa'"): the title drops it
+        head = _TRAILING_QUOTE.sub("", head).strip() or head
+    if head:
+        return head[:limit]
+    title, body = split_title(item)
+    first = next((ln.strip() for ln in (title or body or "").splitlines() if ln.strip()), "")
+    if first and lang in _ENGLISH_LANGS and not _NON_LATIN.search(first):
+        return first[:limit]
+    who = str(item.get("author") or "").strip()
+    return (f"Post by @{who.lstrip('@')}" if who and item.get("lane") == "x" else f"Post by {who}" if who else "Post")[:limit]
+
+
 def first_in_a_match(text: str) -> bool:
     """A post that presents a match as a first, a debut, a streak or a record, and is not a seed, a table, a
     qualification or a title (those are news for every team)."""
@@ -156,9 +257,10 @@ def first_in_a_match(text: str) -> bool:
     return bool(_FIRST.search(t) and _MATCH.search(t) and not _SEEDS.search(t) and not _QUALIFY.search(t))
 
 
-def famous_lineup(person: Any, team: Any, text: str, idx: RosterIndex, extra_teams: Any = ()) -> bool:
+def famous_lineup(person: Any, team: Any, text: str, idx: RosterIndex, extra_teams: Any = (), when: Any = None) -> bool:
     """The story's team or person is famous (FAMOUS_TEAM_CODES, FAMOUS_PEOPLE, the setting famousTeams), or the post
-    names a famous team or star (Xipto beating Paper Rex for the first time involves a famous lineup)."""
+    names a famous team or star (Xipto beating Paper Rex for the first time involves a famous lineup). Until the
+    2027 qualifiers end, every team of the Kickoff field is famous too (ROUND3 contract 7, news/field.py)."""
     extra = {str(x).strip().lower() for x in extra_teams or [] if str(x).strip()}
     p = str(person or "").strip().lstrip("@")
     t = str(team or "").strip()
@@ -185,6 +287,10 @@ def famous_lineup(person: Any, team: Any, text: str, idx: RosterIndex, extra_tea
             flags = 0 if len(n) <= 4 else re.I      # "TH", "KC", "LOUD": as written; "Sentinels", "Paper Rex": any case
             if re.search(r"(?<![\w])" + re.escape(n) + r"(?![\w])", body, flags):
                 return True
+    if news_field.qualifiers_open(when):
+        home = str((prow or {}).get("team_code") or "")
+        if (t and news_field.in_field(t, idx)) or (home and news_field.in_field(home, idx)) or news_field.named_in(body):
+            return True
     return False
 
 
@@ -216,7 +322,8 @@ def quotes_own_account(item: RawItem, kind: str, person: Any, team: Any,
 
 def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, idx: RosterIndex,
                    min_score: int, official_accounts: dict[str, dict] | None = None,
-                   aggregator_news: bool = True, famous_teams: Any = ()) -> Verdict:
+                   aggregator_news: bool = True, famous_teams: Any = (), *, discovery_drafts: bool = True,
+                   aggregators: Any = ()) -> Verdict:
     """The model's verdict plus the deterministic rules."""
     title, body = split_title(item)
     text = "\n".join([title or "", body])
@@ -240,6 +347,15 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     if is_news and kind == "RESULT" and aggregator_news and _NOTABLE.search(text):
         kind = "REPORT"            # standings, seeding or a first (setting aggregatorNews)
         notes.append("standings, seeding or a first: a report, not a plain result")
+    winner = ""
+    if aggregator_news and tier in ("official", "trusted_report") and (kind in ("RESULT", "NONE") or not is_news) \
+            and reject in ("none", "match_chatter", "other", "question_or_speculation", "hype_or_promo"):
+        winner = qualifier_series(text, item.get("posted_at"))
+    if winner:
+        is_news, reject, kind = True, "none", "REPORT"
+        score = max(score, QUALIFIER_RESULT_SCORE)
+        raw = {**raw, "team": raw.get("team") or winner, "category": "official"}
+        notes.append("a Kickoff qualifier or LCQ series: news this off-season")
     if is_news and kind == "RESULT":
         is_news, reject = False, "match_chatter"
         notes.append("match results are the results lane's")
@@ -265,17 +381,36 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
                  and bool(_OFFICIAL_RELAY.search(re.split(r"\n\nQuoting @", text)[0])))
         if not relay:
             certainty = "reported"
-    if is_news and tier in ("signal", "discovery") and not relays_report(text) and score >= min_score:
+    # Round 3: setting discoveryDrafts (default on) lets Reddit and the VLR forum draft. Every Reddit lead of 14-18
+    # Dec scored exactly 39 under this cap, Fnatic's sale and Team Liquid's 2027 roster among them.
+    capped = tier == "signal" or (tier == "discovery" and not discovery_drafts)
+    if is_news and capped and not relays_report(text) and score >= min_score:
         score = max(0, min_score - 1)
         notes.append(f"{tier} source: a lead, not a source (score capped below {min_score})")
     if (aggregator_news and is_news and kind == "REPORT" and (raw.get("person") or raw.get("team"))
             and first_in_a_match(text)
-            and not famous_lineup(raw.get("person"), raw.get("team"), text, idx, famous_teams)):
+            and not famous_lineup(raw.get("person"), raw.get("team"), text, idx, famous_teams,
+                                  when=item.get("posted_at"))):
         is_news, reject = False, "match_chatter"
         notes.append("a first or a streak for a lineup that is not famous (George: only famous lineups)")
     if aggregator_news and is_news and kind == "REPORT" and table_only(text, raw):
         is_news, reject = False, "vague_no_event"
         notes.append("only says a table is out (the table is an image): nothing for a card to say")
+    speaker = str((src or {}).get("speaker") or "")
+    if not is_news and speaker and reject in ("question_or_speculation", "other", "interview_without_event",
+                                              "hype_or_promo") and grievance(text):
+        is_news, reject, kind = True, "none", "STATEMENT"
+        score = max(score, GRIEVANCE_SCORE)
+        raw = {**raw, "person": raw.get("person") or (src or {}).get("handle") or item.get("author")}
+        notes.append("a player's complaint about an event or Riot: news")
+    # The model names the speaker only when it calls the post news (lukxo on canezerra, Ludwig on overtime: person
+    # null, relayed_quote true); the quote writer picks the speaker itself, so the flag alone is enough.
+    quote_news = is_news
+    quote = bool(raw.get("relayed_quote")) and relays_quote(item, text, aggregators)
+    if quote:
+        is_news, reject, kind = True, "none", "STATEMENT"
+        score = max(score, QUOTE_SCORE)
+        notes.append(f"a quote @{via_aggregator(item, aggregators)} relays: a Quotes-tab draft")
     if not is_news:
         kind = "NONE" if kind not in KIND_KEEP_ON_REJECT else kind
         score = min(score, 19)
@@ -294,7 +429,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     subjects = resolve_subjects(wanted, idx, post_text=text) if wanted else []
     region = splits.region_of(raw.get("region"), text)
     others = splits.clean_others(raw.get("other_stories"), text=text, person=person, team=team,
-                                 region=region) if is_news else []
+                                 region=region) if is_news and not quote else []
     if aggregator_news and kind in TABLE_KINDS and _BRACKET.search(text):
         # One standings, bracket, seeding or qualification post is one card, however many teams it names. 14 Dec
         # replays: Hotspawn's "the group stage has concluded" made six cards, one per team through, and nandoshowww's
@@ -311,7 +446,8 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
         "key": str(item.get("key")), "is_news": is_news, "reject_reason": reject,
         "category": category_for(kind, str(raw.get("category") or "")) if is_news else "other",
         "kind": kind, "certainty": certainty, "rumor": rumor, "score": score, "subjects": subjects,
-        "region": region, "others": others, "reason": reason,
+        "region": region, "others": others, "reason": reason, "headline": headline_of(raw), "quote": quote,
+        "quote_news": bool(quote and quote_news), "qualifier": winner if is_news else "",
     }
 
 
@@ -364,5 +500,7 @@ def triage_items(api_key: str, items: list[RawItem], *, idx: RosterIndex, cfg: D
                 continue
             verdicts.append(finish_verdict(raw, it, sources.get(str(it.get("source_key") or "")), idx, min_score,
                                            cfg.get("official_accounts") or None, aggregator_news=wide,
-                                           famous_teams=cfg.get("famous_teams") or ()))
+                                           famous_teams=cfg.get("famous_teams") or (),
+                                           discovery_drafts=bool(cfg.get("discovery_drafts", True)),
+                                           aggregators=cfg.get("trusted_aggregators") or ()))
     return verdicts, spend, errors

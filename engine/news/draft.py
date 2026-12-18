@@ -20,13 +20,14 @@ from ._text import has_word, norm_event, norm_flags
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
 from .copycheck import _name_of, check_card, check_copy
+from .discovery import names_discovery
 from .eventkey import dedupe_keys, event_key
 from .market import market_line
 from .prefilter import split_title
 from .roster import find_person, written_flag
 from .prompts import (ALTS_INSTRUCTIONS, ALTS_TOOL, DRAFT_SYSTEM, DRAFT_TOOL, EVENT_PROPERTIES, LABELS,
                       REWRITE_INSTRUCTIONS, REWRITE_TOOL)
-from .triage import category_for
+from .triage import category_for, fallback_title
 from .types import DeskConfig, DraftCopy, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
 DRAFT_MAX_TOKENS = 3000
@@ -193,8 +194,7 @@ def _empty_copy(item: RawItem, verdict: Verdict | None, reason: str) -> DraftCop
     kind = (verdict or {}).get("kind") or "NONE"
     category = (verdict or {}).get("category") or category_for(kind)
     line, url = market_line(category, kind)
-    title, body = split_title(item)
-    head = _plain(title or body.split("\n")[0], 120)
+    head = _plain(fallback_title(verdict, item), 120)       # round 3: English (the verdict's headline)
     return {"caption": "", "caption_alts": [], "headline": head or "(no draft)", "title": head[:60],
             "label": "", "category": category, "rumor": bool((verdict or {}).get("rumor")),
             "score": int((verdict or {}).get("score") or 0), "kind": kind,
@@ -296,6 +296,8 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     }
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
+        if verdict.get("qualifier"):
+            payload["triage"]["qualifier"] = verdict["qualifier"]
     people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
     if people:
         payload["people"] = people
@@ -320,7 +322,13 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         why = errors[-1]["error"] if errors else "draft call failed"
         return _empty_copy(item, verdict, f"draft call failed: {why}"), spend, errors
 
-    ctx = gate_event({k: ans.get(k) for k in EVENT_PROPERTIES}, item, idx=idx, cfg=cfg, source=source,
+    ev_in = {k: ans.get(k) for k in EVENT_PROPERTIES}
+    if (verdict or {}).get("qualifier") and (ev_in.get("kind") in ("RESULT", "NONE") or not ev_in.get("is_news")):
+        # round 3: a Kickoff qualifier or LCQ series result is news this off-season, whatever Part 1 called it
+        first = next((ln.strip() for ln in body.splitlines() if ln.strip()), "")
+        ev_in.update(kind="REPORT", is_news=True, reject_reason="none", team=ev_in.get("team") or verdict["qualifier"],
+                     evidence_quote=ev_in.get("evidence_quote") or first)
+    ctx = gate_event(ev_in, item, idx=idx, cfg=cfg, source=source,
                      known_handles=known_handles, now=now, fallback_attribution=pre["attribution_line"],
                      fallback_kind=str((verdict or {}).get("kind") or ""))
     chk, hold, checks, ev2 = ctx["chk"], ctx["hold"], ctx["checks"], ctx["event"]
@@ -386,6 +394,9 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
                         evidence=" ".join([str(ev2.get("evidence_quote") or ""), str(ev2.get("action") or "")])):
         checks.append("card: " + n)
 
+    named = names_discovery(fixed)          # round 3: never Reddit or the forum in the copy
+    if named and not hold:
+        hold = f'The copy names "{named}": credit the source the post links, never Reddit or the forum.'
     rumour = bool(chk.get("rumour") or (verdict or {}).get("rumor") or _RUMOR_LABEL.search(text.split("\n\nQuoting @")[0]))
     category = category_for(kind, str((verdict or {}).get("category") or ""))
     line, url = market_line(category, kind)

@@ -69,6 +69,10 @@ class Verdict(TypedDict, total=False):
     reason: str
     region: str | None  # americas | emea | pacific | china, for news about one VCT region
     others: list[dict]  # the post's other stories (news/splits.py): kind, person, team, region, action, subjects
+    headline: str       # one plain English sentence (round 3): the board's title when no draft writes one
+    quote: bool         # an aggregator's relayed interview or stream quote: a Quotes-tab draft (ROUND3 contract 6)
+    quote_news: bool    # the post is news without the quote too: an unusable quote drafts as a news card
+    qualifier: str      # the winner, when the post is a Kickoff qualifier or LCQ series result (round 3): a REPORT
 
 
 class DraftCopy(TypedDict, total=False):
@@ -178,6 +182,8 @@ class DeskConfig(TypedDict, total=False):
                                         # a quoted post of theirs is that team's or person's own announcement
     aggregator_news: bool       # default True (xall): relayed quotes, standings and seeding, firsts are news
     famous_teams: list[str]     # setting famousTeams: teams whose firsts and streaks are news on top of the code's list
+    trusted_aggregators: list[str]  # setting trustedAggregators (round 3): their retweets are read, their quotes drafted
+    discovery_drafts: bool      # setting discoveryDrafts (round 3, default on): Reddit and VLR forum posts may draft
 
 
 class CollectResult(TypedDict):

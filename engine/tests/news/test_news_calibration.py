@@ -231,13 +231,32 @@ def test_a_first_for_a_famous_lineup_is_news(text, team, person, kind, seed_idx)
     assert v["is_news"] and v["kind"] == "REPORT"
 
 
-@pytest.mark.parametrize("text,team,kind", [
+# Round 3 (ROUND3 contract 7): until the 2027 qualifiers end, every team of the Kickoff field is a famous lineup.
+# 2GAME Esports, Mix My Miks and Galatasaray qualified for Kickoff, so their firsts are news this off-season and
+# match_chatter again once the qualifiers are over; DetonatioN FocusMe is not in the field.
+FIELD_FIRSTS = [
     ("2GAME Esports win their first game with the new roster", "2GAME Esports", "RESULT"),
-    ("DetonatioN FocusMe's new lineup wins its first match of the season", "DetonatioN FocusMe", "REPORT"),
-    ("DFM、新体制で初勝利！", "DetonatioN FocusMe", "REPORT"),
     ("Mix My Miks are on a five-game winning streak", "Mix My Miks", "REPORT"),
     ("Galatasaray ilk galibiyetini aldı! 2-0", "Galatasaray", "REPORT"),
-], ids=["2game", "dfm", "dfm-ja", "streak", "tr"])
+]
+
+
+@pytest.mark.parametrize("text,team,kind", FIELD_FIRSTS, ids=["2game", "streak", "tr"])
+def test_a_first_for_a_kickoff_field_team_is_news_until_the_qualifiers_end(text, team, kind, seed_idx):
+    assert _first(seed_idx, text, team=team, kind=kind)["is_news"]
+    after = {"key": "x:1", "lane": "x", "source_key": "x:RocketBullets", "author": "RocketBullets", "text": text,
+             "posted_at": "2027-01-20T10:00:00.000Z"}
+    src = {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report"}
+    raw = verdict("x:1", kind=kind, category="other", score=50, team=team, person=None, region=None)
+    v = triage.finish_verdict(raw, after, src, seed_idx, 40)
+    assert not v["is_news"] and v["reject_reason"] == "match_chatter"
+
+
+@pytest.mark.parametrize("text,team,kind", [
+    ("DetonatioN FocusMe's new lineup wins its first match of the season", "DetonatioN FocusMe", "REPORT"),
+    ("DFM、新体制で初勝利！", "DetonatioN FocusMe", "REPORT"),
+    ("Sakura Esports win their first game with the new roster", "Sakura Esports", "RESULT"),
+], ids=["dfm", "dfm-ja", "outside-the-field"])
 def test_a_first_for_any_other_lineup_is_match_chatter(text, team, kind, seed_idx):
     v = _first(seed_idx, text, team=team, kind=kind)
     assert not v["is_news"] and v["reject_reason"] == "match_chatter" and v["score"] <= 19

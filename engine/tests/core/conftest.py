@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import news.discovery
 import news.draft
 import news.eventkey
 import news.lptransfers
@@ -87,6 +88,7 @@ class FakeNews:
         self.clip_statuses: list[int] = []   # final answers (after news.x's own retries) before the 200s
         self.clip_views: dict[str, dict] = {}   # tweet id -> {views, likes, reposts} the views lookup answers
         self.lookup_statuses: list[int] = []    # failed answers of the views lookup before the 200s
+        self.articles: dict[str, dict] = {}     # url -> what news.discovery.read_article finds there
 
     # the Clips lane's network (desk/clips.py): no X search finds a video unless a test adds one
     def clip_search(self, api_key, query, query_type, cursor=""):
@@ -132,9 +134,9 @@ class FakeNews:
             raise RuntimeError(f"{name} is down (key sk-ant-test-key-123456)")
 
     # x
-    def collect_x(self, api_key, sources, *, full, now, cursors, timeout=20.0, lookback_s=None):
+    def collect_x(self, api_key, sources, *, full, now, cursors, timeout=20.0, lookback_s=None, aggregators=None):
         self.calls["collect_x"].append({"full": full, "sources": len(sources), "cursors": dict(cursors),
-                                        "lookback_s": lookback_s})
+                                        "lookback_s": lookback_s, "aggregators": list(aggregators or [])})
         self._boom("collect_x")
         return {"items": list(self.x_items),
                 "stats": [{"key": s["key"], "ok": True, "at": iso(now), "error": None, "items": 0} for s in sources[:2]],
@@ -175,6 +177,12 @@ class FakeNews:
         return self._source("lptransfers", sources)
 
     # prefilter
+    def read_article(self, url, get=None):
+        """news.discovery's article read (round 3): offline unless a test sets articles[url]."""
+        self.calls["read_article"].append(url)
+        got = self.articles.get(url)
+        return (dict(got), "") if got else (None, "offline in tests")
+
     def prefilter(self, item, *, now, blocked, source, max_age_hours=24.0):
         self.calls["prefilter"].append(item["key"])
         if "giveaway" in (item.get("text") or "").lower():
@@ -315,6 +323,7 @@ def fake(monkeypatch) -> FakeNews:
                        (news.vlrforum, ("collect_vlrforum",)), (news.reddit, ("collect_reddit",)),
                        (news.riotnews, ("collect_riot",)), (news.lptransfers, ("collect_lptransfers",)),
                        (news.prefilter, ("prefilter",)), (news.triage, ("triage_items",)),
+                       (news.discovery, ("read_article",)),
                        (news.draft, ("write_draft", "write_alts")), (news.samestory, ("same_story",)),
                        (news.eventkey, ("dedupe_keys", "event_key", "is_follow_up", "dedupe_parts",
                                         "dedupe_decision")),
