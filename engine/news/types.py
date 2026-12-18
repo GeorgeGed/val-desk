@@ -121,6 +121,7 @@ class PhotoChoice(TypedDict, total=False):
     # Added by the news port (optional)
     card_type: str              # "" (the person) | "group" (team shot) | "stage" (arena fallback); the Mac helper reads it
     tier: int                   # person photos: 1 recent + their team, 2 anything else
+    caption: str                # Riot's caption without the photographer credit (ROUND3 contract 1)
 
 
 class StockPhoto(PhotoChoice, total=False):

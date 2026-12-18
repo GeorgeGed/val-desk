@@ -47,8 +47,8 @@ from .context import SOURCES_STATE, Desk
 from .drafts import (GENERIC_MARKET, board_score, desk_lane, find_stories, get_draft, get_extras, market_title,
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
-from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, ready_slot, recent_uses,
-                        record_use, same_shoot)
+from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, put_stand_ins, ready_slot,
+                        recent_uses, record_use, same_shoot, stand_ins)
 from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
@@ -1373,6 +1373,7 @@ class Tick:
         s1, s2 = pick.get("slot1"), pick.get("slot2")
         notes = [str(n) for n in pick.get("notes") or []][:10]
         cands = [lean_choice(c) for c in pick.get("candidates") or [] if isinstance(c, dict)][:40]
+        standing = stand_ins(self.desk, doc, {"1": s1, "2": s2}, self.idx)    # photos3 round 3: bytes at storage
 
         def fn(d: dict) -> dict:
             v = int(d.get("imgV") or 1)
@@ -1384,7 +1385,7 @@ class Tick:
                     cid = str(choice.get("flickr_id") or choice.get("key") or choice.get("url") or "")
                     if cid:
                         shown.append(cid)
-            d["photos"] = photos
+            d["photos"] = put_stand_ins(photos, standing)
             d["shown"] = shown
             apply_fields(d, retry_fields(d, pick, self.now))
             if not photos.get("1"):
@@ -1473,6 +1474,8 @@ class Tick:
             other = photos.get("2" if slot_no == "1" else "1")
             if force and isinstance(cur, dict) and str(cur.get("src") or "") in ("user", "quote"):
                 continue
+            if isinstance(cur, dict) and cur.get("photoSetBy") == "george":
+                continue                                    # ROUND3 contract 2: George set it by hand
             want = pick.get("slot1" if slot_no == "1" or clip else "slot2")
             ok = (lambda c: isinstance(c, dict)) if force else (lambda c, cur=cur: upgrades(cur, c))
             first = [want] if isinstance(want, dict) else []

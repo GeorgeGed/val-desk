@@ -1553,8 +1553,9 @@ def _second_photo(tick: Any, doc: dict) -> None:
     pick = pick or {}
     picks = [x for x in (pick.get("slot1"), pick.get("slot2")) if isinstance(x, dict)]
     # The player's photo; when only the arena passed for them, the team's photo (the picker's second image);
-    # the arena last.
-    choice = next((x for x in picks if x.get("card_type") != "stage"), picks[0] if picks else None)
+    # then the team's logo card (photos3, round 3); the arena last.
+    choice = next((x for x in picks if x.get("card_type") not in ("stage", "logo")),
+                  next((x for x in picks if x.get("card_type") == "logo"), picks[0] if picks else None))
     notes = [str(n) for n in pick.get("notes") or []][:10]
     if choice is not None and choice is not pick.get("slot1"):
         notes = [n for n in notes if "is the arena" not in n and "second image shows" not in n]

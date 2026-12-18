@@ -26,7 +26,8 @@ def view(desk, draft_id):
 
 def test_job_upload_then_images_show(desk, fake):
     d = draft_from_tick(desk, fake)
-    assert d["hasImages"] is False and d["imgMsg"] == PHOTO_WAIT and d["imgV"] == "1"
+    # Round 3 (ROUND3 contract 2): never "Photo on its way"; the feed row drops an empty imgMsg.
+    assert d["hasImages"] is False and d.get("imgMsg", "") == "" and d["imgV"] == "1"
     jobs = photojobs.jobs(desk)["jobs"]
     mine = [j for j in jobs if j["kind"] == "draft" and j["id"] == str(d["id"])]
     assert [j["slot"] for j in mine] == ["1", "2"]
@@ -37,7 +38,7 @@ def test_job_upload_then_images_show(desk, fake):
     assert photojobs.upload(desk, str(d["id"]), "1", "full", "1", JPEG)[0] == 200
     after = view(desk, d["id"])
     assert after["hasImages"] is True and after["imgV"] == "2"
-    assert after["imgMsg"] == PHOTO_WAIT        # slot 2 still waiting
+    assert after["imgMsg"] == "" != PHOTO_WAIT   # slot 2 still waiting, and no wait message
     got, _ = board.image(desk, f"/board/img/{d['id']}/1", {"s": "thumb"})
     assert got == (JPEG, "image/jpeg")          # no thumb yet: the full stands in
     assert photojobs.upload(desk, str(d["id"]), "1", "thumb", "1", PNG)[0] == 200
@@ -76,7 +77,7 @@ def test_reject_moves_to_the_next_candidate(desk, fake):
     assert set(stored["rejected"]) == {"1002", "1003", "1004"}
     # Every candidate refused: image 2 is an event frame, never nothing (George, 14 Dec 2026).
     assert (stored["photos"]["2"]["src"], stored["photos"]["2"]["flickrId"]) == ("stock", "900")
-    assert view(desk, d["id"])["imgMsg"] == PHOTO_WAIT        # its bytes are on their way
+    assert view(desk, d["id"])["imgMsg"] == ""                # its bytes are coming: no wait message
     # And when the event frames are refused too, the slot says so and health has a row about it.
     photojobs.reject(desk, str(d["id"]), "2", str(stored["photos"]["2"]["v"]), "too small")
     stored = get_draft(desk, d["id"])
@@ -91,7 +92,7 @@ def test_new_photo_keeps_old_bytes_until_new_ones_land(desk, fake):
     out = board.post(desk, f"/board/draft/{d['id']}/newphoto/1")
     assert out == {"ok": True, "pending": True}
     now = view(desk, d["id"])
-    assert now["hasImages"] is True and now["imgMsg"] == PHOTO_WAIT
+    assert now["hasImages"] is True and now["imgMsg"] == ""
     assert board.image(desk, f"/board/img/{d['id']}/1")[0] == (JPEG, "image/jpeg")
     v = get_draft(desk, d["id"])["photos"]["1"]["v"]
     photojobs.upload(desk, str(d["id"]), "1", "full", str(v), PNG)

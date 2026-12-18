@@ -294,38 +294,32 @@ def test_a_two_shot_is_refused_and_the_next_candidate_is_fetched_in_the_same_tic
     assert any(n["reason"] == facecrop.CROWDED for n in stored["rejectNotes"])
 
 
-def test_a_passing_failure_backs_off_and_hands_the_job_to_the_mac_after_two(desk, fake_relay, sizes, rails, clock):
+def test_a_passing_failure_backs_off_while_the_mac_has_the_job_from_the_start(desk, fake_relay, sizes, rails, clock):
     d = with_photos(desk, s1=("401", "solo"))
     photojobs.assign(desk, d["id"], "2", photojobs.event_fallback(desk, get_draft(desk, d["id"]), "2"))
+    mac = [(j["id"], j["slot"]) for j in photojobs.jobs(desk)["jobs"] if j["kind"] == "draft"]
+    assert (str(d["id"]), "1") in mac                       # round 3: the Mac gets it at once, no 6-minute grace
     fake_relay.set(flickr("401"), 429, b"")
     sizes["401"] = {"stat": "fail", "message": "Flickr is busy"}
     photofetch.run(tick_for(desk))
     state = desk.store.get(CACHE, photojobs.FETCH_DOC)
     key = f"{d['id']}/1/1"
     assert state["fails"][key]["n"] == 1
-    mac = [(j["id"], j["slot"]) for j in photojobs.jobs(desk)["jobs"] if j["kind"] == "draft"]
-    assert (str(d["id"]), "1") not in mac                  # the engine has it, and the slot is new
     fake_relay.calls.clear()
     photofetch.run(tick_for(desk))
     assert flickr("401") not in fake_relay.calls            # backing off: not asked again within 2 minutes
     clock.advance(minutes=3)
     photofetch.run(tick_for(desk))
     assert desk.store.get(CACHE, photojobs.FETCH_DOC)["fails"][key]["n"] == 2
-    mac = [(j["id"], j["slot"]) for j in photojobs.jobs(desk)["jobs"] if j["kind"] == "draft"]
-    assert (str(d["id"]), "1") in mac                       # two failures: the Mac may take it too
 
 
-def test_the_mac_gets_a_slot_after_its_grace_and_everything_when_the_engine_stops(desk, fake_relay, sizes, rails, clock):
+def test_the_mac_gets_every_slot_at_once_whether_or_not_the_engine_fetches(desk, fake_relay, sizes, rails, clock):
     photofetch.run(tick_for(desk))                          # the engine is fetching (nothing waiting)
     d = with_photos(desk, s1=("501", "solo"), s2=("502", "solo"))
     ids = lambda: {(j["id"], j["slot"]) for j in photojobs.jobs(desk)["jobs"] if j["kind"] == "draft"}  # noqa: E731
-    assert ids() == set()
-    clock.advance(minutes=7)
-    assert ids() == {(str(d["id"]), "1"), (str(d["id"]), "2")}      # waited longer than MAC_GRACE
-    d2 = with_photos(desk, s1=("503", "solo"))
-    assert (str(d2["id"]), "1") not in ids()
-    clock.advance(minutes=4)                                        # no engine run for 11 minutes
-    assert (str(d2["id"]), "1") in ids()
+    assert ids() == {(str(d["id"]), "1"), (str(d["id"]), "2")}
+    clock.advance(minutes=11)                                       # no engine run for 11 minutes: the same
+    assert ids() == {(str(d["id"]), "1"), (str(d["id"]), "2")}
 
 
 def test_relay_off_leaves_every_job_to_the_mac(desk, monkeypatch, rails):

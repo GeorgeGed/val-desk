@@ -27,6 +27,7 @@ import math
 from datetime import datetime
 from typing import Any, Callable
 
+from . import photoinfo
 from .context import Desk
 from .store import COUNTERS, DRAFTS, STORIES
 from .util import iso
@@ -34,7 +35,7 @@ from .videos import video_meta
 
 DRAFTX = "draftx"
 COLUMNS = ("unsorted", "scheduled", "posted", "held", "duplicate", "skipped")
-PHOTO_WAIT = "Photo on its way"
+PHOTO_WAIT = "Photo on its way"     # never sent since round 3 (ROUND3 contract 2): kept for old imports
 GENERIC_MARKET = ("Trade on everything VALORANT: polymarket.com/esports/valorant", "https://polymarket.com/esports/valorant")
 
 BOARD_KEYS = ("id", "storyId", "rev", "kind", "status", "column", "inWorkSince", "category", "rumor", "score",
@@ -153,12 +154,9 @@ def has_images(doc: dict) -> bool:
 
 
 def img_msg(doc: dict) -> str:
-    if doc.get("imgMsg"):
-        return str(doc["imgMsg"])
-    photos = doc.get("photos") or {}
-    if any(slot_wants(photos.get(s)) and not (photos.get(s) or {}).get("has", {}).get("full") for s in ("1", "2")):
-        return PHOTO_WAIT
-    return ""
+    """The card's photo note. Never "Photo on its way" (ROUND3 contract 2): a slot whose photo is still downloading
+    shows a stand-in, and the page shows a quiet placeholder and the photo options when even that is missing."""
+    return str(doc.get("imgMsg") or "")
 
 
 def replace_slot(doc: dict, slot_no: str, new_slot: dict | None) -> dict:
@@ -168,7 +166,8 @@ def replace_slot(doc: dict, slot_no: str, new_slot: dict | None) -> dict:
     if new_slot is not None:
         prev_full, prev_thumb = served_key(old, "full"), served_key(old, "thumb")
         if not (new_slot.get("has") or {}).get("full") and (prev_full or prev_thumb):
-            new_slot = {**new_slot, "prev": {"full": prev_full or prev_thumb, "thumb": prev_thumb or prev_full}}
+            new_slot = {**new_slot, "prev": {"full": prev_full or prev_thumb, "thumb": prev_thumb or prev_full},
+                        "prevInfo": photoinfo.info(old), "prevKey": photoinfo.shown_key(old)}
     photos[slot_no] = new_slot
     doc["photos"] = photos
     doc["imgV"] = int(doc.get("imgV") or 0) + 1
@@ -234,6 +233,7 @@ def board_draft(doc: dict, settings: dict | None = None, lean: bool = False) -> 
     d.update(clip_counts(doc))                              # clip drafts: views, likes, reposts (ROUND2 contract 3)
     d["imgV"] = str(int(doc.get("imgV") or 1))
     d["imgMsg"] = img_msg(doc)
+    d["photoInfo"] = photoinfo.board(doc)                  # ROUND3 contract 1: what each slot shows
     d.update(page_fields(doc))                              # lane: the page tab (clips for clip drafts)
     if lean:
         for key, default in LEAN_DROP.items():

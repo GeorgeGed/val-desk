@@ -420,6 +420,11 @@ PAGE_TYPE: dict[str, tuple[bool, Any]] = {
     "views": (False, lambda v: _int(v) and v >= 0), "likes": (False, lambda v: _int(v) and v >= 0),
     "reposts": (False, lambda v: _int(v) and v >= 0), "viewsAt": (False, _str),
     "viewsPerHour": (False, lambda v: isinstance(v, float) and v >= 0),
+    # ROUND3 contract 1: what each slot shows, {kind, caption, credit, check, subject} or null for an empty slot.
+    "photoInfo": (False, lambda v: isinstance(v, dict) and set(v) == {"1", "2"} and all(
+        x is None or (isinstance(x, dict) and set(x) == {"kind", "caption", "credit", "check", "subject"}
+                      and x["kind"] in ("photo", "logo", "event") and x["check"] in ("face", "caption", "logo", "event")
+                      and all(isinstance(y, str) for y in x.values())) for x in v.values())),
 }
 
 
@@ -561,7 +566,10 @@ def test_two_real_ticks_make_one_draft_and_nothing_twice(net, desk, client):
     assert d["sources"] == [{"who": "valohabercisi", "lane": "x", "aggregator": False,
                              "url": f"https://x.com/valohabercisi/status/{LEAK_ID}"}]
     assert d["include"] == {"source": True, "market": True} and d["captionAlts"] == []
-    assert (d["hasImages"], d["imgV"], d["imgMsg"]) == (False, "1", PHOTO_WAIT)
+    # ROUND3 contract 2: stored with bytes in both slots. Riot's photos are still downloading, so each slot shows its
+    # subject's logo card meanwhile (Veqaj's roster team is Mandatory; image 2 is FNATIC's), and no wait note.
+    assert (d["hasImages"], d.get("imgMsg", "")) == (True, "")
+    assert [d["photoInfo"][s]["credit"] for s in ("1", "2")] == ["Logo · Mandatory", "Logo · FNATIC"]
     assert d["sourcePostedAt"] == iso(T1 - timedelta(minutes=1)) and d["createdAt"] == iso(T1)
     assert get(f"/board/draft/{draft_id}")["draft"]["caption"] == TWEET
 
@@ -622,7 +630,8 @@ def test_mac_helper_uploads_then_the_board_shows_them(net, desk, client):
     def view() -> dict:
         return feed_draft(draft_id)
 
-    assert image(f"/board/img/{draft_id}/1") == {"missing": True, "reason": "Photo on its way."}
+    stand_in = image(f"/board/img/{draft_id}/1")            # round 3: FNATIC's logo card until Riot's photo lands
+    assert isinstance(stand_in, tuple) and stand_in[1] == "image/jpeg" and view()["photoInfo"]["1"]["kind"] == "logo"
     v0 = int(view()["imgV"])
     # Thumb first, then the full, as the helper sends them.
     assert engine.upload(mine["1"], "thumb", THUMB_JPEG) == "ok"
@@ -632,9 +641,10 @@ def test_mac_helper_uploads_then_the_board_shows_them(net, desk, client):
     assert image(f"/board/img/{draft_id}/1") == (THUMB_JPEG, "image/jpeg")      # the thumb stands in
     assert engine.upload(mine["1"], "full", FULL_JPEG) == "ok"
     after_full = view()
-    assert int(after_full["imgV"]) > int(after_thumb["imgV"]) and after_full["imgMsg"] == PHOTO_WAIT
+    assert int(after_full["imgV"]) > int(after_thumb["imgV"]) and after_full.get("imgMsg", "") == "" != PHOTO_WAIT
     assert image(f"/board/img/{draft_id}/1") == (FULL_JPEG, "image/jpeg")
     assert image(f"/board/img/{draft_id}/1", {"s": "thumb"}) == (THUMB_JPEG, "image/jpeg")
+    assert after_full["photoInfo"]["1"]["kind"] == "photo" and after_full["photoInfo"]["1"]["check"] == "caption"
 
     # The helper turns down slot 2: the slot moves to the next candidate (the team shot) at a new version.
     assert engine.reject(mine["2"], "no single face in frame") == "ok"

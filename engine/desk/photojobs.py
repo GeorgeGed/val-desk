@@ -1,14 +1,20 @@
 """Photo bytes: the engine's own downloads through the relay (desk/photofetch.py), George's Mac as the fallback.
 
 Flickr's CDN refuses Google Cloud. Since round 2 the engine fetches through the val-desk-relay Worker and crops
-with the same face rails each tick; the Mac helper (mac/photo_helper.py) still reads this queue, but while the
-engine is fetching it only gets what the engine could not do (MAC_GRACE, ENGINE_TRIES).
+with the same face rails each tick; the Mac helper (mac/photo_helper.py) reads the same queue. Since round 3 the
+Mac gets every job at once (the 6-minute MAC_GRACE wait is gone): whichever lands first fills the slot and the
+other's upload is turned away as stale.
+
+Round 3 (George, 18 Dec 2026: "I can't not have photos immediately"): a card is stored with bytes in both slots.
+A banked photo (desk/bank.py) or a logo card has them at once; any other photo shows a stand-in (the team's logo
+card, else an event frame already in the bucket) until its own bytes land (stand_ins, put_stand_ins, sweep).
 
 GET  /photos/jobs                         slots with a URL and no bytes, player-picker thumbnails, stage photos
 POST /photos/upload/<id>/<slot>?kind=full|thumb&v=<v>   raw JPEG (or PNG) body
 POST /photos/reject/<id>/<slot>?v=<v>     {reason}: the slot moves on to the next candidate
 
-<id> is a draft id, "lib-<name slug>" (slot = photo id) or "stock" (slot = stage photo key).
+<id> is a draft id, "lib-<name slug>" (slot = photo id), "bank-<subject id>" (slot = photo id) or "stock"
+(slot = stage photo key).
 Every job carries its own upload and reject paths, so the helper never builds one.
 
 Every news, results, stats and clip card ends with two photos (George, 14 Dec 2026): a slot left with nothing
@@ -21,10 +27,13 @@ from typing import Any
 
 from news import photos as news_photos
 
+from . import bank
 from . import images as img
+from . import logos
+from . import photoinfo
 from .context import Desk
-from .drafts import (choice_id, desk_lane, get_draft, get_extras, mutate_draft, photo_ids, replace_slot, served_key,
-                     set_extras, slot_from_choice, slot_wants, slot_with_bytes)
+from .drafts import (choice_id, desk_lane, get_draft, get_extras, mutate_draft, needs_photos, photo_ids, replace_slot,
+                     served_key, set_extras, slot_from_choice, slot_wants, slot_with_bytes)
 from .ops import new_id, record_errors, set_lanes
 from .store import CACHE, DRAFTS, LIB, PHOTO_USES
 from .util import iso, parse_iso, safe_id, to_int
@@ -33,8 +42,8 @@ MAX_BYTES = 12 * 1024 * 1024
 STOCK_DOC = "stock"
 JOB_LIMIT = 60
 FETCH_DOC = "photofetch"        # cache/photofetch: the engine's own downloads (desk/photofetch.py)
-MAC_GRACE = timedelta(minutes=6)    # a slot the engine has had this long without bytes goes to the Mac too
-ENGINE_TRIES = 2                # ...and so does one the engine failed this many times
+MAC_GRACE = timedelta(0)        # round 3: the Mac gets every job at once (it was 6 minutes)
+ENGINE_TRIES = 2                # kept for the old answer's wording; nothing waits on it now
 ENGINE_STALE = timedelta(minutes=10)    # no engine run this recent: the Mac gets everything, as before
 GAP_LANES = ("news", "results", "stats", "clips")   # George: every news, results, stats and clip card
 GAP_DAYS = 3                    # the board's window (desk/feed.py)
@@ -81,17 +90,24 @@ def _mark_stock(desk: Desk, key: str, kind: str, gcs_key: str) -> None:
 
 
 # ── slot assignment (pick, new photo, reject, the tick) ──────────────────────
-def ready_slot(desk: Desk, choice: dict, v: int, src: str | None = None) -> dict | None:
-    """A slot for this choice; already filled when its bytes are on hand (cached stage photo, user photo, lib full)."""
+def ready_slot(desk: Desk, choice: dict, v: int, src: str | None = None, view: Any = None) -> dict | None:
+    """A slot for this choice; already filled when its bytes are on hand (cached stage photo, user photo, lib full,
+    a logo card, a banked crop of this photo). Every slot carries its contract 1 fields (desk/photoinfo.py)."""
+    if not choice.get("gcs_key"):
+        banked = (view or bank.View(desk)).keys(choice)
+        if banked:
+            choice = {**choice, "gcs_key": banked["full"], "gcs_thumb": banked["thumb"], "banked": True}
     if choice.get("gcs_key"):
         slot = slot_with_bytes(src or str(choice.get("src") or "user"), v, str(choice["gcs_key"]),
                                str(choice.get("gcs_thumb") or choice["gcs_key"]),
                                flickrId=choice.get("flickr_id"), subject=choice.get("subject"),
                                title=choice.get("title"), event=choice.get("event"), shoot=choice.get("shoot"),
-                               owner=choice.get("owner"))
+                               owner=choice.get("owner"), key=choice.get("key"), cardType=choice.get("card_type"))
         slot["url"] = str(choice.get("url") or "")
         slot["thumb"] = str(choice.get("thumb") or "")
-        return slot
+        if choice.get("banked"):
+            slot["banked"] = True
+        return photoinfo.stamp(slot, choice)
     slot = slot_from_choice(choice, v, src)
     if slot is None:
         return None
@@ -101,17 +117,28 @@ def ready_slot(desk: Desk, choice: dict, v: int, src: str | None = None) -> dict
             slot["has"] = {"full": True, "thumb": True}
             slot["keys"] = {"full": cached["full"], "thumb": cached.get("thumb") or cached["full"]}
     if slot_wants(slot):
-        slot["at"] = iso(desk.now())        # when it started waiting: the Mac's grace runs from here
-    return slot
+        slot["at"] = iso(desk.now())        # when it started waiting
+    return photoinfo.stamp(slot, choice)
 
 
-def assign(desk: Desk, draft_id: int, slot_no: str, choice: dict | None, *, msg: str = "") -> dict | None:
-    """Put a photo (or nothing, with a message) in a slot. Returns the stored draft."""
+def assign(desk: Desk, draft_id: int, slot_no: str, choice: dict | None, *, msg: str = "",
+           set_by: str = "") -> dict | None:
+    """Put a photo (or nothing, with a message) in a slot. Returns the stored draft. `set_by="george"` marks a
+    slot George chose by hand: no pick made again replaces it (ROUND3 contract 2)."""
+    plan: dict = {}
+    if choice:
+        cur = get_draft(desk, draft_id)
+        if cur:
+            plan = stand_ins(desk, cur, {slot_no: choice})
+
     def fn(doc: dict) -> dict:
         v = int(doc.get("imgV") or 1) + 1
         if choice:
             slot = ready_slot(desk, choice, v)
+            if slot is not None and set_by:
+                slot["photoSetBy"] = set_by
             doc = replace_slot(doc, slot_no, slot)
+            doc["photos"] = put_stand_ins(doc.get("photos") or {}, plan)
             shown = list(doc.get("shown") or [])
             cid = choice_id(choice)
             if cid and cid not in shown:
@@ -123,7 +150,8 @@ def assign(desk: Desk, draft_id: int, slot_no: str, choice: dict | None, *, msg:
             keep = None
             if served_key(old):
                 keep = {"src": "", "url": "", "thumb": "", "v": v, "has": {}, "keys": {},
-                        "prev": {"full": served_key(old, "full"), "thumb": served_key(old, "thumb")}}
+                        "prev": {"full": served_key(old, "full"), "thumb": served_key(old, "thumb")},
+                        "prevInfo": photoinfo.info(old), "prevKey": shown_key(old)}
             doc = replace_slot(doc, slot_no, keep)
             doc["imgMsg"] = msg
         pend = dict(doc.get("pending") or {})
@@ -183,7 +211,8 @@ def next_candidate(desk: Desk, doc: dict, slot: str | None = None) -> dict | Non
 
 def lean_choice(c: dict) -> dict:
     keep = ("src", "url", "thumb", "flickr_id", "owner", "shoot", "title", "event", "taken_at", "w", "h",
-            "portrait", "frontal", "subject", "lenient", "key", "label", "category", "card_type", "tier", "why")
+            "portrait", "frontal", "subject", "lenient", "key", "label", "category", "card_type", "tier", "why",
+            "caption", "check")
     return {k: c[k] for k in keep if k in c and c[k] is not None}
 
 
@@ -289,15 +318,10 @@ def engine_fetching(state: dict, now: datetime) -> bool:
 
 
 def mac_may(job: dict, state: dict, now: datetime) -> bool:
-    """While the engine fetches, the Mac takes a job only when the engine failed it ENGINE_TRIES times or a
-    draft slot has waited MAC_GRACE (a slot from before round 2 has no "at": the Mac may take it)."""
-    fail = (state.get("fails") or {}).get(job_key(job)) or {}
-    if int(fail.get("n") or 0) >= ENGINE_TRIES:
-        return True
-    if job.get("kind") != "draft":
-        return False
-    at = parse_iso(job.get("at"))
-    return at is None or now - at >= MAC_GRACE
+    """Round 3: the Mac may take every job at once. Before, it waited MAC_GRACE (6 minutes) or ENGINE_TRIES engine
+    failures while the engine fetched through the relay, and cards sat on "Photo on its way" (median 6.3 minutes
+    from storage to the Mac's first look, p90 3.4 hours, 14-18 Dec 2026)."""
+    return True
 
 
 def pending(desk: Desk) -> list[dict]:
@@ -343,22 +367,19 @@ def pending(desk: Desk) -> list[dict]:
                     "url": p.get("url") or "", "thumb": p.get("thumb") or "", "flickrId": str(p.get("flickr_id") or ""),
                     "subject": str(p.get("label") or ""), "src": "stock", "crop": "5:7", **_mode("stage", "stock"),
                     **_paths("stock", k, LIB_V)})
+    # The bank last and a few at a time: it fills ahead of the stories and never delays a card (desk/bank.py).
+    out += bank.jobs(desk)
     return out
 
 
 def jobs(desk: Desk) -> dict:
-    """GET /photos/jobs, the Mac helper's queue: everything, unless the engine is fetching through the relay,
-    when only what the engine could not do (mac_may)."""
+    """GET /photos/jobs, the Mac helper's queue: every job at once (round 3). The engine's relay downloads work
+    the same card jobs; whichever lands first fills the slot and the other's upload is turned away as stale."""
     out = pending(desk)
     now = desk.now()
-    state = fetch_state(desk)
-    if engine_fetching(state, now):
-        every = len(out)
-        out = [j for j in out if mac_may(j, state, now)]
-        set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out)} for the Mac, {every - len(out)} left to the "
-                                       f"engine's relay downloads."})
-    else:
-        set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out)} waiting."})
+    banked = sum(1 for j in out if j.get("kind") == "bank")
+    set_lanes(desk, {"mac_helper": f"Asked for jobs: {len(out) - banked} waiting"
+                                   + (f", {banked} for the photo bank." if banked else ".")})
     return {"jobs": out, "at": iso(now)}
 
 
@@ -389,6 +410,8 @@ def upload(desk: Desk, job_id: str, slot: str, kind: str, v: str | None, data: b
         return 200, {"ok": True, "key": gcs}
     if job_id.startswith("lib-"):
         return _upload_lib(desk, job_id[4:], safe_id(slot), kind, mime, data)
+    if job_id.startswith("bank-"):
+        return bank.upload(desk, job_id[5:], safe_id(slot), kind, mime, data)
     try:
         draft_id = int(job_id)
     except ValueError:
@@ -416,7 +439,9 @@ def upload(desk: Desk, job_id: str, slot: str, kind: str, v: str | None, data: b
             return None
         s = {**s, "has": {**(s.get("has") or {}), kind: True}, "keys": {**(s.get("keys") or {}), kind: gcs}}
         if s["has"].get("full"):
-            s["prev"] = None
+            s["prev"] = None                    # the stand-in (or the last photo) gives way to the photo itself
+            s.pop("prevInfo", None)
+            s.pop("prevKey", None)
         photos = dict(d.get("photos") or {})
         photos[slot] = s
         d["photos"] = photos
@@ -472,6 +497,8 @@ def reject(desk: Desk, job_id: str, slot: str, v: str | None, reason: str) -> tu
             return doc
         desk.store.mutate(CACHE, STOCK_DOC, fn)
         return 200, {"ok": True}
+    if job_id.startswith("bank-"):
+        return bank.reject(desk, job_id[5:], safe_id(slot), reason)
     if job_id.startswith("lib-"):
         slug, pid = job_id[4:], safe_id(slot)
 
@@ -511,6 +538,11 @@ def reject(desk: Desk, job_id: str, slot: str, v: str | None, reason: str) -> tu
 
     doc = mutate_draft(desk, draft_id, fn_draft) or doc
     release_uses(desk, gone, draft_id)
+    if cur.get("photoSetBy") == "george":
+        # George picked this one: the desk never swaps in a photo he did not choose. The stand-in stays on screen.
+        msg = f"The photo you picked could not be used ({reason}). Pick another in the photo options."
+        assign(desk, draft_id, slot, None, msg=msg[:200])
+        return 200, {"ok": True, "next": None}
     nxt = next_candidate(desk, doc, slot) or event_fallback(desk, doc, slot)
     who = cur.get("subject") or doc.get("photoSubject") or "this subject"
     msg = "" if nxt else f"No usable photo of {who} left: the photo rails turned down {len(doc.get('rejected') or [])}."
@@ -553,9 +585,31 @@ def card_region(doc: dict, idx: Any = None) -> str:
     return region or news_photos.region_in_text(doc.get("title"), doc.get("headline"), doc.get("caption"))
 
 
-def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:
-    """An event frame for an empty slot: never one this card shows, refused or already showed, another shoot
-    than the other image while one is left; its league's arena first, then recent VCT events."""
+def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:
+    """The team's logo card for an empty slot (round 3, George 18 Dec 2026: "if we don't have a second photo for
+    one of the players... we would need to kind of utilize those logos"): the slot subject's team, then any team
+    on the card, never the logo the other image shows. None when no team on the card has a card in the pack."""
+    photos = doc.get("photos") or {}
+    other = photos.get("2" if str(slot_no) == "1" else "1") or None
+    idx = _roster_idx(desk, idx)
+    cur = photos.get(str(slot_no)) or {}
+    subject = str(cur.get("subject") or "") or str((doc.get("slotSubjects") or {}).get(str(slot_no)) or "") or \
+        (str(doc.get("secondSubject") or "") if str(slot_no) == "2" else "") or str(doc.get("photoSubject") or "")
+    taken = {option_key(other), shown_key(other)} | {f"logo:{x[5:]}" for x in excluded_ids(doc) if x.startswith("logo:")}
+    taken |= {x for x in excluded_ids(doc) if x.startswith("logo:")}
+    for code in logo_codes(doc, subject, idx):
+        if f"logo:{code}" in taken:
+            continue
+        got = logos.choice(desk, code)
+        if got:
+            return {**got, "why": f"{logos.team_name(code)}'s logo card: no other photo of the card's own was left"}
+    return None
+
+
+def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: bool = True) -> dict | None:
+    """What fills an empty slot: the team's logo card first (logo_fallback, round 3), else an event frame: never
+    one this card shows, refused or already showed, another shoot than the other image while one is left; its
+    league's arena first, then recent VCT events."""
     photos = doc.get("photos") or {}
     other = photos.get("2" if str(slot_no) == "1" else "1") or None
     if idx is None:
@@ -563,6 +617,13 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict
             idx = desk.roster_index()[0]        # built once per process: the teams' own leagues
         except Exception:  # noqa: BLE001 - the flags still name a league
             idx = None
+    if logo:
+        try:
+            got = logo_fallback(desk, doc, slot_no, idx)
+        except Exception:  # noqa: BLE001 - an event frame still fills the slot
+            got = None
+        if got:
+            return got
     skip = excluded_ids(doc)
     for k in ("flickrId", "url", "key"):
         if isinstance(other, dict) and other.get(k):
@@ -577,6 +638,185 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict
     if best is None:
         return None
     return {**best, "why": f"{best.get('label') or 'an event photo'}: nothing of the card's own was left"}
+
+
+# ── stand-ins (ROUND3 contract 2) ─────────────────────────────────────────────
+shown_key = photoinfo.shown_key
+option_key = photoinfo.option_key
+
+
+def _on_hand(desk: Desk, c: dict, view: Any) -> bool:
+    """This choice's own bytes are already in the bucket (a card stores it with them)."""
+    if c.get("gcs_key"):
+        return True
+    if str(c.get("src") or "") == "stock" or str(c.get("card_type") or "") == "stage":
+        return bool(c.get("key") and stock_keys(desk, safe_id(c["key"])))
+    return bool(view.keys(c))
+
+
+def _roster_idx(desk: Desk, idx: Any) -> Any:
+    if idx is not None:
+        return idx
+    try:
+        return desk.roster_index()[0]
+    except Exception:  # noqa: BLE001 - without the roster, the stand-in is an event frame
+        return None
+
+
+def _person_code(name: Any, idx: Any, team_code: Any = "") -> str | None:
+    from news.roster import find_person  # noqa: PLC0415
+    code = logos.code_of(str(team_code or ""), idx) if team_code else None
+    if code:
+        return code
+    row = find_person(str(name or ""), idx) if idx and name else None
+    return logos.code_of(str((row or {}).get("team_code") or ""), idx) if row and row.get("team_code") else None
+
+
+def logo_codes(doc: dict, subject: Any = "", idx: Any = None) -> list[str]:
+    """Teams with a logo card for a slot: its own subject's team first, then every team on the card."""
+    out: list[str] = []
+
+    def add(code: str | None) -> None:
+        if code and code not in out:
+            out.append(code)
+    s = str(subject or "").strip()
+    if s.lower().startswith("team:"):
+        add(logos.code_of(s[5:], idx))
+    elif s:
+        add(_person_code(s, idx))
+    for sub in doc.get("subjects") or []:
+        if not isinstance(sub, dict):
+            continue
+        if sub.get("kind") == "team":
+            add(logos.code_of(sub, idx))
+        elif sub.get("kind") == "person":
+            add(_person_code(sub.get("handle") or sub.get("name"), idx, sub.get("team_code")))
+    return out
+
+
+def _event_stand_in(desk: Desk, doc: dict, slot_no: str, avoid: set[str], idx: Any) -> dict | None:
+    cache = stock_cache(desk)
+    have, refused = cache.get("keys") or {}, set((cache.get("rejected") or {}).keys())
+    rows = news_photos.event_rows(card_region(doc, idx), str(doc.get("itemKey") or doc.get("id") or ""))
+    for r in rows:
+        k = safe_id(r.get("key"))
+        got = have.get(k) or {}
+        if k and got.get("full") and k not in refused and f"event:{k}" not in avoid:
+            return {"full": got["full"], "thumb": got.get("thumb") or got["full"], "key": f"event:{k}",
+                    "info": photoinfo.derive({**r, "src": "stock"})}
+    return None
+
+
+def stand_ins(desk: Desk, doc: dict, choices: dict, idx: Any = None) -> dict:
+    """{slot: {full, thumb, key, info}} for each chosen photo whose own bytes are not on hand: the slot subject's
+    team logo card, else another team's on the card, else an event frame already in the bucket. Never what the
+    other image shows or stands in with. Computed outside the draft's transaction; put_stand_ins applies it."""
+    idx = _roster_idx(desk, idx)
+    view = bank.View(desk)
+    photos = doc.get("photos") or {}
+    out: dict[str, dict] = {}
+    for slot_no in ("1", "2"):
+        c = choices.get(slot_no)
+        if not isinstance(c, dict) or _on_hand(desk, c, view):
+            continue
+        other_no = "2" if slot_no == "1" else "1"
+        other = choices.get(other_no) if isinstance(choices.get(other_no), dict) else photos.get(other_no)
+        avoid = {si["key"] for si in out.values()} | {option_key(other), shown_key(other)
+                                                      if not isinstance(choices.get(other_no), dict) else ""}
+        got = None
+        try:
+            for code in logo_codes(doc, c.get("subject"), idx):
+                if f"logo:{code}" in avoid:
+                    continue
+                k = logos.keys(desk, code)
+                if k:
+                    got = {"full": k["full"], "thumb": k["thumb"], "key": f"logo:{code}", "info": logos.info(code)}
+                    break
+            if got is None:
+                got = _event_stand_in(desk, doc, slot_no, avoid, idx)
+        except Exception:  # noqa: BLE001 - a card without a stand-in still lands; the sweep tries again
+            got = None
+        if got:
+            out[slot_no] = got
+    return out
+
+
+def put_stand_ins(photos: dict, plan: dict) -> dict:
+    """The planned stand-ins on slots that still wait for their own bytes and show nothing (pure)."""
+    out = dict(photos or {})
+    for slot_no, si in (plan or {}).items():
+        s = out.get(slot_no)
+        if not isinstance(s, dict) or not slot_wants(s) or served_key(s):
+            continue
+        out[slot_no] = {**s, "prev": {"full": si["full"], "thumb": si["thumb"]}, "prevInfo": si["info"],
+                        "prevKey": si["key"]}
+    return out
+
+
+def _as_choice(slot: dict) -> dict:
+    return {"src": slot.get("src") or "flickr", "subject": slot.get("subject") or "", "key": slot.get("key") or "",
+            "flickr_id": slot.get("flickrId") or "", "card_type": slot.get("cardType") or "",
+            "url": slot.get("url") or ""}
+
+
+def sweep_stand_ins(desk: Desk, idx: Any = None, limit: int = JOB_LIMIT) -> tuple[int, int]:
+    """Every waiting slot that shows nothing: its own banked crop when the bank has it now, else a stand-in.
+    Catches the lanes that store slots without one, and the drafts from before round 3. Returns
+    (slots filled from the bank, stand-ins put)."""
+    try:
+        waiting = desk.store.query(DRAFTS, [("needsPhotos", "==", True)], limit=400)
+    except Exception:  # noqa: BLE001 - the next tick sweeps again
+        return 0, 0
+    waiting.sort(key=lambda d: to_int(d.get("id"), 0), reverse=True)
+    view = bank.View(desk)
+    idx = _roster_idx(desk, idx)
+    from_bank = put = 0
+    for doc in waiting[:limit]:
+        photos = doc.get("photos") or {}
+        need = {s: photos[s] for s in ("1", "2") if isinstance(photos.get(s), dict) and slot_wants(photos[s])}
+        if not need:
+            continue
+        banked = {s: view.keys(_as_choice(slot)) for s, slot in need.items()}
+        banked = {s: k for s, k in banked.items() if k}
+        bare = {s: _as_choice(slot) for s, slot in need.items() if s not in banked and not served_key(slot)}
+        plan = stand_ins(desk, doc, bare, idx) if bare else {}
+        if not banked and not plan:
+            continue
+        versions = {s: int(slot.get("v") or 0) for s, slot in need.items()}
+
+        def fn(d: dict, banked=banked, plan=plan, versions=versions) -> dict | None:
+            ph = dict(d.get("photos") or {})
+            changed = False
+            for s, k in banked.items():
+                cur = ph.get(s)
+                if not isinstance(cur, dict) or int(cur.get("v") or 0) != versions[s] or not slot_wants(cur):
+                    continue
+                ph[s] = {**cur, "has": {"full": True, "thumb": True}, "keys": {"full": k["full"], "thumb": k["thumb"]},
+                         "prev": None, "banked": True}
+                ph[s].pop("prevInfo", None)
+                ph[s].pop("prevKey", None)
+                changed = True
+            fresh = {s: si for s, si in plan.items()
+                     if isinstance(ph.get(s), dict) and int(ph[s].get("v") or 0) == versions.get(s)}
+            if fresh:
+                before = {s: (ph.get(s) or {}).get("prevKey") for s in fresh}
+                ph = put_stand_ins(ph, fresh)
+                changed = changed or any((ph.get(s) or {}).get("prevKey") != before[s] for s in fresh)
+            if not changed:
+                return None
+            d["photos"] = ph
+            d["imgV"] = int(d.get("imgV") or 1) + 1
+            d["needsPhotos"] = needs_photos(d)
+            return d
+        got = mutate_draft(desk, doc["id"], fn)
+        if got:
+            from_bank += sum(1 for s in banked if ((got.get("photos") or {}).get(s) or {}).get("banked"))
+            put += sum(1 for s in plan if ((got.get("photos") or {}).get(s) or {}).get("prevKey") == plan[s]["key"])
+            for s in banked:
+                if (got.get("cards") or {}).get(s):
+                    from .graphics import compose_slot      # results/stats: draw the card on the banked photo
+                    compose_slot(desk, doc["id"], s)
+    return from_bank, put
 
 
 def log_gap(desk: Desk, draft_id: Any, slot_no: str, why: str) -> None:

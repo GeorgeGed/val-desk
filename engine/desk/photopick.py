@@ -30,6 +30,7 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
+from . import bank, logos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
@@ -181,10 +182,14 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
     the first pick chose stays."""
     if not isinstance(choice, dict):
         return False
-    if str(choice.get("card_type") or "") == "stage":
+    if isinstance(slot, dict) and slot.get("photoSetBy") == "george":
+        return False                                # ROUND3 contract 2: George set this slot by hand
+    if str(choice.get("card_type") or "") in ("stage", "logo") or str(choice.get("src") or "") == "logo":
         return empty_slot(slot)
     if empty_slot(slot):
         return True
+    if str(slot.get("src") or "") == "logo":
+        return str(choice.get("src") or "flickr") == "flickr"   # a Riot photo of the subject beats the logo card
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
@@ -300,4 +305,77 @@ class PhotoLane:
         pick = dict(pick or {})
         if args.get("note"):
             pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
+        try:
+            pick = logos_for_arenas(self.desk, doc, pick, args, idx)
+            pick = prefer_banked(self.desk, pick, self.uses)
+        except Exception:  # noqa: BLE001 - the plain pick still stands
+            pass
         return pick, spend, errors
+
+
+# ── round 3: logo cards and the bank ──────────────────────────────────────────
+def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) -> dict:
+    """The team's logo card instead of a generic arena or event frame on a team story, and as image 2 when a
+    player has only one good photo (George, 18 Dec 2026). A team without a card in the pack keeps the frame."""
+    from .photojobs import logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
+    out = dict(pick)
+    cands = list(out.get("candidates") or [])
+    for slot_key, who in (("slot1", args.get("primary")), ("slot2", args.get("second") or args.get("primary"))):
+        c = out.get(slot_key)
+        if isinstance(c, dict) and str(c.get("card_type") or "") != "stage":
+            continue
+        other = out.get("slot2" if slot_key == "slot1" else "slot1")
+        taken = {option_key(other)}
+        for code in logo_codes(doc, who, idx):
+            if f"logo:{code}" in taken:
+                continue
+            got = logos.choice(desk, code)
+            if got:
+                if isinstance(c, dict):
+                    cands.insert(0, c)                      # the frame stays for New photo
+                out[slot_key] = {**got, "why": f"{logos.team_name(code)}'s logo card instead of an event frame"}
+                break
+    out["candidates"] = cands
+    return out
+
+
+def _used(uses: list[dict] | None) -> tuple[set[str], set[tuple[str, str]]]:
+    keys, shoots = set(), set()
+    for u in uses or []:
+        subject = str(u.get("subject") or "").lower()
+        keys.add(str(u.get("photo_key") or ""))
+        shoots.add((subject, str(u.get("shoot") or "")))
+    return keys, shoots
+
+
+def prefer_banked(desk: Desk, pick: dict, uses: list[dict] | None = None) -> dict:
+    """Banked photos win the pick (photos lane, round 3): a slot's photo that is not banked gives way to the first
+    banked candidate of the same subject, kind of crop and tier, which the rules and rotation already allowed and
+    which is not the other image's photo or shoot. The card is then stored with its bytes."""
+    view = bank.View(desk)
+    used_keys, used_shoots = _used(uses)
+    out = dict(pick)
+    cands = [c for c in out.get("candidates") or [] if isinstance(c, dict)]
+    for slot_key in ("slot1", "slot2"):
+        c = out.get(slot_key)
+        if not isinstance(c, dict) or str(c.get("src") or "flickr") != "flickr" or view.keys(c):
+            continue
+        other = out.get("slot2" if slot_key == "slot1" else "slot1") or {}
+        subject = str(c.get("subject") or "").lower()
+        fam = "group" if c.get("card_type") == "group" else "solo"
+        for i, x in enumerate(cands):
+            if str(x.get("src") or "flickr") != "flickr" or str(x.get("subject") or "").lower() != subject:
+                continue
+            if ("group" if x.get("card_type") == "group" else "solo") != fam or x.get("tier") != c.get("tier"):
+                continue
+            pid = str(x.get("flickr_id") or "")
+            if pid in used_keys or (subject, str(x.get("shoot") or "")) in used_shoots:
+                continue
+            if pid == str(other.get("flickr_id") or "") or (x.get("shoot") and x.get("shoot") == other.get("shoot")):
+                continue
+            if view.keys(x):
+                cands[i] = c
+                out[slot_key] = {**x, "why": str(x.get("why") or "") + " (banked: ready at once)"}
+                break
+    out["candidates"] = cands
+    return out

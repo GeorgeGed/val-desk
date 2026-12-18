@@ -669,7 +669,9 @@ def test_image_two_is_the_team_photo_when_only_the_arena_passed_for_the_player(c
     extras = get_extras(clipdesk, d["id"])
     assert doc["photos"]["2"]["flickrId"] == "1002"                  # the picker's team photo, not the arena
     assert extras["photoNotes"] == ["no Riot photo of marteen passed the identity rules, so image 2 shows FNATIC"]
-    assert extras["candidates"][0]["flickr_id"] == "1001"            # the arena is still there to pick
+    # Round 3: the team's logo card took the arena's place in the pick; both stay there to pick.
+    assert extras["candidates"][0]["src"] == "logo"
+    assert "1001" in [c.get("flickr_id") for c in extras["candidates"]]      # the arena is still there to pick
 
 
 def test_an_x_search_that_still_fails_after_the_shared_retries_is_read_again_next_run(clipdesk, fake):
@@ -794,7 +796,8 @@ def test_flickr_paused_image_two_is_picked_again_and_the_poster_never_moves(clip
     [d] = clip_drafts(clipdesk)
     doc = get_draft(clipdesk, d["id"])
     poster = doc["photos"]["1"]
-    assert poster["src"] == "video" and doc["photos"]["2"]["src"] == "stock" and doc["photoRetryAt"]
+    # Round 3: the team's logo card stands where the arena was, until the re-pick finds the player's photo.
+    assert poster["src"] == "video" and doc["photos"]["2"]["src"] == "logo" and doc["photoRetryAt"]
     clock.advance(minutes=7)                                        # Flickr's pause is over: tick.retry_photos
     run_tick(clipdesk)
     doc = get_draft(clipdesk, d["id"])

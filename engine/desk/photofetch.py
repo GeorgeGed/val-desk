@@ -34,7 +34,7 @@ import requests
 from news import lpphotos, relay
 from news import photos as news_photos
 
-from . import facecrop, photojobs
+from . import bank, facecrop, photojobs
 from .ops import record_errors
 from .store import CACHE
 from .util import iso, parse_iso
@@ -315,7 +315,8 @@ class Run:
     def work(self) -> None:
         seen: set[str] = set()
         for _round in range(MAX_ROUNDS):
-            jobs = [j for j in photojobs.pending(self.desk) if photojobs.job_key(j) not in seen and self.due(j)]
+            jobs = [j for j in photojobs.pending(self.desk) if photojobs.job_key(j) not in seen and self.due(j)
+                    and j.get("kind") != "bank"]     # the bank is the Mac's, at its polite pace (desk/bank.py)
             jobs.sort(key=lambda j: (j.get("kind") != "draft", j.get("kind") == "stock", str(j.get("slot")) != "1"))
             if not jobs:
                 return
@@ -347,16 +348,40 @@ class Run:
             pass
 
 
+def _bank_step(tick: Any) -> str:
+    """Plan the photo bank's next subjects on full-sweep ticks (every 10 minutes) with time to spare (desk/bank.py)."""
+    if not (getattr(tick, "summary", None) or {}).get("full", True) or tick.time_left() < MIN_LEFT_S + 45:
+        return ""
+    try:
+        note, spend, errors = bank.plan(tick.desk, tick.now, tick.idx,
+                                        time_left=lambda: tick.time_left() - MIN_LEFT_S)
+    except Exception as exc:  # noqa: BLE001 - the bank waits for the next tick
+        return f"Bank: {type(exc).__name__}. "
+    if spend or errors:
+        tick.absorb(spend, errors)
+    return f"{note} " if note else ""
+
+
 def run(tick: Any) -> str:
-    """The tick's photo step: two photos on every card, then the downloads. Returns the lane note.
-    The sweep for empty slots runs on full-sweep ticks (every 10 minutes): every pick fills its own gaps."""
+    """The tick's photo step: two photos on every card, stand-ins on slots still downloading, the bank's next
+    subject, then the downloads. Returns the lane note. The sweep for empty slots runs on full-sweep ticks
+    (every 10 minutes): every pick fills its own gaps."""
     desk = tick.desk
     gaps = ""
     if (getattr(tick, "summary", None) or {}).get("full", True):
         filled, missed = photojobs.fill_gaps(desk, tick.now, tick.idx)
-        gaps = f"{filled} empty slot{'s' if filled != 1 else ''} given an event photo. " if filled else ""
+        gaps = f"{filled} empty slot{'s' if filled != 1 else ''} given a logo or an event photo. " if filled else ""
         if missed:
             gaps += f"Still one image: {', '.join(missed[:4])}. "
+    try:
+        from_bank, stood = photojobs.sweep_stand_ins(desk, tick.idx)
+    except Exception:  # noqa: BLE001 - the next tick sweeps again
+        from_bank, stood = 0, 0
+    if from_bank:
+        gaps += f"{from_bank} photo{'s' if from_bank != 1 else ''} taken from the bank. "
+    if stood:
+        gaps += f"{stood} stand-in{'s' if stood != 1 else ''} put up while photos download. "
+    gaps += _bank_step(tick)
     if not relay.relay_on():
         return gaps + "Relay off (RELAY_URL, RELAY_KEY): the Mac helper downloads every photo."
     if not facecrop.available():

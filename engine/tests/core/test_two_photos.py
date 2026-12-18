@@ -26,6 +26,14 @@ XIPTO = [{"kind": "team", "name": "Xipto Esports", "flag": "🇹🇭"}]
 PACIFIC = "vctpacific:2026-09-06"
 
 
+@pytest.fixture(autouse=True)
+def no_logo_pack(monkeypatch):
+    """These cases are about event frames: the teams here have no logo card. Round 3's logo-first fills are in
+    tests/core/test_photo_logos.py."""
+    from desk import logos
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+
+
 @pytest.fixture
 def events(monkeypatch):
     """The real event frames and roster index (the core fixtures start without them)."""
@@ -209,7 +217,7 @@ def test_the_photofetch_step_runs_the_sweep_even_with_the_relay_off(desk, events
     d = make_draft(desk, subjects=XIPTO)
     from desk import photofetch
     note = photofetch.run(SimpleNamespace(desk=desk, now=desk.now(), idx={}, time_left=lambda: 200))
-    assert "2 empty slots given an event photo" in note
+    assert "2 empty slots given a logo or an event photo" in note
     assert all(s.get("src") == "stock" for s in slots(desk, d["id"]))
     assert not [r for r in desk.store.query(ERRORS, []) if r.get("source") == "photos"]
 
@@ -226,8 +234,10 @@ def test_upgrades_lets_an_event_frame_fill_an_empty_slot_only():
     assert upgrades({"src": "flickr", "url": "r2", "flickrId": "8"}, None) is False
 
 
-def test_the_board_view_of_an_event_frame_waits_for_its_bytes(desk, events):
+def test_the_board_view_of_an_event_frame_waiting_for_its_bytes_says_nothing(desk, events):
     d = make_draft(desk, subjects=XIPTO)
     photojobs.fill_gaps(desk, desk.now())
     view = board.get(desk, f"/board/draft/{d['id']}")["draft"]
-    assert view["imgMsg"].startswith("Photo on its way")
+    assert view["imgMsg"] == ""                                  # ROUND3 contract 2: never "Photo on its way"
+    assert view["photoInfo"]["1"]["kind"] == "event" and view["photoInfo"]["1"]["check"] == "event"
+    assert view["photoInfo"]["1"]["credit"].startswith("Riot Flickr · ")

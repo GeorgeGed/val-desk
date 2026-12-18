@@ -1021,6 +1021,19 @@ def is_game_changers_frame(x: "_Photo") -> bool:
     return bool(any(GC_TAG.search(t) for t in x.tags) or GC_TEXT.search(x.caption) or GC_NAME.search(x.raw_caption))
 
 
+CAPTION_MAX = 300
+
+
+def caption_text(raw_description: Any, title: Any = "") -> str:
+    """Riot's caption as a reader sees it: no markup, no photographer credit, at most CAPTION_MAX characters
+    (ROUND3 contract 1). The photo's title when the description is empty (Riot's 2021 uploads)."""
+    text = unescape_html(_HTML_TAG.sub(" ", str(raw_description or "")))
+    text = _PHOTO_BY_SPLIT.split(text, maxsplit=1)[0]
+    text = re.split(r"\s*Photo by\b", text, maxsplit=1)[0]
+    text = _WS.sub(" ", text).strip(" .,;:-") or _WS.sub(" ", unescape_html(str(title or ""))).strip()
+    return text if len(text) <= CAPTION_MAX else text[:CAPTION_MAX - 1].rstrip() + "…"
+
+
 def _choice(x: _Photo, subject: str, **extra: Any) -> PhotoChoice:
     owner = str(x.p.get("owner") or "")
     day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
@@ -1030,6 +1043,7 @@ def _choice(x: _Photo, subject: str, **extra: Any) -> PhotoChoice:
         "title": str(x.p.get("title") or ""), "event": _event_label(x.raw_description, x.p.get("title") or "", x.taken),
         "taken_at": iso(x.taken) if x.taken else "", "w": x.width, "h": x.height, "portrait": x.height > x.width,
         "frontal": bool(x.solo_caption and x.height > x.width), "subject": subject, "lenient": False, "card_type": "",
+        "caption": caption_text(x.raw_description, x.p.get("title")),
     }
     out.update(extra)  # type: ignore[typeddict-item]
     return out
@@ -1806,7 +1820,7 @@ def photo_by_id(api_key: str, photo_id: str, *, timeout: float = TIMEOUT_S) -> t
         name = OWNERS.get(nsid) or (str(owner.get("path_alias") or owner.get("username") or nsid)
                                     if isinstance(owner, dict) else nsid)
         out.update({"owner": nsid, "title": str(title or ""), "event": _event_label(desc, title, taken),
-                    "taken_at": iso(taken) if taken else ""})
+                    "taken_at": iso(taken) if taken else "", "caption": caption_text(desc, title)})
         if taken and name:
             out["shoot"] = f"{name}:{taken.strftime('%Y-%m-%d')}"
     else:
