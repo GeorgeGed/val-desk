@@ -46,7 +46,7 @@ from . import photofetch
 from . import results as results_lane
 from . import stats as stats_lane
 from .context import SOURCES_STATE, Desk
-from .drafts import (GENERIC_MARKET, board_score, desk_lane, find_stories, get_draft, get_extras, market_title,
+from .drafts import (GENERIC_MARKET, desk_lane, find_stories, get_draft, get_extras, market_title,
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, put_stand_ins, ready_slot,
@@ -902,8 +902,10 @@ class Tick:
                 elif v.get("is_news"):
                     doc["status"] = "lead"
                     news += 1
-                    self._lead_draft(doc, v, f"Lead only: scored {board_score(score)}/10, under the drafting bar of "
-                                             f"{int(self.cfg()['draft_min_score']) / 10:g}/10. Restore it and ask for "
+                    # the real numbers, on the Settings scale (18 Dec: "scored 4/10, under the drafting bar of
+                    # 4/10" was 35 against 40, both rounded for the board)
+                    self._lead_draft(doc, v, f"Lead only: scored {score} of 100, under the drafting bar of "
+                                             f"{int(self.cfg()['draft_min_score'])}. Restore it and ask for "
                                              f"a redraw to write it.")
                 else:
                     doc.update(status="rejected", reason=str(v.get("reject_reason") or v.get("reason") or "not news"))
