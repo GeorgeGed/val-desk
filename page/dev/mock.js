@@ -155,10 +155,12 @@
   }
   // ── photo options (ROUND3 contract 3), as the live desk answered them ──
   // /board/photos/<id>: the captured answer, its slots as they stand after a pick or a swap here; a card the
-  // capture holds no answer for gets its own two slots and no options. /board/opt64/<key>: the option's captured
-  // thumb in the img64 shape, or the desk's reason when it had no bytes. setphoto and swapphotos change the row
-  // as desk/photooptions.py does: the slot takes the option's photo and info, marked George's (a photo not
-  // downloaded yet leaves the old one showing until the Mac helper brings it), imgV goes up and rev stays.
+  // capture holds no answer for gets its own two slots and no options; a slot George set says so (photoSetBy).
+  // /board/opt64/<key>: the option's captured thumb in the img64 shape, a photo a card shows from that card's
+  // slot once its options were read, or the desk's reason when it had no bytes. setphoto and swapphotos change
+  // the row as desk/photooptions.py does: the slot takes the option's photo and info, marked George's in the row
+  // and in the panel's answer (a photo not downloaded yet leaves the old one showing until the Mac helper brings
+  // it), imgV goes up and rev stays.
   const slotImg = new Map();         // "<id>-<slot>" -> the thumb a slot shows after a pick or a swap here
   const panelSlots = new Map();      // id -> {1, 2}: /board/photos slots, keys included
   const NO_SLOT = { kind: "", caption: "", credit: "", check: "", subject: "", key: "" };
@@ -169,7 +171,8 @@
       const a = PHOTOS.answers[d.id], info = d.photoInfo || {};
       const fields = (x) => ({ ...NO_SLOT, kind: x.kind || "", caption: x.caption || "", credit: x.credit || "",
         check: x.check || "", subject: x.subject || "" });
-      const own = (s) => (a && a.slots && a.slots[s]) || (info[s] ? fields(info[s]) : NO_SLOT);
+      const base = (s) => (a && a.slots && a.slots[s]) || (info[s] ? fields(info[s]) : NO_SLOT);
+      const own = (s) => (info[s] && info[s].photoSetBy === "george" ? { ...base(s), photoSetBy: "george" } : base(s));
       panelSlots.set(d.id, { 1: own("1"), 2: own("2") });
     }
     return panelSlots.get(d.id);
@@ -183,7 +186,9 @@
   }
   function opt64(key, q) {
     const stem = PHOTOS.images[key];
-    const data = stem ? FIX.img[`${stem}-thumb`] : "";
+    let data = stem ? FIX.img[`${stem}-thumb`] : "";
+    if (!data && /^(flickr|lp):/.test(key))           // desk/photooptions.py _note_slot_photos
+      for (const [id, slots] of panelSlots) for (const s of ["1", "2"]) if (!data && slots[s].key === key) data = photoB64(id, s, "thumb");
     if (!data) return { missing: true, reason: PHOTOS.missing[key] || "No image." };
     const PART = 300000, parts = Math.max(1, Math.ceil(data.length / PART)), part = Number(q.part || 0);
     if (!(part >= 0 && part < parts)) return { error: `This photo has ${parts} part${parts === 1 ? "" : "s"}, counted from 0.` };
@@ -192,12 +197,13 @@
   function setPhoto(d, body) {
     const slots = slotsOf(d), info = d.photoInfo || {};
     const mine = (x) => (x ? { ...x, photoSetBy: "george" } : null);
+    const picked = (x) => (x && x.kind ? { ...x, photoSetBy: "george" } : x);     // an empty slot stays empty
     if (body.action === "swapphotos") {
       const a = slotImg.get(`${d.id}-1`) || FIX.mocks.images[`${d.id}-1`] || `${d.id}-1`;
       const b = slotImg.get(`${d.id}-2`) || FIX.mocks.images[`${d.id}-2`] || `${d.id}-2`;
       slotImg.set(`${d.id}-1`, b); slotImg.set(`${d.id}-2`, a);
       d.photoInfo = { 1: mine(info["2"]), 2: mine(info["1"]) };
-      panelSlots.set(d.id, { 1: slots["2"], 2: slots["1"] });
+      panelSlots.set(d.id, { 1: picked(slots["2"]), 2: picked(slots["1"]) });
     } else {
       const slot = String(body.slot || "");
       if (!["1", "2"].includes(slot)) return 'Send slot "1" or "2".';
@@ -207,10 +213,11 @@
         const got = { kind: o.kind, caption: o.kind === "logo" ? "" : o.caption, credit: o.credit, check: o.check, subject: o.subject };
         slotImg.set(`${d.id}-${slot}`, PHOTOS.images[o.key]);
         d.photoInfo = { ...info, [slot]: { ...got, caption: lean(got.caption), photoSetBy: "george" } };
-        panelSlots.set(d.id, { ...slots, [slot]: { ...got, key: o.key } });
+        panelSlots.set(d.id, { ...slots, [slot]: { ...got, key: o.key, photoSetBy: "george" } });
         d.hasImages = true;
       } else {
         d.photoInfo = { ...info, [slot]: mine(info[slot]) };
+        panelSlots.set(d.id, { ...slots, [slot]: picked(slots[slot]) });
       }
     }
     d.imgV = String((Number(d.imgV) || 1) + 1);

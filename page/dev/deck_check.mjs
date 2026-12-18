@@ -252,17 +252,21 @@ try {
     const b = p.querySelector("button[data-set='1'][data-key='" + key + "']");
     return { key, was, now: shot(1).dataset.img, cardState: shot(1).dataset.state, cardBadge: (shot(1).querySelector(".ck") || {}).textContent,
       two: (shot(2).querySelector(".ck") || {}).textContent || "", slot1: p.querySelector(".ppslot .ppn").textContent,
+      picked: /You picked this one/.test(p.querySelector(".ppslot").textContent),
       inOne: b.textContent.trim(), disabled: b.disabled, toast: document.getElementById("toast").textContent };`);
   const imgV = (img) => Number(String(img || "").split(".").pop());
   ok(!pp.none && pp.cardBadge === "Logo" && imgV(pp.now) === imgV(pp.was) + 1 && pp.cardState === "ok" && /Logo/.test(pp.slot1) && pp.inOne === "In 1" && pp.disabled,
     "I. Photo 1 set to the team's logo card: on the card (new image version) and in the panel", pp);
+  ok(pp.picked, "I. the panel still says \"You picked this one.\" once it has read the options again", { picked: pp.picked });
   // Swap: photo 1 and photo 2 trade places.
   const two = pp.two;
   pp = await js(`const p = document.getElementById("pp"); p.querySelector("button[data-swap]").click();
     await new Promise((r) => setTimeout(r, 1500));
     const card = document.querySelector("#grid article[data-id='${P}']");
-    return { one: (card.querySelector(".shot[data-slot='1'] .ck") || {}).textContent || "", two: (card.querySelector(".shot[data-slot='2'] .ck") || {}).textContent || "" };`);
-  ok(two && pp.one === two && pp.two === "Logo", "I. Swap photos: the logo moves to photo 2", { before: { one: "Logo", two }, after: pp });
+    return { one: (card.querySelector(".shot[data-slot='1'] .ck") || {}).textContent || "", two: (card.querySelector(".shot[data-slot='2'] .ck") || {}).textContent || "",
+      picked: [...p.querySelectorAll(".ppslot")].map((f) => /You picked this one/.test(f.textContent)) };`);
+  ok(two && pp.one === two && pp.two === "Logo" && pp.picked.join() === "true,true",
+    "I. Swap photos: the logo moves to photo 2, and both photos are George's", { before: { one: "Logo", two }, after: pp });
   // Keyboard: Tab stays inside, Escape closes and gives focus back to the photo.
   pp = await js(`const p = document.getElementById("pp"); const out = { inside: 0 };
     for (let i = 0; i < 40; i++) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
@@ -275,8 +279,11 @@ try {
   // The deck holds still behind the panel: an arrival waits until it closes.
   st = await js(`window.__vd.DK.pointerAt = 0; document.querySelector("#grid article[data-id='${Q}'] .shot").click();
     await new Promise((r) => setTimeout(r, 400)); window.__mockArrive(); await new Promise((r) => setTimeout(r, 3000));
-    const s = { held: window.__vd.DK.held, atWork: window.__vd.atWork() }; return s;`);
+    const s = { held: window.__vd.DK.held, atWork: window.__vd.atWork(),
+      own: [...document.querySelectorAll("#pp .pptile[data-now]")].map((t) => t.querySelector(".ppthumb").dataset.state) }; return s;`);
   ok(st.held && st.atWork, "I. an arrival waits while the photo options are open", st);
+  if (!st.own.length) skip("I. a photo the card already shows has its preview among the options", "no option of the card is in a slot");
+  else ok(st.own.every((s) => s === "ok"), "I. a photo the card already shows has its preview among the options", { card: Q, own: st.own });
   await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));`);
   // A relayed quote (contract 6): "via <account>" on the card in the Quotes tab. The capture may hold none yet.
   const rq = await js(`location.hash = "quotes"; await new Promise((r) => setTimeout(r, 1200));

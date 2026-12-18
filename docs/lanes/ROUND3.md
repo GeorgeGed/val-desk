@@ -99,10 +99,10 @@ The page cannot show a photo's caption, offer other photos or offer a logo. The 
    - The page never prints "Photo on its way". If a slot has no bytes, it shows a quiet placeholder and the card's photo options.
 3. **Photo options** (photos3 serves them, page3 shows them):
    - `board_get /board/photos/<draftId>` returns `{id, slots: {"1": <slot info>, "2": <slot info>}, options: [<option>], subjects: [..]}`.
-     - `<slot info>` = `{kind, caption, credit, check, subject, key}`.
+     - `<slot info>` = `{kind, caption, credit, check, subject, key}`, plus `photoSetBy: "george"` on a slot George set himself.
      - `<option>` = `{key, kind, subject, label, caption, credit, check}`, with `key` such as "flickr:<id>", "lp:<file>", "logo:<TEAMCODE>" or "event:<key>".
      - Options are grouped by subject: each person on the card, then each team, then event frames. Each group holds at most 8 photos, newest shoot first and never-used first. Each team gets its logo card.
-   - `board_get /board/opt64/<key>?s=thumb[&part=N]` returns one option image in exactly the `/board/img64` JSON shape (`{mime, bytes, parts, part, data}` or `{missing, reason}`).
+   - `board_get /board/opt64/<key>?s=thumb[&part=N]` returns one option image in exactly the `/board/img64` JSON shape (`{mime, bytes, parts, part, data}` or `{missing, reason}`). A photo that a card already shows comes from that card's slot once the card's options have been read.
    - `board_post /board/draft/<id>` `{action: "setphoto", slot: "1"|"2", key}` returns `{draft}`, with the slot's bytes ready at once when the option is banked or a logo, and `imgV` bumped. `{action: "swapphotos"}` swaps slots 1 and 2.
    - Until photos3 merges, page3 builds against a fixture with exactly this shape.
    - photos3 builds these on the picker that already exists in `engine/desk/library.py` (BOARD-CONTRACT §5: `/board/library`, `/board/lib/player`, `POST /board/draft/:id/pick/:slot`, the Mac helper's "lib" jobs), not beside it. The page reaches the engine only through the VAL Desk connector (`board_get` / `board_post`) and reads images as JSON (base64), which is why `/board/opt64` mirrors `/board/img64`.
