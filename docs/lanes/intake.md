@@ -1,0 +1,302 @@
+# Intake lane, round 3 (branch lane/intake)
+
+George's round-3 ask: the desk should catch far more real news. That means RocketBullets' retweets, what news pages
+report, Reddit and the VLR forum, the off-season qualifiers and players' complaints, plus X searches that hold up.
+Copy rules and the news card format are unchanged. Everything below was measured on real posts, in memory, with
+nothing written to production.
+
+## Headline numbers
+
+| What | Before | After |
+|---|---|---|
+| Cards from 217 real posts of 12-18 Dec (RocketBullets, its retweets, every Reddit and VLR-forum audit post, balax, two League accounts) | 23, 2 of them League of Legends cards | 53, of which 7 are Quotes-tab cards and 12 are held for a check |
+| Leads from those posts that never drafted (capped at score 39) | 20 | 1 |
+| vlr.gg series of 10-18 Dec that get a results card | 25 of 50 | 38 of 50 |
+| Prefilter verdicts that change across all 1,957 audit posts | | 14: 8 League of Legends posts now skipped, 6 news posts now pass |
+| Two real X sweeps each at 1 request a second, 18 Dec | 534 of 534 handles; a 503 stalls the sweep 15 s | 534 of 534 handles plus RocketBullets' retweets; a timed-out query retried and recovered |
+| Model spend for those 217 posts | | $2.50 over 6 days, about $0.42 a day |
+
+Projected desk spend: about +$0.5 a day, so $6 to $9 a day against the $15 target (13-18 Dec ran $5.21 to $8.46).
+`maxDraftsPerTick` stays at 5.
+
+"Before" is what production did with these posts: the audit export of 14-18 Dec plus the drafts it made. The 19
+retweet originals from before 14 Dec 11:36 have no production row, so they count as neither.
+
+## What changed
+
+### 1. RocketBullets' retweets (`news/x.py`, setting `trustedAggregators`)
+
+- twitterapi.io's search leaves native retweets out, and `include:nativeretweets` returns nothing (3 tries on
+  18 Dec). `filter:nativeretweets` returns only retweets, so the desk now sends one such query per sweep for the
+  trusted aggregators. It has its own watermarks (`xrt:<handle>`).
+- Each retweet becomes the original post, keyed on the original tweet id, with `via_account` / `viaAccount` set to
+  the aggregator and `via_url` set to the retweet. A post the desk also reads from its author stays one item and
+  keeps the `via`.
+- Trust is the higher of the two accounts: the player-account prefilter rule does not apply to a post an aggregator
+  chose to retweet.
+- On the replay, 59 RocketBullets retweets went from 6 cards and 5 joined cards to 12 cards (1 of them a quote card)
+  and 14 joined. Examples:
+  - RRQ's xavi8k and pho;
+  - FNATIC's Red Bull Home Ground post;
+  - Neon's extension [@ScanVCT];
+  - NoMan leaving XLG;
+  - the Kickoff tickets selling out [@nandoshowww];
+  - qpert to Weibo [@ariiii];
+  - Team Heretics;
+  - trentFPS on G2's rebuild, a quote card [@hotspawnval].
+- Cost: one call per sweep. There were 706 sweeps on 17 Dec, so this is $0.11 a day, plus $0.00015 for each
+  retweet (about 10 a day).
+- Other aggregators George could add (not added):
+  - **VCTTracker**: all 8 of its retweets in the audit were VALORANT news.
+  - **VCTCNPosting**: 21 items. Its XLG and Nova coach moves were held back as signal-tier leads.
+  - ariiii stays signal tier, and her posts stay capped as leads.
+
+### 2. News pages are reporters (`news/triage.py`, `news/prompts.py`, `news/relayquote.py`, `desk/relayquotes.py`)
+
+**Relayed quotes become Quotes-tab drafts (contract 6).**
+- Fields: `lane: "quotes"`, `category: "quote"`, `via: "xquote"`, `viaAccount`. Both photo slots show the speaker.
+- The model only chooses sentences (passage, first, last), 35 to 80 words.
+- The byline is TEAM, Handle and flag, with the flag from the roster only.
+- The source is the interview or stream the post names, else the author of the quoted or retweeted post, never
+  the aggregator. With no source the card holds with "Name the interview or stream".
+- A quote reposted three times (lukxo on canezerra) makes one card; the reposts join it.
+- When a quote can't make a card but the post is news without it, the post drafts as a news card. Example: S1Mon's
+  "VCT CN, I'm coming!", which has four English words of quote.
+- The replay's 7 quote cards:
+  - Cortezia on why he joined LOUD [@aloTalksEsports, Dec 15];
+  - Cortezia on Sentinels releasing him [@nandoshowww, Dec 16];
+  - Saadhak on LEVIATÁN 2027 [@valesportsbr, Dec 17];
+  - Lukxo on canezerra [@LevialorantBR, Dec 17];
+  - trentFPS, held (no roster flag);
+  - iiTzTimmy, held (no flag, no source named);
+  - Rob Moore, held (no flag, no source named).
+
+  Example card:
+
+  > 🎙️ LOUD Cortezia 🇧🇷 on Sentinels releasing him:
+  >
+  > "I don't think it was a good deed by Sentinels for cortezia.
+  >
+  > I think it was the best thing for both sides...
+  >
+  > Maybe LOUD wouldn't have paid my buyout, maybe not even MIBR."
+  >
+  > [@nandoshowww, Dec 16]
+
+**Other news-page posts.**
+- These are news now: Kickoff qualifier and LCQ series results (REPORT, score 55), qualifications, standings,
+  tickets, events, roster reveals and stats.
+- The 55-team Kickoff field counts as famous (contract 7, `data/kickoff_field_2027.json`, `news/field.py`).
+- On the replay, RocketBullets' own 55 posts went from 9 cards to 23 (8 quote rows, among them two reposts that
+  joined a quote card). Its rejections fell from 25 to 14.
+- New cards:
+  - YFP DEFEAT ELEVATE, YFP DEFEAT LEONES and LEONES DEFEAT ELEVATE (all three were match chatter before);
+  - the Kickoff tickets selling out in seven minutes (rejected before);
+  - valyn revealing LYON's roster (rejected before);
+  - Team Liquid's reveal as a card of its own.
+- The 14 posts still rejected are real noise: highlights, map-by-map scores, jokes, "who wins?" questions, and a
+  bare link.
+- TESFED results stay out: FUT DEFEAT ETERNAL FIRE drafts as "a match result: the Results tab posts these".
+
+### 3. Reddit and the VLR forum (`news/discovery.py`, `news/draft.py`, `news/reddit.py`, setting `discoveryDrafts`)
+
+- With `discoveryDrafts` on (the default), a Reddit or forum post that reports something drafts. Before, every one
+  was capped as a lead at score 39.
+- `discovery.primary_item` drafts from the primary source the post links:
+  - an X post: drafted from that post, credited to its author;
+  - an article from a news site or Riot: credited to the site;
+  - otherwise: drafted as reported, with no credit.
+
+  A forum post whose linked tweet the desk has already read is skipped, as before.
+- The copy never names Reddit, a subreddit, the VLR forum or "a forum post". A prompt rule says so, and `draft.py`
+  holds any copy that does. No replay card was held for it.
+- On the replay, 44 Reddit posts went from 1 card and 18 leads to 16 cards (4 held) and 1 lead. Examples:
+  - Fnatic sold [TalkEsport];
+  - the Crowdcube and Fnatic story [TalkEsport];
+  - aspas's FUT debut;
+  - the Kickoff Bo5 change;
+  - the Pacific LCQ bracket;
+  - YFP's visa trouble.
+
+  14 forum posts went from 1 lead to 2 cards: the V27A1 map pool leak [@valohabercisi], and GAM's leaked roster,
+  which holds with "team is not named in the post".
+- **Arctic Shift timeouts.**
+  - Production logged 25 "HTTP 422: Timeout" errors on 16-18 Dec.
+  - A busy answer now retries at limits 25, 10 and 5. A sub stays quiet for 30 minutes only when all three fail.
+  - A live run at 18:55 UTC on 18 Dec read both subs with no error.
+- **Arctic Shift has stopped taking in posts.** Its newest posts are from 17 Dec 17:52 (r/ValorantCompetitive)
+  and 18:04 UTC (r/VALORANT). The desk now writes an hourly error row:
+  > Arctic Shift has taken in no Reddit post since 17 Dec 18:04 UTC (24 h, newest r/VALORANT post): Reddit news is
+  > not reaching the desk
+
+### 4. Off-season results (`desk/results.py`, `covered()` and its rules only)
+
+- Kickoff 2027 qualifier and LCQ series where either team is in the 55-team field are covered, with labels like
+  "VCT Americas Kickoff LCQ". TESFED, Project Blender and other events outside the field stay out.
+- vlr.gg's 50 series of 10-18 Dec: 25 covered before, 38 after. The 13 new cards:
+
+| Date | Series | Event |
+|---|---|---|
+| 11 Dec | QT DIG∞ 2-0 Murash Gaming | Pacific Kickoff Japan Qualifier, upper final |
+| 11 Dec | Xipto 2-0 Fancy United | SEA Qualifier, upper final |
+| 11 Dec | Sharper 2-1 GODX | SEA Qualifier, lower round 3 |
+| 12 Dec | QT DIG∞ 3-0 Murash Gaming | Japan Qualifier grand final |
+| 12 Dec | Sharper 3-0 Fancy United | SEA Qualifier, lower final |
+| 13 Dec | Xipto 3-0 Sharper | SEA Qualifier grand final |
+| 16 Dec | 9z 3-0 LEONES | Americas Kickoff LATAM Final |
+| 17 Dec | Sharper 2-0 Revenant XSpark | Pacific Kickoff LCQ, upper semifinal |
+| 17 Dec | MeatZn 2-1 Kryon | Pacific Kickoff LCQ, upper semifinal |
+| 17 Dec | YFP 2-1 ELEVATE | Americas Kickoff LCQ |
+| 17 Dec | YFP 2-1 LEONES | Americas Kickoff LCQ |
+| 18 Dec | LEONES 2-0 ELEVATE | Americas Kickoff LCQ |
+| 18 Dec | MeatZn 2-0 Sharper | Pacific Kickoff LCQ, upper final |
+
+- LEONES has no roster flag, so its cards hold with "no flag for LEONES".
+
+### 5. Player complaints (`news/prefilter.py`, `news/triage.py`, `news/prompts.py`)
+
+- A player's post now passes the prefilter when it names an event, an organiser or Riot together with something
+  wrong.
+- Replayed over the 686 "player account, no roster news" skips: one changes. That is @totallynotbalax on Riot
+  paying no travel, hotels or bootcamps for Cup teams. I checked by hand the 38 that mention event, Riot or contract
+  words: banter, streams and replies, all still skipped.
+- Triage called balax's post opinion, so a rejected complaint is now a STATEMENT at score 45.
+- The writer then called it an interview without an event, so it got one more prompt line.
+- One real draft call with that line gave a REPORT card:
+  > balax says the 100k on offer for cup teams is not acceptable, ... reacting to a claim that Riot does not
+  > cover bootcamps, travel or hotels.
+
+  It held only because my spend cap blocked its rewrite ("worded as confirmed").
+
+### 6. X search reliability (`news/x.py`)
+
+- A query that fails with a 503, a 5xx or a timeout is tried again later in the same sweep, after 3, 6 and 12
+  seconds. Next it is split into halves. Finally its fast-tier handles are read one by one (at most 25).
+- The OR groups keep their size until a query fails. Halving every query would add about half the desk's X calls
+  ($0.9 to $1.2 a day), while retrying only failed ones costs nothing in an outage: twitterapi.io's 503 says "You
+  were not charged".
+- A handle whose query still fails keeps its watermark, so the next sweep reads the gap. An empty answer after a
+  failure keeps the watermark for 30 minutes (`EMPTY_HOLD_S`).
+- Production has been in a twitterapi.io outage since 18 Dec 09:00 UTC, with 12 to 47 of these 503s an hour.
+
+**Proof on real sweeps.**
+- Run: 18 Dec 18:55-18:59 UTC, in memory, against the real API. Both versions ran at 1 request a second with
+  10-minute watermarks, before and after taking turns.
+
+| Sweep | Requests | Handles read | Seconds | Cost | What happened |
+|---|---|---|---|---|---|
+| before 1 | 25 | 534 of 534 | 52.0 | $0.0045 | |
+| after 1 | 27 | 534 of 534 | 65.2 | $0.0048 | One query timed out. It was tried again later in the sweep and recovered. The old code never retries a timeout, so those handles would have waited for the next sweep. |
+| before 2 | 26 | 534 of 534 | 45.1 | $0.0042 | One query got two 503s, retried in place after 5 s and 10 s. The rest of the sweep waited. |
+| after 2 | 27 | 534 of 534 | 28.0 | $0.0046 | |
+
+- 105 requests in all. The smallest gap between two was 1.0 s, and no second ever had two.
+- The after sweeps add the retweet query.
+- The outage had eased by then: 2 of the 105 requests got a 503.
+- The old code retried only a 503 (after 5 s, then 10 s, holding up the sweep) and a 429. The new code also
+  retries timeouts and the other 5xx answers, and the rest of the sweep keeps going while it waits.
+
+### 7. Off-topic drafts and English titles
+
+- #423 "【JDG LoL Roster Update】" is now skipped as another game. 8 League of Legends posts are skipped across the
+  audit: JDGaming 3 and maisesportsbr 5, including #326 and #331.
+- When the writer gives no title, a card now takes triage's English headline instead of the post's first line.
+  Real triage on the four drafts:
+  - #393 (Turkish): "FUT Esports face Eternal Fire in a TESFED playoff match, with KROSTALY facing his former team"
+  - #405 (Portuguese): "LOUD's artzin says he feels no pressure replacing erde as IGL"
+  - #412 (Portuguese): "artzin asks for trust and says he does not worry about comparisons with erde at LOUD"
+  - #415 (Portuguese): "artzin says he feels no pressure replacing erde at LOUD", after dropping the Portuguese
+    quote triage put at the end.
+
+### 8. Volume and spend
+
+- **Draft cap.** Production's 1,342 ticks of 16-18 Dec drafted 0 (1,289 ticks), 1 (45), 2 (7) or 3 (1). In the
+  audit every drafted post drafted in the tick that read it. Tick time binds first:
+  - ticks run median 28 s, p90 95 s, p99 196 s, max 256 s;
+  - drafting stops when a tick has under 60 s left (soft deadline 240 s);
+  - a draft call takes 10 to 20 s.
+
+  The cap of 5 has never been reached, so raising it would change nothing.
+- **New drafts.** About 6 more a day: 30 more cards over the replay's 5 to 6 days.
+- **New cost.**
+  - Drafts: about $0.35 a day ($0.048 a draft plus rewrites).
+  - Triage of retweet originals: $0.04.
+  - Quote calls: $0.01.
+  - The retweet query: $0.11.
+  - Results cards use template copy, with no model call.
+- **Upper bound.** The whole replay costs $0.42 a day for these sources.
+
+## Proof runs (scratchpad, not committed)
+
+- Replay: `intake/replay/run_replay.py --live`, 217 posts in memory, ticks at each post's own time with real
+  Claude calls. A cache keeps repeat runs free, and a hard cap stops new spend. Results: `after.json`; `compare.py`
+  gives the before and after for each post.
+- Results: `intake/coverage_check.py` against `vlr/results_1418.json`.
+- Prefilter: `intake/prefilter_diff.py`, base 21e21b8 against the lane.
+- Titles: `intake/replay/titles_check.py`, one real triage call.
+- X sweeps: `intake/sweep/sweep_proof.py 2`, which logs each request's time and status and never the key.
+- Spend in this lane: Anthropic $2.96 of $3, twitterapi.io $0.06 of $1.
+
+## Shared files I touched (line numbers on lane/intake)
+
+- `engine/desk/tick.py`:
+  - 24 and 44: imports;
+  - 642: aggregators passed to intake;
+  - 995-997: the quote branch in `_draft_one`;
+  - 1028 and 1030: draft from the primary source;
+  - 1074-1075: `_store_draft` arguments;
+  - 1084-1105: `_primary` and `_with_post`;
+  - 1359-1360 and 1362: `viaAccount` and the English fallback title in `_store_draft`;
+  - 1535: the `_lean` title.
+- `engine/desk/results.py`:
+  - 18: docstring;
+  - 41: import;
+  - 120-121: `short_event`;
+  - 158-188: `KICKOFF_QUALIFIER`, `NOT_THE_FIELD`, `qualifier_name`, `field_qualifier`;
+  - 193-195: `covered()`.
+
+  No photo code.
+- `engine/desk/settings.py`:
+  - 85-91 and 94: `trustedAggregators` ["RocketBullets"] and `discoveryDrafts` true in `DESK_DEFAULTS`;
+  - 163-164: `clean_value`;
+  - 230-233: `desk_config`.
+- Other lanes' tests:
+  - `tests/core/test_results.py`: "2 finished, card to come";
+  - `tests/core/test_roster_kickoff.py`: `when=after`;
+  - `tests/core/conftest.py`: FakeNews `collect_x(aggregators=None)` and an offline `read_article`.
+- New files:
+  - `news/relayquote.py`, `desk/relayquotes.py`, `news/discovery.py`, `news/field.py`,
+    `data/kickoff_field_2027.json`;
+  - tests: `tests/news/test_intake_round3.py`, `tests/news/test_discovery.py`, `tests/core/test_relayed_quotes.py`.
+
+## For George to decide
+
+1. **More aggregators.** Add VCTTracker, and perhaps VCTCNPosting, to `trustedAggregators`. Should ariiii move
+   from signal to trusted_report, so her moves draft instead of being capped as leads?
+2. **Qualifier series in two tabs.** These series now get Results-tab cards. RocketBullets' posts about the same
+   series also draft as news cards (YFP DEFEAT ELEVATE). Keep both, or Results only?
+3. **TESFED and Project Blender stay out** of results and news. Agreed?
+4. **Quote cards wait for roster flags.** trentFPS, iiTzTimmy and Rob Moore have no flag, and LEONES has none for
+   its results. Adding them to the roster releases those cards.
+5. **Byline casing.** The byline title-cases handles ("Saadhak", "LEV Lukxo"), following his quote rules, where
+   contract 6's example writes "saadhak". Which one?
+6. **When the in-contention teams stop counting.** The 12 teams in contention stop counting as famous after
+   2027-01-11. Is that date right?
+7. **Reddit route.** Arctic Shift has been frozen since 17 Dec about 18:00 UTC. The desk now says so every hour,
+   but Reddit news isn't arriving. One option is to read Reddit another way, for example through the Cloudflare
+   relay.
+8. **Stale retweets.** A retweet of a post older than `newsMaxAgeHours` (12 h) is skipped as stale. That covers 8
+   of the 59 retweets, among them FNATIC's cyber-attack statement at 26 h. Should a retweet's age count from the
+   retweet instead?
+
+## Risks
+
+- Model verdicts vary from run to run. The same S1Mon post scored 50 in one batch and 40 in another, and "the LEAST
+  picked agents at Champions 2026" came out as REPORT 45 in one batch and as a question in the other. The replay is
+  one pass.
+- The writer's complaint line has been tried on one post only, because the spend cap ran out.
+- Reddit and forum drafts now fetch the linked article: one more HTTP read per linked post, with a timeout.
+- Misses still on the replay:
+  - the least-picked-agents stats post (rejected as a question);
+  - "Context: T1 could face QT DIG∞ at Pacific Kickoff" (skipped as hype);
+  - FNATIC's cyber attack (a stale retweet).

@@ -226,6 +226,7 @@ def headline_of(raw: dict[str, Any]) -> str:
 
 
 _ENGLISH_LANGS = ("en", "und", "zxx", "qme", "qht", "")
+_TRAILING_QUOTE = re.compile(r"\s*[:,\u2013\u2014-]?\s*[\"'\u201c\u2018\u00ab][^\"'\u201c\u201d\u2018\u2019\u00ab\u00bb]+[\"'\u201d\u2019\u00bb]\s*$")
 _NON_LATIN = re.compile(r"[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\u3000-\u303F\uFF00-\uFFEF]")
 
 
@@ -234,9 +235,13 @@ def fallback_title(verdict: dict[str, Any] | None, item: RawItem, limit: int = 1
     own first line): triage's English headline, else the post's first line when the post is English, else
     "Post by @author"."""
     head = headline_of(verdict or {})
+    lang = str(item.get("lang") or "").lower()
+    if head and lang not in _ENGLISH_LANGS:
+        # triage keeps a quote in the post's language at the end of its English headline (#415, 16 Dec: "artzin says
+        # he feels no pressure replacing erde at LOUD: 'Não me importa'"): the title drops it
+        head = _TRAILING_QUOTE.sub("", head).strip() or head
     if head:
         return head[:limit]
-    lang = str(item.get("lang") or "").lower()
     title, body = split_title(item)
     first = next((ln.strip() for ln in (title or body or "").splitlines() if ln.strip()), "")
     if first and lang in _ENGLISH_LANGS and not _NON_LATIN.search(first):

@@ -168,6 +168,12 @@ def test_discovery_posts_draft_unless_the_setting_is_off(seed_idx):
 def test_every_verdict_has_an_english_title(seed_idx):
     pt = item("x:2", "x:maisesportsbr", "Mago na Team Solid.\n\nO mid laner deve retornar", lang="pt")
     assert triage.fallback_title({"headline": "Mago joins Team Solid"}, pt) == "Mago joins Team Solid"
+    # 16 Dec #415: triage's headline ends on the Portuguese quote; an English post keeps its quote
+    pt_quote = {"headline": "artzin says he feels no pressure replacing erde at LOUD: 'Não me importa'"}
+    assert triage.fallback_title(pt_quote, pt) == "artzin says he feels no pressure replacing erde at LOUD"
+    en = dict(pt, lang="en")
+    assert triage.fallback_title({"headline": 'aspas: "LOUD 2022 would 3-0 LEV 2027"'}, en) == \
+        'aspas: "LOUD 2022 would 3-0 LEV 2027"'
     assert triage.fallback_title({}, pt) == "Post by @maisesportsbr"
     tr = item("x:3", "x:kuulvibes", "🇹🇷 FUT Esports, VESSENK'i 2-1 yenerek", lang="tr")
     assert triage.fallback_title(None, tr) == "Post by @kuulvibes"
