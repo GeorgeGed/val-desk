@@ -55,10 +55,13 @@ class Clock:
 
 
 def choice(n: int, subject: str = "Boaster") -> dict:
-    return {"src": "flickr", "url": f"https://live.staticflickr.com/65535/{n}_k.jpg",
-            "thumb": f"https://live.staticflickr.com/65535/{n}_c.jpg", "flickr_id": str(n), "owner": "valorantesports",
-            "shoot": f"valorantesports:2026-12-{n % 9 + 1:02d}", "title": f"{subject} {n}", "event": "Champions 2026",
-            "subject": subject, "portrait": True, "frontal": True}
+    row = {"src": "flickr", "url": f"https://live.staticflickr.com/65535/{n}_k.jpg",
+           "thumb": f"https://live.staticflickr.com/65535/{n}_c.jpg", "flickr_id": str(n), "owner": "valorantesports",
+           "shoot": f"valorantesports:2026-12-{n % 9 + 1:02d}", "title": f"{subject} {n}", "event": "Champions 2026",
+           "subject": subject, "portrait": True, "frontal": True}
+    if subject == "Boaster":    # Riot's caption, as the photo options' identity rule reads it (Boaster: M8 since 25 Nov)
+        row["caption"] = f"Boaster of Gentle Mates is seen during VCT EMEA on December {n % 9 + 1}, 2026"
+    return row
 
 
 class FakeNews:

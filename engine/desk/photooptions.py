@@ -181,9 +181,15 @@ def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view:
     return [r for r in rows if identity_ok(r, handle, idx)]
 
 
+def _said(row: dict) -> str:
+    """What Riot wrote about the photo, as the panel shows it (photoinfo.derive): the caption, else the title.
+    Riot's 2021 uploads put the whole caption in the title ('YNG Sharks, Matheus "fra" Fragozo')."""
+    return str(row.get("caption") or row.get("title") or "")
+
+
 def _row_day(row: dict) -> str:
     """The day a library or card photo was shot: the caption's own date, else taken_at, else the shoot key's."""
-    day = news_photos.caption_day(row.get("caption") or "")
+    day = news_photos.caption_day(_said(row))
     if day:
         return day
     for raw in (str(row.get("taken_at") or ""), str(row.get("shoot") or "").rpartition(":")[2]):
@@ -201,13 +207,13 @@ def identity_ok(row: dict, handle: str, idx: Any) -> bool:
     they are."""
     if idx is None or str(row.get("src") or "flickr") != "flickr":
         return True
-    if not str(row.get("caption") or "").strip():
+    if not _said(row).strip():
         return True                                         # nothing to judge by: the panel shows it as before
     try:
         person = news_photos._person_of(handle, None, idx)
         if person.get("unrostered"):
             return True
-        entry, count = news_photos.caption_person(row.get("caption") or "", person, idx)
+        entry, count = news_photos.caption_person(_said(row), person, idx)
         return entry is not None and count == 1 and news_photos.team_fits(person, entry, _row_day(row))
     except Exception:  # noqa: BLE001 - a roster that did not build: show what the library has
         return True

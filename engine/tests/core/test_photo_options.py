@@ -227,3 +227,7 @@ def test_photo_options_for_a_rostered_player_obey_the_identity_rule():
     assert po.identity_ok({**wrong, "src": "user"}, "Sharks", idx) is True
     assert po.identity_ok(wrong, "Sharks", None) is True
     assert po._row_day({"shoot": "valorantesports:2021-05-22"}) == "2021-05-22"
+    # Riot's 2021 uploads carry the caption in the title only; the panel shows the title, so the rule reads it.
+    titled = {"src": "flickr", "title": 'YNG Sharks, Matheus "fra" Fragozo', "shoot": "valorantesports:2021-05-26",
+              "banked": True}
+    assert po.identity_ok(titled, "Sharks", idx) is False
