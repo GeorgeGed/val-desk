@@ -10,6 +10,8 @@ beyond its original arguments, the visible-desk filter and the Liquipedia cache.
               recorded in photo_uses over those days): never the same frame twice on George's desk.
   lp_lookup   a person's own VALORANT Liquipedia photo, cached in Firestore for 14 days (cache/lp-<handle>);
               a failed lookup is never cached.
+  logo_lookup the team's logo card (desk/logos.py): a team story with no Riot photo of the team itself shows
+              it before anyone the post names in passing (George, 18 Dec 2026, #475).
 
 A card with no subject of its own (Riot's Kickoff brackets, drafts 184 and 185) gets two teams instead:
 the ones it names, else its region's best-known teams this season (news/eventteams.py).
@@ -260,6 +262,16 @@ class PhotoLane:
         return lpphotos.lookup_choices(people, team, client=self._lp, cache_get=self._cache_get,
                                        cache_put=self._cache_put)
 
+    # ── the team's logo card ────────────────────────────────────────────────
+    def logo_lookup(self, team: dict) -> dict | None:
+        """The team's logo card for a team story with no Riot photo of its own: pick_photos puts it before anyone
+        the post names in passing (George, 18 Dec 2026, #475). None when the pack has no card for the team."""
+        code = logos.code_of(team)
+        got = logos.choice(self.desk, code) if code else None
+        if not got:
+            return None
+        return {**got, "why": f"{logos.team_name(code)}'s logo card: no Riot photo of the team itself"}
+
     def errors(self) -> list[dict]:
         """Liquipedia failures not reported yet, as the tick's error rows."""
         if self._lp is None:
@@ -277,7 +289,7 @@ class PhotoLane:
             for slot in (doc.get("photos") or {}).values():
                 avoid -= frame_ids(slot if isinstance(slot, dict) else None)
         return accepted(fn, {"background": story_names(doc, copy, item), "text": story_text(doc, copy, item),
-                             "avoid": avoid, "lp_lookup": self.lp_lookup})
+                             "avoid": avoid, "lp_lookup": self.lp_lookup, "logo_lookup": self.logo_lookup})
 
     def story_args(self, doc: dict, copy: dict | None, item: dict | None, idx: Any) -> dict[str, Any]:
         """subjects, primary and second for pick_photos: the draft's own, or for a card with no subject of its

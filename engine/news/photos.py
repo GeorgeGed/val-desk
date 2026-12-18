@@ -1489,6 +1489,7 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
                 exclude_game_changers: bool = True, timeout: float = TIMEOUT_S,
                 gap_s: float = SEARCH_GAP_S, background: list[str] | None = None, text: str = "",
                 avoid: Any = None, lp_lookup: Callable[..., list[PhotoChoice]] | None = None,
+                logo_lookup: Callable[[dict[str, Any]], PhotoChoice | None] | None = None,
                 ) -> tuple[PhotoPick, list[SpendRow], list[ErrorRow]]:
     """Two different, verified photos for one story; candidates = the rest, ranked.
 
@@ -1500,10 +1501,22 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     the `second` subject, the story's team, the people it names, Liquipedia, a moment, and last a
     different arena frame. Nothing in `avoid` (photo ids and URLs already on the visible desk) is used.
     Every Flickr search counts against max_searches (a refused set is asked once more); `lp_lookup(people,
-    team)` is called at most once, only when Flickr has nothing for the people concerned."""
+    team)` is called at most once, only when Flickr has nothing for the people concerned.
+
+    A team story whose team has no Riot frame of its own left: its own trophy lifts, then its logo card
+    (`logo_lookup(team)`, None when the pack has no card for it), and only then the people the post names
+    in passing; image 2 then goes on to the `second` subject before them (George, 18 Dec 2026, #475). A team
+    without a logo card keeps the order above. Someone the post only names in passing (not the card's own
+    subject, not the `second` subject) never fills both images."""
     idx = _ensure(idx)
     history = recent_history(uses, now)
     story = story_people(subjects, primary, idx, background=background)
+    # The copy's second subject, and the people the post only names in passing: the ones a story with no person
+    # of its own searches in turn, and the background names. The second subject is never "in passing".
+    second_story = story_people(subjects, second, idx) if second and not _same(second, primary) else None
+    passing = {norm(p.get("handle")) for p in [*story.named, *story.background] if p.get("handle")}
+    if second_story is not None and second_story.person:
+        passing.discard(norm(second_story.person.get("handle")))
     item_key = item_key or primary or story.subject
     exclude = exclude_game_changers and not is_game_changers_story(story, text)
     searcher = _Searcher(api_key, max_searches, timeout=timeout, gap_s=gap_s)
@@ -1516,6 +1529,8 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     region = str((story.team or {}).get("region") or "")
 
     def avoided(c: dict[str, Any]) -> bool:
+        if str(c.get("card_type") or "") == "logo":
+            return False        # a logo card is the team's mark, not a frame: two of its cards may both show it
         return bool(skip) and (_key_of(c) in skip or str(c.get("url") or "") in skip)
 
     # 1. Flickr: the person (text, then Riot's tag where the text drowned), the team, the people it names.
@@ -1530,7 +1545,22 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     named_people = list(story.named)
     cands, cnotes = build_candidates(responses, story, idx, now=now, item_key=item_key, exclude_game_changers=exclude)
     notes += cnotes
-    if not story.person and not _real(cands):
+    # George, 18 Dec 2026 (#475 "troizyyy stands in for Kicks"): Mandatory had no photo of its own, so both images
+    # went to Kicks, whom the post only names. A team story with no Riot frame of the team left shows the team's
+    # logo card before anyone the post names in passing. A team with no card in the pack keeps today's order.
+    team_logo: PhotoChoice | None = None
+    if logo_lookup and story.team and not story.person and \
+            not [c for c in cands if c.get("card_type") == "group" and not avoided(c)]:
+        try:
+            got = logo_lookup(story.team)
+        except Exception as exc:  # noqa: BLE001 - the logo is a nicety: the order below still fills the card
+            got = None
+            notes.append(f"the logo lookup failed ({type(exc).__name__})")
+        if isinstance(got, dict) and got:
+            team_logo = {**got, "card_type": "logo", "subject": str(got.get("subject") or story.subject),  # type: ignore[typeddict-item]
+                         "why": str(got.get("why") or f"{story.team['name']}'s logo card: no Riot photo of the "
+                                                      f"team itself")}
+    if not story.person and not _real(cands) and team_logo is None:
         for p in story.named:
             alt = _Story(p, story.team, [], p["handle"].lower())
             got, gnotes = build_candidates(responses, alt, idx, now=now, item_key=item_key,
@@ -1543,7 +1573,7 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     stage = [c for c in cands if c.get("card_type") == "stage"]
     real = [c for c in cands if c.get("card_type") != "stage"]
     photos = _collect(responses, exclude)
-    other = story_people(subjects, second, idx) if second and not _same(second, primary) else None
+    other = second_story
     if other is not None and (not other.subject or other.subject == story.subject):
         other = None
 
@@ -1623,6 +1653,11 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         lp = liquipedia([story.person]) if not [c for c in solo if not avoided(c)] else []
         own = team_shots(story.team) if not [c for c in solo + lp + shots if not avoided(c)] else []
         pool = solo + lp + shots + own
+    elif team_logo is not None:
+        # The team's own pictures first (frames on the desk already, then its own trophy lifts), then its logo
+        # card, and only then the people the post names in passing (candidates for New photo and the panel).
+        group = [c for c in real if c.get("card_type") == "group"]
+        pool = group + moments() + [team_logo] + people_shots(named_people)
     else:
         group = [c for c in real if c.get("card_type") == "group"]
         free_group = [c for c in group if not avoided(c)]
@@ -1663,17 +1698,21 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             return False
         if avoided(c) and c.get("card_type") != "stage":
             return False
-        if c.get("src") == "liquipedia" and norm(c.get("subject")) == norm(slot1.get("subject")):
+        same_subject = norm(c.get("subject")) == norm(slot1.get("subject"))
+        if same_subject and norm(slot1.get("subject")) in passing and c.get("card_type") not in ("stage", "logo"):
+            return False        # someone the post only names in passing never fills both images (#475: Kicks twice)
+        if c.get("src") == "liquipedia" and same_subject:
             # Liquipedia's editors upload Riot's own frames: the person's file is another picture only when
             # its name places it in another year than image 1.
             years = re.findall(r"\b(20\d{2})\b", str(c.get("event") or "") + " " + str(c.get("title") or ""))
             day = str(slot1.get("shoot") or "").rsplit(":", 1)[-1][:4]
             return bool(years) and day.isdigit() and day not in years and slot1.get("src") != "liquipedia"
-        same_subject = norm(c.get("subject")) == norm(slot1.get("subject"))
         return not same_subject or shoot_key(c) != shoot_key(slot1) or c.get("card_type") == "stage"
 
     def seconds():
-        yield line_up_second_photos(rotated or ranked, slot1, 8, history, story.subject)
+        if str((slot1 or {}).get("card_type") or "") != "logo":
+            # A logo card has no other shoot: image 2 goes on to the second subject, then the people the post names.
+            yield line_up_second_photos(rotated or ranked, slot1, 8, history, story.subject)
         if other is not None:
             if other.person:
                 more = look.person(other.person, list(OWNERS), retry=False)
@@ -1718,6 +1757,9 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     if slot1 is not None and slot1.get("card_type") == "stage":
         notes.append(f"no Riot photo of {primary or story.subject or 'the subject'} passed the identity rules, "
                      f"so image 1 is the arena ({slot1.get('label') or STAGE_LABEL})")
+    elif slot1 is not None and slot1.get("card_type") == "logo" and story.team:
+        notes.append(f"no Riot photo of {story.team['name']} itself, so image 1 is its logo card, before anyone "
+                     f"the post names in passing")
     used = {_key_of(c) for c in (slot1, slot2) if c}
     rest, seen = [], set(used)
     for c in rotated + (stage_free[:2] or stage):
