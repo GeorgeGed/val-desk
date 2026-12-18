@@ -1,0 +1,532 @@
+{
+ "at": "2026-12-18T19:26:57.025Z",
+ "ids": [
+  480,
+  494,
+  490
+ ],
+ "answers": {
+  "480": {
+   "id": "480",
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "CHICHOO of EDward Gaming reacts onstage during VALORANT Champions Shanghai Group Stage Day 8 at Jing’an Sports Center on October 02, 2026 in Shanghai, China",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai Group Stage Day 8 · 2 Oct 2026",
+     "check": "caption",
+     "subject": "chichoo",
+     "key": "flickr:55564496043"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "CHICHOO of EDward Gaming at VALORANT Masters London on set during Features Day on June 05, 2026 in London, England",
+     "credit": "Riot Flickr · Features Day · 4 Jun 2026",
+     "check": "caption",
+     "subject": "chichoo",
+     "key": "flickr:55332203876"
+    }
+   },
+   "options": [
+    {
+     "key": "flickr:55346926374",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming is seen onstage at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55346844025",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming is seen onstage at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55347242215",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming reacts onstage at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55345537507",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming walks onstage at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55347134595",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming is seen onstage at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55346545389",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming arrives to compete at the VALORANT Masters London held at the Copper Box Arena on June 20, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Lower Final · 20 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55344130177",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "post conference · 19 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming speaks during post conference at the VALORANT Masters London held at the Copper Box Arena on June 19, 2026 in London, England",
+     "credit": "Riot Flickr · post conference · 19 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55344085902",
+     "kind": "photo",
+     "subject": "chichoo",
+     "label": "2026 VALORANT Masters London Playoffs Stage- Day 11 · 19 Jun 2026",
+     "caption": "CHICHOO of EDward Gaming reacts onstage at the VALORANT Masters London held at the Copper Box Arena on June 19, 2026 in London, England",
+     "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 11 · 19 Jun 2026",
+     "check": "caption"
+    },
+    {
+     "key": "logo:TE",
+     "kind": "logo",
+     "subject": "team:Trace Esports",
+     "label": "Trace Esports logo",
+     "caption": "",
+     "credit": "Logo · Trace Esports",
+     "check": "logo"
+    },
+    {
+     "key": "event:event-55593151830",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55593151750",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55592675451",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55592835919",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55550972667",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55347806472",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55348491838",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55347806562",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    }
+   ],
+   "subjects": [
+    "CHICHOO",
+    "team:Trace Esports"
+   ]
+  },
+  "494": {
+   "id": "494",
+   "slots": {
+    "1": {
+     "kind": "photo",
+     "caption": "Sentinels JonahP at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption",
+     "subject": "team:Sentinels",
+     "key": "flickr:55482115120"
+    },
+    "2": {
+     "kind": "photo",
+     "caption": "(L-R) DaviH, tkzin and erde of LOUD react onstage after being crowned champions of the VALORANT Champions Shanghai Grand Finals at Mercedes-Benz Arena on October 18, 2026 in Shanghai, China",
+     "credit": "Riot Flickr · 2026 VALORANT Champions Shanghai Grand Finals · 18 Oct 2026",
+     "check": "caption",
+     "subject": "team:LOUD",
+     "key": "flickr:55596815943"
+    }
+   },
+   "options": [
+    {
+     "key": "logo:SEN",
+     "kind": "logo",
+     "subject": "team:Sentinels",
+     "label": "Sentinels logo",
+     "caption": "",
+     "credit": "Logo · Sentinels",
+     "check": "logo"
+    },
+    {
+     "key": "flickr:55482115820",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55480734857",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55481726641",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels johnqt at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55480737232",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels johnqt at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55480737387",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55481906139",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels JonahP at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55482119695",
+     "kind": "photo",
+     "subject": "team:Sentinels",
+     "label": "VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "caption": "Sentinels Reduxx at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "logo:LOUD",
+     "kind": "logo",
+     "subject": "team:LOUD",
+     "label": "LOUD logo",
+     "caption": "",
+     "credit": "Logo · LOUD",
+     "check": "logo"
+    },
+    {
+     "key": "flickr:55499080273",
+     "kind": "photo",
+     "subject": "team:LOUD",
+     "label": "VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026",
+     "caption": "Loud tkzin at VCT Americas 2026 Stage 2 Playoffs Day 4 at Riot Games Arena in Los Angeles, CA on August 30, 2026",
+     "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026",
+     "check": "caption"
+    },
+    {
+     "key": "flickr:55596815943",
+     "kind": "photo",
+     "subject": "team:LOUD",
+     "label": "2026 VALORANT Champions Shanghai Grand Finals · 18 Oct 2026",
+     "caption": "(L-R) DaviH, tkzin and erde of LOUD react onstage after being crowned champions of the VALORANT Champions Shanghai Grand Finals at Mercedes-Benz Arena on October 18, 2026 in Shanghai, China",
+     "credit": "Riot Flickr · 2026 VALORANT Champions Shanghai Grand Finals · 18 Oct 2026",
+     "check": "caption"
+    },
+    {
+     "key": "event:event-55592835919",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55593151830",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55593151750",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55592675451",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55550972667",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55347806792",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55347806472",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    },
+    {
+     "key": "event:stage-55348491838",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Masters London arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Masters London arena",
+     "check": "event"
+    }
+   ],
+   "subjects": [
+    "team:Sentinels",
+    "team:LOUD"
+   ]
+  },
+  "490": {
+   "id": "490",
+   "slots": {
+    "1": {
+     "kind": "logo",
+     "caption": "",
+     "credit": "Logo · Team Liquid",
+     "check": "logo",
+     "subject": "team:Team Liquid",
+     "key": "logo:TL"
+    },
+    "2": {
+     "kind": "event",
+     "caption": "",
+     "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+     "check": "event",
+     "subject": "team:Team Liquid",
+     "key": "event:event-55478874818"
+    }
+   },
+   "options": [
+    {
+     "key": "logo:TL",
+     "kind": "logo",
+     "subject": "team:Team Liquid",
+     "label": "Team Liquid logo",
+     "caption": "",
+     "credit": "Logo · Team Liquid",
+     "check": "logo"
+    },
+    {
+     "key": "event:event-55480940753",
+     "kind": "event",
+     "subject": "",
+     "label": "VCT EMEA arena, Berlin",
+     "caption": "",
+     "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55478874818",
+     "kind": "event",
+     "subject": "",
+     "label": "VCT EMEA arena, Berlin",
+     "caption": "",
+     "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55477379100",
+     "kind": "event",
+     "subject": "",
+     "label": "VCT EMEA arena, Berlin",
+     "caption": "",
+     "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55592675451",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55592835919",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55593151830",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55593151750",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    },
+    {
+     "key": "event:event-55550972667",
+     "kind": "event",
+     "subject": "",
+     "label": "VALORANT Champions Shanghai arena",
+     "caption": "",
+     "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+     "check": "event"
+    }
+   ],
+   "subjects": [
+    "team:Team Liquid"
+   ]
+  }
+ },
+ "images": {
+  "flickr:55346926374": "opt-flickr-55346926374",
+  "flickr:55346844025": "opt-flickr-55346844025",
+  "flickr:55347242215": "opt-flickr-55347242215",
+  "logo:TE": "opt-logo-TE",
+  "event:event-55593151830": "opt-event-event-55593151830",
+  "event:event-55593151750": "opt-event-event-55593151750",
+  "event:event-55592675451": "opt-event-event-55592675451",
+  "event:event-55592835919": "opt-event-event-55592835919",
+  "event:event-55550972667": "opt-event-event-55550972667",
+  "event:stage-55347806472": "opt-event-stage-55347806472",
+  "event:stage-55348491838": "opt-event-stage-55348491838",
+  "event:stage-55347806562": "opt-event-stage-55347806562",
+  "logo:SEN": "opt-logo-SEN",
+  "logo:LOUD": "opt-logo-LOUD",
+  "flickr:55499080273": "opt-flickr-55499080273",
+  "event:stage-55347806792": "opt-event-stage-55347806792",
+  "logo:TL": "opt-logo-TL",
+  "event:event-55480940753": "opt-event-event-55480940753",
+  "event:event-55478874818": "opt-event-event-55478874818",
+  "event:event-55477379100": "opt-event-event-55477379100"
+ },
+ "missing": {
+  "flickr:55345537507": "Not downloaded yet.",
+  "flickr:55347134595": "Not downloaded yet.",
+  "flickr:55346545389": "Not downloaded yet.",
+  "flickr:55344130177": "Not downloaded yet.",
+  "flickr:55344085902": "Not downloaded yet.",
+  "flickr:55482115820": "Not downloaded yet.",
+  "flickr:55480734857": "Not downloaded yet.",
+  "flickr:55481726641": "Not downloaded yet.",
+  "flickr:55480737232": "Not downloaded yet.",
+  "flickr:55480737387": "Not downloaded yet.",
+  "flickr:55481906139": "Not downloaded yet.",
+  "flickr:55482119695": "Not downloaded yet.",
+  "flickr:55596815943": "Not downloaded yet."
+ }
+}

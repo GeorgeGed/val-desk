@@ -83,8 +83,42 @@ const facts = `const g = document.getElementById("grid"); const DK = window.__vd
     docW: document.documentElement.scrollWidth, vw: innerWidth,
     tally: (document.getElementById("tally") || {}).textContent };`;
 
-// A scene: [name, width, height, scheme, phone, setup js, clip selector?]
-const SCENES = [
+// The cards the close-ups and the round-3 scenes show, read from the dev page and its fixtures, so a new capture
+// needs no edit here: P and Q carry the desk's photo options (window.__mockPhotoIds), `badges` two different
+// checks, `long` the tallest live card under Older whose photos are in the capture, `clip` the first clip with a poster,
+// `relayed` a relayed quote and `bare` a card without photos (null when the capture holds none).
+async function targets() {
+  await open(1440, 900, "light", false);
+  const t = await js(`const F = window.__FIX, done = ["posted", "skipped", "duplicate"], ids = window.__mockPhotoIds || [];
+    const rows = Object.values(F.live ? F.live.lanes : {}).flatMap((f) => f.drafts);
+    const thumbs = (id) => !!F.img[id + "-1-thumb"];
+    const deck = () => [...document.querySelectorAll("#grid article")];
+    const go = async (lane, show) => { location.hash = lane; await new Promise((r) => setTimeout(r, 900));
+      if (show) { document.querySelector('#show [data-v="' + show + '"]').click(); await new Promise((r) => setTimeout(r, 700)); } };
+    await go("news", "todo");
+    const differ = (d) => d.photoInfo && d.photoInfo["1"] && d.photoInfo["2"] && d.photoInfo["1"].check !== d.photoInfo["2"].check;
+    const badges = deck().map((a) => rows.find((d) => String(d.id) === a.dataset.id)).find((d) => d && differ(d) && thumbs(d.id));
+    await go("news", "older");
+    const tall = deck().filter((a) => thumbs(a.dataset.id) && rows.some((d) => String(d.id) === a.dataset.id))
+      .sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height)[0];
+    await go("news", "todo");
+    await go("clips");
+    const clip = deck().find((a) => thumbs(a.dataset.id));
+    const relayed = rows.find((d) => d.viaAccount || d.via === "xquote");
+    const bare = rows.find((d) => !d.hasImages && !d.hasVideo && !done.includes(d.column));
+    return { P: ids[0] || 0, Q: ids[1] || 0, badges: badges ? badges.id : ids[0] || 0, long: tall ? Number(tall.dataset.id) : 0,
+      clip: clip ? Number(clip.dataset.id) : 0, relayed: relayed ? { id: relayed.id, lane: window.VD.laneOf(relayed) } : null,
+      bare: bare ? { id: bare.id, lane: window.VD.laneOf(bare) } : null };`);
+  cur = "";       // the first scene loads the page afresh
+  return t;
+}
+const card = (id) => (id ? `#grid article[data-id='${id}']` : null);
+const panel = (id, then = "") => tab("news") + `const b = document.querySelector("#grid article[data-id='${id}'] .shot");
+    if (!b || !document.getElementById("pp")) return "skip"; b.click(); await new Promise((r) => setTimeout(r, 1800));` + then;
+
+// A scene: [name, width, height, scheme, phone, setup js, clip selector?]. A close-up whose card the capture
+// does not hold (selector null) is skipped.
+const scenes = (T) => [
   ["2000-dark-news", 2000, 1250, "dark", false, tab("news")],
   ["2000-light-news", 2000, 1250, "light", false, tab("news")],
   ["1440-dark-news", 1440, 900, "dark", false, tab("news")],
@@ -92,7 +126,7 @@ const SCENES = [
   ["1440-dark-news-scrolled", 1440, 900, "dark", false, tab("news") + `window.scrollTo(0, 900);`],
   ["1440-dark-clips", 1440, 900, "dark", false, tab("clips")],
   ["1440-light-quotes", 1440, 900, "light", false, tab("quotes")],
-  ["1440-dark-results-empty", 1440, 900, "dark", false, tab("results")],
+  ["1440-dark-results", 1440, 900, "dark", false, tab("results")],
   ["390-dark-news", 390, 844, "dark", true, tab("news")],
   ["390-light-news", 390, 844, "light", true, tab("news")],
   ["390-light-news-scrolled", 390, 844, "light", true, tab("news") + `window.scrollTo(0, 700);`],
@@ -100,28 +134,27 @@ const SCENES = [
   ["390-light-quotes", 390, 844, "light", true, tab("quotes")],
   // Close-ups at 1440: a held card, a long card, a clip card.
   ["1440-light-card-held", 1440, 900, "light", false, tab("news"), "#grid article[data-held='true']"],
-  ["1440-light-card-long", 1440, 900, "light", false, tab("news") + seg("show", "older"), "#grid article[data-id='431']"],
-  ["1440-dark-card-clip", 1440, 900, "dark", false, tab("clips"), "#grid article[data-id='479']"],
-  // Round 3: the photo options panel, the badges, a relayed quote (skipped on a page without them).
-  ["1440-light-panel", 1440, 900, "light", false, tab("news") + `const b = document.querySelector("#grid article[data-id='473'] .shot");
-    if (!b || !document.getElementById("pp")) return "skip"; b.click(); await new Promise((r) => setTimeout(r, 1800));`],
-  ["1440-dark-panel", 1440, 900, "dark", false, tab("news") + `const b = document.querySelector("#grid article[data-id='451'] .shot");
-    if (!b || !document.getElementById("pp")) return "skip"; b.click(); await new Promise((r) => setTimeout(r, 1800));`],
-  ["390-light-panel", 390, 844, "light", true, tab("news") + `const b = document.querySelector("#grid article[data-id='451'] .shot");
-    if (!b || !document.getElementById("pp")) return "skip"; b.click(); await new Promise((r) => setTimeout(r, 1800));`],
-  ["390-dark-panel-options", 390, 844, "dark", true, tab("news") + `const b = document.querySelector("#grid article[data-id='451'] .shot");
-    if (!b || !document.getElementById("pp")) return "skip"; b.click(); await new Promise((r) => setTimeout(r, 1800));
-    const g = document.querySelector("#pp .ppgroups"); if (g) g.scrollIntoView({ block: "start" }); await new Promise((r) => setTimeout(r, 900));`],
-  ["1440-light-card-badges", 1440, 900, "light", false, tab("news"), "#grid article[data-id='451']"],
-  ["1440-dark-card-relayed", 1440, 900, "dark", false, tab("quotes"), "#grid article[data-id='911']"],
-  ["1440-light-card-placeholder", 1440, 900, "light", false, tab("quotes"), "#grid article[data-id='912']"],
+  ["1440-light-card-long", 1440, 900, "light", false, tab("news") + seg("show", "older"), card(T.long)],
+  ["1440-dark-card-clip", 1440, 900, "dark", false, tab("clips"), card(T.clip)],
+  // Round 3: the Photos panel with the desk's own options, the check badges, a relayed quote, a card without photos.
+  ["1440-light-panel", 1440, 900, "light", false, panel(T.P)],
+  ["1440-dark-panel", 1440, 900, "dark", false, panel(T.Q)],
+  ["390-light-panel", 390, 844, "light", true, panel(T.P)],
+  ["390-dark-panel-options", 390, 844, "dark", true, panel(T.P, `
+    const g = document.querySelector("#pp .ppgroups"); if (g) g.scrollIntoView({ block: "start" }); await new Promise((r) => setTimeout(r, 900));`)],
+  ["1440-light-card-badges", 1440, 900, "light", false, tab("news"), card(T.badges)],
+  ["1440-dark-card-relayed", 1440, 900, "dark", false, tab(T.relayed ? T.relayed.lane : "quotes"), card(T.relayed && T.relayed.id)],
+  ["1440-light-card-placeholder", 1440, 900, "light", false, tab(T.bare ? T.bare.lane : "news"), card(T.bare && T.bare.id)],
 ];
 
 fs.mkdirSync(outDir, { recursive: true });
 const report = {};
 try {
-  for (const [name, w, h, scheme, phone, setup, clipSel] of SCENES) {
+  const T = await targets();
+  console.log("cards", JSON.stringify(T));
+  for (const [name, w, h, scheme, phone, setup, clipSel] of scenes(T)) {
     if (want.size && !want.has(name)) continue;
+    if (clipSel === null) { console.log(name, "skipped (the capture holds no card for it)"); continue; }
     await open(w, h, scheme, phone);
     await js(`window.scrollTo(0, 0); document.getElementById("pp") && !document.getElementById("pp").hidden && document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));`);
     const r = await js(setup + settle);

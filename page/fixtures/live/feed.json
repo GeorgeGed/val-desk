@@ -1,8 +1,1208 @@
 {
- "at": "2026-12-18T12:03:00.191Z",
+ "at": "2026-12-18T19:26:57.025Z",
  "lanes": {
   "news": {
    "drafts": [
+    {
+     "id": 504,
+     "storyId": 504,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "official",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "Gentle Mates beat BBL Esports 2-0 and reach the semifinals",
+     "title": "Gentle Mates beat BBL Esports 2-0",
+     "caption": "NEW 🚨: Gentle Mates reportedly beat BBL Esports 🇹🇷 2-0, knocking them out and moving on to the semifinals.\n\n[@erafps]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@erafps]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "a match result: the Results tab posts these",
+     "photoSubject": "Gentle Mates",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "erafps",
+       "lane": "x",
+       "url": "https://x.com/erafps/status/2134004419280941077",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:22:01.455Z",
+     "sourcePostedAt": "2026-12-18T19:14:36.000Z",
+     "detectedAt": "2026-12-18T19:22:01.455Z",
+     "posting": null,
+     "imgV": "1",
+     "score": 6,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Gentle Mates",
+       "check": "logo",
+       "subject": "team:Gentle Mates"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:Gentle Mates"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 503,
+     "storyId": 503,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "drama",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "Gentle Mates beat BBL 2-0 in Project Blender Phase 3 and will face Liquid in the semifinal.",
+     "title": "Gentle Mates beat BBL 2-0, face Liquid next",
+     "caption": "NEW 🚨: Gentle Mates reportedly swept BBL 2-0 in Project Blender Phase 3 and moved into the semifinals.\n\nThey took both Lotus and Abyss 13-7 and will meet Liquid next.\n\n[@kuulvibes]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@kuulvibes]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "a match result: the Results tab posts these",
+     "photoSubject": "Gentle Mates",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "kuulvibes",
+       "lane": "x",
+       "url": "https://x.com/kuulvibes/status/2134004570129101189",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:22:01.455Z",
+     "sourcePostedAt": "2026-12-18T19:15:12.000Z",
+     "detectedAt": "2026-12-18T19:22:01.455Z",
+     "posting": null,
+     "imgV": "1",
+     "score": 6,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Gentle Mates",
+       "check": "logo",
+       "subject": "team:Gentle Mates"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:Gentle Mates"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 496,
+     "storyId": 496,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "OFFICIAL",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "The Mates looking good with the new squad 💪 https://t.co/27bXCzkOWo",
+     "caption": "",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "not news: vague_no_event",
+     "photoSubject": "Gentle Mates",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "vct_emea",
+       "lane": "x",
+       "url": "https://x.com/vct_emea/status/2133989804065079347",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T18:16:01.491Z",
+     "sourcePostedAt": "2026-12-18T18:16:31.000Z",
+     "detectedAt": "2026-12-18T18:16:01.491Z",
+     "posting": null,
+     "imgV": "2",
+     "score": 5,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Gentle Mates",
+       "check": "logo",
+       "subject": "team:Gentle Mates"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:Gentle Mates"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 495,
+     "storyId": 495,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "Riot announced that Masters London set a VCT viewership record with 10.2 million peak viewers. // #VALORANT https://t.c…",
+     "caption": "Riot announced that Masters London set a VCT viewership record with 10.2 million peak viewers. // #VALORANT https://t.co/IibF4UDox6",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "",
+     "marketTitle": "",
+     "marketUrl": "",
+     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
+     "photoSubject": "",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "VALORANTLeaksEN",
+       "lane": "x",
+       "url": "https://x.com/VALORANTLeaksEN/status/2133988717672943863",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T18:16:01.491Z",
+     "sourcePostedAt": "2026-12-18T18:12:12.000Z",
+     "detectedAt": "2026-12-18T18:16:01.491Z",
+     "posting": null,
+     "imgV": "7",
+     "score": 4,
+     "include": {
+      "source": false,
+      "market": false
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Loud Darker at VCT Americas 2026 Stage 2 Playoffs Day 4 at Riot Games Arena in Los Angeles, CA on August 30, 2026",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Xross, Ivy, Dambi, Rb, Francis, Coach SilKanoN, and other team staff of Nongshim RedForce pose for a photo after their…",
+       "check": "caption",
+       "subject": "team:nongshim redforce",
+       "credit": "Riot Flickr · VALORANT Masters Santiago - Grand Finals · 15 Mar 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 494,
+     "storyId": 494,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "unsorted",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "SEN City Classic 2026 format, teams and schedule are out, running December 18 to 20 in Los Angeles.",
+     "title": "SEN City Classic 2026 format and schedule",
+     "caption": "NEW 🚨: The SEN City Classic 2026, hosted by Sentinels 🇺🇸, is reportedly set for December 18 to 20 in Los Angeles, with FNATIC 🇬🇧, 100 Thieves 🇺🇸 and LOUD 🇧🇷 also competing.\n\nThe four teams meet in a round robin of best of three series, and the top three advance to a single-elimination playoff.\n\n[@THESPIKEGG]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@THESPIKEGG]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "",
+     "photoSubject": "Sentinels",
+     "secondSubject": "LOUD",
+     "sources": [
+      {
+       "who": "THESPIKE.GG",
+       "lane": "rss",
+       "url": "https://www.thespike.gg/valorant/news/valorant-sen-city-classic-times-jogos-formato/9445",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T17:46:01.425Z",
+     "sourcePostedAt": "2026-12-18T17:00:00.000Z",
+     "detectedAt": "2026-12-18T17:46:01.425Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 6,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Sentinels JonahP at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+       "check": "caption",
+       "subject": "team:Sentinels",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "(L-R) DaviH, tkzin and erde of LOUD react onstage after being crowned champions of the VALORANT Champions Shanghai Gran…",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · 2026 VALORANT Champions Shanghai Grand Finals · 18 Oct 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 493,
+     "storyId": 493,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "unsorted",
+     "inWorkSince": null,
+     "category": "official",
+     "rumor": false,
+     "label": "OFFICIAL",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "VCT shared a record $96 million with teams from digital goods in 2026.",
+     "title": "VCT shares record $96M with teams in 2026",
+     "caption": "NEW 🚨: The VCT set another record in 2026, with $96 million from digital goods going to teams.\n\nThat lifts the all-time amount passed on to teams to $390 million, including $352 million during the four years of the partnership era.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "",
+     "photoSubject": "VCT",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "lhfaria",
+       "lane": "x",
+       "url": "https://x.com/lhfaria/status/2133979592407069081",
+       "aggregator": false
+      },
+      {
+       "who": "kuulvibes",
+       "lane": "x",
+       "url": "https://x.com/kuulvibes/status/2133982679771050193",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T17:36:01.211Z",
+     "sourcePostedAt": "2026-12-18T17:35:56.000Z",
+     "detectedAt": "2026-12-18T17:36:01.211Z",
+     "posting": null,
+     "imgV": "6",
+     "score": 5,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "LOUD lift the trophy after being crowned champions of VALORANT Champions Shanghai",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai 2026 · 18 Oct 2026"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "vct"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 492,
+     "storyId": 492,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "unsorted",
+     "inWorkSince": null,
+     "category": "official",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "Saadhak says he does not want to retire and still wants to keep playing.",
+     "title": "Saadhak says he does not want to retire",
+     "caption": "NEW 🚨: Saadhak 🇦🇷 reportedly says he has no plans to retire from playing and still wants to compete.\n\nHe adds that a move into coaching can wait, and he is living by his own expectations rather than other people's.\n\n[@nandoshowww]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@nandoshowww]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "",
+     "photoSubject": "Saadhak",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "RocketBullets",
+       "lane": "x",
+       "url": "https://x.com/RocketBullets/status/2133975268167487866",
+       "aggregator": true
+      },
+      {
+       "who": "nandoshowww",
+       "lane": "x",
+       "url": "https://x.com/nandoshowww",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T17:22:01.870Z",
+     "sourcePostedAt": "2026-12-18T17:18:45.000Z",
+     "detectedAt": "2026-12-18T17:22:01.870Z",
+     "posting": null,
+     "imgV": "10",
+     "score": 6,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "KRÜ Esports saadhak at VCT Americas 2026 Stage 2 Play-Ins Day 3 at Riot Games Arena in Los Angeles, CA on August 15, 20…",
+       "check": "caption",
+       "subject": "saadhak",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 3 · 15 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 1 Day 19",
+       "check": "caption",
+       "subject": "saadhak",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 1 Day 19 · 17 May 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 491,
+     "storyId": 491,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "update",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "🗓️ Guia do Sen City Classic 2026: times, jogos, formato e mais",
+     "caption": "",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@THESPIKEBR]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "not news: hype_or_promo",
+     "photoSubject": "",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "THESPIKEBR",
+       "lane": "x",
+       "url": "https://x.com/THESPIKEBR/status/2133970798641643669",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T17:14:01.468Z",
+     "sourcePostedAt": "2026-12-18T17:01:00.000Z",
+     "detectedAt": "2026-12-18T17:14:01.468Z",
+     "posting": null,
+     "imgV": "9",
+     "score": 5,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Sentinels Reduxx at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+       "check": "caption",
+       "subject": "team:Sentinels",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Champions Shanghai Grand Finals",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Grand Finals · 18 Oct 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 490,
+     "storyId": 490,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "official",
+     "rumor": false,
+     "label": "OFFICIAL",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "Team Liquid come back on both maps to advance to the semi final.",
+     "title": "Team Liquid advance to the semi final",
+     "caption": "NEW 🚨: Team Liquid fought back from behind on both maps to win their series and reach the semi final.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "team is not named in the post",
+     "photoSubject": "Team Liquid",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "vct_emea",
+       "lane": "x",
+       "url": "https://x.com/vct_emea/status/2133969846107087192",
+       "aggregator": false
+      },
+      {
+       "who": "kuulvibes",
+       "lane": "x",
+       "url": "https://x.com/kuulvibes/status/2133970443229147139",
+       "aggregator": false
+      },
+      {
+       "who": "erafps",
+       "lane": "x",
+       "url": "https://x.com/erafps/status/2133969940294336526",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T16:58:00.778Z",
+     "sourcePostedAt": "2026-12-18T16:57:13.000Z",
+     "detectedAt": "2026-12-18T16:58:00.778Z",
+     "posting": null,
+     "imgV": "8",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Team Liquid",
+       "check": "logo",
+       "subject": "team:Team Liquid"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "team:Team Liquid"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 489,
+     "storyId": 489,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "GSR 🤝 Kachoww https://t.co/sAu44l8c67",
+     "caption": "",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "not news: vague_no_event",
+     "photoSubject": "Kachoww",
+     "secondSubject": "GSR",
+     "sources": [
+      {
+       "who": "LiquidValorant",
+       "lane": "x",
+       "url": "https://x.com/LiquidValorant/status/2133966456589038077",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T16:46:01.487Z",
+     "sourcePostedAt": "2026-12-18T16:43:45.000Z",
+     "detectedAt": "2026-12-18T16:46:01.487Z",
+     "posting": null,
+     "imgV": "2",
+     "score": 8,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "kachoww"
+      },
+      "2": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Team Liquid",
+       "check": "logo",
+       "subject": "team:Team Liquid"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 488,
+     "storyId": 488,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "roster",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "MIBR reportedly release conir from their inclusive VALORANT lineup",
+     "title": "MIBR reportedly release conir",
+     "caption": "NEW 🚨: MIBR have reportedly decided to let conir go from their inclusive VALORANT lineup.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
+     "marketTitle": "Polymarket: Predict roster moves",
+     "marketUrl": "https://polymarket.com/esports/valorant/props",
+     "holdReason": "person \"conir\" is not in roster_people and the post gives no flag",
+     "photoSubject": "MIBR",
+     "secondSubject": "conir",
+     "sources": [
+      {
+       "who": "THESPIKEBR",
+       "lane": "x",
+       "url": "https://x.com/THESPIKEBR/status/2133955700078387531",
+       "aggregator": false
+      },
+      {
+       "who": "THESPIKE.GG",
+       "lane": "rss",
+       "url": "https://www.thespike.gg/valorant/news/valorant-mibr-game-changers-conir-dispensada/9443",
+       "aggregator": false
+      },
+      {
+       "who": "MIBR",
+       "lane": "x",
+       "url": "https://x.com/MIBR/status/2133970840706273450",
+       "aggregator": false
+      },
+      {
+       "who": "nandoshowww",
+       "lane": "x",
+       "url": "https://x.com/nandoshowww/status/2133974272431530416",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T16:40:00.788Z",
+     "sourcePostedAt": "2026-12-18T16:01:00.000Z",
+     "detectedAt": "2026-12-18T16:40:00.788Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "MIBR verno at VCT Americas 2026 Stage 2 Playoffs Day 4 at Riot Games Arena in Los Angeles, CA on August 30, 2026",
+       "check": "caption",
+       "subject": "team:MIBR",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "MIBR Mazino at VCT Americas 2026 Stage 2 Playoffs Day 2 at Riot Games Arena in Los Angeles, CA on August 29 2026",
+       "check": "caption",
+       "subject": "mazino",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 3 · 29 Aug 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 486,
+     "storyId": 486,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "update",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "Lembrando que hoje tem estreia da LOUD no SEN City Classic 2026",
+     "caption": "",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@nandoshowww]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "not news: hype_or_promo",
+     "photoSubject": "",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "nandoshowww",
+       "lane": "x",
+       "url": "https://x.com/nandoshowww/status/2133948804001071571",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T15:34:01.338Z",
+     "sourcePostedAt": "2026-12-18T15:33:36.000Z",
+     "detectedAt": "2026-12-18T15:34:01.338Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 5,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "LOUD react onstage during VALORANT Champions Shanghai Grand Finals at Mercedes-Benz Arena on October 18, 2026 in Shangh…",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Grand Finals · 18 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Loud at VCT Americas 2026 Stage 2 Playoffs Day 4 at Riot Games Arena in Los Angeles, CA on August 30, 2026",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 485,
+     "storyId": 485,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "roster",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "MIBR GC reportedly set to hire coach bonzitt and assistant coach Mizu for 2027.",
+     "title": "MIBR GC to hire bonzitt and Mizu",
+     "caption": "NEW 🚨: MIBR GC reportedly have deals in the works for head coach bonzitt and assistant coach Mizu, who left KRÜ Blaze after winning the Game Changers title. Contracts are not signed yet. They would fill the staff spots left by pleets and Jhow, who were released in November.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
+     "marketTitle": "Polymarket: Predict roster moves",
+     "marketUrl": "https://polymarket.com/esports/valorant/props",
+     "holdReason": "team \"MIBR GC\" is not in roster_teams and the post gives no flag",
+     "photoSubject": "bonzitt",
+     "secondSubject": "MIBR GC",
+     "sources": [
+      {
+       "who": "VCTatualizado",
+       "lane": "x",
+       "url": "https://x.com/VCTatualizado/status/2133941660006395946",
+       "aggregator": false
+      },
+      {
+       "who": "THESPIKE.GG",
+       "lane": "rss",
+       "url": "https://www.thespike.gg/valorant/news/valorant-mibr-bonzitt-mizu-game-changers-kru/9441",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T15:08:00.796Z",
+     "sourcePostedAt": "2026-12-18T15:05:13.000Z",
+     "detectedAt": "2026-12-18T15:08:00.796Z",
+     "posting": null,
+     "imgV": "7",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "(L-R) Dambi, Xross, Rb, sungmin and Francis of Nongshim RedForce lift the trophy at VALORANT Masters Santiago",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Masters Santiago 2026 · 15 Mar 2026"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": ""
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 484,
+     "storyId": 484,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "roster",
+     "rumor": false,
+     "label": "OFFICIAL",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "G2 part ways with evanurfps after a year with the team.",
+     "title": "evanurfps leaves G2",
+     "caption": "NEW 🚨: G2 have parted ways with evanurfps, thanking him for a year with the team.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
+     "marketTitle": "Polymarket: Predict roster moves",
+     "marketUrl": "https://polymarket.com/esports/valorant/props",
+     "holdReason": "person \"evanurfps\" is not in roster_people and the post gives no flag",
+     "photoSubject": "G2 Esports",
+     "secondSubject": "evanurfps",
+     "sources": [
+      {
+       "who": "G2VALORANT",
+       "lane": "x",
+       "url": "https://x.com/G2VALORANT/status/2133940684415512750",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T15:08:00.796Z",
+     "sourcePostedAt": "2026-12-18T15:01:20.000Z",
+     "detectedAt": "2026-12-18T15:08:00.796Z",
+     "posting": null,
+     "imgV": "9",
+     "score": 8,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "G2 Esports BABYBAY at VCT Americas 2026 Stage 2 Playoffs Day 4 at Riot Games Arena in Los Angeles, CA on August 30, 2026",
+       "check": "caption",
+       "subject": "team:G2 Esports",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+       "check": "caption",
+       "subject": "leaf",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 483,
+     "storyId": 483,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "roster",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "MIBR reportedly reach an agreement with the Game Changers world champion staff from KRÜ.",
+     "title": "MIBR reportedly agree deal with KRÜ staff",
+     "caption": "NEW 🚨: MIBR have reportedly reached an agreement with the staff behind KRÜ's Game Changers world title.\n\n[@THESPIKEBR]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@THESPIKEBR]",
+     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
+     "marketTitle": "Polymarket: Predict roster moves",
+     "marketUrl": "https://polymarket.com/esports/valorant/props",
+     "holdReason": "no named person for a person event",
+     "photoSubject": "MIBR",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "THESPIKEBR",
+       "lane": "x",
+       "url": "https://x.com/THESPIKEBR/status/2133940601305370996",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T15:04:01.432Z",
+     "sourcePostedAt": "2026-12-18T15:01:00.000Z",
+     "detectedAt": "2026-12-18T15:04:01.432Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 7,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "SAO PAULO, BRAZIL - Oct. 28: (L-R) bstrdd, melissa, mizzy, waved, conir, and Coaching Staff of MIBR GC are seen on stag…",
+       "check": "caption",
+       "subject": "team:MIBR",
+       "credit": "Riot Flickr · VALORANT Game Changers Championship Day 7 · 28 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "SAO PAULO, BRAZIL - Oct. 27: (L-R) Coach pleets, Melissa, waved, bstrdd, mizzy, and conir of MIBR GC speak during a pre…",
+       "check": "caption",
+       "subject": "team:MIBR",
+       "credit": "Riot Flickr · a press conference · 27 Oct 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 482,
+     "storyId": 482,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "skipped",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "OFFICIAL",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "A new era begins.",
+     "caption": "",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "not news: hype_or_promo",
+     "photoSubject": "Team Heretics",
+     "secondSubject": "",
+     "sources": [
+      {
+       "who": "HereticsVal",
+       "lane": "x",
+       "url": "https://x.com/HereticsVal/status/2133933082097205347",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T14:36:01.446Z",
+     "sourcePostedAt": "2026-12-18T14:31:07.000Z",
+     "detectedAt": "2026-12-18T14:36:01.446Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 8,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Team Heretics and Team Vitality compete onstage at the VALORANT Masters London held at the Copper Box Arena on June 12,…",
+       "check": "caption",
+       "subject": "team:Team Heretics",
+       "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 6 · 12 Jun 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Team Heretics react onstage at the VALORANT Masters London held at the Copper Box Arena on June 14, 2026 in London, Eng…",
+       "check": "caption",
+       "subject": "team:Team Heretics",
+       "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 8 · 14 Jun 2026"
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 481,
+     "storyId": 481,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "drama",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "Dplus KIA reportedly still owe months of salary to 2026 players despite Riot's demands.",
+     "title": "Dplus KIA reportedly owe months of salary",
+     "caption": "NEW 🚨: Dplus KIA reportedly still owe several months of salary to members of their 2026 roster, even though Riot Games pressed them for payment more than once.\n\nThe delay reportedly led Siwoo, Lucid and Career to walk away for free, ending their contracts in November after the org missed an extra deadline.",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "team \"Dplus KIA\" is not in roster_teams and the post gives no flag",
+     "photoSubject": "Dplus KIA",
+     "secondSubject": "Siwoo",
+     "sources": [
+      {
+       "who": "maisesportsbr",
+       "lane": "x",
+       "url": "https://x.com/maisesportsbr/status/2133930140635668639",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T14:26:00.745Z",
+     "sourcePostedAt": "2026-12-18T14:19:26.000Z",
+     "detectedAt": "2026-12-18T14:26:00.745Z",
+     "posting": null,
+     "imgV": "5",
+     "score": 7,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "(L-R) Dambi, Xross, Rb, sungmin and Francis of Nongshim RedForce lift the trophy at VALORANT Masters Santiago",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Masters Santiago 2026 · 15 Mar 2026"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": ""
+      }
+     },
+     "lane": "news"
+    },
+    {
+     "id": 480,
+     "storyId": 480,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "other",
+     "rumor": false,
+     "label": "REPORT",
+     "format": "two_image",
+     "top": "",
+     "strip": "",
+     "headline": "CHICHOO is ranked #13 CN VALORANT Player of 2026 in the VALO2ASIA Awards.",
+     "title": "CHICHOO named #13 CN Player of 2026",
+     "caption": "NEW 🚨: CHICHOO has been ranked number 13 among China's best VALORANT players of 2026 in the VALO2ASIA Awards.\n\nHe now plays for Trace Esports.\n\n[@VALO2ASIA]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@VALO2ASIA]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "team is not named in the post",
+     "photoSubject": "CHICHOO",
+     "secondSubject": "Trace Esports",
+     "sources": [
+      {
+       "who": "VALO2ASIA",
+       "lane": "x",
+       "url": "https://x.com/VALO2ASIA/status/2133895576466907258",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T12:14:01.391Z",
+     "sourcePostedAt": "2026-12-18T12:02:05.000Z",
+     "detectedAt": "2026-12-18T12:14:01.391Z",
+     "posting": null,
+     "imgV": "11",
+     "score": 5,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "CHICHOO of EDward Gaming reacts onstage during VALORANT Champions Shanghai Group Stage Day 8 at Jing’an Sports Center o…",
+       "check": "caption",
+       "subject": "chichoo",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Group Stage Day 8 · 2 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "CHICHOO of EDward Gaming at VALORANT Masters London on set during Features Day on June 05, 2026 in London, England",
+       "check": "caption",
+       "subject": "chichoo",
+       "credit": "Riot Flickr · Features Day · 4 Jun 2026"
+      }
+     },
+     "lane": "news"
+    },
     {
      "id": 478,
      "storyId": 478,
@@ -42,22 +1242,38 @@
      "sourcePostedAt": "2026-12-18T10:38:36.000Z",
      "detectedAt": "2026-12-18T10:40:01.151Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "7",
      "score": 7,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "LOUD lift the trophy after being crowned champions of VALORANT Champions Shanghai",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai 2026 · 18 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Evil Geniuses lift the Champions trophy",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Champions Los Angeles 2023 · 26 Aug 2023"
+      }
+     },
      "lane": "news"
     },
     {
      "id": 475,
      "storyId": 475,
-     "rev": 1,
+     "rev": 2,
      "kind": "new",
      "status": "",
-     "column": "held",
+     "column": "unsorted",
      "inWorkSince": null,
      "category": "roster",
      "rumor": false,
@@ -65,9 +1281,9 @@
      "format": "two_image",
      "top": "",
      "strip": "",
-     "headline": "TroizyVAL will play smoker for MDR at Project Blender, limited to this tournament.",
-     "title": "TroizyVAL stands in for MDR at Project Blender",
-     "caption": "NEW 🚨: MDR will play Project Blender with TroizyVAL as their smoker, and his role is limited to this tournament for now.\n\nThe team says the event is about experimenting and preparing for the EMEA Kickoff rather than chasing results.",
+     "headline": "troizyyy will stand in as smoker for Mandatory at Project Blender Phase 3 in place of Kicks.",
+     "title": "troizyyy stands in for Mandatory",
+     "caption": "NEW 🚨: Mandatory 🇫🇷 will use troizyyy 🇺🇦 as their smoker at Project Blender Phase 3, without adding him to the roster.\n\nHe fills in for Kicks 🇪🇪 and is with the team for this tournament only.",
      "captionAlts": [],
      "quoteMode": "",
      "quoteTrimmable": false,
@@ -75,7 +1291,7 @@
      "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
      "marketTitle": "Polymarket: Predict roster moves",
      "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "person \"TroizyVAL\" is not in roster_people and the post gives no flag",
+     "holdReason": "",
      "photoSubject": "Mandatory",
      "secondSubject": "TroizyVAL",
      "sources": [
@@ -84,19 +1300,41 @@
        "lane": "x",
        "url": "https://x.com/MandatoryGG/status/2133857719304040535",
        "aggregator": false
+      },
+      {
+       "who": "Sheep_VALORANT",
+       "lane": "x",
+       "url": "https://x.com/Sheep_VALORANT/status/2133913481477025849",
+       "aggregator": false
       }
      ],
      "createdAt": "2026-12-18T09:36:01.360Z",
      "sourcePostedAt": "2026-12-18T09:31:40.000Z",
      "detectedAt": "2026-12-18T09:36:01.360Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "7",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Kicks of Team Liquid during VALORANT Champions Shanghai Features Day on September 20, 2026 in Shanghai, China",
+       "check": "caption",
+       "subject": "kicks",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Features Day · 20 Sep 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Kicks of Team Liquid is seen on stage VALORANT Champions Shanghai Group Stage Day 1 at Jing’an Sports Center on Septemb…",
+       "check": "caption",
+       "subject": "kicks",
+       "credit": "Riot Flickr · 2026 VALORANT Champions Shanghai Group Stage - Day 1 · 24 Sep 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -138,13 +1376,29 @@
      "sourcePostedAt": "2026-12-18T06:10:54.000Z",
      "detectedAt": "2026-12-18T07:36:00.761Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "7",
      "score": 4,
      "include": {
       "source": false,
       "market": false
      },
-     "hasImages": false,
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in Santiago, Chile",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 27 Feb 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in Santiago, Chile",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 25 Feb 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -186,13 +1440,29 @@
      "sourcePostedAt": "2026-12-18T06:13:09.000Z",
      "detectedAt": "2026-12-18T06:20:01.410Z",
      "posting": null,
-     "imgV": "5",
+     "imgV": "11",
      "score": 6,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in Santiago, Chile",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 27 Feb 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in Santiago, Chile",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 25 Feb 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -234,13 +1504,29 @@
      "sourcePostedAt": "2026-12-18T04:43:41.000Z",
      "detectedAt": "2026-12-18T04:46:01.445Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "3",
      "score": 4,
      "include": {
       "source": false,
       "market": false
      },
-     "hasImages": false,
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:Unsettled Resentment"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:Unsettled Resentment"
+      }
+     },
      "lane": "news"
     },
     {
@@ -282,13 +1568,29 @@
      "sourcePostedAt": "2026-12-18T03:49:59.000Z",
      "detectedAt": "2026-12-18T03:50:01.293Z",
      "posting": null,
-     "imgV": "5",
+     "imgV": "11",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Xross, Ivy, Dambi, Rb, Francis, Coach SilKanoN, and other team staff of Nongshim RedForce pose for a photo after their…",
+       "check": "caption",
+       "subject": "team:nongshim redforce",
+       "credit": "Riot Flickr · VALORANT Masters Santiago - Grand Finals · 15 Mar 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "(L-R) Francis, Xross, and Ivy of Nongshim RedForce are seen on stage during VALORANT Masters Santiago Playoffs Stage Da…",
+       "check": "caption",
+       "subject": "team:nongshim redforce",
+       "credit": "Riot Flickr · VALORANT Masters Santiago Playoffs Stage Day 6 held · 13 Mar 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -330,13 +1632,29 @@
      "sourcePostedAt": "2026-12-18T02:09:25.000Z",
      "detectedAt": "2026-12-18T02:10:01.378Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "7",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Paper Rex lift the trophy at VALORANT Masters Toronto",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Masters Toronto 2025 · 22 Jun 2025"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "(L-R) Dambi, Xross, Rb, sungmin and Francis of Nongshim RedForce lift the trophy at VALORANT Masters Santiago",
+       "check": "caption",
+       "subject": "moment",
+       "credit": "Riot Flickr · VALORANT Masters Santiago 2026 · 15 Mar 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -378,13 +1696,29 @@
      "sourcePostedAt": "2026-12-18T02:01:05.000Z",
      "detectedAt": "2026-12-18T02:06:01.369Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "3",
      "score": 4,
      "include": {
       "source": false,
       "market": false
      },
-     "hasImages": false,
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": ""
+      }
+     },
      "lane": "news"
     },
     {
@@ -450,13 +1784,29 @@
      "sourcePostedAt": "2026-12-18T01:59:00.000Z",
      "detectedAt": "2026-12-18T02:00:00.798Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "2",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Elevate",
+       "check": "logo",
+       "subject": "team:Elevate"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": "team:Elevate"
+      }
+     },
      "lane": "news"
     },
     {
@@ -517,6 +1867,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "team:Elevate"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "team:Elevate"
+      }
+     },
      "lane": "news"
     },
     {
@@ -565,6 +1931,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:leones"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:leones"
+      }
+     },
      "lane": "news"
     },
     {
@@ -606,13 +1988,29 @@
      "sourcePostedAt": "2026-12-18T00:43:52.000Z",
      "detectedAt": "2026-12-18T00:46:01.391Z",
      "posting": null,
-     "imgV": "5",
+     "imgV": "12",
      "score": 7,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "valyn of G2 Esports reacts onstage during VALORANT Champions Shanghai Playoffs Day 5 at Jing’an Sports Center on Octobe…",
+       "check": "caption",
+       "subject": "valyn",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Playoffs Day 5 · 11 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "valyn of G2 Esports at VALORANT Masters London on set during Features Day on June 05, 2026 in London, England",
+       "check": "caption",
+       "subject": "valyn",
+       "credit": "Riot Flickr · Features Day · 4 Jun 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -654,14 +2052,33 @@
      "sourcePostedAt": "2026-12-17T23:53:51.000Z",
      "detectedAt": "2026-12-17T23:54:01.296Z",
      "posting": null,
-     "imgV": "6",
+     "imgV": "12",
      "score": 6,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
-     "lane": "news"
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "marteen of Gentle Mates is seen onstage at VALORANT Masters Santiago Playoffs Stage Day 3 held at Espacio Riesco on Mar…",
+       "check": "caption",
+       "subject": "marteen",
+       "credit": "Riot Flickr · VALORANT Masters Santiago - Playoffs Stage Day 3 · 8 Mar 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "marteen of Gentle Mates is seen meeting fans during VALORANT Masters Santiago Swiss Stage Day 3 held at Espacio Riesco…",
+       "check": "caption",
+       "subject": "marteen",
+       "credit": "Riot Flickr · VALORANT Masters Santiago Swiss Stage Day 3 held · 2 Mar 2026"
+      }
+     },
+     "lane": "news",
+     "copiedAt": "2026-12-18T18:17:51.016Z",
+     "linkLine": "Trade on Sentinels vs Fnatic: polymarket.com/r/UoddlaM",
+     "linkAt": "2026-12-18T18:17:40.525Z"
     },
     {
      "id": 461,
@@ -702,13 +2119,29 @@
      "sourcePostedAt": "2026-12-17T23:53:51.000Z",
      "detectedAt": "2026-12-17T23:54:01.296Z",
      "posting": null,
-     "imgV": "6",
+     "imgV": "13",
      "score": 6,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "valyn of G2 Esports at VALORANT Masters London on set during Features Day on June 05, 2026 in London, England",
+       "check": "caption",
+       "subject": "valyn",
+       "credit": "Riot Flickr · Features Day · 4 Jun 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "valyn of G2 Esports during VALORANT Champions Shanghai Features Day on September 20, 2026 in Shanghai, China",
+       "check": "caption",
+       "subject": "valyn",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Features Day · 21 Sep 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -750,13 +2183,29 @@
      "sourcePostedAt": "2026-12-17T23:52:43.000Z",
      "detectedAt": "2026-12-17T23:54:01.296Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "2",
      "score": 7,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · YFP",
+       "check": "logo",
+       "subject": "team:YFP"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:YFP"
+      }
+     },
      "lane": "news"
     },
     {
@@ -798,13 +2247,29 @@
      "sourcePostedAt": "2026-12-17T23:51:05.000Z",
      "detectedAt": "2026-12-17T23:52:00.796Z",
      "posting": null,
-     "imgV": "1",
+     "imgV": "2",
      "score": 7,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · YFP",
+       "check": "logo",
+       "subject": "team:YFP"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:YFP"
+      }
+     },
      "lane": "news"
     },
     {
@@ -853,6 +2318,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "woxic"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "woxic"
+      }
+     },
      "lane": "news"
     },
     {
@@ -912,13 +2393,29 @@
      "sourcePostedAt": "2026-12-17T19:05:56.000Z",
      "detectedAt": "2026-12-17T19:06:01.362Z",
      "posting": null,
-     "imgV": "10",
+     "imgV": "16",
      "score": 6,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "G2 Esports Babybay at the VCT Americas 2026 Stage 1 Finals at The Riot Games Arena in Los Angeles, CA on May 24, 2026",
+       "check": "caption",
+       "subject": "babybay",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 1 Finals · 26 May 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "G2 Esports BABYBAY at VCT Americas 2026 Stage 2 Playoffs Day 2 at Riot Games Arena in Los Angeles, CA on August 29 2026",
+       "check": "caption",
+       "subject": "babybay",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 3 · 29 Aug 2026"
+      }
+     },
      "lane": "news",
      "copiedAt": "2026-12-17T20:24:00.879Z",
      "linkLine": "Trade on everything VALORANT: polymarket.com/r/vIHec5a",
@@ -930,7 +2427,7 @@
      "rev": 5,
      "kind": "new",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "roster",
      "rumor": false,
@@ -1005,13 +2502,30 @@
      "sourcePostedAt": "2026-12-17T18:54:57.000Z",
      "detectedAt": "2026-12-17T18:56:00.842Z",
      "posting": null,
-     "imgV": "5",
+     "imgV": "11",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 18:54 UTC.",
      "score": 8,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "SEOUL, SOUTH KOREA - AUGUST 18: Emirhan \"hiro\" Kat of Fnatic reacts during press conference after being defeated by Sen…",
+       "check": "caption",
+       "subject": "hiro",
+       "credit": "Riot Flickr · press conference after being defeated by Sentinels · 18 Aug 2024"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "SEOUL, SOUTH KOREA - AUGUST 16: Emirhan \"hiro\" Kat of Fnatic competes on stage at VALORANT Champions Seoul Playoffs Sta…",
+       "check": "caption",
+       "subject": "hiro",
+       "credit": "Riot Flickr · VALORANT Masters London arena · 16 Aug 2024"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1053,13 +2567,29 @@
      "sourcePostedAt": "2026-12-17T18:34:13.000Z",
      "detectedAt": "2026-12-17T18:40:00.795Z",
      "posting": null,
-     "imgV": "5",
+     "imgV": "11",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in Santiago, Chile",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 25 Feb 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "PARIS, FRANCE -(L-R) NoMan, Viva, happywei,, Coach hvoya, happywei, and Rarga of XLG pose for a photo at VALORANT Champ…",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · VALORANT Champions Paris Groups Stage - Day 7 · 19 Sep 2025"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1108,6 +2638,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1174,6 +2708,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London Playoffs Stage- Day 8",
+       "check": "caption",
+       "subject": "team:Team Heretics",
+       "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 8 · 14 Jun 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London Playoffs Stage- Day 6",
+       "check": "caption",
+       "subject": "team:Team Heretics",
+       "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 6 · 12 Jun 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1222,6 +2772,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": ""
+      }
+     },
      "lane": "news"
     },
     {
@@ -1230,7 +2796,7 @@
      "rev": 1,
      "kind": "new",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "update",
      "rumor": false,
@@ -1257,6 +2823,12 @@
        "lane": "x",
        "url": "https://x.com/valesportsbr/status/2133608163916321038",
        "aggregator": false
+      },
+      {
+       "who": "lhfaria",
+       "lane": "x",
+       "url": "https://x.com/lhfaria/status/2133979624426405975",
+       "aggregator": false
       }
      ],
      "createdAt": "2026-12-17T17:00:01.391Z",
@@ -1264,12 +2836,29 @@
      "detectedAt": "2026-12-17T17:00:01.391Z",
      "posting": null,
      "imgV": "5",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 17:00 UTC.",
      "score": 5,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Champions Shanghai Grand Finals",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai Grand Finals · 18 Oct 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+       "check": "caption",
+       "subject": "team:LOUD",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1278,7 +2867,7 @@
      "rev": 1,
      "kind": "new",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "roster",
      "rumor": false,
@@ -1354,12 +2943,29 @@
      "detectedAt": "2026-12-17T16:16:01.470Z",
      "posting": null,
      "imgV": "6",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 16:14 UTC.",
      "score": 6,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT EMEA 2026 Stage 2 Week 3 Day 4",
+       "check": "caption",
+       "subject": "derke",
+       "credit": "Riot Flickr · Week 3 of VCT EMEA Stage 2 Group Stage · 1 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT 2026 Stage 1 Week 5 Day 1",
+       "check": "caption",
+       "subject": "derke",
+       "credit": "Riot Flickr · Week 5 Day 1 of VCT EMEA Stage 1 · 29 Apr 2026"
+      }
+     },
      "lane": "news",
      "copiedAt": "2026-12-17T18:59:16.499Z",
      "linkLine": "Trade on everything VALORANT: polymarket.com/r/FhL8g0U",
@@ -1371,7 +2977,7 @@
      "rev": 3,
      "kind": "new",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "roster",
      "rumor": false,
@@ -1405,12 +3011,29 @@
      "detectedAt": "2026-12-17T15:30:00.777Z",
      "posting": null,
      "imgV": "1",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 14:51 UTC.",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "windett"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "windett"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1459,6 +3082,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1507,6 +3134,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1567,6 +3198,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Playoffs Day 4",
+       "check": "caption",
+       "subject": "babybay",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Playoffs Day 4 · 30 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+       "check": "caption",
+       "subject": "babybay",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1615,6 +3262,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1663,6 +3314,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1671,7 +3326,7 @@
      "rev": 1,
      "kind": "update",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "update",
      "rumor": false,
@@ -1711,12 +3366,29 @@
      "detectedAt": "2026-12-17T13:00:00.756Z",
      "posting": null,
      "imgV": "1",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 13:00 UTC.",
      "score": 6,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:YFP"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:YFP"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1765,6 +3437,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "guigo"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": "guigo"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1773,7 +3461,7 @@
      "rev": 2,
      "kind": "update",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "roster",
      "rumor": false,
@@ -1807,12 +3495,29 @@
      "detectedAt": "2026-12-17T12:30:01.383Z",
      "posting": null,
      "imgV": "4",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 11:55 UTC.",
      "score": 7,
      "include": {
       "source": false,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "steady"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VALORANT Masters Santiago – Features and B-roll",
+       "check": "caption",
+       "subject": "team:Xi Lai Gaming",
+       "credit": "Riot Flickr · Features and B-roll · 27 Feb 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1861,6 +3566,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -1927,6 +3636,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "mepeezy"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "mepeezy"
+      }
+     },
      "lane": "news"
     },
     {
@@ -1935,7 +3660,7 @@
      "rev": 1,
      "kind": "new",
      "status": "",
-     "column": "unsorted",
+     "column": "skipped",
      "inWorkSince": null,
      "category": "update",
      "rumor": false,
@@ -1969,12 +3694,29 @@
      "detectedAt": "2026-12-17T11:36:01.404Z",
      "posting": null,
      "imgV": "1",
+     "skipReason": "Older than 24 h: the post is from 17 Dec 11:35 UTC.",
      "score": 8,
      "include": {
       "source": true,
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": ""
+      }
+     },
      "lane": "news"
     },
     {
@@ -2023,6 +3765,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2071,6 +3817,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London Playoffs Stage- Day 8",
+       "check": "caption",
+       "subject": "boo",
+       "credit": "Riot Flickr · 2026 VALORANT Masters London Playoffs Stage- Day 8 · 14 Jun 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VALORANT Champions Paris Playoffs Stage - Day 5",
+       "check": "caption",
+       "subject": "boo",
+       "credit": "Riot Flickr · VALORANT Champions Paris Playoffs Stage - Day 5 · 29 Sep 2025"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2120,6 +3882,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London - Features Day",
+       "check": "caption",
+       "subject": "life",
+       "credit": "Riot Flickr · Features Day · 3 Jun 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London - Day 4",
+       "check": "caption",
+       "subject": "life",
+       "credit": "Riot Flickr · a press conference · 9 Jun 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2168,6 +3946,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": "team:Sharper Esports"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "team:Sharper Esports"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2217,6 +4011,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VALORANT Masters Santiago - Grand Finals",
+       "check": "caption",
+       "subject": "team:nongshim redforce",
+       "credit": "Riot Flickr · VALORANT Masters Santiago Grand Finals held · 15 Mar 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VALORANT Masters Santiago - Playoffs Day 6",
+       "check": "caption",
+       "subject": "team:nongshim redforce",
+       "credit": "Riot Flickr · VALORANT Masters Santiago Playoffs Stage Day 6 held · 13 Mar 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2265,6 +4075,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2313,6 +4127,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2361,6 +4179,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "xiaoxu"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "xiaoxu"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2416,6 +4250,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": "team:Revenant XSpark"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters Santiago arena",
+       "check": "event",
+       "subject": "team:Revenant XSpark"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2507,6 +4357,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Champions Shanghai arena",
+       "check": "event",
+       "subject": "team:9z Team"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:9z Team"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2555,6 +4421,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2603,6 +4473,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2657,6 +4531,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "team:9z Team"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "2025 VCT Americas Stage 2 Week 5 - Day 2",
+       "check": "caption",
+       "subject": "team:2GAME Esports",
+       "credit": "Riot Flickr · 2025 VCT Americas Stage 2 Week 5 - Day 2 · 16 Aug 2025"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2730,6 +4620,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "MKOI flyuh at VCT EMEA 2025 Stage 1",
+       "credit": "Liquipedia · MKOI flyuh at VCT EMEA 2025 Stage 1",
+       "check": "caption",
+       "subject": "flyuh"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "flyuh"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2821,6 +4727,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Day 5",
+       "check": "caption",
+       "subject": "saadhak",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Day 5 · 24 Jul 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 8",
+       "check": "caption",
+       "subject": "saadhak",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2869,6 +4791,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Day 10",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Day 10 · 1 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 2",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 2 · 14 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -2917,6 +4855,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -2965,6 +4907,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -3013,6 +4959,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VALORANT Masters Santiago - Playoffs Stage Day 3",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · press conference after their elimination · 8 Mar 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Stage 2 Play-Ins Day 4",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 4 · 16 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -3061,6 +5023,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -3109,6 +5075,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -3157,6 +5127,10 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
     },
     {
@@ -3212,6 +5186,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": ""
+      }
+     },
      "lane": "news",
      "copiedAt": "2026-12-16T21:31:38.955Z",
      "linkLine": "Trade on everything VALORANT: polymarket.com/r/w9T0pda",
@@ -3263,6 +5253,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT EMEA 2026 Stage 2 Play-Ins Day 9",
+       "check": "caption",
+       "subject": "spear",
+       "credit": "Riot Flickr · VCT EMEA Stage 2 Play-Ins · 16 Aug 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT EMEA 2026 Stage 2 Play-Ins Day 9",
+       "check": "caption",
+       "subject": "echo",
+       "credit": "Riot Flickr · VCT EMEA Stage 2 Play-Ins · 16 Aug 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -3318,6 +5324,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": "tesfed türkiye kupası 2026"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT EMEA arena, Berlin",
+       "check": "event",
+       "subject": "tesfed türkiye kupası 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -3366,6 +5388,22 @@
       "market": true
      },
      "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Kickoff Media Day",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · VCT Americas 2026 Kickoff Media Day · 12 Jan 2026"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "VCT Americas 2026 Kickoff Media Day",
+       "check": "caption",
+       "subject": "artzin",
+       "credit": "Riot Flickr · VCT Americas 2026 Kickoff Media Day · 11 Jan 2026"
+      }
+     },
      "lane": "news"
     },
     {
@@ -3414,1944 +5452,536 @@
       "market": false
      },
      "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": null
+     },
      "lane": "news"
-    },
-    {
-     "id": 403,
-     "storyId": 403,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "OFFICIAL",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "PCIFIC Esports advance to the Playoff Stage of the TESFED Türkiye Kupası.",
-     "title": "PCIFIC Esports reach TESFED Kupası playoffs",
-     "caption": "NEW 🚨: PCIFIC Esports 🇹🇷 have advanced to the Playoff Stage of the TESFED Türkiye Kupası with their VALORANT roster.\n\nThe result also books the team a place at the main event.",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "PCIFIC Esports",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "PCIFICespor",
-       "lane": "x",
-       "url": "https://x.com/PCIFICespor/status/2133280197214412915",
-       "aggregator": false
-      },
-      {
-       "who": "2COX1NUT",
-       "lane": "x",
-       "url": "https://x.com/2COX1NUT/status/2133281987075207479",
-       "aggregator": false
-      },
-      {
-       "who": "erafps",
-       "lane": "x",
-       "url": "https://x.com/erafps/status/2133293371666133411",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T19:20:01.407Z",
-     "sourcePostedAt": "2026-12-16T19:16:48.000Z",
-     "detectedAt": "2026-12-16T19:20:01.407Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 19:16 UTC.",
-     "score": 5,
-     "include": {
-      "source": false,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 402,
-     "storyId": 402,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Modo replicação retorna ao Valorant na primeira atualização de 2027 e com algumas melhorias",
-     "caption": "Modo replicação retorna ao Valorant na primeira atualização de 2027 e com algumas melhorias\n\n#VALORANT https://t.co/6bXScX7YSE",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133235955800961534",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T19:20:01.407Z",
-     "sourcePostedAt": "2026-12-16T16:21:00.000Z",
-     "detectedAt": "2026-12-16T19:20:01.407Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 401,
-     "storyId": 401,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Riot informou que vão dar uma pausa de lançamentos de novas armas por um tempo, mas que ficarão de olho no desempenho d…",
-     "caption": "Riot informou que vão dar uma pausa de lançamentos de novas armas por um tempo, mas que ficarão de olho no desempenho das armas já existentes no jogo\n\n#VALORANT https://t.co/P5HK150K1Z",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133238437431947295",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T19:20:01.407Z",
-     "sourcePostedAt": "2026-12-16T16:30:51.000Z",
-     "detectedAt": "2026-12-16T19:20:01.407Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 400,
-     "storyId": 400,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "TESFED Playoffs have been set",
-     "caption": "TESFED Playoffs have been set\n[https://liquipedia.net/valorant/TESFED/Turkish\\_Cup/2026](https://liquipedia.net/valorant/TESFED/Turkish_Cup/2026)",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "r/ValorantCompetitive",
-       "lane": "reddit",
-       "url": "https://www.reddit.com/r/ValorantCompetitive/comments/1ymi47p/",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T19:20:01.407Z",
-     "sourcePostedAt": "2026-12-16T19:21:18.000Z",
-     "detectedAt": "2026-12-16T19:20:01.407Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 399,
-     "storyId": 399,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "drama",
-     "rumor": false,
-     "label": "OFFICIAL",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "PCIFIC beat Fire Flux 3-0 at the TESFED Türkiye Kupası and will face BBL in the playoffs.",
-     "title": "PCIFIC sweep Fire Flux 3-0",
-     "caption": "NEW 🚨: PCIFIC Esports 🇹🇷 swept Fire Flux 3-0 at the TESFED Türkiye Kupası VALORANT, taking Sunset, Haven and Corrode. The win sets up a playoff meeting with BBL.\n\n[@kuulvibes]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@kuulvibes]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "a match result: the Results tab posts these",
-     "photoSubject": "PCIFIC",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "kuulvibes",
-       "lane": "x",
-       "url": "https://x.com/kuulvibes/status/2133280170614133179",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T19:18:01.352Z",
-     "sourcePostedAt": "2026-12-16T19:16:41.000Z",
-     "detectedAt": "2026-12-16T19:18:01.352Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 5,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 397,
-     "storyId": 397,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Riot announced that some key Initiator, Sentinel, and Controller agents will receive buffs, while Neon will be nerfed. …",
-     "caption": "Riot announced that some key Initiator, Sentinel, and Controller agents will receive buffs, while Neon will be nerfed. These changes will be gradually implemented throughout V27A1. // #VALORANT https://t.co/xzNp0h9vGE",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "VALORANTLeaksEN",
-       "lane": "x",
-       "url": "https://x.com/VALORANTLeaksEN/status/2133270368911585643",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T18:40:00.768Z",
-     "sourcePostedAt": "2026-12-16T18:37:44.000Z",
-     "detectedAt": "2026-12-16T18:40:00.768Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 396,
-     "storyId": 396,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Riot confirms Neon nerfs are coming gradually across Act 1 in 2027",
-     "title": "Riot confirms Neon nerfs in 2027",
-     "caption": "NEW 🚨: Riot has confirmed that Neon will be nerfed in VALORANT in 2027.\n\nThe changes will roll out gradually through Act 1 of the new year.\n\n[@RocketBullets]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@RocketBullets]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133266524609925589",
-       "aggregator": false
-      },
-      {
-       "who": "ValorantNews_jp",
-       "lane": "x",
-       "url": "https://x.com/ValorantNews_jp/status/2133351957301748197",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T18:24:01.417Z",
-     "sourcePostedAt": "2026-12-16T18:22:28.000Z",
-     "detectedAt": "2026-12-16T18:24:01.417Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 18:22 UTC.",
-     "score": 8,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 395,
-     "storyId": 395,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Rito classic incoming? [LionEsports]",
-     "caption": "Rito classic incoming? [LionEsports]\nHonestly 1 map change isn’t the biggest deal, what’s a way way bigger deal is the “large patch change anticipated on Jan 6th…” \n\nPer the article “As well, according to sources, there is also a patch change set to occur on January 6th that will be meta-changing. At the moment, the exact details of the changes are unknown.”\n\nlol",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "r/ValorantCompetitive",
-       "lane": "reddit",
-       "url": "https://www.reddit.com/r/ValorantCompetitive/comments/1ymfrnu/",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T17:50:00.796Z",
-     "sourcePostedAt": "2026-12-16T17:47:16.000Z",
-     "detectedAt": "2026-12-16T17:50:00.796Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 394,
-     "storyId": 394,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "The AROS:R (All Random One Site: Replication) game mode is coming in Patch 14.00! // #VALORANT  https://t.co/MB9UIXBwGp",
-     "caption": "The AROS:R (All Random One Site: Replication) game mode is coming in Patch 14.00! // #VALORANT  https://t.co/MB9UIXBwGp",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "VALORANTLeaksEN",
-       "lane": "x",
-       "url": "https://x.com/VALORANTLeaksEN/status/2133249509312360925",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T17:16:01.405Z",
-     "sourcePostedAt": "2026-12-16T17:14:51.000Z",
-     "detectedAt": "2026-12-16T17:16:01.405Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 393,
-     "storyId": 393,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "other",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "TESFED Play-Off'unda büyük eşleşme!",
-     "caption": "",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@2COX1NUT]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "not news: hype_or_promo",
-     "photoSubject": "FUT Esports",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "2COX1NUT",
-       "lane": "x",
-       "url": "https://x.com/2COX1NUT/status/2133241614457860543",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:46:01.453Z",
-     "sourcePostedAt": "2026-12-16T16:43:29.000Z",
-     "detectedAt": "2026-12-16T16:46:01.453Z",
-     "posting": null,
-     "imgV": "5",
-     "score": 4,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 392,
-     "storyId": 392,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "VALORANT matchmaking is expected to be improved next year, with a focus on the experience around matches.",
-     "title": "VALORANT matchmaking to improve next year",
-     "caption": "NEW 🚨: VALORANT matchmaking is set to be improved next year.\n\nThe focus will be on the experience around each match, both before and after it, tailored to how you play.\n\nThe improvements are meant for every player, from longtime veterans to returning and brand new ones.\n\n[@valohabercisi]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@valohabercisi]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "valohabercisi",
-       "lane": "x",
-       "url": "https://x.com/valohabercisi/status/2133241461462155265",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:46:01.453Z",
-     "sourcePostedAt": "2026-12-16T16:42:52.000Z",
-     "detectedAt": "2026-12-16T16:46:01.453Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:42 UTC.",
-     "score": 5,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 391,
-     "storyId": 391,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Smoggy reportedly joins Bilibili Gaming ahead of the China Kickoff.",
-     "title": "Smoggy joins BLG",
-     "caption": "NEW 🚨: Smoggy 🇨🇳 has reportedly moved to Bilibili Gaming 🇨🇳 on a new team for the China Kickoff.\n\n[@RocketBullets]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@RocketBullets]",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "",
-     "photoSubject": "Smoggy",
-     "secondSubject": "Bilibili Gaming",
-     "sources": [
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133240167129403448",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:38:01.317Z",
-     "sourcePostedAt": "2026-12-16T16:37:44.000Z",
-     "detectedAt": "2026-12-16T16:38:01.317Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:37 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 390,
-     "storyId": 390,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Trace Esports reportedly add nobody and CHICHOO for China Kickoff",
-     "title": "Trace Esports add nobody and CHICHOO",
-     "caption": "NEW 🚨: Trace Esports 🇨🇳 have reportedly added nobody 🇨🇳 and CHICHOO 🇨🇳 for China Kickoff. Both played alongside S1Mon 🇹🇼 on EDward Gaming 🇨🇳 in 2024, and his team Any Questions Gaming 🇨🇳 needs one more win to reach the event.\n\n[@RocketBullets]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@RocketBullets]",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "",
-     "photoSubject": "nobody",
-     "secondSubject": "Trace Esports",
-     "sources": [
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133240167129403448",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:38:01.317Z",
-     "sourcePostedAt": "2026-12-16T16:37:44.000Z",
-     "detectedAt": "2026-12-16T16:38:01.317Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:37 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 389,
-     "storyId": 389,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "ZmjjKK is reportedly joining Xi Lai Gaming for VCT CN.",
-     "title": "ZmjjKK reportedly joins XLG",
-     "caption": "NEW 🚨: ZmjjKK 🇨🇳 is reportedly joining Xi Lai Gaming 🇨🇳 as China's Kickoff approaches.\n\n[@RocketBullets]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@RocketBullets]",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "",
-     "photoSubject": "ZmjjKK",
-     "secondSubject": "Xi Lai Gaming",
-     "sources": [
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133240167129403448",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:38:01.317Z",
-     "sourcePostedAt": "2026-12-16T16:37:44.000Z",
-     "detectedAt": "2026-12-16T16:38:01.317Z",
-     "posting": null,
-     "imgV": "7",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:37 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 388,
-     "storyId": 388,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "S1Mon 🇹🇼: \"VCT CN, I'm coming!\"",
-     "caption": "",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@RocketBullets]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "not news: interview_without_event",
-     "photoSubject": "S1Mon",
-     "secondSubject": "Any Questions Gaming",
-     "sources": [
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133240167129403448",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:38:01.317Z",
-     "sourcePostedAt": "2026-12-16T16:37:44.000Z",
-     "detectedAt": "2026-12-16T16:38:01.317Z",
-     "posting": null,
-     "imgV": "5",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 387,
-     "storyId": 387,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "New Replication mode and a ranked warmup mode arrive with V27A1 on January 5th",
-     "title": "Replication mode arrives with V27A1",
-     "caption": "NEW 🚨: A new Replication mode is coming to VALORANT when V27A1 begins.\n\nA second mode will also arrive to help players warm up before ranked matches.\n\nRiot will focus on warmup-style modes through 2027.\n\nV27A1 starts on January 5th.\n\n[@valohabercisi]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@valohabercisi]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "valohabercisi",
-       "lane": "x",
-       "url": "https://x.com/valohabercisi/status/2133240215741546510",
-       "aggregator": false
-      },
-      {
-       "who": "RaGe1030",
-       "lane": "x",
-       "url": "https://x.com/RaGe1030/status/2133335411292529079",
-       "aggregator": false
-      },
-      {
-       "who": "fistbump_news",
-       "lane": "x",
-       "url": "https://x.com/fistbump_news/status/2133510031991849132",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:38:01.317Z",
-     "sourcePostedAt": "2026-12-16T16:37:55.000Z",
-     "detectedAt": "2026-12-16T16:38:01.317Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:37 UTC.",
-     "score": 8,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 386,
-     "storyId": 386,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Patch 14.01 brings more measures against purchased smurfs, queue abusers and cheaters",
-     "title": "Patch 14.01 targets smurfs, queue abusers, cheaters",
-     "caption": "NEW 🚨: VALORANT Patch 14.01 brings new measures targeting bought accounts, queue abusers and cheaters.\n\n[@valohabercisi]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@valohabercisi]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "valohabercisi",
-       "lane": "x",
-       "url": "https://x.com/valohabercisi/status/2133238864328409104",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:34:01.408Z",
-     "sourcePostedAt": "2026-12-16T16:32:33.000Z",
-     "detectedAt": "2026-12-16T16:34:01.408Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:32 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 385,
-     "storyId": 385,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Riot plans to buff key Initiator, Sentinel and Controller agents across Act 1 next year",
-     "title": "Riot to buff key agents in Act 1",
-     "caption": "NEW 🚨: Riot plans to strengthen some key Initiator, Sentinel and Controller agents next year.\n\nThe changes will arrive gradually through Act 1 of the new year.\n\n[@valohabercisi]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@valohabercisi]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "valohabercisi",
-       "lane": "x",
-       "url": "https://x.com/valohabercisi/status/2133237933809283369",
-       "aggregator": false
-      },
-      {
-       "who": "ValorINTEL",
-       "lane": "x",
-       "url": "https://x.com/ValorINTEL/status/2133241110180892813",
-       "aggregator": false
-      },
-      {
-       "who": "nandoshowww",
-       "lane": "x",
-       "url": "https://x.com/nandoshowww/status/2133249546872336537",
-       "aggregator": false
-      },
-      {
-       "who": "kuulvibes",
-       "lane": "x",
-       "url": "https://x.com/kuulvibes/status/2133258821187342435",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:30:01.337Z",
-     "sourcePostedAt": "2026-12-16T16:28:51.000Z",
-     "detectedAt": "2026-12-16T16:30:01.337Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:28 UTC.",
-     "score": 7,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 384,
-     "storyId": 384,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "De acordo com a riot, em 2027, poderemos esperar várias novas linhas de skins incríveis, conteúdos muito legais do VCT,…",
-     "caption": "De acordo com a riot, em 2027, poderemos esperar várias novas linhas de skins incríveis, conteúdos muito legais do VCT, melhorias na página de Coleções, mais recompensas gratuitas e talvez até algumas novidades que jamais imaginariamos.\n\n#VALORANT https://t.co/yeLgKxxhD2",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133236501827781075",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:30:01.337Z",
-     "sourcePostedAt": "2026-12-16T16:23:10.000Z",
-     "detectedAt": "2026-12-16T16:30:01.337Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 383,
-     "storyId": 383,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Riot Informou que não teremos cinematic de inicio de ano como de costume, ao invés disso o operation nightfall vai liga…",
-     "caption": "Riot Informou que não teremos cinematic de inicio de ano como de costume, ao invés disso o operation nightfall vai ligar toda a lore do jogo e que mais conteúdos chegará durante o ano de 2027\n\n#VALORANT https://t.co/Qb4d2ZZINs",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133237435941233065",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:30:01.337Z",
-     "sourcePostedAt": "2026-12-16T16:26:53.000Z",
-     "detectedAt": "2026-12-16T16:30:01.337Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 382,
-     "storyId": 382,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "LEAK",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Pearl leaked to replace Sunset in the VALORANT map pool",
-     "title": "Pearl leaked to replace Sunset in map pool",
-     "caption": "LEAK 🚨: Pearl has leaked as the map set to replace Sunset in the VALORANT map pool.\n\nThe exact timing is unknown, but it might arrive with the large patch change anticipated on January 6th.\n\nThe swap would impact the VCT Kickoff Events.\n\n[@AkamaruVal]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@AkamaruVal]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "AkamaruVal",
-       "lane": "x",
-       "url": "https://x.com/AkamaruVal/status/2133237673909227739",
-       "aggregator": false
-      },
-      {
-       "who": "valohabercisi",
-       "lane": "x",
-       "url": "https://x.com/valohabercisi/status/2133242543018328367",
-       "aggregator": false
-      },
-      {
-       "who": "kuulvibes",
-       "lane": "x",
-       "url": "https://x.com/kuulvibes/status/2133244996598075633",
-       "aggregator": false
-      },
-      {
-       "who": "LionEsportsGG",
-       "lane": "x",
-       "url": "https://x.com/LionEsportsGG/status/2133245954191217140",
-       "aggregator": false
-      },
-      {
-       "who": "Human_VAL",
-       "lane": "x",
-       "url": "https://x.com/Human_VAL/status/2133245629275017288",
-       "aggregator": false
-      },
-      {
-       "who": "RocketBullets",
-       "lane": "x",
-       "url": "https://x.com/RocketBullets/status/2133254318602219911",
-       "aggregator": false
-      },
-      {
-       "who": "ValorantUpdated",
-       "lane": "x",
-       "url": "https://x.com/ValorantUpdated/status/2133256831552086194",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:28:00.762Z",
-     "sourcePostedAt": "2026-12-16T16:27:49.000Z",
-     "detectedAt": "2026-12-16T16:28:00.762Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 16:27 UTC.",
-     "score": 7,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 381,
-     "storyId": 381,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "De acordo com a riot quase 2,5 milhões de contas foram banidas por espionagem de streaming, manipulação de partidas, co…",
-     "caption": "De acordo com a riot quase 2,5 milhões de contas foram banidas por espionagem de streaming, manipulação de partidas, contas smurf e trapaças e avisaram que na att 14.01 vai ter mais munições contra trapaças, smurfings e etc\n\n#VALORANT https://t.co/eJshc75LgG",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133235497338290221",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:20:00.785Z",
-     "sourcePostedAt": "2026-12-16T16:19:10.000Z",
-     "detectedAt": "2026-12-16T16:20:00.785Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 380,
-     "storyId": 380,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Ano que vem terá Nerf na Neon e buffs em sentinelas, inciadores e controladores, de acordo com a Riot.",
-     "caption": "Ano que vem terá Nerf na Neon e buffs em sentinelas, inciadores e controladores, de acordo com a Riot.\n#VALORANT https://t.co/zQ9HGTrdf0",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133233877242241296",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:16:00.851Z",
-     "sourcePostedAt": "2026-12-16T16:12:44.000Z",
-     "detectedAt": "2026-12-16T16:16:00.851Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 379,
-     "storyId": 379,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Riot vai tornar as vitórias e a progressão no VALORANT mais gratificantes nas rankeadas a partir de janeiro de 2027, al…",
-     "caption": "Riot vai tornar as vitórias e a progressão no VALORANT mais gratificantes nas rankeadas a partir de janeiro de 2027, além disso, eles vão recompensar os jogadores que pegarem radiantes  (aura radiante de acordo com os arquivos)..\n\n#VALORANT https://t.co/QPlwfnGdzF",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "Marpkat_",
-       "lane": "x",
-       "url": "https://x.com/Marpkat_/status/2133234784369332634",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T16:16:00.851Z",
-     "sourcePostedAt": "2026-12-16T16:16:20.000Z",
-     "detectedAt": "2026-12-16T16:16:00.851Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 378,
-     "storyId": 378,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Team Liquid manager Berke reportedly explains the offseason decisions on Kachoww and Kimmie.",
-     "title": "Berke explains Team Liquid's offseason decisions",
-     "caption": "NEW 🚨: Team Liquid 🇳🇱 manager Berke 🇹🇷 reportedly says the club moved for Kachoww 🇹🇷 rather than wait, because so many teams missed Champions.\n\nAccording to the report, Kimmie 🇪🇪 was not kept on since the team ran out of options once his tryout ended.\n\n[@Sheep_VALORANT]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@Sheep_VALORANT]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "Berke",
-     "secondSubject": "Team Liquid",
-     "sources": [
-      {
-       "who": "Sheep_VALORANT",
-       "lane": "x",
-       "url": "https://x.com/Sheep_VALORANT/status/2133230119401451681",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:58:01.061Z",
-     "sourcePostedAt": "2026-12-16T15:57:48.000Z",
-     "detectedAt": "2026-12-16T15:58:01.061Z",
-     "posting": null,
-     "imgV": "3",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 15:57 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 377,
-     "storyId": 377,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "held",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Akita has reportedly reached a verbal agreement to join Corp GC at Karmine Corp for 2027.",
-     "title": "Akita reportedly joins Corp GC for 2027",
-     "caption": "NEW 🚨: Akita 🇫🇷 has reportedly reached a verbal agreement to join Corp GC 🇫🇷 at Karmine Corp 🇫🇷 for the 2027 season.\n\n[@Sheep_VALORANT]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@Sheep_VALORANT]",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "copy still fails after one rewrite: copy is a close paraphrase of the post: \"reached a verbal agreement\", \"a verbal agreement to\", \"verbal agreement to join\"",
-     "photoSubject": "Corp GC",
-     "secondSubject": "Akita",
-     "sources": [
-      {
-       "who": "Sheep_VALORANT",
-       "lane": "x",
-       "url": "https://x.com/Sheep_VALORANT/status/2133227981451465044",
-       "aggregator": false
-      },
-      {
-       "who": "r/ValorantCompetitive",
-       "lane": "reddit",
-       "url": "https://www.reddit.com/r/ValorantCompetitive/comments/1ymdnyt/",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:50:01.383Z",
-     "sourcePostedAt": "2026-12-16T15:49:18.000Z",
-     "detectedAt": "2026-12-16T15:50:01.383Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 376,
-     "storyId": 376,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "2026 GES ASIA Valorant Tournament: KR vs ASIA is set for December 19-20 in Gwangju with QTD, GEN, NS and RRQ.",
-     "title": "GES ASIA KR vs ASIA set for Gwangju",
-     "caption": "NEW 🚨: The off-season 2026 GES ASIA Valorant Tournament, a KR vs ASIA event, is reportedly set for December 19 to 20 in Gwangju, South Korea.\n\nQTD, GEN, NS and RRQ are the teams entered.\n\n[@ValorantNews_jp]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@ValorantNews_jp]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "GEN",
-     "secondSubject": "RRQ",
-     "sources": [
-      {
-       "who": "ValorantNews_jp",
-       "lane": "x",
-       "url": "https://x.com/ValorantNews_jp/status/2133225638454595972",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:40:00.776Z",
-     "sourcePostedAt": "2026-12-16T15:40:00.000Z",
-     "detectedAt": "2026-12-16T15:40:00.776Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 15:40 UTC.",
-     "score": 5,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 375,
-     "storyId": 375,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "update",
-     "rumor": false,
-     "label": "OFFICIAL",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "VCT EMEA confirms Project Blender Phase 3 begins Friday the 18th with its lineup locked.",
-     "title": "Project Blender Phase 3 starts Friday 18th",
-     "caption": "NEW 🚨: Project Blender Phase 3 kicks off this Friday, the 18th.\n\nThe lineup for the phase is locked in.",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "vct_emea",
-       "lane": "x",
-       "url": "https://x.com/vct_emea/status/2133220004283699619",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:18:01.359Z",
-     "sourcePostedAt": "2026-12-16T15:17:36.000Z",
-     "detectedAt": "2026-12-16T15:18:01.359Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 15:17 UTC.",
-     "score": 6,
-     "include": {
-      "source": false,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 374,
-     "storyId": 374,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "MMM nyshAA 🇫🇷🇩🇿: “In my eyes, [qualifying for VCT EMEA] won't mean much if we end up making fools of ourselves. I won't…",
-     "caption": "",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@Sheep_VALORANT]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "not news: interview_without_event",
-     "photoSubject": "nysHAA",
-     "secondSubject": "Mix My Miks",
-     "sources": [
-      {
-       "who": "Sheep_VALORANT",
-       "lane": "x",
-       "url": "https://x.com/Sheep_VALORANT/status/2133219159034994733",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:16:01.400Z",
-     "sourcePostedAt": "2026-12-16T15:14:15.000Z",
-     "detectedAt": "2026-12-16T15:16:01.400Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 5,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 373,
-     "storyId": 373,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "OFFICIAL",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Spear is looking for a new team as a second duelist or sentinel.",
-     "title": "Spear is looking for a team",
-     "caption": "NEW 🚨: Spear 🇹🇷 is looking for a new team as a second duelist or sentinel. The Eternal Fire 🇹🇷 player is open to offers from every region and speaks Turkish and English.",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "",
-     "photoSubject": "Spear",
-     "secondSubject": "Eternal Fire",
-     "sources": [
-      {
-       "who": "spearvl",
-       "lane": "x",
-       "url": "https://x.com/spearvl/status/2133215471281582106",
-       "aggregator": false
-      },
-      {
-       "who": "KEYcsgod",
-       "lane": "x",
-       "url": "https://x.com/KEYcsgod/status/2133216088242454839",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T15:00:01.390Z",
-     "sourcePostedAt": "2026-12-16T14:59:36.000Z",
-     "detectedAt": "2026-12-16T15:00:01.390Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 14:59 UTC.",
-     "score": 6,
-     "include": {
-      "source": false,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 372,
-     "storyId": 372,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Sacy explains why T1 changed player roles after their RBHG elimination.",
-     "title": "Sacy explains T1's role changes after RBHG",
-     "caption": "NEW 🚨: Sacy 🇧🇷 reportedly says T1 🇰🇷 changed player roles after their elimination at RBHG, a switch he had wanted but felt needed a loss to come about naturally.\n\nT1 🇰🇷 will not play again until Kickoff Pacific 2027.\n\n[@nandoshowww]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@nandoshowww]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "Sacy",
-     "secondSubject": "T1",
-     "sources": [
-      {
-       "who": "nandoshowww",
-       "lane": "x",
-       "url": "https://x.com/nandoshowww/status/2133205619603583210",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T14:22:01.567Z",
-     "sourcePostedAt": "2026-12-16T14:20:27.000Z",
-     "detectedAt": "2026-12-16T14:22:01.567Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 14:20 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news",
-     "copiedAt": "2026-12-16T18:21:11.501Z",
-     "linkLine": "Trade on everything VALORANT: polymarket.com/r/KLlWkDF",
-     "linkAt": "2026-12-16T18:21:07.526Z"
-    },
-    {
-     "id": 371,
-     "storyId": 371,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "drama",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Riot reportedly did not sell tickets for four days of Kickoff Americas 2027 in São Paulo",
-     "title": "Four Kickoff Americas days left off sale",
-     "caption": "NEW 🚨: Riot Games reportedly left four days of Kickoff Americas 2027 in São Paulo without tickets on sale: January 21, 22, 28 and 29. The reporter has not yet received a reason from Riot.\n\nThe rest of the tickets for the event were gone in about seven minutes.\n\n[@nandoshowww]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@nandoshowww]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "Kickoff Americas 2027",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "nandoshowww",
-       "lane": "x",
-       "url": "https://x.com/nandoshowww/status/2133198094569209968",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T13:52:00.797Z",
-     "sourcePostedAt": "2026-12-16T13:50:33.000Z",
-     "detectedAt": "2026-12-16T13:52:00.797Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 13:50 UTC.",
-     "score": 5,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 370,
-     "storyId": 370,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "held",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "OFFICIAL",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Kryon Esports have secured a spot at the VCT Pacific Kickoff LCQ.",
-     "title": "Kryon Esports qualify for VCT Pacific Kickoff LCQ",
-     "caption": "NEW 🚨: Kryon Esports have secured a place at the VCT Pacific Kickoff LCQ.",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "team \"@KryonEsportsGG\" is not in roster_teams and the post gives no flag",
-     "photoSubject": "@KryonEsportsGG",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "VALesportsINSA",
-       "lane": "x",
-       "url": "https://x.com/VALesportsINSA/status/2133197240357503263",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T13:50:00.765Z",
-     "sourcePostedAt": "2026-12-16T13:47:09.000Z",
-     "detectedAt": "2026-12-16T13:50:00.765Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 7,
-     "include": {
-      "source": false,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 369,
-     "storyId": 369,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "Fnatic fan investors (crowdfunded) were just told that their stock are now valued to 0, damn!",
-     "caption": "Fnatic fan investors (crowdfunded) were just told that their stock are now valued to 0, damn!\nLink: https://www.talkesport.com/business/fnatic-administration-crowdcube-investors-no-return/",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "",
-     "marketTitle": "",
-     "marketUrl": "",
-     "holdReason": "Lead only: scored 4/10, under the drafting bar of 4/10. Restore it and ask for a redraw to write it.",
-     "photoSubject": "",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "r/ValorantCompetitive",
-       "lane": "reddit",
-       "url": "https://www.reddit.com/r/ValorantCompetitive/comments/1ym9n8g/",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T13:30:00.783Z",
-     "sourcePostedAt": "2026-12-16T13:30:00.000Z",
-     "detectedAt": "2026-12-16T13:30:00.783Z",
-     "posting": null,
-     "imgV": "1",
-     "score": 4,
-     "include": {
-      "source": false,
-      "market": false
-     },
-     "hasImages": false,
-     "lane": "news"
-    },
-    {
-     "id": 368,
-     "storyId": 368,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "held",
-     "inWorkSince": null,
-     "category": "other",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "LOUD are reportedly confirmed for the Sen City Classic 2026 off-season tournament.",
-     "title": "LOUD confirmed for Sen City Classic 2026",
-     "caption": "NEW 🚨: LOUD has reportedly been confirmed for the Sen City Classic 2026. The Brazilian organisation adds another tournament to its VALORANT off-season schedule.",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "team is not named in the post",
-     "photoSubject": "LOUD",
-     "secondSubject": "",
-     "sources": [
-      {
-       "who": "THESPIKEBR",
-       "lane": "x",
-       "url": "https://x.com/THESPIKEBR/status/2133187553536754017",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T13:10:00.792Z",
-     "sourcePostedAt": "2026-12-16T13:08:40.000Z",
-     "detectedAt": "2026-12-16T13:10:00.792Z",
-     "posting": null,
-     "imgV": "5",
-     "score": 5,
-     "include": {
-      "source": false,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 367,
-     "storyId": 367,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "roster",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "Mandatory are reportedly trialling sh0ut for their VCT 2027 roster",
-     "title": "sh0ut trialling with Mandatory",
-     "caption": "NEW 🚨: Mandatory 🇫🇷 are reportedly trialling sh0ut 🇹🇷 as they build their roster for the 2027 VCT season.\n\nKicks 🇪🇪 recently left MDR and moved to Team Liquid 🇳🇱.\n\n[@2COX1NUT]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@2COX1NUT]",
-     "marketLine": "Predict roster moves: polymarket.com/esports/valorant/props",
-     "marketTitle": "Polymarket: Predict roster moves",
-     "marketUrl": "https://polymarket.com/esports/valorant/props",
-     "holdReason": "",
-     "photoSubject": "sh0ut",
-     "secondSubject": "Mandatory",
-     "sources": [
-      {
-       "who": "2COX1NUT",
-       "lane": "x",
-       "url": "https://x.com/2COX1NUT/status/2133177382039122284",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T12:30:01.459Z",
-     "sourcePostedAt": "2026-12-16T12:28:15.000Z",
-     "detectedAt": "2026-12-16T12:30:01.459Z",
-     "posting": null,
-     "imgV": "1",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 12:28 UTC.",
-     "score": 7,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news"
-    },
-    {
-     "id": 366,
-     "storyId": 366,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "skipped",
-     "inWorkSince": null,
-     "category": "official",
-     "rumor": false,
-     "label": "REPORT",
-     "format": "two_image",
-     "top": "",
-     "strip": "",
-     "headline": "G2's trent says the roster decision came during Champions 2026 and was painful but unavoidable.",
-     "title": "trent on G2's roster decision during Champions",
-     "caption": "NEW 🚨: trent 🇺🇸 says G2 Esports 🇺🇸 told him about the roster decision while Champions 2026 was underway.\n\nHe called it a painful spot, since he did not want to let his teammates down, but felt it could not be avoided.\n\n[@VALORANT4JP]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@VALORANT4JP]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "trent",
-     "secondSubject": "G2 Esports",
-     "sources": [
-      {
-       "who": "VALORANT4JP",
-       "lane": "x",
-       "url": "https://x.com/VALORANT4JP/status/2133176783537328591",
-       "aggregator": false
-      }
-     ],
-     "createdAt": "2026-12-16T12:26:00.760Z",
-     "sourcePostedAt": "2026-12-16T12:25:52.000Z",
-     "detectedAt": "2026-12-16T12:26:00.760Z",
-     "posting": null,
-     "imgV": "5",
-     "skipReason": "Older than 24 h: the post is from 16 Dec 12:25 UTC.",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
-     },
-     "hasImages": true,
-     "lane": "news",
-     "copiedAt": "2026-12-16T13:40:59.096Z",
-     "linkLine": "Trade on everything VALORANT: polymarket.com/r/2rLuVYs",
-     "linkAt": "2026-12-16T13:40:51.095Z"
     }
    ],
    "counts": {
-    "unsorted": 11,
+    "unsorted": 8,
     "scheduled": 0,
     "posted": 0,
-    "held": 11,
+    "held": 14,
     "duplicate": 5,
-    "skipped": 74
+    "skipped": 55
    },
-   "at": "2026-12-18T12:02:54.870Z",
+   "at": "2026-12-18T19:26:50.005Z",
    "lane": "news"
   },
   "results": {
-   "drafts": [],
+   "drafts": [
+    {
+     "id": 502,
+     "storyId": 502,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "result",
+     "rumor": false,
+     "label": "RESULT",
+     "format": "card",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "YFP take the series 2-1 against LEONES",
+     "caption": "NEW 🚨: YFP 🇺🇸 take the series 2-1 against LEONES",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "held: no flag for LEONES: add it to the roster (nationality is never guessed)",
+     "photoSubject": "Jerrwin",
+     "secondSubject": "Weegle",
+     "sources": [
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/799042/leones-vs-yfp-vct-2027-america-kickoff-last-chance-qualifier-rr",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:18:01.439Z",
+     "sourcePostedAt": "2026-12-18T19:18:01.439Z",
+     "detectedAt": "2026-12-18T19:18:01.439Z",
+     "posting": null,
+     "imgV": "2",
+     "tier2": "VCT Americas Kickoff LCQ",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "logo",
+       "caption": "",
+       "check": "logo",
+       "subject": "team:YFP",
+       "credit": "Logo · YFP"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": ""
+      }
+     },
+     "lane": "results"
+    },
+    {
+     "id": 500,
+     "storyId": 500,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "result",
+     "rumor": false,
+     "label": "RESULT",
+     "format": "card",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "LEONES take the series 2-0 against Elevate",
+     "caption": "NEW 🚨: LEONES take the series 2-0 against Elevate 🇺🇸",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "held: no flag for LEONES: add it to the roster (nationality is never guessed)",
+     "photoSubject": "Mephisto",
+     "secondSubject": "maestr0",
+     "sources": [
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/799043/leones-vs-elevate-vct-2027-america-kickoff-last-chance-qualifier-rr",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:14:01.427Z",
+     "sourcePostedAt": "2026-12-18T19:14:01.427Z",
+     "detectedAt": "2026-12-18T19:14:01.427Z",
+     "posting": null,
+     "imgV": "2",
+     "tier2": "VCT Americas Kickoff LCQ",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Elevate",
+       "check": "logo",
+       "subject": "team:Elevate"
+      }
+     },
+     "lane": "results"
+    },
+    {
+     "id": 499,
+     "storyId": 499,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "unsorted",
+     "inWorkSince": null,
+     "category": "result",
+     "rumor": false,
+     "label": "RESULT",
+     "format": "card",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "MeatZn take the series 2-0 against Sharper Esports",
+     "caption": "NEW 🚨: MeatZn 🇳🇿 take the series 2-0 against Sharper Esports 🇹🇭",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "",
+     "photoSubject": "Swifty",
+     "secondSubject": "Apinya",
+     "sources": [
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/801735/sharper-esports-vs-meatzn-vct-2027-pacific-kickoff-last-chance-ubf",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:14:01.427Z",
+     "sourcePostedAt": "2026-12-18T19:14:01.427Z",
+     "detectedAt": "2026-12-18T19:14:01.427Z",
+     "posting": null,
+     "imgV": "2",
+     "tier2": "VCT Pacific Kickoff LCQ",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Sharper Esports",
+       "check": "logo",
+       "subject": "team:Sharper Esports"
+      }
+     },
+     "lane": "results"
+    },
+    {
+     "id": 498,
+     "storyId": 498,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "unsorted",
+     "inWorkSince": null,
+     "category": "result",
+     "rumor": false,
+     "label": "RESULT",
+     "format": "card",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "Kryon Esports take the series 2-0 against Revenant XSpark",
+     "caption": "NEW 🚨: Kryon Esports 🇮🇳 take the series 2-0 against Revenant XSpark 🇮🇳",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "",
+     "photoSubject": "r1seN",
+     "secondSubject": "Hoax",
+     "sources": [
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/801737/revenant-xspark-vs-kryon-esports-vct-2027-pacific-kickoff-last-chance-lr1",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:14:01.427Z",
+     "sourcePostedAt": "2026-12-18T19:14:01.427Z",
+     "detectedAt": "2026-12-18T19:14:01.427Z",
+     "posting": null,
+     "imgV": "2",
+     "tier2": "VCT Pacific Kickoff LCQ",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": true,
+     "photoInfo": {
+      "1": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VCT Pacific arena",
+       "check": "event",
+       "subject": ""
+      },
+      "2": {
+       "kind": "logo",
+       "caption": "",
+       "credit": "Logo · Revenant XSpark",
+       "check": "logo",
+       "subject": "team:Revenant XSpark"
+      }
+     },
+     "lane": "results"
+    }
+   ],
    "counts": {
-    "unsorted": 0,
+    "unsorted": 2,
     "scheduled": 0,
     "posted": 0,
-    "held": 0,
+    "held": 2,
     "duplicate": 0,
     "skipped": 0
    },
-   "at": "2026-12-18T12:02:56.720Z",
+   "at": "2026-12-18T19:26:51.644Z",
    "lane": "results"
   },
   "stats": {
-   "drafts": [],
+   "drafts": [
+    {
+     "id": 501,
+     "storyId": 501,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "stats",
+     "rumor": false,
+     "label": "STATS",
+     "format": "card",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "Top rating of the upper final and lower round 1 at VCT Pacific Kickoff LCQ: r1seN 1.27, Laz 1.23",
+     "caption": "NEW 🚨: r1seN 🇮🇳 is the highest-rated player of the upper final and lower round 1 at VCT Pacific Kickoff LCQ\n\nLaz 🇯🇵 is a close second even as Sharper Esports 🇹🇭 fell to MeatZn 🇳🇿\n\nPacific on top 🇮🇳🇯🇵",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "held: no Riot photo of r1seN passed the identity rules (New photo or upload one)",
+     "photoSubject": "r1seN",
+     "secondSubject": "Laz",
+     "sources": [
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/801735/sharper-esports-vs-meatzn-vct-2027-pacific-kickoff-last-chance-ubf",
+       "aggregator": false
+      },
+      {
+       "who": "vlr.gg",
+       "lane": "vlr",
+       "url": "https://www.vlr.gg/801737/revenant-xspark-vs-kryon-esports-vct-2027-pacific-kickoff-last-chance-lr1",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T19:14:01.427Z",
+     "sourcePostedAt": "2026-12-18T19:14:01.427Z",
+     "detectedAt": "2026-12-18T19:14:01.427Z",
+     "posting": null,
+     "imgV": "1",
+     "imgMsg": "no Riot photo of r1seN passed the identity rules (New photo or upload one)",
+     "tier2": "VCT Pacific Kickoff LCQ",
+     "score": 6,
+     "include": {
+      "source": false,
+      "market": true
+     },
+     "hasImages": false,
+     "photoInfo": {
+      "1": null,
+      "2": {
+       "kind": "logo",
+       "caption": "",
+       "check": "logo",
+       "subject": "team:ZETA DIVISION",
+       "credit": "Logo · ZETA DIVISION"
+      }
+     },
+     "lane": "stats"
+    }
+   ],
    "counts": {
     "unsorted": 0,
     "scheduled": 0,
     "posted": 0,
-    "held": 0,
+    "held": 1,
     "duplicate": 0,
     "skipped": 0
    },
-   "at": "2026-12-18T12:02:57.840Z",
+   "at": "2026-12-18T19:26:53.196Z",
    "lane": "stats"
   },
   "clips": {
    "drafts": [
+    {
+     "id": 497,
+     "storyId": 497,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "clip",
+     "rumor": false,
+     "label": "",
+     "format": "clip",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "kozzy 🇷🇴 puts on a show for Gentle Mates 🇫🇷 against BBL 🇹🇷 in round 20, a 41 second highlight",
+     "caption": "kozzy 🇷🇴 puts on a show for Gentle Mates 🇫🇷 against BBL 🇹🇷 in round 20, a 41 second highlight\n\n[@gentlemates]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@gentlemates]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "Check it is VALORANT: the clip shows no play and the post does not say VALORANT.",
+     "photoSubject": "kozzy",
+     "secondSubject": "Gentle Mates",
+     "sources": [
+      {
+       "who": "gentlemates",
+       "lane": "x",
+       "url": "https://x.com/gentlemates/status/2133990063910297715",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T18:44:01.338Z",
+     "sourcePostedAt": "2026-12-18T18:17:33.000Z",
+     "detectedAt": "2026-12-18T18:44:01.338Z",
+     "posting": null,
+     "hasVideo": true,
+     "imgV": "4",
+     "score": 5,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "video": {
+      "bytes": 6879407,
+      "parts": 27,
+      "partBytes": 261120,
+      "durationMs": 41613,
+      "w": 1280,
+      "h": 720
+     },
+     "views": 38607,
+     "likes": 1442,
+     "reposts": 177,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 43672.4,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "kozzy"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "EP kozzy at VCT 2026 EMEA Stage 2",
+       "credit": "Liquipedia · EP kozzy at VCT 2026 EMEA Stage 2",
+       "check": "caption",
+       "subject": "kozzy"
+      }
+     },
+     "lane": "clips"
+    },
+    {
+     "id": 487,
+     "storyId": 487,
+     "rev": 1,
+     "kind": "new",
+     "status": "",
+     "column": "held",
+     "inWorkSince": null,
+     "category": "clip",
+     "rumor": false,
+     "label": "",
+     "format": "clip",
+     "top": "",
+     "strip": "",
+     "headline": "",
+     "title": "Wo0t 🇹🇷 and aspas 🇧🇷 team up again for FUT Esports 🇹🇷 against AURR in a VCT match.",
+     "caption": "Wo0t 🇹🇷 and aspas 🇧🇷 team up again for FUT Esports 🇹🇷 against AURR in a VCT match.\n\n[@FUTesportsgg]",
+     "captionAlts": [],
+     "quoteMode": "",
+     "quoteTrimmable": false,
+     "sourceReply": "[@FUTesportsgg]",
+     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
+     "marketTitle": "Polymarket: Trade on everything VALORANT",
+     "marketUrl": "https://polymarket.com/esports/valorant",
+     "holdReason": "Check it is VALORANT: the clip shows no play and the post does not say VALORANT.",
+     "photoSubject": "Wo0t",
+     "secondSubject": "FUT Esports",
+     "sources": [
+      {
+       "who": "FUTesportsgg",
+       "lane": "x",
+       "url": "https://x.com/FUTesportsgg/status/2133891009344110942",
+       "aggregator": false
+      }
+     ],
+     "createdAt": "2026-12-18T15:40:01.431Z",
+     "sourcePostedAt": "2026-12-18T11:43:57.000Z",
+     "detectedAt": "2026-12-18T15:40:01.431Z",
+     "posting": null,
+     "hasVideo": true,
+     "imgV": "7",
+     "score": 6,
+     "include": {
+      "source": true,
+      "market": true
+     },
+     "hasImages": true,
+     "video": {
+      "bytes": 7934406,
+      "parts": 31,
+      "partBytes": 261120,
+      "durationMs": 40000,
+      "w": 1280,
+      "h": 720
+     },
+     "views": 45763,
+     "likes": 559,
+     "reposts": 9,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 3537.8,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Wo0t"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "PARIS, FRANCE - Wo0t of Team Heretics takes selfies with fans after their victory at VALORANT Champions Paris Playoffs…",
+       "check": "caption",
+       "subject": "wo0t",
+       "credit": "Riot Flickr · VALORANT Champions Paris Playoffs Stage - Day 3 · 27 Sep 2025"
+      }
+     },
+     "lane": "clips"
+    },
     {
      "id": 479,
      "storyId": 479,
@@ -5398,8 +6028,7 @@
      "detectedAt": "2026-12-18T11:46:01.407Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "2",
-     "imgMsg": "Photo on its way",
+     "imgV": "7",
      "score": 6,
      "include": {
       "source": true,
@@ -5414,11 +6043,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 15969,
-     "likes": 516,
-     "reposts": 27,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 18928.2,
+     "views": 238444,
+     "likes": 3356,
+     "reposts": 111,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 14599.9,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "aspas"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "MIBR aspas at VCT Americas 2026 Stage 2 Play-Ins Day 7 at Riot Games Arena in Los Angeles, CA on August 21 2026",
+       "check": "caption",
+       "subject": "aspas",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 7 · 21 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5461,7 +6106,7 @@
      "detectedAt": "2026-12-18T10:36:01.339Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 5,
      "include": {
       "source": true,
@@ -5476,11 +6121,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 45582,
-     "likes": 172,
-     "reposts": 16,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 19161.7,
+     "views": 109630,
+     "likes": 380,
+     "reposts": 26,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 3266.6,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Laz"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "LOS ANGELES, CALIFORNIA - AUGUST 11: Koji \"Laz\" Ushida of ZETA DIVISION competes at VALORANT Champions Los Angeles Grou…",
+       "check": "caption",
+       "subject": "laz",
+       "credit": "Riot Flickr · VALORANT Champions Los Angeles - Groups Stage · 11 Aug 2023"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5523,7 +6184,7 @@
      "detectedAt": "2026-12-18T10:14:01.524Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 6,
      "include": {
       "source": true,
@@ -5538,11 +6199,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 71678,
-     "likes": 308,
-     "reposts": 63,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 31822.6,
+     "views": 214266,
+     "likes": 680,
+     "reposts": 93,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 5723.1,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Laz"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "SAO PAULO, BRAZIL - FEBRUARY 18: Koji \"Laz\" Ushida of ZETA DIVISION poses during the VALORANT Champions Tour 2023: LOCK…",
+       "check": "caption",
+       "subject": "laz",
+       "credit": "Riot Flickr · VALORANT Champions Tour 2023: LOCK//IN features day · 18 Feb 2023"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5606,11 +6283,27 @@
       "w": 1274,
       "h": 720
      },
-     "views": 38692,
-     "likes": 301,
-     "reposts": 21,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 3835.2,
+     "views": 55523,
+     "likes": 450,
+     "reposts": 27,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 717.6,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "rinsat"
+      },
+      "2": {
+       "kind": "event",
+       "caption": "",
+       "credit": "Riot Flickr · VALORANT Masters London arena",
+       "check": "event",
+       "subject": "rinsat"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5653,7 +6346,7 @@
      "detectedAt": "2026-12-18T00:46:01.391Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 6,
      "include": {
       "source": true,
@@ -5668,11 +6361,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 28827,
-     "likes": 365,
-     "reposts": 4,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 2082.6,
+     "views": 39322,
+     "likes": 463,
+     "reposts": 6,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 1282.9,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Jerrwin"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Sentinels Jerrwin at VCT Americas 2026 Stage 2 Play-Ins Day 6 at Riot Games Arena in Los Angeles, CA on August 20 2026",
+       "check": "caption",
+       "subject": "jerrwin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins day 7 · 20 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5715,7 +6424,7 @@
      "detectedAt": "2026-12-17T22:12:01.352Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 7,
      "include": {
       "source": true,
@@ -5730,11 +6439,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 47304,
-     "likes": 640,
-     "reposts": 2,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 1225.8,
+     "views": 56523,
+     "likes": 760,
+     "reposts": 4,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 649.2,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Jerrwin"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Sentinels Jerrwin at VCT Americas 2026 Stage 2 Play-Ins Day 8 at Riot Games Arena in Los Angeles, CA on August 22 2026",
+       "check": "caption",
+       "subject": "jerrwin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins Day 8 · 22 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5777,7 +6502,7 @@
      "detectedAt": "2026-12-17T20:38:01.358Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "7",
      "score": 6,
      "include": {
       "source": true,
@@ -5792,11 +6517,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 110277,
-     "likes": 535,
+     "views": 157713,
+     "likes": 628,
      "reposts": 4,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 6035.1,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 3446.6,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Saadhak"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "KRÜ Esports saadhak at VCT Americas 2026 Stage 2 Play-Ins Day 6 at Riot Games Arena in Los Angeles, CA on August 20 2026",
+       "check": "caption",
+       "subject": "saadhak",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins day 7 · 20 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5839,7 +6580,7 @@
      "detectedAt": "2026-12-17T20:28:01.346Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "7",
      "score": 6,
      "include": {
       "source": true,
@@ -5854,11 +6595,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 40261,
-     "likes": 885,
-     "reposts": 21,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 1399.2,
+     "views": 45846,
+     "likes": 955,
+     "reposts": 23,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 309.6,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Lar0k"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Lar0k of BBL Esports at VALORANT Masters Santiago Playoffs Stage Day 5 held at Espacio Riesco on March 10, 2026 in Sant…",
+       "check": "caption",
+       "subject": "lar0k",
+       "credit": "Riot Flickr · VALORANT Masters Santiago - Playoffs Stage Day 5 · 10 Mar 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5901,7 +6658,7 @@
      "detectedAt": "2026-12-17T20:16:01.420Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "7",
      "score": 5,
      "include": {
       "source": true,
@@ -5916,11 +6673,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 11919,
-     "likes": 57,
+     "views": 13764,
+     "likes": 76,
      "reposts": 0,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 206.0,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 174.0,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Jerrwin"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Sentinels Jerrwin at VCT Americas 2026 Stage 2 Play-Ins Day 6 at Riot Games Arena in Los Angeles, CA on August 20 2026",
+       "check": "caption",
+       "subject": "jerrwin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Play-Ins day 7 · 20 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -5963,7 +6736,7 @@
      "detectedAt": "2026-12-17T20:16:01.420Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 6,
      "include": {
       "source": true,
@@ -5978,11 +6751,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 13178,
-     "likes": 108,
+     "views": 14724,
+     "likes": 125,
      "reposts": 1,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 168.2,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 105.6,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Jerrwin"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Sentinels Jerrwin at VCT Americas 2026 Stage 2 Day 11 at The Riot Games Arena in Los Angeles, CA on August 2, 2026",
+       "check": "caption",
+       "subject": "jerrwin",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 2 Day 11 · 2 Aug 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -6025,7 +6814,7 @@
      "detectedAt": "2026-12-17T19:34:01.109Z",
      "posting": null,
      "hasVideo": true,
-     "imgV": "3",
+     "imgV": "6",
      "score": 5,
      "include": {
       "source": true,
@@ -6040,11 +6829,27 @@
       "w": 1280,
       "h": 720
      },
-     "views": 8177,
-     "likes": 65,
+     "views": 8866,
+     "likes": 77,
      "reposts": 0,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 79.5,
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 73.2,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "Notexxd"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "Cloud9 Notexxd at VCT Americas 2026 Stage 1 Day 14 at The Riot Games Arena in Los Angeles, CA on May 9, 2026",
+       "check": "caption",
+       "subject": "notexxd",
+       "credit": "Riot Flickr · VCT Americas 2026 Stage 1 Day 14 · 9 May 2026"
+      }
+     },
      "lane": "clips"
     },
     {
@@ -6102,85 +6907,39 @@
       "w": 1280,
       "h": 720
      },
-     "views": 9505,
-     "likes": 72,
+     "views": 9997,
+     "likes": 76,
      "reposts": 1,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 58.7,
-     "lane": "clips"
-    },
-    {
-     "id": 398,
-     "storyId": 398,
-     "rev": 1,
-     "kind": "new",
-     "status": "",
-     "column": "unsorted",
-     "inWorkSince": null,
-     "category": "clip",
-     "rumor": false,
-     "label": "",
-     "format": "clip",
-     "top": "",
-     "strip": "",
-     "headline": "",
-     "title": "KROSTALY 🇹🇷 wins an ace clutch with the Vandal for Eternal Fire 🇹🇷 against Boston Nine at the TESFED Türkiye Kupası 🔥",
-     "caption": "KROSTALY 🇹🇷 wins an ace clutch with the Vandal for Eternal Fire 🇹🇷 against Boston Nine at the TESFED Türkiye Kupası 🔥\n\n[@eternalfiregg]",
-     "captionAlts": [],
-     "quoteMode": "",
-     "quoteTrimmable": false,
-     "sourceReply": "[@eternalfiregg]",
-     "marketLine": "Trade on everything VALORANT: polymarket.com/esports/valorant",
-     "marketTitle": "Polymarket: Trade on everything VALORANT",
-     "marketUrl": "https://polymarket.com/esports/valorant",
-     "holdReason": "",
-     "photoSubject": "KROSTALY",
-     "secondSubject": "Eternal Fire",
-     "sources": [
-      {
-       "who": "eternalfiregg",
-       "lane": "x",
-       "url": "https://x.com/eternalfiregg/status/2133252103313231959",
-       "aggregator": false
+     "viewsAt": "2026-12-18T19:08:01.321Z",
+     "viewsPerHour": 28.8,
+     "photoInfo": {
+      "1": {
+       "kind": "photo",
+       "caption": "",
+       "credit": "Clip frame",
+       "check": "event",
+       "subject": "s0pp"
+      },
+      "2": {
+       "kind": "photo",
+       "caption": "2026 VALORANT Masters London - Features Day",
+       "check": "caption",
+       "subject": "s0pp",
+       "credit": "Riot Flickr · Features Day · 4 Jun 2026"
       }
-     ],
-     "createdAt": "2026-12-16T19:00:00.746Z",
-     "sourcePostedAt": "2026-12-16T17:25:09.000Z",
-     "detectedAt": "2026-12-16T19:00:00.746Z",
-     "posting": null,
-     "hasVideo": true,
-     "imgV": "3",
-     "score": 6,
-     "include": {
-      "source": true,
-      "market": true
      },
-     "hasImages": true,
-     "video": {
-      "bytes": 7060688,
-      "parts": 28,
-      "partBytes": 261120,
-      "durationMs": 28516,
-      "w": 1280,
-      "h": 720
-     },
-     "views": 24623,
-     "likes": 139,
-     "reposts": 4,
-     "viewsAt": "2026-12-18T11:46:01.407Z",
-     "viewsPerHour": 18.3,
      "lane": "clips"
     }
    ],
    "counts": {
-    "unsorted": 13,
+    "unsorted": 12,
     "scheduled": 0,
     "posted": 0,
-    "held": 0,
+    "held": 2,
     "duplicate": 0,
     "skipped": 0
    },
-   "at": "2026-12-18T12:02:58.954Z",
+   "at": "2026-12-18T19:26:54.935Z",
    "lane": "clips"
   },
   "quotes": {
@@ -6193,7 +6952,7 @@
     "duplicate": 0,
     "skipped": 0
    },
-   "at": "2026-12-18T12:03:00.191Z",
+   "at": "2026-12-18T19:26:57.025Z",
    "lane": "quotes"
   }
  }

@@ -1,61 +1,59 @@
 {
  "paused": false,
- "spentToday": 2.6852,
+ "spentToday": 5.6618,
  "cap": 20.0,
  "spend": [
   {
-   "purpose": "x",
-   "usd": 0.8825,
-   "n": 3765
+   "purpose": "draft",
+   "usd": 2.1007,
+   "n": 40
   },
   {
-   "purpose": "draft",
-   "usd": 0.6396,
-   "n": 12
+   "purpose": "x",
+   "usd": 1.2518,
+   "n": 5562
   },
   {
    "purpose": "triage",
-   "usd": 0.5368,
-   "n": 112
+   "usd": 1.0168,
+   "n": 242
   },
   {
    "purpose": "clips",
-   "usd": 0.3132,
-   "n": 28
+   "usd": 0.7073,
+   "n": 68
   },
   {
    "purpose": "clips_views",
-   "usd": 0.1615,
-   "n": 32
+   "usd": 0.2662,
+   "n": 51
   },
   {
    "purpose": "clips_x",
-   "usd": 0.1154,
-   "n": 321
+   "usd": 0.2318,
+   "n": 528
   },
   {
    "purpose": "same",
-   "usd": 0.0363,
-   "n": 18
+   "usd": 0.0872,
+   "n": 41
   },
   {
    "purpose": "flickr",
    "usd": 0.0,
-   "n": 226
+   "n": 930
   }
  ],
  "pace": null,
  "xstream": null,
  "lastTick": {
-  "minute": 29959920,
-  "fetched": 86,
-  "fresh": 1,
-  "errors": [
-   "x"
-  ],
-  "triaged": 1,
-  "drafted": 0,
-  "ms": 151791
+  "minute": 29960362,
+  "fetched": 92,
+  "fresh": 3,
+  "errors": [],
+  "triaged": 3,
+  "drafted": 2,
+  "ms": 177050
  },
  "lanes": [
   {
@@ -70,8 +68,8 @@
   },
   {
    "lane": "clips",
-   "at": "2026-12-18T11:56:01.522Z",
-   "note": "2 video posts read, 0 new: 0 clips kept, 0 not clips, 0 drafted, 3 under the views bar, 34 too few views, 1 dropped."
+   "at": "2026-12-18T19:18:01.439Z",
+   "note": "2 video posts read, 1 new: 1 clips kept, 0 not clips, 0 drafted, 20 under the views bar, 42 too few views."
   },
   {
    "lane": "clips_prune",
@@ -80,53 +78,58 @@
   },
   {
    "lane": "clips_views",
-   "at": "2026-12-18T11:46:01.407Z",
-   "note": "Views read for 12 clip drafts and 21 waiting clips."
+   "at": "2026-12-18T19:08:01.321Z",
+   "note": "Views read for 14 clip drafts and 26 waiting clips."
   },
   {
    "lane": "drafts",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "0 drafted, 0 duplicates, 0 waiting."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "2 drafted, 0 duplicates, 0 waiting."
   },
   {
    "lane": "key_anthropic_api_key",
-   "at": "2026-12-18T12:02:53.664Z",
+   "at": "2026-12-18T19:26:48.519Z",
    "note": "On: Claude (triage, drafts, redraws, captions)."
   },
   {
    "lane": "key_flickr_key",
-   "at": "2026-12-18T12:02:53.664Z",
+   "at": "2026-12-18T19:26:48.519Z",
    "note": "On: Flickr photo search."
   },
   {
    "lane": "key_twitterapi_key",
-   "at": "2026-12-18T12:02:53.664Z",
+   "at": "2026-12-18T19:26:48.519Z",
    "note": "On: X intake and the day plan."
   },
   {
    "lane": "lptransfers",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "0 items from 1 checks, 1 failed."
+   "at": "2026-12-18T19:00:01.302Z",
+   "note": "12 items from 1 checks."
   },
   {
    "lane": "mac_helper",
-   "at": "2026-12-18T12:02:42.235Z",
-   "note": "Asked for jobs: 1 for the Mac, 0 left to the engine's relay downloads."
+   "at": "2026-12-18T19:26:47.797Z",
+   "note": "Asked for jobs: 62 waiting, 3 for the photo bank."
   },
   {
    "lane": "photofetch",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "Engine photos through the relay: nothing waiting."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "Bank: planned Sharks (0), Elevate (0), valyn (4); 315 subjects to go. Engine photos through the relay: 7 retry."
+  },
+  {
+   "lane": "player_photos",
+   "at": "2026-12-18T19:21:20.168Z",
+   "note": "Boo: 12 photos"
   },
   {
    "lane": "prune",
-   "at": "2026-12-18T11:38:00.773Z",
+   "at": "2026-12-18T18:44:01.338Z",
    "note": "Removed 30 old rows."
   },
   {
    "lane": "queue",
-   "at": "2026-12-14T01:34:00.752Z",
-   "note": "1 board jobs done."
+   "at": "2026-12-18T18:40:01.329Z",
+   "note": "29 board jobs done."
   },
   {
    "lane": "quotes",
@@ -135,265 +138,265 @@
   },
   {
    "lane": "reddit",
-   "at": "2026-12-18T12:00:00.762Z",
+   "at": "2026-12-18T19:22:01.455Z",
    "note": "0 items from 2 checks."
   },
   {
    "lane": "repick",
-   "at": "2026-12-14T00:50:00.764Z",
-   "note": "#184: 0 photos replaced."
+   "at": "2026-12-18T18:40:01.329Z",
+   "note": "#496: 1 photo replaced."
   },
   {
    "lane": "results",
-   "at": "2026-12-18T12:00:00.762Z",
+   "at": "2026-12-18T19:22:01.455Z",
    "note": "0 new cards. 0 live. vlr.gg 0 calls. Liquipedia: no relay key (LP_RELAY_KEY), so results run on vlr.gg alone."
   },
   {
    "lane": "riot",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "0 items from 2 checks."
+   "at": "2026-12-18T19:18:01.439Z",
+   "note": "1 items from 2 checks."
   },
   {
    "lane": "rss",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "83 items from 6 checks."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "82 items from 6 checks."
   },
   {
    "lane": "stale",
-   "at": "2026-12-18T11:30:01.337Z",
+   "at": "2026-12-18T19:00:01.302Z",
    "note": "Moved 1 news draft older than 24 h to skipped."
   },
   {
    "lane": "stats",
-   "at": "2026-12-18T12:00:00.762Z",
+   "at": "2026-12-18T19:22:01.455Z",
    "note": "0 new stats cards."
   },
   {
    "lane": "tick",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "Full sweep: 1 new of 86, 1 judged, 0 drafted."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "Full sweep: 3 new of 92, 3 judged, 2 drafted."
   },
   {
    "lane": "triage",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "1 judged, 0 news, 0 still waiting."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "3 judged, 2 news, 0 still waiting."
   },
   {
    "lane": "vlrforum",
-   "at": "2026-12-18T12:00:00.762Z",
+   "at": "2026-12-18T19:22:01.455Z",
    "note": "0 items from 1 checks."
   },
   {
    "lane": "x_fast",
-   "at": "2026-12-18T11:58:01.482Z",
-   "note": "3 items from 41 checks."
+   "at": "2026-12-18T19:14:01.427Z",
+   "note": "1 items from 41 checks, 11 failed."
   },
   {
    "lane": "x_full",
-   "at": "2026-12-18T12:00:00.762Z",
-   "note": "3 items from 534 checks, 194 failed."
+   "at": "2026-12-18T19:22:01.455Z",
+   "note": "10 items from 534 checks."
   }
  ],
  "errors": [
   {
-   "source": "x",
-   "at": "2026-12-18T12:00:00.762Z",
-   "error": "X sweep stopped after 100 s; 8 queries left for the next tick"
+   "source": "x:query2:VCTatualizado",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@VCTatualizado keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x:query17",
-   "at": "2026-12-18T11:56:01.522Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query2:vct_emea",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@vct_emea keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x:query18",
-   "at": "2026-12-18T11:50:01.337Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (23 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query2:ValorLeaks",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@ValorLeaks keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "clips_x",
-   "at": "2026-12-18T11:46:01.407Z",
-   "error": "league search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+   "source": "x:query2:ValorINTEL",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@ValorINTEL keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x:query12",
-   "at": "2026-12-18T11:40:02.316Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (25 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query2:ValorantEsports",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@ValorantEsports keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x:query9",
-   "at": "2026-12-18T11:36:01.314Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (27 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query2:VALORANT4JP",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@VALORANT4JP keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "lptransfers:portal",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "ValueError: HTTP 429 from Liquipedia; resting 30 min"
+   "source": "x:query2:VALORANT",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@VALORANT keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "X sweep stopped after 100 s; 4 queries left for the next tick"
+   "source": "x:query1:lhfaria",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (@lhfaria keeps its watermark; the next sweep reads the gap)"
   },
   {
-   "source": "x:query16",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query2b",
+   "at": "2026-12-18T19:14:01.427Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (3 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query15",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "reddit",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "Arctic Shift has taken in no Reddit post since 17 Dec 18:04 UTC (25 h, newest r/VALORANT post): Reddit news is not reaching the desk"
   },
   {
-   "source": "x:query13",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query16b",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query12",
-   "at": "2026-12-18T11:30:01.337Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (25 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query16a",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query16",
-   "at": "2026-12-18T11:20:01.373Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query14b",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query20",
-   "at": "2026-12-18T11:10:01.297Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query12a",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (14 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query19",
-   "at": "2026-12-18T11:10:01.297Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query11b",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query14",
-   "at": "2026-12-18T11:10:01.297Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query11a",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x",
-   "at": "2026-12-18T11:06:01.104Z",
-   "error": "X sweep stopped after 100 s; 6 queries left for the next tick"
-  },
-  {
-   "source": "x:query15",
-   "at": "2026-12-18T11:06:01.104Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query14",
-   "at": "2026-12-18T11:06:01.104Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query12",
-   "at": "2026-12-18T11:06:01.104Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (25 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query9",
-   "at": "2026-12-18T11:06:01.104Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (27 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "clips_claude",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "clip judge: Claude stopped at max_tokens (720) before finishing the clip_verdicts call"
-  },
-  {
-   "source": "clips_x",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "community search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
-  },
-  {
-   "source": "clips_x",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "team search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+   "source": "x:query9a",
+   "at": "2026-12-18T19:06:01.367Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (13 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
    "source": "x",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "X sweep stopped after 100 s; 8 queries left for the next tick"
-  },
-  {
-   "source": "x:query13",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (26 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query5",
-   "at": "2026-12-18T11:00:00.768Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (26 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query9",
-   "at": "2026-12-18T10:56:01.408Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (27 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query2",
-   "at": "2026-12-18T10:54:01.355Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (16 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query21",
-   "at": "2026-12-18T10:50:00.786Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (21 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query3",
-   "at": "2026-12-18T10:50:00.786Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query1",
-   "at": "2026-12-18T10:44:00.767Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (25 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x:query1",
-   "at": "2026-12-18T10:36:01.339Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (28 handles keep their watermarks; the next sweep reads the gap)"
-  },
-  {
-   "source": "x",
-   "at": "2026-12-18T10:30:00.761Z",
+   "at": "2026-12-18T19:00:01.302Z",
    "error": "X sweep stopped after 100 s; 1 queries left for the next tick"
   },
   {
-   "source": "x:query20",
-   "at": "2026-12-18T10:30:00.761Z",
+   "source": "x:query9",
+   "at": "2026-12-18T19:00:01.302Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (27 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "x:query14",
+   "at": "2026-12-18T18:56:01.410Z",
+   "error": "ReadTimeout: HTTPSConnectionPool(host='api.twitterapi.io', port=443): Read timed out. (read timeout=20.0) (26 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "x:query16",
+   "at": "2026-12-18T18:16:01.491Z",
    "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query19",
-   "at": "2026-12-18T10:30:00.761Z",
+   "source": "x",
+   "at": "2026-12-18T18:00:01.139Z",
+   "error": "X sweep stopped after 100 s; 6 queries left for the next tick"
+  },
+  {
+   "source": "x:query10",
+   "at": "2026-12-18T18:00:01.139Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (26 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "clips_x",
+   "at": "2026-12-18T17:56:01.514Z",
+   "error": "community search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+  },
+  {
+   "source": "x:query13",
+   "at": "2026-12-18T17:56:01.514Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "x",
+   "at": "2026-12-18T17:50:00.784Z",
+   "error": "X sweep stopped after 100 s; 3 queries left for the next tick"
+  },
+  {
+   "source": "x:query8",
+   "at": "2026-12-18T17:50:00.784Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (27 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "clips_x",
+   "at": "2026-12-18T17:46:01.425Z",
+   "error": "league search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+  },
+  {
+   "source": "x",
+   "at": "2026-12-18T17:46:01.425Z",
+   "error": "X sweep stopped after 100 s; 4 queries left for the next tick"
+  },
+  {
+   "source": "x:query17",
+   "at": "2026-12-18T17:46:01.425Z",
    "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query1",
-   "at": "2026-12-18T10:30:00.761Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged. Request volume is highest around the top of the hou (28 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query15",
+   "at": "2026-12-18T17:46:01.425Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query2",
-   "at": "2026-12-18T10:28:01.723Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (16 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "x:query6",
+   "at": "2026-12-18T17:46:01.425Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (25 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query3",
-   "at": "2026-12-18T10:20:00.811Z",
+   "source": "x",
+   "at": "2026-12-18T17:40:01.321Z",
+   "error": "X sweep stopped after 100 s; 8 queries left for the next tick"
+  },
+  {
+   "source": "x:query12",
+   "at": "2026-12-18T17:40:01.321Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (25 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "x:query4",
+   "at": "2026-12-18T17:40:01.321Z",
    "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
   },
   {
-   "source": "x:query1",
-   "at": "2026-12-18T10:20:00.811Z",
-   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (28 handles keep their watermarks; the next sweep reads the gap)"
+   "source": "clips_x",
+   "at": "2026-12-18T17:36:01.211Z",
+   "error": "discovery search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+  },
+  {
+   "source": "clips_x",
+   "at": "2026-12-18T17:36:01.211Z",
+   "error": "league search: HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"}"
+  },
+  {
+   "source": "x",
+   "at": "2026-12-18T17:36:01.211Z",
+   "error": "X sweep stopped after 100 s; 5 queries left for the next tick"
+  },
+  {
+   "source": "x:query16",
+   "at": "2026-12-18T17:36:01.211Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (26 handles keep their watermarks; the next sweep reads the gap)"
+  },
+  {
+   "source": "x:query15",
+   "at": "2026-12-18T17:36:01.211Z",
+   "error": "HTTP 503 {\"detail\":\"This search couldn't be completed right now. Please retry in a few seconds. You were not charged.\"} (24 handles keep their watermarks; the next sweep reads the gap)"
   }
  ]
 }
