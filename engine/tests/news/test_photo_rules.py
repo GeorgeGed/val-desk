@@ -24,6 +24,8 @@ TEAMS = [
     {"code": "GE", "name": "Global Esports", "flag": "🇮🇳", "region": "pacific", "aliases": ["Global Esports"]},
     {"code": "EDG", "name": "EDward Gaming", "flag": "🇨🇳", "region": "china", "aliases": ["EDG", "Edward Gaming"]},
     {"code": "FNC", "name": "FNATIC", "flag": "🇪🇺", "region": "emea", "aliases": ["Fnatic"]},
+    # Round 3: a story's people and teams must be on the roster to get photos; Xipto and its players are (seed).
+    {"code": "XIP", "name": "Xipto Esports", "flag": "🇹🇭", "region": "pacific", "aliases": ["Xipto", "XIPTO ESPORTS"]},
 ]
 PEOPLE = [
     {"handle": "pho", "team_code": "EG", "role": "staff", "flag": "🇺🇸", "flag_verified": True,
@@ -35,7 +37,8 @@ PEOPLE = [
      "real_name": "Yoon Eu-teum", "liquipedia_page": "Autumn", "aliases": []},
     {"handle": "Veqaj", "team_code": "FNC", "role": "player", "flag": "🇫🇷", "flag_verified": True, "aliases": []},
     {"handle": "Boaster", "team_code": "FNC", "role": "player", "flag": "🇬🇧", "flag_verified": True, "aliases": []},
-]
+] + [{"handle": h, "team_code": "XIP", "role": "player", "flag": "🇹🇭", "flag_verified": True, "aliases": []}
+     for h in ("aLerT", "Canady", "doffy", "endoist", "Surf")]
 
 
 @pytest.fixture()
@@ -205,20 +208,22 @@ def test_a_team_without_riot_photos_shows_its_players_from_liquipedia(monkeypatc
     assert (pick["slot1"]["src"], pick["slot1"]["subject"]) == ("liquipedia", "canady") or \
         (pick["slot1"]["src"], pick["slot1"]["subject"]) == ("liquipedia", "doffy")
     assert pick["slot2"]["src"] == "liquipedia" and pick["slot2"]["subject"] != pick["slot1"]["subject"]
-    assert len(asked) == 1 and set(asked[0][0]) == {"endoist", "doffy", "canady", "aLerT", "Surf"}
+    assert len(asked) == 1 and {h.lower() for h in asked[0][0]} == {"endoist", "doffy", "canady", "alert", "surf"}
     assert "53000000001" not in [c.get("flickr_id") for c in pick["candidates"]], "Game Changers stay out of VCT"
     owners = {c["user_id"] for c in fake.calls if c.get("text") not in ("Xipto Esports", "XIPTO ESPORTS")}
     assert owners <= {GLOBAL, PACIFIC}, "a Thai team's players: valorantesports and vctpacific only"
 
 
-def test_a_game_changers_story_keeps_game_changers_frames(monkeypatch, idx):
+def test_a_game_changers_side_the_roster_does_not_know_gets_no_guessed_frame(monkeypatch, idx):
+    # Round 3 (ROUND3 audit: "Corp GC", "MIBR GC"): a subject is a roster person, a roster team or nothing. A Game
+    # Changers side is not its VCT team, so the card gets an event frame, never a search result for the name.
     gc = photo("53000000002", GLOBAL, "Xipto GC celebrate at Game Changers Championship", "2026-11-20",
                tags="xiptogc gamechangers")
     monkeypatch.setattr(requests, "get", TagFlickr(by_text={"Xipto GC": [gc]}))
     subs = [{"kind": "team", "name": "Xipto GC", "flag": "🇹🇭", "verified": False, "handle": None, "team_code": None}]
     pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Xipto GC", second="", uses=[], now=NOW, idx=idx,
                                 text="Xipto GC win the Game Changers Championship")
-    assert pick["slot1"]["flickr_id"] == "53000000002"
+    assert pick["slot1"]["src"] == "stock" and pick["slot1"].get("flickr_id") != "53000000002"
 
 
 def test_a_person_with_no_flickr_photo_gets_their_liquipedia_photo_not_the_arena(monkeypatch, idx):

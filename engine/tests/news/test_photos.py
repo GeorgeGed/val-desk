@@ -63,8 +63,10 @@ def test_the_person_alone_first_then_team_shots_naming_them_then_the_arena(n8n_i
         mk("34", description={"_content": "Veqaj and Boaster of FNATIC at VCT EMEA Stage 1"}),
     )
     cands, notes = run(r, story(n8n_idx, "Veqaj", "FNATIC"), n8n_idx)
-    assert ids(cands) == ["31", "32", "33:group", "34:group", "stage"] and notes == []
-    assert cands[0]["tier"] == 1 and cands[1]["tier"] == 2
+    # Round 3: 32 ("Team Heretics Veqaj", 2022) is his old team and the roster has no join date to vouch for it;
+    # 33 names Veqaj only by Riot's tag. Neither is his photo any more.
+    assert ids(cands) == ["31", "34:group", "stage"] and notes == []
+    assert cands[0]["tier"] == 1
     assert cands[0]["url"] == "https://live.staticflickr.com/31_k.jpg" and cands[0]["shoot"] == "vctemea:2026-04-09"
     assert cands[0]["src"] == "flickr" and cands[0]["owner"] == EMEA and cands[0]["taken_at"] == "2026-04-09T12:00:00.000Z"
 
@@ -115,7 +117,8 @@ def test_on_a_transfer_photos_in_the_current_shirt_come_first(n8n_idx):
         getty("43", "Veqaj of Team Heretics is seen on stage during VALORANT Champions Paris Group Stage Day 4", "2026-09-03 12:00:00"),
     )
     cands, notes = run(r, story(n8n_idx, "Veqaj", "Sentinels"), n8n_idx)
-    assert [x for x in ids(cands, tiers=True) if isinstance(x, list)] == [["41", 1], ["43", 2]]
+    # 43 ("Veqaj of Team Heretics") needs his join date at FNATIC to be right for its day (round 3).
+    assert [x for x in ids(cands, tiers=True) if isinstance(x, list)] == [["41", 1]]
     assert notes == []
     assert cands[0]["frontal"] is False and cands[0]["event"] == "VALORANT Champions Paris Group Stage Day 4 · 2026-09-01"
 
@@ -169,15 +172,13 @@ def solo_ids(cands):
     return [c["flickr_id"] for c in cands if not c.get("card_type")]
 
 
-def test_a_second_unexplained_tag_is_never_one_players_photo_but_a_colour_label_is_fine(n8n_idx):
+def test_a_frame_only_riots_tag_names_is_never_one_players_photo(n8n_idx):
+    # Round 3 (George, 18 Dec 2026: "100% accurate"): Riot's caption must name the person; a fixture frame that
+    # names two teams and carries the player's tag shows whoever was nearest the camera.
     st = story(n8n_idx, "Veqaj", "FNATIC")
-    assert solo_ids(run(resp(TWO, ONE), st, n8n_idx)[0]) == ["62"]
-    accent = dict(ONE, id="64", description={"_content": ONE["description"]["_content"].replace("Michał", "Michal")})
-    assert solo_ids(run(resp(accent), st, n8n_idx)[0]) == ["64"]
-    colleague = dict(ONE, id="65", tags=ONE["tags"].replace("michałkonkol", "sashasafronova"))
-    assert solo_ids(run(resp(colleague, TWO), st, n8n_idx)[0]) == ["65"]
+    assert solo_ids(run(resp(TWO, ONE), st, n8n_idx)[0]) == []
     colour = dict(TWO, id="63", tags=TWO["tags"].replace(" koshmaras", ""))
-    assert solo_ids(run(resp(colour), st, n8n_idx)[0]) == ["63"]
+    assert solo_ids(run(resp(colour), st, n8n_idx)[0]) == []
 
 
 def _emea_caption(a, a_code, b, b_code, day="August 7"):
@@ -212,12 +213,15 @@ def kachoww(idx):
     return ph.story_people(subs, "Kachoww", idx)
 
 
-def test_the_berlin_tag_is_the_city_not_the_jdg_player(berlin_idx):
+def test_a_handle_the_roster_does_not_know_gets_no_frames(berlin_idx):
+    # Round 3: an unrostered subject resolves to nothing (ROUND3 audit: "Corp GC", "@KryonEsportsGG"), so
+    # Kachoww's tag on two fixtures no longer makes them his photos.
     r = resp(emea_photo("51", "PCIFIC Esports", "PCF", "Fire Flux Esports", "FF"),
              emea_photo("52", "Fire Flux Esports", "FF", "Team Heretics", "TH", width_k="1365", height_k="2048"))
-    cands, notes = ph.build_candidates(r, kachoww(berlin_idx), berlin_idx, now=NOW, item_key="x:2100922550398152724")
-    assert [c.get("card_type") or f'{c["flickr_id"]}:{c["tier"]}' for c in cands] == ["52:1", "51:1", "stage"]
-    assert notes == []
+    st = kachoww(berlin_idx)
+    assert st.person is None
+    cands, notes = ph.build_candidates(r, st, berlin_idx, now=NOW, item_key="x:2100922550398152724")
+    assert ids(cands) == ["stage"] and notes == []
 
 
 def test_a_batch_applied_tag_is_not_trusted(berlin_idx):
@@ -226,14 +230,13 @@ def test_a_batch_applied_tag_is_not_trusted(berlin_idx):
              emea_photo("63", "Enterprise Esports", "EP", "Gentle Mates", "M8"))
     cands, notes = ph.build_candidates(r, kachoww(berlin_idx), berlin_idx, now=NOW, item_key="x:2100922550398152724")
     assert ids(cands) == ["stage"]
-    assert any("Kachoww tag is also on fixtures without their team" in n for n in notes)
 
 
-def test_an_unrostered_player_is_not_ranked_by_the_team_they_are_trialling_with(berlin_idx):
+def test_an_unrostered_player_gets_no_solo_photos(berlin_idx):
     r = resp(emea_photo("71", "Fire Flux Esports", "FF", "Team Vitality", "VIT"),
              emea_photo("72", "Fire Flux Esports", "FF", "BBL Esports", "BBL"))
     cands, _ = ph.build_candidates(r, kachoww(berlin_idx), berlin_idx, now=NOW, item_key="x:1")
-    assert all(c["tier"] == 1 for c in cands if not c.get("card_type")) and len(solo_ids(cands)) == 2
+    assert solo_ids(cands) == []
 
 
 def test_caption_words_and_matchups():
@@ -428,7 +431,7 @@ def test_pick_photos_slots_spend_and_search_plan(monkeypatch, n8n_idx):
     monkeypatch.setattr(ph, "_sleep", lambda s: None)
     veqaj = [mk("31", url_c="https://live.staticflickr.com/31_c.jpg"),
              mk("35", datetaken="2026-03-01 12:00:00", width_k="1365", height_k="2048")]
-    fake = FakeFlickr({"Veqaj": veqaj, "FNATIC": [mk("90", tags="fnatic vctemea", description={"_content": "FNATIC bow onstage with Veqaj"})]})
+    fake = FakeFlickr({"Veqaj": veqaj, "FNATIC": [mk("90", tags="fnatic vctemea", description={"_content": "Veqaj and Boaster of FNATIC bow onstage"})]})
     monkeypatch.setattr(requests, "get", fake)
     subs = resolve_subjects([{"kind": "person", "name": "Veqaj"}, {"kind": "team", "name": "FNATIC"}], n8n_idx)
     pick, spend, errors = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="FNATIC", uses=[], now=NOW, idx=n8n_idx)

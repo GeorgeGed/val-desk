@@ -349,6 +349,154 @@ def names_several_people(raw_description: Any) -> bool:
     return len(quoted) >= 2
 
 
+# ---- who the caption says is in the frame (round 3, George 18 Dec 2026: "100% accurate for the images") ----
+# A person photo needs Riot's caption to name that person in its cast: the quoted handle ('Wang "nobody" Senxu of
+# EDward Gaming') or the handle right before "of <team>" ("nobody of EDward Gaming", Riot's 2026 style). A word
+# that only appears somewhere in the caption is not a name: draft 473's "Sharks" got two "YNG Sharks, Matheus "fra"
+# Fragozo" frames, and "nobody" or "Life" match any sentence. The team the caption gives must also be right for the
+# day of the shoot (roster `joined`): the current team from the day they joined, any other team before it.
+
+_CAST_CUT = re.compile(r"\s*\((?:L-R|R-L|L|R|C|left|right|cent(?:re|er)|front|back)\)\s*|,\s*(?:and\s+)?|"
+                       r"\s+(?:and|with|&)\s+", re.I)
+_OF = re.compile(r"\s+of\s+", re.I)
+_WORDS = re.compile(r"[^\W_]+(?:[.'’][^\W_]+)*", re.U)
+
+
+def _fold_words(text: Any) -> list[str]:
+    return [w for w in (fold(x) for x in _WORDS.findall(unescape_html(str(text or "")))) if w]
+
+
+def handle_key(name: Any) -> str:
+    """One spelling for a handle: case, accents, punctuation and leet digits folded ("d4v41" = "d4v4i")."""
+    return fold(de_leet(str(name or "")))
+
+
+def _team_forms(idx: RosterIndex) -> list[tuple[list[str], dict[str, Any]]]:
+    got = idx.get("_photo_team_forms")
+    if got is None:
+        got = []
+        for t in idx.get("teams") or []:
+            for n in [t.get("name"), t.get("code"), *(t.get("aliases") or [])]:
+                words = _fold_words(n)
+                if words:
+                    got.append((words, t))
+        got.sort(key=lambda r: -len(r[0]))
+        idx["_photo_team_forms"] = got
+    return got
+
+
+def _team_at(text: str, idx: RosterIndex) -> tuple[dict[str, Any] | None, int]:
+    """The roster team `text` starts with (longest name or alias) and how many characters it took; (None, n) for
+    a name the roster does not know ("YNG Sharks"), n = 0 when nothing like a name follows."""
+    found = [(f, m) for f, m in ((fold(m.group(0)), m) for m in _WORDS.finditer(text[:80])) if f]
+    words = [f for f, _m in found]
+    for form, row in _team_forms(idx):
+        if words[:len(form)] == form:
+            end = found[len(form) - 1][1].end()
+            tail = re.match(r"[^\s,;:]*", text[end:])          # "QT DIG∞": the symbol is part of the name
+            return row, end + (tail.end() if tail else 0)
+    m = re.match(r"\s*((?:[A-Z0-9][\w.'’∞-]*\s?){1,4})", text)
+    return None, (m.end() if m else 0)
+
+
+def caption_cast(raw_description: Any, idx: RosterIndex) -> list[dict[str, Any]]:
+    """Everyone Riot's caption names in its cast (the words before the verb), in order: {keys: handle_key forms of
+    the name, quoted: bool, around: [word before the quotes, word after], team: roster row or None, team_named:
+    bool}. [] when the caption names nobody it can be sure of."""
+    body = GETTY_DATELINE.sub("", _caption_body(raw_description), count=1)
+    body = FIXTURE_DATELINE.sub("", body, count=1)
+    cast_text = DOING.split(AT_EVENT.split(body, maxsplit=1)[0], maxsplit=1)[0].strip()
+    if not cast_text or len(cast_text) > 160:
+        return []
+    chunks: list[tuple[str, dict[str, Any] | None, bool]] = []
+    pos = 0
+    for m in _OF.finditer(cast_text):
+        if m.start() < pos:
+            continue
+        row, used = _team_at(cast_text[m.end():], idx)
+        if not used:
+            continue
+        chunks.append((cast_text[pos:m.start()], row, True))
+        pos = m.end() + used
+    rest = cast_text[pos:].strip(" ,")
+    if rest:
+        chunks.append((rest, None, False))
+    out: list[dict[str, Any]] = []
+    for chunk, row, named in chunks:
+        for piece in _CAST_CUT.split(chunk):
+            piece = (piece or "").strip()
+            if not piece or NOT_A_PERSON.search(piece):
+                continue
+            q = _QUOTED_NAME.search(piece)
+            if q:
+                before = _fold_words(piece[:q.start()])[-1:]
+                after = _fold_words(piece[q.end():])[:1]
+                out.append({"keys": {handle_key(q.group(1))}, "quoted": True, "around": before + after,
+                            "team": row, "team_named": named})
+                continue
+            words = _WORDS.findall(piece)
+            if not words or len(words) > 6:
+                continue
+            if any(_team_forms_match(words, idx)):
+                continue                    # "Team Liquid", "Paper Rex": a team, not a person
+            if row is None:
+                # Riot's league style puts the team first: "FNATIC Veqaj at VCT EMEA Stage 1".
+                trow, used = _team_at(piece, idx)
+                rest = _WORDS.findall(piece[used:]) if trow is not None else []
+                if 1 <= len(rest) <= 3:
+                    out.append({"keys": {k for k in (handle_key("".join(rest[-n:])) for n in (1, 2, 3)
+                                                     if len(rest) >= n) if k},
+                                "quoted": False, "around": [], "team": trow, "team_named": True})
+                    continue
+            keys = {handle_key("".join(words[-n:])) for n in (1, 2, 3) if len(words) >= n}
+            out.append({"keys": {k for k in keys if k}, "quoted": False, "around": [], "team": row,
+                        "team_named": named})
+    return out
+
+
+def _team_forms_match(words: list[str], idx: RosterIndex) -> list[bool]:
+    folded = [fold(w) for w in words]
+    return [folded == form for form, _row in _team_forms(idx) if len(form) == len(folded) and len(form) > 1]
+
+
+def _real_name_fits(real_name: Any, around: list[str]) -> bool:
+    parts = [fold(w) for w in str(real_name or "").split() if fold(w)]
+    return len(parts) >= 2 and {parts[0], parts[-1]} <= set(around)
+
+
+def caption_person(raw_description: Any, person: dict[str, Any], idx: RosterIndex) -> tuple[dict[str, Any] | None, int]:
+    """(this person's entry in the caption's cast or None, how many people the cast names)."""
+    cast = caption_cast(raw_description, idx)
+    mine = {handle_key(n) for n in [person.get("handle"), *(person.get("aliases") or [])] if handle_key(n)}
+    hit = next((c for c in cast if c["keys"] & mine), None)
+    if hit is not None:
+        hit = {**hit, "real": hit["quoted"] and _real_name_fits(person.get("real_name"), hit["around"])}
+    return hit, len(cast)
+
+
+def team_fits(person: dict[str, Any], entry: dict[str, Any], day: str) -> bool:
+    """The caption's team is right for the day of the shoot. From the day they `joined` their current team: that
+    team only. Before it (or for a free agent): another roster team in the league of their country. Without a join
+    date: their current team. Riot's full name round the quoted handle ('Wang "nobody" Senxu') vouches for any
+    roster team; a team the roster does not know ("YNG Sharks": a namesake's org) needs that full name too."""
+    real = bool(entry.get("real"))
+    row = entry.get("team") or {}
+    code = str(row.get("code") or "").upper()
+    if not entry.get("team_named") or not code:
+        return real
+    cur = str(person.get("team_code") or "").upper()
+    joined = str(person.get("joined") or "")[:10]
+    if cur:
+        if code == cur:
+            return not (joined and day and day < joined)
+        if not (joined and day and day < joined):
+            return real
+    if real:
+        return True
+    home, theirs = region_of_flag(person.get("flag")), str(row.get("region") or "")
+    return not home or not theirs or home == theirs
+
+
 def role_conflict(raw_caption: Any, handle: str, role: Any) -> bool:
     """A player's handle written as "Coach X" or "host X": that photo is a namesake (Autumn the EDG coach
     is not autumn the GE player)."""
@@ -913,9 +1061,10 @@ def _person_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, An
         return {"handle": str(row.get("handle") or name), "team_code": row.get("team_code"),
                 "aliases": list(row.get("aliases") or []), "unrostered": False,
                 "role": str(row.get("role") or ""), "flag": str(row.get("flag") or "") if row.get("flag_verified") else "",
-                "real_name": str(row.get("real_name") or ""), "liquipedia_page": str(row.get("liquipedia_page") or "")}
+                "real_name": str(row.get("real_name") or ""), "liquipedia_page": str(row.get("liquipedia_page") or ""),
+                "joined": str(row.get("joined") or "")}
     return {"handle": str(name), "team_code": (sub or {}).get("team_code"), "aliases": [], "unrostered": True,
-            "role": "", "flag": "", "real_name": "", "liquipedia_page": ""}
+            "role": "", "flag": "", "real_name": "", "liquipedia_page": "", "joined": ""}
 
 
 _FLAG_REGION = {
@@ -940,7 +1089,7 @@ def _team_of(name: str, sub: Subject | None, idx: RosterIndex) -> dict[str, Any]
         return {"name": str(row.get("name") or name), "code": row.get("code"), "aliases": list(row.get("aliases") or []),
                 "region": str(row.get("region") or "")}
     return {"name": str(name), "code": (sub or {}).get("team_code"), "aliases": [],
-            "region": region_of_flag((sub or {}).get("flag"))}
+            "region": region_of_flag((sub or {}).get("flag")), "unrostered": True}
 
 
 def _same(a: Any, b: Any) -> bool:
@@ -957,29 +1106,40 @@ def story_people(subjects: list[Subject], primary: str, idx: RosterIndex,
     teams = [s for s in subs if s.get("kind") == "team"]
     person = team = None
     primary = str(primary or "").strip()
+
+    # Round 3: a subject is a roster person, a roster team or nothing. "Corp GC", "@KryonEsportsGG", "geng_gold",
+    # "Team Solid" or an event name searched as a person returned whoever Flickr had; now such a card gets its team's
+    # logo or an event frame instead.
+    def roster_person(name: str, sub: Subject | None) -> dict[str, Any] | None:
+        p = _person_of(name, sub, idx)
+        return None if p.get("unrostered") else p
+
+    def roster_team(name: str, sub: Subject | None) -> dict[str, Any] | None:
+        t = _team_of(name, sub, idx)
+        return None if t.get("unrostered") else t
+
     if primary:
         hit = next((s for s in people if _same(s.get("name"), primary) or _same(s.get("handle"), primary)), None)
         if hit:
-            person = _person_of(str(hit.get("handle") or hit["name"]), hit, idx)
+            person = roster_person(str(hit.get("handle") or hit["name"]), hit)
         else:
             thit = next((s for s in teams if _same(s.get("name"), primary) or _same(s.get("team_code"), primary)), None)
             if thit:
-                team = _team_of(str(thit["name"]), thit, idx)
+                team = roster_team(str(thit["name"]), thit)
             elif find_person(primary, idx):
-                person = _person_of(primary, None, idx)
+                person = roster_person(primary, None)
             elif find_team(primary, idx):
-                team = _team_of(primary, None, idx)
-            else:
-                person = _person_of(primary, None, idx)
+                team = roster_team(primary, None)
     elif people:
-        person = _person_of(str(people[0].get("handle") or people[0]["name"]), people[0], idx)
+        person = next((p for p in (roster_person(str(s.get("handle") or s["name"]), s) for s in people) if p), None)
     if team is None and teams:
-        first = teams[0]
-        team = _team_of(str(first["name"]), first, idx)
+        team = next((t for t in (roster_team(str(s["name"]), s) for s in teams) if t), None)
     named: list[dict[str, Any]] = []
     if not person:
         for s in people[:3]:
-            named.append(_person_of(str(s.get("handle") or s["name"]), s, idx))
+            p = roster_person(str(s.get("handle") or s["name"]), s)
+            if p:
+                named.append(p)
     extra: list[dict[str, Any]] = []
     seen = {tag_form(p["handle"]) for p in named} | ({tag_form(person["handle"])} if person else set())
     for name in background or []:
@@ -988,7 +1148,9 @@ def story_people(subjects: list[Subject], primary: str, idx: RosterIndex,
         if not key or key in seen or (team and key in {tag_form(team["name"]), tag_form(team.get("code"))}):
             continue
         seen.add(key)
-        extra.append({**_person_of(name, None, idx), "background": True})
+        p = roster_person(name, None)
+        if p:
+            extra.append({**p, "background": True})
     if not person:
         named = (named + extra)[:BACKGROUND_MAX]
         extra = []
@@ -1070,16 +1232,8 @@ def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[
     teams, people = idx.get("teams") or [], idx.get("people") or []
     notes: list[str] = []
     all_handles = [str(p.get("handle")) for p in people if p.get("handle")] + [person["handle"]]
-    handle_index: dict[str, str] = {}
-    for h in all_handles:
-        k = tag_form(h)
-        if k and k not in handle_index:
-            handle_index[k] = h
     person_tag = tag_form(person["handle"])
     person_tags = tag_forms_for(person["handle"], all_handles)
-    names = [person["handle"]] + list(person.get("aliases") or [])
-    team_tag_forms = {tag_form(n) for t in teams for n in [t.get("name"), t.get("code"), *(t.get("aliases") or [])] if n}
-    photographers = {fold(m.group(1)) for x in photos for m in _PHOTOGRAPHER.finditer(x.raw_description)}
     team_names = [n for n in ((team or {}).get("name"), (team or {}).get("code")) if n]
     team_tags = {tag_form(n) for n in team_names}
 
@@ -1091,47 +1245,21 @@ def _person_candidates(photos: list[_Photo], person: dict[str, Any], team: dict[
             return False
         return not x.taken or (now - x.taken).total_seconds() / (30.44 * 86400) <= max_age_months
 
-    def is_solo(x: _Photo) -> bool:
-        cast = caption_people(x.raw_description)
-        if cast is None:
-            words = caption_word_forms(x.raw_description + " " + str(x.p.get("title") or ""))
-            tagged: list[str] = []
-            for t in x.tags:
-                if not (t in person_tags or fold(t) not in words):
-                    continue
-                who = handle_index.get(t) or (person["handle"] if t in person_tags else None)
-                if who and who not in tagged:
-                    tagged.append(who)
-            if not (len(tagged) == 1 and tag_form(tagged[0]) == person_tag):
-                return False
-            explained = fold(x.raw_description + " " + str(x.p.get("title") or ""))
-            for t in x.tags:
-                if (t in person_tags or EVENT_TAG.search(t) or COLOUR_TAG.search(t) or t in team_tag_forms
-                        or fold(t) in photographers or fold(t) in explained):
-                    continue
-                vs = _VS_TAG.search(fold(t))
-                if vs and vs.group(1) in explained and vs.group(2) in explained:
-                    continue
-                return False
-            x.tag_only = True
-            return True
-        if len(cast) == 1 and any(names_person(cast[0], n) for n in names):
-            x.solo_caption = True
-            return True
-        return False
-
-    quoted = re.compile('"' + re.escape(person["handle"]) + '"', re.I)
     own_team_names = [n for n in ((team or {}).get("name"), (team or {}).get("code")) if n]
     if person.get("team_code"):
         row = next((t for t in teams if str(t.get("code") or "").upper() == str(person["team_code"]).upper()), None)
         own_team_names += [n for n in ((row or {}).get("name"), (row or {}).get("code")) if n]
     matched: list[_Photo] = []
     for x in photos:
-        exact = any(t in person_tags for t in x.tags)
-        if not (exact or quoted.search(x.raw_caption) or has_word(x.caption, person["handle"])):
+        # Round 3: Riot's caption names this person in its cast (quoted handle, or "<handle> of <team>"), alone,
+        # in a team that is right for the day of the shoot. A tag or a word elsewhere in the caption is not enough.
+        entry, count = caption_person(x.raw_description, person, idx)
+        if entry is None or count != 1:
             continue
-        if not is_solo(x):
+        day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
+        if not team_fits(person, entry, day):
             continue
+        x.solo_caption = True
         # Quote Desk rails: someone else in frame, or a namesake (a coach, another team's player).
         if names_several_people(x.raw_description) or role_conflict(x.raw_caption, person["handle"], person.get("role")):
             continue
@@ -1212,7 +1340,11 @@ def build_candidates(responses: list[dict[str, Any]], story: _Story, idx: Roster
     ids = {c["flickr_id"] for c in found}
 
     def frame_names_person(x: _Photo) -> bool:
-        return (not batched and any(t in person_tags for t in x.tags[:40])) or has_word(x.caption[:300], person["handle"])
+        """A team frame counts for a person only when its caption's cast names them, in the right team for the day
+        (round 3: "YNG Sharks" frames are not Sharks)."""
+        entry, _count = caption_person(x.raw_description, person, idx)
+        day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
+        return entry is not None and team_fits(person, entry, day)
 
     by_id = {x.id: x for x in photos}
     shots = [c for c in _team_photos(photos, team, idx, now, max_age_months, max_attempts, subject)

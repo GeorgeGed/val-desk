@@ -1,0 +1,436 @@
+{
+ "source": "George's 2027 Kickoff logo pack, 18 Dec 2026 (seed/logos-kickoff-2027)",
+ "size": [
+  1000,
+  1400
+ ],
+ "teams": [
+  {
+   "card": "100 Thieves",
+   "group": "partner",
+   "region": "americas",
+   "code": "100T",
+   "name": "100 Thieves",
+   "file": "100T.jpg"
+  },
+  {
+   "card": "G2 Esports",
+   "group": "partner",
+   "region": "americas",
+   "code": "G2",
+   "name": "G2 Esports",
+   "file": "G2.jpg"
+  },
+  {
+   "card": "KRÜ Visa",
+   "group": "partner",
+   "region": "americas",
+   "code": "KRU",
+   "name": "KRÜ Esports",
+   "file": "KRU.jpg"
+  },
+  {
+   "card": "LOUD",
+   "group": "partner",
+   "region": "americas",
+   "code": "LOUD",
+   "name": "LOUD",
+   "file": "LOUD.jpg"
+  },
+  {
+   "card": "Leviatán Esports",
+   "group": "partner",
+   "region": "americas",
+   "code": "LEV",
+   "name": "LEVIATÁN",
+   "file": "LEV.jpg"
+  },
+  {
+   "card": "MIBR",
+   "group": "partner",
+   "region": "americas",
+   "code": "MIBR",
+   "name": "MIBR",
+   "file": "MIBR.jpg"
+  },
+  {
+   "card": "NRG",
+   "group": "partner",
+   "region": "americas",
+   "code": "NRG",
+   "name": "NRG",
+   "file": "NRG.jpg"
+  },
+  {
+   "card": "Sentinels",
+   "group": "partner",
+   "region": "americas",
+   "code": "SEN",
+   "name": "Sentinels",
+   "file": "SEN.jpg"
+  },
+  {
+   "card": "All Gamers",
+   "group": "partner",
+   "region": "china",
+   "code": "AG",
+   "name": "All Gamers",
+   "file": "AG.jpg"
+  },
+  {
+   "card": "Bilibili Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "BLG",
+   "name": "Bilibili Gaming",
+   "file": "BLG.jpg"
+  },
+  {
+   "card": "EDward Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "EDG",
+   "name": "EDward Gaming",
+   "file": "EDG.jpg"
+  },
+  {
+   "card": "JD Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "JDG",
+   "name": "JD Mall JDG Esports",
+   "file": "JDG.jpg"
+  },
+  {
+   "card": "TYLOO Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "TYL",
+   "name": "TYLOO",
+   "file": "TYL.jpg"
+  },
+  {
+   "card": "Trace Esports",
+   "group": "partner",
+   "region": "china",
+   "code": "TE",
+   "name": "Trace Esports",
+   "file": "TE.jpg"
+  },
+  {
+   "card": "Weibo Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "WBG",
+   "name": "Weibo Gaming",
+   "file": "WBG.jpg"
+  },
+  {
+   "card": "Xi Lai Gaming",
+   "group": "partner",
+   "region": "china",
+   "code": "XLG",
+   "name": "Xi Lai Gaming",
+   "file": "XLG.jpg"
+  },
+  {
+   "card": "BBL Esports",
+   "group": "partner",
+   "region": "emea",
+   "code": "BBL",
+   "name": "BBL Esports",
+   "file": "BBL.jpg"
+  },
+  {
+   "card": "FUT Esports",
+   "group": "partner",
+   "region": "emea",
+   "code": "FUT",
+   "name": "FUT Esports",
+   "file": "FUT.jpg"
+  },
+  {
+   "card": "Fnatic",
+   "group": "partner",
+   "region": "emea",
+   "code": "FNC",
+   "name": "FNATIC",
+   "file": "FNC.jpg"
+  },
+  {
+   "card": "Gentle Mates",
+   "group": "partner",
+   "region": "emea",
+   "code": "M8",
+   "name": "Gentle Mates",
+   "file": "M8.jpg"
+  },
+  {
+   "card": "Karmine Corp",
+   "group": "partner",
+   "region": "emea",
+   "code": "KC",
+   "name": "Karmine Corp",
+   "file": "KC.jpg"
+  },
+  {
+   "card": "Team Heretics",
+   "group": "partner",
+   "region": "emea",
+   "code": "TH",
+   "name": "Team Heretics",
+   "file": "TH.jpg"
+  },
+  {
+   "card": "Team Liquid",
+   "group": "partner",
+   "region": "emea",
+   "code": "TL",
+   "name": "Team Liquid",
+   "file": "TL.jpg"
+  },
+  {
+   "card": "Team Vitality",
+   "group": "partner",
+   "region": "emea",
+   "code": "VIT",
+   "name": "Team Vitality",
+   "file": "VIT.jpg"
+  },
+  {
+   "card": "Crazy Raccoon",
+   "group": "partner",
+   "region": "pacific",
+   "code": "CR",
+   "name": "Crazy Raccoon",
+   "file": "CR.jpg"
+  },
+  {
+   "card": "FULL SENSE",
+   "group": "partner",
+   "region": "pacific",
+   "code": "FS",
+   "name": "FULL SENSE",
+   "file": "FS.jpg"
+  },
+  {
+   "card": "GAM Esports",
+   "group": "partner",
+   "region": "pacific",
+   "code": "GAM",
+   "name": "GAM Esports",
+   "file": "GAM.jpg"
+  },
+  {
+   "card": "Gen.G",
+   "group": "partner",
+   "region": "pacific",
+   "code": "GEN",
+   "name": "Gen.G",
+   "file": "GEN.jpg"
+  },
+  {
+   "card": "Paper Rex",
+   "group": "partner",
+   "region": "pacific",
+   "code": "PRX",
+   "name": "Paper Rex",
+   "file": "PRX.jpg"
+  },
+  {
+   "card": "Rex Regum Qeon",
+   "group": "partner",
+   "region": "pacific",
+   "code": "RRQ",
+   "name": "Rex Regum Qeon",
+   "file": "RRQ.jpg"
+  },
+  {
+   "card": "T1",
+   "group": "partner",
+   "region": "pacific",
+   "code": "T1",
+   "name": "T1",
+   "file": "T1.jpg"
+  },
+  {
+   "card": "ZETA DIVISION",
+   "group": "partner",
+   "region": "pacific",
+   "code": "ZETA",
+   "name": "ZETA DIVISION",
+   "file": "ZETA.jpg"
+  },
+  {
+   "card": "2GAME Esports",
+   "group": "qualified",
+   "region": "americas",
+   "code": "2G",
+   "name": "2GAME Esports",
+   "file": "2G.jpg"
+  },
+  {
+   "card": "Shopify Rebellion Black",
+   "group": "qualified",
+   "region": "americas",
+   "code": "SRB",
+   "name": "Shopify Rebellion Black",
+   "file": "SRB.jpg"
+  },
+  {
+   "card": "Dragon Ranger Gaming",
+   "group": "qualified",
+   "region": "china",
+   "code": "DRG",
+   "name": "Dragon Ranger Gaming",
+   "file": "DRG.jpg"
+  },
+  {
+   "card": "Nova Esports",
+   "group": "qualified",
+   "region": "china",
+   "code": "NOVA",
+   "name": "Nova Esports",
+   "file": "NOVA.jpg"
+  },
+  {
+   "card": "Barça Esports",
+   "group": "qualified",
+   "region": "emea",
+   "code": "FCB",
+   "name": "Barça eSports",
+   "file": "FCB.jpg"
+  },
+  {
+   "card": "Galatasaray Esports",
+   "group": "qualified",
+   "region": "emea",
+   "code": "GS",
+   "name": "Galatasaray Esports",
+   "file": "GS.jpg"
+  },
+  {
+   "card": "Mandatory",
+   "group": "qualified",
+   "region": "emea",
+   "code": "MDR",
+   "name": "Mandatory",
+   "file": "MDR.jpg"
+  },
+  {
+   "card": "Mix My Miks",
+   "group": "qualified",
+   "region": "emea",
+   "code": "MMM",
+   "name": "Mix My Miks",
+   "file": "MMM.jpg"
+  },
+  {
+   "card": "QT DIG∞",
+   "group": "qualified",
+   "region": "pacific",
+   "code": "QTD",
+   "name": "QT DIG∞",
+   "file": "QTD.jpg"
+  },
+  {
+   "card": "VARREL",
+   "group": "qualified",
+   "region": "pacific",
+   "code": "VARREL",
+   "name": "VARREL",
+   "file": "VARREL.jpg"
+  },
+  {
+   "card": "Xipto Esports",
+   "group": "qualified",
+   "region": "pacific",
+   "code": "XIP",
+   "name": "Xipto Esports",
+   "file": "XIP.jpg"
+  },
+  {
+   "card": "9z Globant",
+   "group": "contention",
+   "region": "americas",
+   "code": "9Z",
+   "name": "9z Team",
+   "file": "9Z.jpg"
+  },
+  {
+   "card": "ELEVATE",
+   "group": "contention",
+   "region": "americas",
+   "code": "ELV",
+   "name": "Elevate",
+   "file": "ELV.jpg"
+  },
+  {
+   "card": "YFP",
+   "group": "contention",
+   "region": "americas",
+   "code": "YFP",
+   "name": "YFP",
+   "file": "YFP.jpg"
+  },
+  {
+   "card": "Any Questions Gaming",
+   "group": "contention",
+   "region": "china",
+   "code": "AQ",
+   "name": "Any Questions Gaming",
+   "file": "AQ.jpg"
+  },
+  {
+   "card": "Unsettled Resentment",
+   "group": "contention",
+   "region": "china",
+   "code": "URS",
+   "name": "Unsettled Resentment",
+   "file": "URS.jpg"
+  },
+  {
+   "card": "Revenant XSpark",
+   "group": "contention",
+   "region": "pacific",
+   "code": "RNTX",
+   "name": "Revenant XSpark",
+   "file": "RNTX.jpg"
+  },
+  {
+   "card": "Sharper Esports",
+   "group": "contention",
+   "region": "pacific",
+   "code": "SHP",
+   "name": "Sharper Esports",
+   "file": "SHP.jpg"
+  }
+ ],
+ "unmapped": [
+  {
+   "card": "LEONES",
+   "group": "contention",
+   "region": "americas"
+  },
+  {
+   "card": "A Team",
+   "group": "contention",
+   "region": "china"
+  },
+  {
+   "card": "Victory No Limits Gaming",
+   "group": "contention",
+   "region": "china"
+  },
+  {
+   "card": "Kryon Esports",
+   "group": "contention",
+   "region": "pacific"
+  },
+  {
+   "card": "MeatZn",
+   "group": "contention",
+   "region": "pacific"
+  }
+ ]
+}
