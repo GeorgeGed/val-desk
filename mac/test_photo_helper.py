@@ -393,21 +393,49 @@ def test_throttled_without_a_flickr_key_waits_for_the_next_run(desk, engine, fli
     assert "retry   draft 6 slot 1 v1: HTTP 429; no Flickr key for the getSizes walk" in helper_log(desk)
 
 
-def test_five_refusals_in_a_row_cool_the_cdn_down_across_runs(desk, engine, flickr, monkeypatch):
+def test_six_photos_refused_in_a_row_cool_the_cdn_down_across_runs(desk, engine, flickr, monkeypatch):
     monkeypatch.delenv("FLICKR_KEY")       # no walk: every job costs exactly one refused download
-    paths = [f"/65535/5533507392{i}_abcdef1234_k.jpg" for i in range(7)]
+    paths = [f"/65535/5533507392{i}_abcdef1234_k.jpg" for i in range(8)]
     for path in paths:
         flickr.status[path] = 429
     engine.jobs = [job(20 + i, 1, flickr.base + path) for i, path in enumerate(paths)]
 
     assert run(desk) == 0
-    assert len(flickr.cdn) == 5
-    assert json.loads((desk / "state.json").read_text())["cdn_until"] > time.time()
+    assert len(flickr.cdn) == ph.CDN_STREAK == 6
+    state = json.loads((desk / "state.json").read_text())
+    assert state["cdn_until"] > time.time() and len(state["cool"]) == 6
     assert status(desk)["waiting"] == 2
 
     assert run(desk) == 0                  # a minute later: still cooling down, nothing asked
-    assert len(flickr.cdn) == 5
+    assert len(flickr.cdn) == 6
     assert not engine.uploads and not engine.rejects
+
+
+def test_a_photo_flickr_holds_back_waits_alone_and_the_next_photos_still_come_down(desk, engine, flickr):
+    # Round 3, measured 18 Dec 2026: the CDN's 429 is per photo. Its walk stops after PHOTO_REFUSALS sizes, it
+    # waits PHOTO_COOL_S, and the photos after it are downloaded in the same run.
+    held = "/65535/55335073999_abcdef1234_k.jpg"
+    flickr.status[held] = 429
+    flickr.status["/65535/55335073999_abcdef1234_3k.jpg"] = 429
+    flickr.status["/65535/55335073999_abcdef1234_4k.jpg"] = 429
+    flickr.status["/65535/55335073999_abcdef1234_o.jpg"] = 429
+    flickr.sizes["55335073999"] = [
+        flickr.size("Large 2048", held, 2048, 1366),
+        flickr.size("X-Large 3K", "/65535/55335073999_abcdef1234_3k.jpg", 3072, 2048),
+        flickr.size("X-Large 4K", "/65535/55335073999_abcdef1234_4k.jpg", 4096, 2731),
+        flickr.size("Original", "/65535/55335073999_abcdef1234_o.jpg", 6000, 4000),
+    ]
+    flickr.files[K] = SOLO.read_bytes()
+    engine.jobs = [job(40, 1, flickr.base + held), job(41, 1, flickr.base + K)]
+
+    assert run(desk) == 0
+    assert flickr.cdn == [held, "/65535/55335073999_abcdef1234_3k.jpg", "/65535/55335073999_abcdef1234_4k.jpg", K]
+    assert [u["kind"] for u in engine.uploads] == ["thumb", "full"]          # job 41 came down
+    assert "55335073999" in json.loads((desk / "state.json").read_text())["cool"]
+
+    engine.uploads.clear()
+    assert run(desk) == 0                  # the held photo is not asked for again yet
+    assert flickr.cdn.count(held) == 1 and status(desk)["waiting"] >= 1
 
 
 def test_a_non_flickr_address_is_skipped_untouched(desk, engine, flickr):

@@ -87,8 +87,14 @@ SUFFIX_TOKEN = {"3k": "3K", "4k": "4K", "h": "1600", "k": "2048", "5k": "5K", "o
 GONE = (404, 410)
 REFUSED = (403, 429)
 FLICKR_GAP_S = 1.0          # between any two Flickr requests; Flickr asks for politeness
-CDN_STREAK = 5              # refusals in a row before this Mac stops asking...
+# Round 3 (18 Dec 2026, measured): Flickr's CDN refuses per PHOTO, not per Mac. A photo the origin is throttling
+# answers 429 on its large sizes for 5 minutes to 4.6 hours while every other photo comes down. So one photo's
+# refusals hold back that photo only, and the whole CDN cools down only when photo after photo is refused.
+CDN_STREAK = 6              # different photos refused in a row before this Mac stops asking...
 CDN_COOLDOWN_S = 300        # ...for this long
+LP_STREAK = 5               # Liquipedia: refused files in a row (one file per photo, no sizes to walk)
+PHOTO_REFUSALS = 3          # a photo's walk stops after this many refused sizes...
+PHOTO_COOL_S = 600          # ...and the photo is not asked for again for this long
 DOWNLOAD_TIMEOUT_S = 30     # per socket operation
 DOWNLOAD_DEADLINE_S = 120   # per file
 MAX_DOWNLOAD_BYTES = 60 * 1024 * 1024   # Riot originals reach 22 MB
@@ -617,8 +623,13 @@ class SourceCache:
 
 def _cooldown_note(until: float, family: str = "flickr") -> str:
     who = "Liquipedia" if family == "liquipedia" else "Flickr's CDN"
-    return (f"{who} refused this Mac {CDN_STREAK} times in a row; no downloads until "
+    what = f"{LP_STREAK} times" if family == "liquipedia" else f"{CDN_STREAK} photos"
+    return (f"{who} refused this Mac {what} in a row; no downloads until "
             f"{datetime.fromtimestamp(until).strftime('%H:%M')}")
+
+
+def _photo_note(until: float) -> str:
+    return f"Flickr is holding this photo back; asked again after {datetime.fromtimestamp(until).strftime('%H:%M')}"
 
 
 def host_family(url: str) -> str:
@@ -653,6 +664,16 @@ class Flickr:
                 until = 0.0
             if until > time.time():
                 self.cooling[family] = _cooldown_note(until, family)
+        now = time.time()
+        cool = state.get("cool") if isinstance(state.get("cool"), dict) else {}
+        self.photo_cool: dict[str, float] = {}
+        for pid, until in cool.items():
+            try:
+                if float(until) > now:
+                    self.photo_cool[str(pid)] = float(until)
+            except (TypeError, ValueError):
+                continue
+        self.state["cool"] = dict(self.photo_cool)
 
     @property
     def blocked(self) -> str:
@@ -667,11 +688,17 @@ class Flickr:
         self._last[family] = time.monotonic()
 
     def _refused(self, family: str = "flickr") -> None:
+        """One refused download. Flickr's are counted per photo in fetch() (_photo_refused)."""
+        if family == "flickr":
+            return
+        self._count_refusal(family)
+
+    def _count_refusal(self, family: str) -> None:
         streak = self._streak.get(family, 0) + 1
         self._streak[family] = streak
         if family == "flickr":
             self._refusals = streak
-        if streak >= CDN_STREAK and not self.cooling.get(family):
+        if streak >= (LP_STREAK if family == "liquipedia" else CDN_STREAK) and not self.cooling.get(family):
             until = time.time() + CDN_COOLDOWN_S
             self.state[_STATE_UNTIL[family]] = until
             self.cooling[family] = _cooldown_note(until, family)
@@ -681,6 +708,18 @@ class Flickr:
         self._streak[family] = 0
         if family == "flickr":
             self._refusals = 0
+
+    def _photo_refused(self, photo_id: str) -> None:
+        """Flickr refused this photo: it waits PHOTO_COOL_S, and it counts towards the CDN's streak."""
+        if photo_id:
+            until = time.time() + PHOTO_COOL_S
+            self.photo_cool[photo_id] = until
+            self.state["cool"] = dict(self.photo_cool)
+        self._count_refusal("flickr")
+
+    def photo_cooling(self, photo_id: str) -> str:
+        until = self.photo_cool.get(photo_id or "", 0.0)
+        return _photo_note(until) if until > time.time() else ""
 
     def get(self, url: str) -> Fetched:
         """One download. Never retried here: the throttle is per URL, so the walk asks for another.
@@ -784,9 +823,21 @@ class Flickr:
         family = host_family(job.url)
         if self.cooling.get(family):
             raise Transient(self.cooling[family], waiting=True)
+        held = self.photo_cooling(job.flickr_id or flickr_id(job.url)) if family == "flickr" else ""
+        if held:
+            raise Transient(held, waiting=True)
         first = self.get(job.url)
         if first.body is not None:
             return self.cache.put(job.url, first.body), size_name(job.url)
+        try:
+            return self._walk(job, first)
+        except Transient:
+            if family == "flickr" and first.status in REFUSED:
+                self._photo_refused(job.flickr_id or flickr_id(job.url))
+            raise
+
+    def _walk(self, job: Job, first: Fetched) -> tuple[Path, str]:
+        family = host_family(job.url)
         if first.status is None or first.status == 200:
             raise Transient(first.note)   # the network, or not an image: try again next run
         if family == "liquipedia":        # one file, one size: nothing to walk
@@ -808,9 +859,10 @@ class Flickr:
         except Transient as exc:
             raise Transient(f"{first.note}; {exc}") from None
         statuses = [first.status]
+        refused = 1 if first.status in REFUSED else 0
         for token, url in walk(sizes, skip=job.url):
-            if self.blocked:
-                break
+            if self.blocked or refused >= PHOTO_REFUSALS:
+                break                       # the throttle is the photo's: its other sizes are refused too
             if not host_allowed(url, self.allowed):
                 continue
             got = self.get(url)
@@ -818,6 +870,8 @@ class Flickr:
             if got.body is not None:
                 return self.cache.put(job.url, got.body), f"{token} via getSizes"
             statuses.append(got.status)
+            if got.status in REFUSED:
+                refused += 1
             if got.status is None:
                 break   # the network went away mid-walk
         trail = ", ".join(tried)
