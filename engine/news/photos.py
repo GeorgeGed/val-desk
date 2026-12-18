@@ -1511,6 +1511,7 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     idx = _ensure(idx)
     history = recent_history(uses, now)
     story = story_people(subjects, primary, idx, background=background)
+    orig_person = story.person          # the story's own person; a team story may borrow a named one below
     # The copy's second subject, and the people the post only names in passing: the ones a story with no person
     # of its own searches in turn, and the background names. The second subject is never "in passing".
     second_story = story_people(subjects, second, idx) if second and not _same(second, primary) else None
@@ -1767,6 +1768,16 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         if k and k not in seen:
             seen.add(k)
             rest.append(c)
+    if not orig_person:
+        # A story with no person of its own: its choices of someone the post only names in passing say so, so a
+        # pick made again (desk/photopick.upgrades, photojobs.same_shoot) never puts that person in both images
+        # nor over the team's logo card.
+        def mark(c: PhotoChoice | None) -> PhotoChoice | None:
+            if c is None or norm(c.get("subject")) not in passing or c.get("card_type") in ("stage", "logo"):
+                return c
+            return {**c, "passing": True}  # type: ignore[typeddict-unknown-key]
+        slot1, slot2 = mark(slot1), mark(slot2)
+        rest = [mark(c) or c for c in rest]
     pick: PhotoPick = {"slot1": slot1, "slot2": slot2, "candidates": rest, "notes": notes}
     pick["why"] = why  # type: ignore[typeddict-unknown-key]
     # Flickr asked for a pause during this pick: the desk asks again later (desk/photopick.py retry_fields).

@@ -15,6 +15,7 @@ import requests
 from desk import logos, photojobs, photopick
 from news import photos as ph
 from news.photos import pick_photos as real_pick_photos       # bound before tests/core's fake replaces it
+REAL_STAGE, REAL_EVENTS = ph.STAGE_PHOTOS, ph.EVENT_PHOTOS     # the arena and event frames, card_type "stage"
 from news.roster import build_roster_index
 from tests.news.conftest import FakeResponse
 
@@ -256,3 +257,79 @@ def test_the_photo_lane_keeps_todays_order_for_a_team_without_a_logo_card(desk, 
     got, _spend, _errors = photopick.PhotoLane(desk, NOW).pick("fk", doc, None, None, uses=[], idx=idx)
     assert got["slot1"]["flickr_id"] == "55547957598"
     assert who(got["slot2"]) != "kicks"
+
+
+# ── a pick made again (Tick._pick_again: Flickr's pause over, or /board/repick) ─
+DOC_475 = {"title": "troizyyy stands in for Mandatory", "caption": "NEW 🚨: troizyyy stands in for Mandatory",
+           "photoSubject": "Mandatory", "secondSubject": "TroizyVAL", "subjects": SUBJECTS_475}
+
+
+def _arena_slot(n: int) -> dict:
+    return {"src": "stock", "cardType": "stage", "flickrId": f"5534780{n}", "key": f"stage-{n}", "subject": "",
+            "url": f"https://live.staticflickr.com/65535/5534780{n}_k.jpg", "thumb": "", "v": 1,
+            "has": {"full": True, "thumb": True}, "keys": {"full": f"stock/{n}.jpg", "thumb": f"stock/{n}t.jpg"}}
+
+
+def _kicks_slot(row: dict) -> dict:
+    return {"src": "flickr", "flickrId": row["id"], "url": row["url_k"], "thumb": row["url_k"], "subject": "kicks",
+            "shoot": f"valorantesports:{row['datetaken'][:10]}", "cardType": "", "v": 1,
+            "has": {"full": True, "thumb": True}, "keys": {"full": f"photos/{row['id']}.jpg",
+                                                          "thumb": f"photos/{row['id']}t.jpg"}}
+
+
+def _again(desk, monkeypatch, idx, photos: dict, *, force: bool) -> dict:
+    from desk.drafts import get_draft
+    from desk.tick import Tick
+    from tests.core.conftest import make_draft
+    monkeypatch.setattr(ph, "pick_photos", real_pick_photos)
+    monkeypatch.setattr(ph, "STAGE_PHOTOS", REAL_STAGE)
+    monkeypatch.setattr(ph, "EVENT_PHOTOS", REAL_EVENTS)
+    monkeypatch.setattr(requests, "get", Flickr({"Kicks": [KICKS_FEATURES, KICKS_STAGE]}))
+    doc = make_draft(desk, **DOC_475, photos=photos)
+    t = Tick(desk, NOW)
+    t.idx, t._uses = idx, []
+    t.photo_lane().lp_lookup = lambda people, team: []         # Liquipedia stays out of it
+    t._pick_again(get_draft(desk, doc["id"]), force=force)
+    return get_draft(desk, doc["id"])["photos"]
+
+
+def _logo_slot(desk) -> dict:
+    return photojobs.ready_slot(desk, photopick.PhotoLane(desk, NOW).logo_lookup({"code": "MDR", "name": "Mandatory"}), 1)
+
+
+def test_after_flickrs_pause_the_logo_card_stays_and_kicks_fills_image_2_once(desk, monkeypatch, idx):
+    # Flickr paused the first pick: the logo card (no Flickr needed) and an arena frame.
+    got = _again(desk, monkeypatch, idx, {"1": _logo_slot(desk), "2": _arena_slot(2)}, force=False)
+    assert got["1"]["src"] == "logo" and got["1"]["key"] == "logo:MDR", "Kicks never beats the team's logo card"
+    assert got["2"]["subject"] == "kicks"
+
+
+def test_after_flickrs_pause_with_no_logo_card_kicks_never_fills_both_images(desk, monkeypatch, idx):
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    got = _again(desk, monkeypatch, idx, {"1": _arena_slot(1), "2": _arena_slot(2)}, force=False)
+    assert got["1"]["subject"] == "kicks", "today's order: the person the post names"
+    assert got["2"]["flickrId"] == "55347802", "his second shoot never takes the other arena frame's place"
+
+
+def test_a_forced_repick_of_draft_475_gives_the_logo_card_then_kicks_once(desk, monkeypatch, idx):
+    got = _again(desk, monkeypatch, idx, {"1": _kicks_slot(KICKS_FEATURES), "2": _kicks_slot(KICKS_STAGE)}, force=True)
+    assert got["1"]["src"] == "logo" and got["1"]["key"] == "logo:MDR"
+    assert got["2"]["subject"] == "kicks"
+
+
+def test_a_repick_without_force_leaves_draft_475s_riot_photos_alone(desk, monkeypatch, idx):
+    got = _again(desk, monkeypatch, idx, {"1": _kicks_slot(KICKS_FEATURES), "2": _kicks_slot(KICKS_STAGE)}, force=False)
+    assert (got["1"]["flickrId"], got["2"]["flickrId"]) == ("55547957598", "55548149063")
+
+
+def test_the_passing_mark_in_upgrades_same_shoot_and_the_stored_candidates():
+    logo = {"src": "logo", "key": "logo:MDR", "subject": "team:mandatory", "has": {"full": True},
+            "keys": {"full": "logo/MDR.jpg"}, "url": ""}
+    kicks = {"src": "flickr", "flickr_id": "1", "url": "u1", "subject": "kicks", "shoot": "valorantesports:2026-09-24"}
+    assert photopick.upgrades(logo, kicks), "a Riot photo of the subject still beats the logo card"
+    assert not photopick.upgrades(logo, {**kicks, "passing": True})
+    beside = {"src": "flickr", "flickrId": "2", "subject": "kicks", "shoot": "valorantesports:2026-09-20"}
+    assert not photojobs.same_shoot(kicks, beside), "another shoot of the card's own subject is a second picture"
+    assert photojobs.same_shoot({**kicks, "passing": True}, beside), "not of someone named in passing"
+    assert not photojobs.same_shoot({**kicks, "passing": True}, {**beside, "subject": "veqaj"})
+    assert photojobs.lean_choice({**kicks, "passing": True})["passing"] is True

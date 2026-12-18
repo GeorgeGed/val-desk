@@ -191,7 +191,9 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
     if empty_slot(slot):
         return True
     if str(slot.get("src") or "") == "logo":
-        return str(choice.get("src") or "flickr") == "flickr"   # a Riot photo of the subject beats the logo card
+        # A Riot photo of the subject beats the logo card; someone the post only names in passing never does
+        # (George, 18 Dec 2026, #475: the team's logo before Kicks).
+        return str(choice.get("src") or "flickr") == "flickr" and not choice.get("passing")
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
