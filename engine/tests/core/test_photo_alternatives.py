@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 import pytest
 from PIL import Image
 
-from desk import alternatives, bank, facecrop, logos, photoinfo, photojobs, photooptions, photopick, results
+from desk import alternatives, bank, clips, facecrop, logos, photoinfo, photojobs, photooptions, photopick, results
 from desk.drafts import get_draft, get_extras, set_extras
 from news import photos as ph
 from tests.core.conftest import make_draft
@@ -315,3 +315,13 @@ def test_a_pick_made_again_puts_a_photo_over_the_art_never_a_logo_or_a_frame():
     assert not photopick.upgrades(art, {"src": "flickr", "flickr_id": "1", "passing": True})
     assert photopick.upgrades({"src": "stock", "cardType": "stage", "key": "stage-1", "flickrId": "900"},
                               {"src": "art", "card_type": "art", "key": "art:VCT27-AMER-LCQ"})
+
+
+def test_a_clips_one_photo_is_the_logo_before_the_art_and_the_art_before_the_arena():
+    logo = {"card_type": "logo", "key": "logo:KRN"}
+    art = {"card_type": "art", "key": "art:VCT27-PAC-LCQ"}
+    rinsat = {"card_type": "solo", "flickr_id": "1", "subject": "rinsat"}
+    assert clips.clip_photo([art, logo]) is logo
+    assert clips.clip_photo([dict(ARENA), art]) is art
+    assert clips.clip_photo([art, rinsat]) is rinsat
+    assert clips.clip_photo([dict(ARENA)])["key"] == "stage-1" and clips.clip_photo([]) is None

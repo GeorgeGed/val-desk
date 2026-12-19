@@ -183,7 +183,8 @@ def _card_choices(desk: Desk, doc: dict) -> list[dict]:
 def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view: Any,
                 idx: Any = None) -> list[dict]:
     rows = [{**p, "src": "flickr", "subject": handle, "banked": True} for p in view.photos(handle)]
-    rows += [c for c in card_rows if _subject_is(c, handle) and str(c.get("card_type") or "") not in ("stage", "logo")]
+    rows += [c for c in card_rows if _subject_is(c, handle) and
+             str(c.get("card_type") or "") not in ("stage", "logo", "post", "art")]   # those have their own options
     lib = desk.store.get(LIB, slug(handle)) or {}
     rows += [{**p, "src": "flickr", "subject": p.get("subject") or handle} for p in lib.get("photos") or []
              if not p.get("rejected")]
