@@ -86,7 +86,9 @@ def test_a_subject_off_the_roster_resolves_to_nothing(idx, name):
 def test_roster_people_and_teams_still_resolve(idx):
     st = ph.story_people([{"kind": "person", "name": "Sharks", "team_code": "XLG"},
                           {"kind": "team", "name": "Xi Lai Gaming", "team_code": "XLG"}], "Sharks", idx)
-    assert st.person["handle"] == "Sharks" and st.person["joined"] == "2026-07-13" and st.team["code"] == "XLG"
+    # Sharks left XLG on 18 Dec 2026 (Liquipedia): his row has no team or join date since, the story keeps XLG
+    assert st.person["handle"] == "Sharks" and st.person["flag"] == "🇨🇳" and st.team["code"] == "XLG"
+    assert st.person["team_code"] is None and not st.person.get("joined")
 
 
 def test_the_rest_of_a_team_name_and_an_is_verb_are_not_a_second_person(idx):

@@ -2372,7 +2372,7 @@
   "enabled": true,
   "notes": "Player account for NoMan (XLG), from Liquipedia",
   "speaker": "NoMan",
-  "speaker_team": "XLG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {

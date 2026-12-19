@@ -2924,7 +2924,7 @@
  },
  {
   "handle": "NoMan",
-  "team_code": "XLG",
+  "team_code": null,
   "role": "player",
   "flag": "🇭🇰",
   "flag_verified": true,
@@ -2934,7 +2934,7 @@
   "real_name": "James Man Ga Kit",
   "twitter": "noman_val",
   "liquipedia_page": "NoMan",
-  "squad_status": "inactive",
+  "squad_status": null,
   "birthdate": "2004-09-12T23:00:00.000Z"
  },
  {
@@ -4438,8 +4438,9 @@
   "real_name": "Huang Ping-wei",
   "twitter": "WsLeo_vlrt",
   "liquipedia_page": "WsLeo",
-  "squad_status": null,
-  "birthdate": "2001-03-18T00:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "2001-03-18T00:00:00.000Z",
+  "joined": "2026-11-25"
  },
  {
   "handle": "XQQ",
@@ -5771,8 +5772,9 @@
   "real_name": "Teng Min-wei",
   "twitter": "happywei_413",
   "liquipedia_page": "Happywei",
-  "squad_status": null,
-  "birthdate": "2004-04-12T23:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "2004-04-12T23:00:00.000Z",
+  "joined": "2024-03-14"
  },
  {
   "handle": "heat",
@@ -7110,7 +7112,7 @@
  {
   "handle": "steady",
   "team_code": "XLG",
-  "role": "staff",
+  "role": "head coach",
   "flag": "🇷🇺",
   "flag_verified": true,
   "aliases": [
@@ -7119,8 +7121,9 @@
   "real_name": "Dmitry Prutkov",
   "twitter": "steadyNomGo",
   "liquipedia_page": "Steady",
-  "squad_status": null,
-  "birthdate": "1997-02-18T00:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "1997-02-18T00:00:00.000Z",
+  "joined": "2026-12-17"
  },
  {
   "handle": "stew",
@@ -8478,7 +8481,7 @@
  },
  {
   "handle": "Sharks",
-  "team_code": "XLG",
+  "team_code": null,
   "role": "player",
   "flag": "🇨🇳",
   "flag_verified": true,
@@ -8486,9 +8489,8 @@
   "real_name": "Qiu Ge",
   "twitter": null,
   "liquipedia_page": null,
-  "squad_status": "active",
-  "birthdate": null,
-  "joined": "2026-07-13"
+  "squad_status": null,
+  "birthdate": null
  },
  {
   "handle": "KEN",
@@ -9713,5 +9715,21 @@
   "liquipedia_page": null,
   "squad_status": null,
   "birthdate": null
+ },
+ {
+  "handle": "Century",
+  "team_code": "XLG",
+  "role": "assistant coach",
+  "flag": "🇨🇳",
+  "flag_verified": true,
+  "aliases": [
+   "刘世纪"
+  ],
+  "real_name": "Liu Shiji",
+  "twitter": null,
+  "liquipedia_page": "Century",
+  "squad_status": "active",
+  "birthdate": null,
+  "joined": "2026-12-17"
  }
 ]
