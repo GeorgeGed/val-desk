@@ -439,3 +439,71 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - Arctic Shift's newest posts are still 17 Dec 17:52 and 18:04 UTC, so the desk reads no Reddit at all.
   - The `reddit` route has no OAuth code and reads no secrets. An app George already has could still be registered
     before 12 Jan, but it would stop working in March 2027.
+
+## Phase 5: one card per team per post (19 Dec, George: "look at the duplicates")
+
+- **What happened.** One RocketBullets post (07:11:50 UTC, "ANY QUESTIONS GAMING 🇨🇳 HAVE QUALIFIED FOR VCT CN" and
+  its five players) made cards 538-543.
+  - Triage listed each player as a story of its own (kind REPORT, team "Gaming").
+  - `news/splits.py` `group` folded only roster moves of the post's team into its card, so each REPORT became an
+    item `#1`-`#5` with its own focus, and every item was written.
+  - The siblings never meet in dedupe, by design: their `src|`/`text|` keys carry the focus, the same-story check
+    skips the same post, and their event keys are per person.
+  - Card 543 came four minutes later only because `maxDraftsPerTick` is 5: it was the sixth item of the same post.
+  - The same thing made 354-357 (Nongshim's Hall of Fame), 417 (flyuh), 462 (marteen) and 531 (Saadhak).
+- **The rule now** (`news/splits.py` `group`; George's 14 Dec call "make them into different tweets" stands):
+  - Every story about the post's own team, of any kind and whoever it names, is that team's one card, with its
+    people named on it (`item.people`).
+  - Another team's stories are one card per team, whatever their kinds, and another region's announcement one
+    card per region, as in round 2: an item `<key>#<n>` with a focus, which first joins a card that already has
+    its story (dedupe), else makes its own. Six cards at most from one post (`MAX_SPLIT`).
+  - `desk/tick.py` is as on main apart from two comments.
+  - The writer's people note fits the story (`news/draft.py` `people_note`): one team's roster moves keep
+    `PEOPLE_NOTE`; any other story with several people gets `STORY_PEOPLE_NOTE` ("the post's one story", never
+    "one team's moves").
+- **A former team is no story** (`news/splits.py` `former_only`, in `clean_others`). Drafts 389-391 came from
+  S1Mon's post (16 Dec): "His 2024 EDG teammates will be there on new teams:" and three lines, "ZmjjKK 🇨🇳 → XLG",
+  "nobody 🇨🇳 & CHICHOO 🇨🇳 → Trace", "Smoggy 🇨🇳 → BLG". Triage called the four signings news.
+  - Another team's story goes when the post names its person as someone's former teammate (a possessive, then
+    "former", "ex", "old" or a year, then "teammates": the sentence, and the list under it when it ends with a
+    colon), or names its team only as someone's former team ("ex-Global Esports", "former Sentinels", "formerly
+    of", "(from GE)", "Sentinels' former coach").
+  - "Former teammates TenZ and Sick reunite at Sentinels" has no possessive and stays a story; so do round-ups.
+    The post's own team is never checked.
+  - In five days (77 posts with other stories, 184 stories) it drops exactly those four.
+- **"Gaming" for Any Questions Gaming.** No code cut the name: the triage model returned team "Gaming" (and the
+  headline "Gaming have qualified..."), and nothing put it back.
+  - `find_team("Gaming")` fails, "gaming" is a generic team word, and the post writes "GAMING 🇨🇳", so the subject
+    stayed "Gaming" with a flag. The writer named the team in full on 538, 539 and 542 (it read the post) and
+    followed the focus team "Gaming" on 540, 541 and 543.
+  - `news/triage.py` `full_team_name` runs on the model's answer first in `finish_verdict`: a team the roster does
+    not know becomes the roster team whose name or alias holds it as a run of words, when exactly one does and the
+    post writes that name in full. Any other name stays as it is, so the main story and its team's other stories
+    keep one name and stay one card. The headline is fixed the same way, unless it already names the team in full.
+  - In five days of verdicts (3,405 items) it changes two names: "Gaming" to "Any Questions Gaming" (this post) and
+    "Globant" to "9z Team" (erafps, "9z Globant 🇨🇱 takes map 1"). The other 46 unresolved team names stay.
+- **Replay** (scratchpad `p5/replay2.py`, no model calls):
+  - The 23 split posts since 14 Dec made 28 cards; now they make 8. What goes: 266-270 (Fire Flux), 258 (Faded,
+    RRQ), 355-357 (Nongshim), 389-391 (S1Mon's old teammates), 417 (flyuh), 462 (marteen), 531 (Saadhak) and
+    539-543 (AQG). Apart from 389-391, each is a story about its post's own team, which now goes with that post's
+    main story (named on its card, or folded with it where that story joined an earlier card: 258 into 191, 531
+    into 506).
+  - No other-team or region card comes out of them. The other-team and region stories left (Hotspawn's three
+    draws, YFP in nandoshowww's list of 12) join the cards they joined on prod (210, 190, 199, 532).
+  - MIBR, 2GAME (nandoshowww) and Xipto Esports (Hotspawn) are no story now under the 14 Dec rule that a bracket or
+    qualification post is one card, which came after those posts; on prod they joined 199 and 182.
+  - The last 48 h: 82 news cards from 76 posts. Only two posts made more than one card, 538-543 and 461-462, both
+    one team: one card each.
+  - Every person the merged cards name has a verified or written flag, so none of them would hold.
+- **Model check** (2 drafting calls, $0.118; `p5/model_check.py`, run before the per-team rule came back; neither
+  post has another team's story, so both are the same under it):
+  - AQG: one card, "Any Questions Gaming 🇨🇳 have reportedly qualified for VCT CN", with all five players and their
+    roles, the head coach and staff, and no hold.
+  - Sentinels: one card about marteen and valyn. It is held, as 461 and 462 were, by the existing "team is not
+    named in the post" check.
+- **Shared files** (line numbers on lane/intake):
+  - `engine/desk/tick.py`: comments only, 925-927 (`_split` docstring) and 945.
+  - `engine/news/draft.py`: 25 (import), 163-174 (`STORY_PEOPLE_NOTE`, `people_note`), 314 and 372 (use it).
+  - Tests: `tests/news/test_splits.py` (one card per other team, whatever its kinds; the post's own team's stories
+    are one card); new `tests/core/test_one_card_per_team.py`, `tests/news/test_team_names.py` and
+    `tests/news/test_former_team.py`.

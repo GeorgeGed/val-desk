@@ -1,13 +1,18 @@
-"""One card per story (round 2, George: "make them into different tweets"). OWNER: desk lane.
+"""One card per team and per region in a post (round 2, George 14 Dec: "make them into different tweets").
+OWNER: desk lane; intake lane since 19 Dec.
 
 Triage lists the other stories a post carries (`other_stories`, news/prompts.py). The desk keeps the ones it
 can check: news now (not a change the post lists as context), a kind that is news, and a person, team or VCT
-region the post itself names; it drops repeats of the main story and of each other. `group` then decides the
-cards: one team's roster moves are one story however many people they name (14 Dec, drafts 264-270: Fire Flux
-signing the REIGNITED roster made six near-identical cards), so only another team's moves or another region's
-announcement get a card of their own. Each of those becomes an item, "<key>#<n>", whose `focus` says which story
-its card is about; the post's main story gets a focus too, so its card leaves the others out. Every item then
-goes through dedupe, drafting and photos alone.
+region the post itself names; it drops repeats of the main story and of each other. A former team is no story:
+another team's story goes when the post names its people only as someone's former teammates or its team only as
+someone's former team (16 Dec: S1Mon's "His 2024 EDG teammates will be there on new teams" made drafts 389-391).
+`group` then decides the cards. Every story about the post's own team, whatever its kind and whoever it names,
+is the main story, and its people are named on that one card: Fire Flux signing the REIGNITED roster (14 Dec,
+drafts 264-270) and Any Questions Gaming qualifying with its five players listed (19 Dec, drafts 538-543) are one
+card each. Another team's stories are one card per team, and another region's announcement one per region. Each
+of those becomes an item, "<key>#<n>", whose `focus` says which story its card is about; the post's main story
+gets a focus too, so its card leaves the others out. Every item then goes through dedupe (a card that already
+has its story takes it), drafting and photos alone.
 """
 from __future__ import annotations
 
@@ -53,6 +58,51 @@ def region_of(raw: Any, text: str) -> str | None:
     return r if r in REGION_WORDS and REGION_WORDS[r].search(text or "") else None
 
 
+# A former team is no story (19 Dec). Someone's former teammates: a possessive, then "former", "ex", "old" or a year,
+# then "teammates" ("His 2024 EDG teammates will be there on new teams:", "S1Mon's former teammates"). "Former
+# teammates TenZ and Sick reunite" has no possessive: those two are the story.
+_FORMER_MATES = re.compile(
+    r"(?<![\w@#])(?:his|her|their|[\w.-]+['’]s?)\s+(?:(?:former|ex|old|one-?time)[\s-]+|(?:19|20)\d\d\s+)"
+    r"(?:[^\s:;,.!?]+\s+){0,3}?(?:team|squad)-?\s?mates?\b", re.I)
+# Someone's former team, right before the name: "ex-Global Esports", "former Sentinels", "formerly of FUT",
+# "(from GE)"; or right after it: "Sentinels' former coach".
+_FORMER_BEFORE = re.compile(r"(?:\bex[\s-]+|\bformer\s+|\bformerly\s+(?:of|with|at|on|in)\s+|\(\s*from\s+)$", re.I)
+_FORMER_AFTER = re.compile(r"^['’]s?\s+(?:former|ex[\s-])", re.I)
+
+
+def _spans(text: str, name: str) -> list[tuple[int, int]]:
+    return [m.span() for m in re.finditer(r"(?<![\w])" + re.escape(name) + r"(?![\w])", text, re.I)]
+
+
+def former_mates(text: str) -> list[tuple[int, int]]:
+    """Where a post names people as someone's former teammates: the sentence that says so, and the list under it
+    when the sentence ends with a colon (S1Mon's three lines "ZmjjKK 🇨🇳 → XLG", 16 Dec)."""
+    t = str(text or "")
+    out: list[tuple[int, int]] = []
+    for m in _FORMER_MATES.finditer(t):
+        start = max([t.rfind("\n", 0, m.start())] + [x.end() - 1 for x in re.finditer(r"[.!?]\s", t[:m.start()])]) + 1
+        stop = re.search(r"\n|[.!?](?:\s|$)", t[m.end():])
+        end = m.end() + stop.start() if stop else len(t)
+        if t[start:end].rstrip().endswith(":"):
+            block = re.match(r"\s*\n((?:[^\n]*\S[^\n]*(?:\n|$))+)", t[end:])
+            end = end + block.end() if block else end
+        out.append((start, end))
+    return out
+
+
+def former_only(text: str, person: Any, team: Any) -> bool:
+    """Another team's story that is only background: its person is named as someone's former teammate, or every
+    time the post names its team it is someone's former team or a former teammate's (16 Dec: drafts 389-391)."""
+    t = str(text or "")
+    mates = former_mates(t)
+    inside = lambda a, b: any(s <= a and b <= e for s, e in mates)     # noqa: E731
+    if person and any(inside(a, b) for a, b in _spans(t, str(person))):
+        return True
+    hits = _spans(t, str(team)) if team else []
+    return bool(hits) and all(inside(a, b) or _FORMER_BEFORE.search(t[max(0, a - 24):a])
+                              or _FORMER_AFTER.search(t[b:b + 12]) for a, b in hits)
+
+
 def clean_others(raw: Any, *, text: str, person: Any, team: Any, region: Any) -> list[dict[str, Any]]:
     """The other stories worth a card of their own, in the post's order."""
     out: list[dict[str, Any]] = []
@@ -70,6 +120,8 @@ def clean_others(raw: Any, *, text: str, person: Any, team: Any, region: Any) ->
             continue                                   # a person the post does not name
         if t and not has_word(text, t):
             t = None
+        if not (t and _flat(t) == _flat(team)) and former_only(text, p, t):
+            continue                                   # a former team is no story (16 Dec: S1Mon's EDG teammates)
         if not (p or t or r):
             continue
         ident = identity(p, t, r)
@@ -101,10 +153,12 @@ def team_of(story: dict[str, Any]) -> str:
 def group(others: list[dict[str, Any]], *, kind: Any, person: Any, team: Any,
           same: Any = None) -> tuple[list[dict[str, Any]], list[str]]:
     """Which of a post's other stories get a card of their own: (those stories, the people who join the main
-    story). One team's roster moves are one story: a roster pickup, several players and a coach, a coaching
-    staff. A roster move with no team named belongs to the post's team. A move by another team gets its own
-    card, and moves by that same other team join it (its `people`). Other news (a region's draw, a statement)
-    keeps its own card as before. `same(a, b)` says whether two team names are one club."""
+    story). Every story about the post's own team joins the main story, whatever its kind: a roster pickup, players
+    and a coach, a coaching staff, the lineup a qualification post lists (19 Dec: AQG and its five players made six
+    cards), a team's players inducted together. So does a story that names a person and no team, when the post's
+    story has a team, and a roster move with no team named in a roster post. Each other team's stories are one card
+    (its `people`), whatever their kinds; each other region's announcement is one card. `same(a, b)` says whether
+    two team names are one club."""
     same = same or (lambda a, b: bool(_flat(a)) and _flat(a) == _flat(b))
     roster_main = str(kind or "") in ROSTER_KINDS
     main_team = str(team or "")
@@ -114,18 +168,17 @@ def group(others: list[dict[str, Any]], *, kind: Any, person: Any, team: Any,
         if not isinstance(o, dict):
             continue
         p = str(o.get("person") or "").strip()
-        if str(o.get("kind") or "") in ROSTER_KINDS:
-            t = team_of(o)
-            if roster_main and (not t or (main_team and same(t, main_team))):
-                if p and _flat(p) != _flat(person) and all(_flat(p) != _flat(m) for m in members):
-                    members.append(p)
-                continue
-            host = next((c for c in cards if str(c.get("kind") or "") in ROSTER_KINDS
-                         and ((not t and not team_of(c)) or (t and team_of(c) and same(t, team_of(c))))), None)
-            if host is not None:
-                if p and all(_flat(p) != _flat(m) for m in host["people"]):
-                    host["people"].append(p)
-                continue
+        t = team_of(o)
+        if (t and main_team and same(t, main_team)) or (not t and p and (
+                main_team or (roster_main and str(o.get("kind") or "") in ROSTER_KINDS))):
+            if p and _flat(p) != _flat(person) and all(_flat(p) != _flat(m) for m in members):
+                members.append(p)
+            continue
+        host = next((c for c in cards if t and team_of(c) and same(t, team_of(c))), None)
+        if host is not None:
+            if p and all(_flat(p) != _flat(m) for m in host["people"]):
+                host["people"].append(p)
+            continue
         cards.append({**o, "people": [p] if p else []})
     return cards, members
 

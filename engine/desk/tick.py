@@ -922,9 +922,9 @@ class Tick:
 
     def _split(self, doc: dict, verdict: dict) -> int:
         """A post that carries several stories becomes one item per story (news/splits.py): "<key>#<n>" with
-        the story in `focus`, and the post's own item gets its main story's focus. One team's moves are one story
-        (news_splits.group: Fire Flux's six cards, 14 Dec), so only another team or region splits. Returns the
-        items made."""
+        the story in `focus`, and the post's own item gets its main story's focus. Everything about one team is one
+        story, whatever its kind (news_splits.group: Fire Flux's six cards, 14 Dec; AQG's six, 19 Dec), so only
+        another team or region splits. Returns the items made."""
         others = [o for o in verdict.get("others") or [] if isinstance(o, dict) and o.get("kind")]
         key = str(doc.get("key") or "")
         if not others or news_splits.SEP in key:
@@ -942,7 +942,7 @@ class Tick:
             # stay those of one story.
             doc["item"] = {**item, "people": list(dict.fromkeys(([person] if person else []) + members))}
         if not others:
-            return 0                       # one team's moves: one card, written from the whole post
+            return 0                       # only the post's own team: one card, written from the whole post
         doc["item"] = {**doc["item"], "focus": news_splits.focus_of(verdict, people=members)}
         made = 0
         for n, other in enumerate(others, 1):

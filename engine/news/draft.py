@@ -22,7 +22,7 @@ from .claude import ClaudeError, call_tool
 from .copycheck import _name_of, check_card, check_copy
 from .discovery import names_discovery
 from .eventkey import dedupe_keys, event_key
-from .market import market_line
+from .market import ROSTER_KINDS, market_line
 from .prefilter import split_title
 from .roster import find_person, written_flag
 from .prompts import (ALTS_INSTRUCTIONS, ALTS_TOOL, DRAFT_SYSTEM, DRAFT_TOOL, EVENT_PROPERTIES, LABELS,
@@ -160,6 +160,18 @@ PEOPLE_NOTE = ("This card is one team's moves for every person in `people` (play
                "as `people` writes it (with the flag given, and none when none is given), with their role when the "
                "post gives one (for example head coach). Part 1's person is the first of them; the rest may go in "
                "background_names.")
+# 19 Dec: one post makes one card (news/splits.py), so a card's `people` are not always one team's moves: the lineup
+# a qualification post lists, a team's players inducted into a hall of fame, the player a GM says the team wanted.
+STORY_PEOPLE_NOTE = ("This card is the post's one story, and the desk makes no other card for anyone in `people`. "
+                     "Name every one of them as the post tells it, each exactly as `people` writes it (with the flag "
+                     "given, and none when none is given), with their role when the post gives one (for example "
+                     "duelist or head coach). Say only what the post says about each of them. Part 1's person is the "
+                     "first of them; the rest may go in background_names.")
+
+
+def people_note(verdict: Verdict | None) -> str:
+    """PEOPLE_NOTE for one team's roster moves, STORY_PEOPLE_NOTE for any other story that names several people."""
+    return PEOPLE_NOTE if str((verdict or {}).get("kind") or "") in ROSTER_KINDS else STORY_PEOPLE_NOTE
 
 
 def card_people(item: RawItem) -> list[str]:
@@ -299,7 +311,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
     if people:
         payload["people"] = people
-        payload["people_note"] = PEOPLE_NOTE
+        payload["people_note"] = people_note(verdict)
         have = {norm_flags(_name_of(n)) for n in pre["names_with_flags"]}
         payload["extra_names_with_flags"] = [n for n in people if n not in bare and norm_flags(_name_of(n)) not in have]
     focus = item.get("focus")
@@ -357,7 +369,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
             "source_text": text.strip(), "banned_phrases": banned, "previous_tweet": fixed, "problems": problems,
         }
         if people:
-            rewrite_payload.update(people=people, people_note=PEOPLE_NOTE)
+            rewrite_payload.update(people=people, people_note=people_note(verdict))
         re_ans = _call(api_key, budget, spend, errors, purpose, model=model, system=DRAFT_SYSTEM,
                        user=json.dumps(rewrite_payload, ensure_ascii=False), tool=REWRITE_TOOL,
                        max_tokens=REWRITE_MAX_TOKENS)
