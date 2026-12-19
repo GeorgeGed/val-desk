@@ -410,8 +410,10 @@ def test_with_every_arena_frame_on_the_desk_two_different_ones_still(monkeypatch
     assert pick["slot1"]["flickr_id"] != pick["slot2"]["flickr_id"]
 
 
-def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx):
+@pytest.mark.parametrize("logo_only", [True, False], ids=["switch on", "switch off"])
+def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx, logo_only):
     monkeypatch.setattr(ph, "_throttled_until", 0.0)
+    monkeypatch.setattr(ph, "ONE_PERSON_NO_PHOTO_LOGO_ONLY", logo_only)
     calls = []
 
     def throttled(url, params=None, headers=None, timeout=None, **kw):
@@ -423,8 +425,14 @@ def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx):
     pick, spend, errors = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="FNATIC", uses=[], now=NOW, idx=idx)
     assert len(calls) == 1 and spend[0]["n"] == 1, "no retry, no second subject, no team: Flickr asked for a pause"
     assert [e["error"] for e in errors] == ["search valorantesports for 'Veqaj': HTTP 429"]
-    # Nothing from Flickr: the arena, then FNATIC's own trophy lift (the copy chose FNATIC as image 2).
-    assert pick["slot1"]["card_type"] == "stage" and pick["slot2"]["moment"]["teams"][0] == "FNATIC"
+    # Nothing from Flickr: the arena on image 1 (the desk makes it FNATIC's logo card). Veqaj plays for FNATIC: by
+    # George's 14 Dec chain (the switch off) his team's own trophy lift stands in on image 2, as the copy chose
+    # FNATIC for it; with the switch on (19 Dec) nobody stands in for him, so an event frame.
+    assert pick["slot1"]["card_type"] == "stage"
+    if logo_only:
+        assert pick["slot2"]["card_type"] == "stage" and pick["slot2"]["flickr_id"] != pick["slot1"]["flickr_id"]
+    else:
+        assert pick["slot2"]["moment"]["teams"][0] == "FNATIC"
     pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="", uses=[], now=NOW, idx=idx)
     assert pick["slot2"]["card_type"] == "stage", "no second subject: no trophy lift on a player's card"
     assert len(calls) == 1, "the next story inside five minutes asks nothing"
