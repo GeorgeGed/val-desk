@@ -20,12 +20,18 @@ How:
   View       a card's pick prefers a banked photo of the same subject, kind and tier among the candidates the
              rules already allowed (desk/photopick.prefer_banked), and photojobs.ready_slot takes its bytes from
              here: the card is stored with them.
+  Faces      a one-person crop must show the caption's person (desk/facecrop.portrait_refusal; 19 Dec 2026, #546:
+             the Mac helper had banked "Meteor of T1 is seen onstage", T1 walking on with their backs to the
+             camera). The engine looks at every one-person crop as it lands (upload), at the ones banked before
+             the rule a few per tick (recheck), and at a crop a pick is about to use (View(check=True)); a crop
+             that fails is marked rejected, one that passes carries rails = facecrop.RAILS.
 
 bank/<doc id>: {subject, name, kind, rank, plannedAt, want, photos: [{flickr_id, url, thumb, owner, shoot, title,
-event, caption, card_type, tier, taken_at, fullKey, thumbKey, rejected, at}]}
+event, caption, card_type, tier, taken_at, fullKey, thumbKey, rejected, rails, at}]}
 """
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -46,6 +52,7 @@ def find_team(name: Any, idx: Any) -> dict | None:
     except (KeyError, TypeError, AttributeError):
         return None
 
+from . import facecrop
 from . import images as img
 from . import logos
 from .context import Desk
@@ -63,6 +70,8 @@ RECENT_DAYS = 14
 JOBS_PER_LIST = 3                # the helper asks every 60 s: at most 180 bank downloads an hour
 QUEUE_MAX = 600
 PLAN_SECONDS = 25                # one subject's searches at Flickr's pace, with room to spare
+FACES_DOC = "bankfaces"          # cache/bankfaces: {rails, done, checked, refused, at}: the sweep after a rails change
+FACE_SWEEP_S = 8.0               # a tick's share of that sweep (a crop: one bucket read and one detection)
 
 
 def subject_key(subject: Any) -> str:
@@ -221,7 +230,7 @@ def plan_one(desk: Desk, now: datetime, idx: Any, api_key: str, entry: dict) -> 
             pid = str(c.get("flickr_id"))
             prev = old.pop(pid, {})
             row = {k: c.get(k) for k in _PHOTO_KEYS if c.get(k) not in (None, "")}
-            row.update({k: prev[k] for k in ("fullKey", "thumbKey", "rejected", "emb", "at") if prev.get(k)})
+            row.update({k: prev[k] for k in ("fullKey", "thumbKey", "rejected", "rails", "emb", "at") if prev.get(k)})
             photos.append(row)
         # Photos already downloaded stay banked (still the subject's, just ranked lower now), up to KEEP_MAX.
         photos += [p for p in old.values() if p.get("fullKey") and not p.get("rejected")][:max(0, KEEP_MAX - len(photos))]
@@ -306,11 +315,15 @@ def bank_key(pid: str, kind: str, mime: str = "image/jpeg") -> str:
 
 def upload(desk: Desk, bank_id: str, pid: str, kind: str, mime: str, data: bytes) -> tuple[int, dict]:
     doc = desk.store.get(BANK, bank_id)
-    if not doc or not any(safe_id(p.get("flickr_id")) == pid for p in doc.get("photos") or []):
+    row = next((p for p in (doc or {}).get("photos") or [] if safe_id(p.get("flickr_id")) == pid), None)
+    if row is None:
         return 404, {"error": "No such banked photo."}
     gcs = bank_key(pid, kind, mime)
     desk.images.put(gcs, data, mime)
     stamp = iso(desk.now())
+    # The face rule on a one-person crop as it lands, whichever helper made it (an old one keeps cardcrop's
+    # edge-energy crop of a frame with nobody in it). None: nothing could look here (no detector).
+    verdict = facecrop.portrait_check(data) if kind == "full" and _family(row.get("card_type")) == "solo" else None
 
     def fn(cur: dict | None) -> dict | None:
         if not cur:
@@ -319,11 +332,17 @@ def upload(desk: Desk, bank_id: str, pid: str, kind: str, mime: str, data: bytes
         for p in cur.get("photos") or []:
             if safe_id(p.get("flickr_id")) == pid:
                 p = {**p, ("thumbKey" if kind == "thumb" else "fullKey"): gcs, "at": stamp}
+                if verdict:
+                    p["rejected"] = verdict
+                elif verdict == "":
+                    p["rails"] = facecrop.RAILS
             photos.append(p)
         cur["photos"] = photos
         cur["want"] = any(not p.get("fullKey") and not p.get("rejected") for p in photos)
         return cur
     desk.store.mutate(BANK, bank_id, fn)
+    if verdict:
+        return 200, {"ok": True, "key": gcs, "rejected": verdict}
     if kind == "full":
         try:
             from . import facematch
@@ -346,6 +365,84 @@ def reject(desk: Desk, bank_id: str, pid: str, reason: str) -> tuple[int, dict]:
     return (200, {"ok": True}) if got else (404, {"error": "No such banked photo."})
 
 
+# ── the face rule on banked crops ─────────────────────────────────────────────
+def needs_face_check(p: dict) -> bool:
+    """A banked one-person crop nobody has looked at under the current face rails."""
+    return bool(p.get("fullKey")) and not p.get("rejected") and _family(p.get("card_type")) == "solo" and \
+        int(p.get("rails") or 0) < facecrop.RAILS
+
+
+def face_verdict(desk: Desk, p: dict) -> str | None:
+    """The face rule on a banked crop's bytes: "" passes, else the refusal; None when nothing could look (no
+    detector here, or the bucket did not answer)."""
+    if not facecrop.available():
+        return None
+    try:
+        got = desk.images.get(str(p.get("fullKey") or ""))
+    except Exception:  # noqa: BLE001 - the bucket hiccuped: look again later
+        return None
+    if not got:
+        return "the banked crop is missing from the bucket"
+    verdict = facecrop.portrait_check(got[0])
+    return "the banked crop is not a readable photo" if verdict is None else verdict
+
+
+def _mark_faces(desk: Desk, bank_id: str, verdicts: dict[str, str]) -> dict | None:
+    """Write the verdicts (photo id -> "" or the refusal) on the bank doc: rails, or rejected."""
+    def fn(cur: dict | None) -> dict | None:
+        if not cur:
+            return None
+        photos = []
+        for p in cur.get("photos") or []:
+            v = verdicts.get(safe_id(p.get("flickr_id")))
+            if v is not None and not p.get("rejected"):
+                p = {**p, "rejected": v} if v else {**p, "rails": facecrop.RAILS}
+            photos.append(p)
+        cur["photos"] = photos
+        return cur
+    return desk.store.mutate(BANK, bank_id, fn)
+
+
+def recheck(desk: Desk, now: datetime, *, budget_s: float = FACE_SWEEP_S) -> str:
+    """The one-person crops banked before the current face rails, looked at a few per tick (recent subjects
+    first) until none is left; then nothing runs until facecrop.RAILS changes, since every upload is looked at as
+    it lands. Returns the lane note."""
+    if budget_s <= 0 or not facecrop.available():
+        return ""
+    state = desk.store.get(CACHE, FACES_DOC) or {}
+    if int(state.get("rails") or 0) >= facecrop.RAILS and state.get("done"):
+        return ""
+    try:
+        docs = desk.store.query(BANK, [])
+    except Exception:  # noqa: BLE001 - the next tick looks again
+        return ""
+    docs.sort(key=lambda d: int(d.get("rank") or 0))
+    deadline = time.monotonic() + budget_s
+    checked = refused = left = 0
+    for d in docs:
+        todo = [p for p in d.get("photos") or [] if needs_face_check(p)]
+        verdicts: dict[str, str] = {}
+        for p in todo:
+            if time.monotonic() >= deadline:
+                break
+            v = face_verdict(desk, p)
+            if v is not None:
+                verdicts[safe_id(p.get("flickr_id"))] = v
+        left += len(todo) - len(verdicts)
+        if verdicts:
+            _mark_faces(desk, str(d.get("_id") or doc_id(d.get("subject"))), verdicts)
+            checked += len(verdicts)
+            refused += sum(1 for v in verdicts.values() if v)
+    total_checked = (int(state.get("checked") or 0) if int(state.get("rails") or 0) == facecrop.RAILS else 0) + checked
+    total_refused = (int(state.get("refused") or 0) if int(state.get("rails") or 0) == facecrop.RAILS else 0) + refused
+    desk.store.set(CACHE, FACES_DOC, {"rails": facecrop.RAILS, "done": left == 0, "at": iso(now),
+                                      "checked": total_checked, "refused": total_refused})
+    if not checked:
+        return ""
+    return (f"Bank: {checked} one-person crop{'s' if checked != 1 else ''} looked at for a face, {refused} refused"
+            + (f", {left} to go." if left else "."))
+
+
 # ── reading the bank ──────────────────────────────────────────────────────────
 def _family(card_type: Any) -> str:
     """Crops are made for their kind: a group crop never stands in for a one-face crop."""
@@ -353,11 +450,25 @@ def _family(card_type: Any) -> str:
 
 
 class View:
-    """Banked bytes for one request or tick: each subject's doc is read once."""
+    """Banked bytes for one request or tick: each subject's doc is read once. With check=True (a pick about to use
+    a crop), a one-person crop nobody has looked at under the current face rails is looked at first, and one
+    that fails is marked rejected and never offered (the sweep, recheck(), gets to the rest)."""
 
-    def __init__(self, desk: Desk) -> None:
+    def __init__(self, desk: Desk, check: bool = False) -> None:
         self.desk = desk
+        self.check = check
         self._docs: dict[str, dict] = {}
+
+    def _passes(self, subject: Any, p: dict) -> bool:
+        if not (self.check and needs_face_check(p)):
+            return True
+        v = face_verdict(self.desk, p)
+        if v is None:
+            return True                 # nothing could look: the crop stands as before
+        got = _mark_faces(self.desk, doc_id(subject), {safe_id(p.get("flickr_id")): v})
+        if got is not None:
+            self._docs[doc_id(subject)] = got
+        return not v
 
     def doc(self, subject: Any) -> dict:
         k = doc_id(subject)
@@ -378,6 +489,8 @@ class View:
         for p in self.doc(choice.get("subject")).get("photos") or []:
             if str(p.get("flickr_id")) == pid and p.get("fullKey") and not p.get("rejected") and \
                     _family(p.get("card_type")) == _family(choice.get("card_type")):
+                if not self._passes(choice.get("subject"), p):
+                    return None
                 return {"full": str(p["fullKey"]), "thumb": str(p.get("thumbKey") or p["fullKey"])}
         return None
 

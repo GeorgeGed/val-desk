@@ -305,6 +305,57 @@ def test_a_photo_too_small_for_a_card_is_rejected(desk, engine, flickr):
     assert engine.rejects[0]["body"]["reason"] == "too small for a card: 600x400 would need 3.5x enlargement"
 
 
+def _shrunk(scale: float) -> bytes:
+    """The solo frame shrunk into the middle of a dark 1600x1067 frame: the same player, ever further away."""
+    with Image.open(SOLO) as image:
+        image = image.convert("RGB")
+        canvas = Image.new("RGB", image.size, (18, 18, 24))
+        small = image.resize((round(image.width * scale), round(image.height * scale)))
+        canvas.paste(small, ((image.width - small.width) // 2, (image.height - small.height) // 2))
+    out = io.BytesIO()
+    canvas.save(out, "JPEG", quality=92)
+    return out.getvalue()
+
+
+def test_a_frame_with_nobody_in_it_is_rejected_not_cropped_on_edges(desk, engine, flickr):
+    # 19 Dec 2026, #546: "Meteor of T1 is seen onstage" was T1 walking on, backs to the camera; cardcrop kept an
+    # edge-energy crop of it. A one-person card must show a face.
+    out = io.BytesIO()
+    Image.new("RGB", (1600, 1067), (40, 60, 90)).save(out, "JPEG")
+    flickr.files[K] = out.getvalue()
+    engine.jobs = [job(4, 2, flickr.base + K)]
+
+    assert run(desk) == 0
+
+    assert not engine.uploads
+    assert engine.rejects[0]["body"]["reason"] == ph.NO_FACE
+
+
+def test_a_frame_the_detector_choked_on_is_not_cropped_blind():
+    assert ph.portrait_refusal(None, 1000.0, None) == ph.NOT_LOOKED
+    assert ph.portrait_refusal([], 1000.0, None) == ph.NO_FACE
+
+
+def test_a_face_too_small_to_be_the_subject_is_rejected(desk, engine, flickr):
+    flickr.files[K] = _shrunk(0.12)         # his face is 7% of the card's width: a wide shot
+    engine.jobs = [job(5, 1, flickr.base + K)]
+
+    assert run(desk) == 0
+
+    assert not engine.uploads
+    assert engine.rejects[0]["body"]["reason"] == ph.SMALL_FACE
+
+
+def test_a_face_a_little_further_away_still_makes_the_card(desk, engine, flickr):
+    flickr.files[K] = _shrunk(0.25)         # 13% of the card's width
+    engine.jobs = [job(6, 1, flickr.base + K)]
+
+    assert run(desk) == 0
+
+    assert not engine.rejects
+    assert [u["kind"] for u in engine.uploads] == ["thumb", "full"]
+
+
 def test_a_rejected_slot_gets_its_next_candidate_in_the_same_run(desk, engine, flickr):
     flickr.files[DUO_K] = DUO.read_bytes()
     flickr.files[K] = SOLO.read_bytes()

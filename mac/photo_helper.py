@@ -80,6 +80,13 @@ JPEG_QUALITY = 90
 # The n8n desk's lenient MAX_UPSCALE. A photo that would need more than this to fill
 # 1000x1400 (a 800px url_c, Flickr's "unavailable" placeholder) is rejected as too small.
 MAX_UPSCALE = 2.5
+# A one-person card must show a face (19 Dec 2026, #546: "Meteor of T1 is seen onstage" was T1 walking on, backs
+# to the camera). Nobody found, or a subject's face under this share of the card's width, is not the caption's
+# person: a back, a wide shot, someone in the crowd. The engine's rule (engine/desk/facecrop.py MIN_FACE_SHARE).
+MIN_FACE_SHARE = 0.08
+NO_FACE = "no face found, the caption's person cannot be seen"
+NOT_LOOKED = "the face detector could not read this photo, so the caption's person cannot be checked"
+SMALL_FACE = "the face is too small to be the caption's person (a wide shot, or someone in the crowd)"
 
 # The getSizes walk, in the order the 15 Oct throttle was beaten (Brain: flickr-cdn-blocks-gcp).
 WALK = ("3K", "4K", "1600", "2048", "5K", "Original")
@@ -969,7 +976,7 @@ def face_note(seen: list | None, mode: str) -> str:
     if seen is None:
         return "faces not looked at"
     if not seen:
-        return "no face found" + (", edge-energy crop" if mode == "solo" else "")
+        return "no face found" + (", edge-energy crop" if mode == "group" else "")
     return "one face" if len(seen) == 1 else f"{len(seen)} faces"
 
 
@@ -997,11 +1004,26 @@ def render(card_path: Path, icc: bytes | None) -> tuple[bytes, bytes]:
     return _jpeg(thumb, icc), _jpeg(full, icc)
 
 
+def portrait_refusal(seen: list | None, card_w: float, rails: Rails) -> str:
+    """Nobody in the frame, or a subject too small to be the caption's person: the reason, else "". A two-shot
+    or a smear is cardcrop's to refuse (rails.card), with its own words. None is a frame the detector choked on
+    (faces.detect): not cropped blind either."""
+    if seen is None:
+        return NOT_LOOKED
+    if not seen:
+        return NO_FACE
+    main = rails.faces.primary(seen)
+    if main is None:
+        return ""
+    return SMALL_FACE if card_w <= 0 or main.w / card_w < MIN_FACE_SHARE else ""
+
+
 def build_card(path: Path, mode: str, rails: Rails, work: Path) -> Card:
     """The photo as a 5:7 card, through cardcrop.card()'s rails:
 
     solo   one face in focus, or rejected as crowded (a two-shot) or faceless (focus on hardware);
-           a frame where nothing is detected at all keeps cardcrop's edge-energy crop
+           unlike cardcrop, a frame where nothing is detected, or whose subject's face is under
+           MIN_FACE_SHARE of the card's width, is rejected too (portrait_refusal)
     group  a team shot: no one-face rule, centred on the biggest face nearest the middle
     stage  an arena photo: no faces involved, the plain centre
     """
@@ -1016,7 +1038,11 @@ def build_card(path: Path, mode: str, rails: Rails, work: Path) -> Card:
         centre_card(photo, dest)
         note = "stage photo, centre crop"
     else:
-        note = face_note(rails.faces.detect(photo), mode)
+        seen = rails.faces.detect(photo)
+        note = face_note(seen, mode)
+        why = portrait_refusal(seen, cw, rails) if mode != "group" else ""
+        if why:
+            return Card(reason=why, note=note, source=size)
         why = rails.card(photo, dest, group=(mode == "group"))
         if why:
             return Card(reason=why, note=note, source=size)
