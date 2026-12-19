@@ -103,6 +103,17 @@ SERIES_CUE = js("\\b(defeat(s|ed)?|beat(s|en)?|sweep(s|ing)?|swept|reverse[- ]sw
 _RT = js("^RT @\\w+")
 _SENTENCES = js("(?<=[.!?])\\s+|\\n+")
 _ENDS_WITH_Q = js("\\?\\s*$")
+# Intake phase 7 (19 Dec 2026): a news account's statement that ends by asking its followers something goes on to
+# triage. THESPIKEGG's "🚨 Agent buffs are on the horizon for 2027! Riot is looking to buff several Initiators,
+# Sentinels and Controllers, with changes rolling out gradually throughout Act 1. Which agent needs a buff the most?"
+# (16 Dec) was dropped as a question without a report, and so were Smurfistcom's "RESMİ: Team Liquid, VCT 2027
+# kadrosunu duyurdu. Kadro hakkındaki düşünceleriniz neler?" and its post on Riot's 2.5 million bans (16-17 Dec): no
+# report word in English. A statement is a sentence of STATEMENT_WORDS words or more before the closing question, and
+# not a teaser ("Our 2027 VALORANT roster reveal is coming tomorrow. Who do you think signs?" stays out: HYPE).
+STATEMENT_WORDS = 6
+_WORD = re.compile(r"[^\W_][\w'’-]*")
+_LINKS = re.compile(r"https?://\S+|@\w{1,15}")
+_TAIL = re.compile(r"[^\w?]+$")
 _QUOTE_AUTHOR = re.compile(r"\n\nQuoting @([A-Za-z0-9_]{1,15})")
 _QUOTE_SPLIT = re.compile(r"\n\nQuoting @")
 _URL_ONLY = re.compile(r"^https?://\S+$")
@@ -235,9 +246,19 @@ def prefilter(item: RawItem, *, now: datetime, blocked: list[str], source: Sourc
         asserted = own_grievance or any((REPORT_CUE.search(x) or TOURNAMENT_CUE.search(x) or NOTABLE_CUE.search(x)
                                          or REPORT_CUE_MORE.search(x) or (reporter and SERIES_CUE.search(x)))
                                         and not _ENDS_WITH_Q.search(x) for x in sentences)
-        if not asserted and not (_quotes_someone(mine) or _list_then_question(own_words)):
+        if not asserted and not (_quotes_someone(mine) or _list_then_question(own_words)
+                                 or (reporter and statement_then_question(sentences))):
             return False, "question without a report"
     return True, ""
+
+
+def statement_then_question(sentences: list[str]) -> bool:
+    """The poster states something (a sentence of STATEMENT_WORDS words or more) and ends by asking a question."""
+    said = [_TAIL.sub("", s) for s in (_LINKS.sub(" ", x).strip() for x in sentences) if _WORD.search(s)]
+    if len(said) < 2 or not said[-1].endswith("?"):
+        return False
+    return any(not s.endswith("?") and len(_WORD.findall(s)) >= STATEMENT_WORDS and not HYPE.search(s)
+               for s in said[:-1])
 
 
 def _quotes_someone(text: str) -> bool:

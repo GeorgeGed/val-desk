@@ -683,3 +683,14 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     To record them: one feed read, one page and one batchexecute call from the Mac. A test bug, fixed before
     the commit, also made one real run of the feed, 6 page and 6 batchexecute reads plus the Hotspawn and VLR
     feeds; nothing was written anywhere. The tests now refuse any real request.
+- **Prefilter: a news account's statement that ends with a question** (`news/prefilter.py`
+  `statement_then_question`). A news account (tier `trusted_report`, or a post an aggregator retweeted) states
+  something in a sentence of 6 words or more, then ends by asking its followers. That goes on to triage instead
+  of "question without a report". A teaser (`HYPE`) is no statement.
+  - Examples: THESPIKEGG's "🚨 Agent buffs are on the horizon for 2027! … Which agent needs a buff the most?"
+    (16 Dec), and Smurfistcom's Team Liquid roster and Riot's 2.5 million bans.
+  - Of the 80 posts dropped that way on 15-18 Dec, 8 now reach triage: these 6, plus Zikz's Masterclass leak and
+    FUT's reverse sweep, which today's code already lets through.
+  - Still dropped: questions with nothing stated (RocketBullets' "will we get a Spanish agent?"), signal accounts
+    (VCTCNPosting's 11) and polls that end with a statement (kuulvibes).
+  - A headline question over a report, like maisesportsbr's "FIM DO PDL EM DOBRO?", is the one shape left.
