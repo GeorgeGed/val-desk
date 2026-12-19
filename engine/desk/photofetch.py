@@ -391,6 +391,18 @@ def _bank_step(tick: Any) -> str:
     return f"{note} " if note else ""
 
 
+def _bank_faces_step(tick: Any) -> str:
+    """One-person crops banked before the current face rails: a few looked at per tick (desk/bank.recheck)."""
+    budget = min(bank.FACE_SWEEP_S, tick.time_left() - MIN_LEFT_S - BUDGET_S / 2)
+    if budget <= 1:
+        return ""
+    try:
+        note = bank.recheck(tick.desk, tick.now, budget_s=budget)
+    except Exception as exc:  # noqa: BLE001 - the sweep waits for the next tick
+        return f"Bank faces: {type(exc).__name__}. "
+    return f"{note} " if note else ""
+
+
 def run(tick: Any) -> str:
     """The tick's photo step: two photos on every card, stand-ins on slots still downloading, the bank's next
     subject, then the downloads. Returns the lane note. The sweep for empty slots runs on full-sweep ticks
@@ -411,6 +423,7 @@ def run(tick: Any) -> str:
     if stood:
         gaps += f"{stood} stand-in{'s' if stood != 1 else ''} put up while photos download. "
     gaps += _bank_step(tick)
+    gaps += _bank_faces_step(tick)
     if not relay.relay_on():
         return gaps + "Relay off (RELAY_URL, RELAY_KEY): the Mac helper downloads every photo."
     if not facecrop.available():

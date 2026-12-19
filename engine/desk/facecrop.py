@@ -6,7 +6,13 @@ the Quote Desk's worker/cardcrop.py and hermes_images). Flickr's CDN now reaches
 
   solo   one face in focus: the crop sits on it with the eyes at EYE_LINE. A second face as big and as sharp
          (a two-shot) is rejected, and so is a frame whose widest face is a smear (the focus is on hardware).
-         A frame with no face detected at all keeps the edge-energy crop, as cardcrop.card() does.
+         Unlike cardcrop.card(), a frame with no face detected at all is rejected too, and so is one whose
+         subject's face is under MIN_FACE_SHARE of the card's width: the caption's person cannot be seen
+         (19 Dec 2026, #546: "Meteor of T1 is seen onstage" was T1 walking on, backs to the camera, and the only
+         faces YuNet found in the card were two in the crowd, 18 and 12 px wide). Across the 599 one-person crops
+         in the bank that day every crop under 7% was a back, a hidden face or someone small in a wide shot;
+         from 8% they are mostly faces (scratch study, 19 Dec). portrait_refusal() is the rule, also used on
+         banked crops (desk/bank.py) and by the Mac helper.
   group  a team shot: no one-face rule, centred on the biggest face nearest the middle (cardcrop.anchor).
   stage  an arena photo: nobody to frame, the plain 5:7 middle.
 
@@ -51,8 +57,14 @@ MAX_JPEG_BYTES = 280 * 1024
 MAX_UPSCALE = 2.5
 MAX_PIXELS = 60_000_000         # a decompression bomb is not a photo
 
+MIN_FACE_SHARE = 0.08          # the subject's face, as a share of the 5:7 card's width (80 px of a 1000 px card)
+RAILS = 2                       # bumped when a one-person rule changes: banked crops are checked again (bank.py)
+
 CROWDED = "more than one face in focus, cannot tell which is the subject"
 FACELESS = "no face in focus, the crop would land on hardware"
+NO_FACE = "no face found, the caption's person cannot be seen"
+NOT_LOOKED = "the face detector could not read this photo, so the caption's person cannot be checked"
+SMALL_FACE = "the face is too small to be the caption's person (a wide shot, or someone in the crowd)"
 BLIND = "face detector unavailable, refusing to crop blind"
 
 
@@ -199,6 +211,46 @@ def primary(faces: list[Face] | None) -> Face | None:
     return subject(faces)
 
 
+def portrait_refusal(faces: list[Face] | None, card_w: float) -> str:
+    """Why a one-person frame is not that person's portrait, or "". `faces` in the frame's pixels and `card_w` the
+    width of the 5:7 window cut from it (card_size): a two-shot, a smear, nobody, or a face too small to be the
+    subject (MIN_FACE_SHARE). None (the detector choked on this frame, detect()) is never cropped blind either."""
+    if faces is None:
+        return NOT_LOOKED
+    if not faces:
+        return NO_FACE
+    if crowded(faces):
+        return CROWDED
+    if faceless(faces):
+        return FACELESS
+    return _too_small(faces, card_w)
+
+
+def _too_small(faces: list[Face], card_w: float) -> str:
+    main = subject(faces)
+    return SMALL_FACE if main is None or card_w <= 0 or main.w / card_w < MIN_FACE_SHARE else ""
+
+
+def portrait_check(data: bytes) -> str | None:
+    """The rules of 19 Dec on a finished 5:7 card's bytes (a crop banked before them): nobody, or a face too small
+    to be the subject. "" passes, else the reason; None when nothing could look (no detector, or not a photo). A
+    two-shot or a smear was judged on the whole frame when the crop was made: the card's own pixels, seen at
+    another scale, would judge them again and wrongly (on the 599 banked crops of 19 Dec, 9 of the 15 "two-shots"
+    found that way were one player alone, a hand or a printed face counted as a second face)."""
+    if not available():
+        return None
+    try:
+        image, _icc = open_photo(data)
+    except Unreadable:
+        return None
+    seen = detect(image)
+    if seen is None:
+        return None
+    if not seen:
+        return NO_FACE
+    return _too_small(seen, float(card_size(*image.size)[0]))
+
+
 def anchor(seen: list[Face] | None) -> Face | None:
     """A team shot's face to frame on: the biggest one nearest the middle (cardcrop.anchor)."""
     if not seen:
@@ -320,7 +372,7 @@ def face_note(seen: list[Face] | None, mode: str) -> str:
     if seen is None:
         return "faces not looked at"
     if not seen:
-        return "no face found" + (", edge-energy crop" if mode == "solo" else "")
+        return "no face found" + (", edge-energy crop" if mode == "group" else "")
     return "one face" if len(seen) == 1 else f"{len(seen)} faces"
 
 
@@ -356,10 +408,9 @@ def _build(data: bytes, mode: str, thumb_only: bool) -> Card:
         if mode == "group":
             cut = crop_to_card(image, anchor(seen))
         else:
-            if crowded(seen):
-                return Card(reason=CROWDED, note=note, source=(w, h), faces=seen or [])
-            if faceless(seen):
-                return Card(reason=FACELESS, note=note, source=(w, h), faces=seen or [])
+            why = portrait_refusal(seen, float(cw))
+            if why:
+                return Card(reason=why, note=note, source=(w, h), faces=seen or [])
             cut = crop_to_card(image, primary(seen))
     thumb = cut.resize(THUMB_SIZE, Image.Resampling.LANCZOS)
     full = b"" if thumb_only else _jpeg(cut.resize(FULL_SIZE, Image.Resampling.LANCZOS), icc)
