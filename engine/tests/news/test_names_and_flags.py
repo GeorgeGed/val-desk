@@ -208,9 +208,10 @@ def test_a_team_written_in_another_case_is_still_that_team(seed_idx):
         idx=seed_idx, subjects=[], certainty="confirmed", kind="REPORT", credits=[], poster="THESPIKEGG",
         post_text=post, account_handle="PolymarketVAL", opener="NEW 🚨:", names_with_flags=[], attribution_line="",
         tier="official")
+    fnc = find_team("FNATIC", seed_idx)["flag"]                    # the roster's (George's 🇪🇺 call, 19 Dec)
     assert fixed == ("NEW 🚨: The SEN City Classic 2026 runs December 18 to 20 in Los Angeles with Sentinels 🇺🇸, "
-                     "Fnatic 🇬🇧, 100 Thieves 🇺🇸 and LOUD 🇧🇷")
-    assert "Fnatic 🇬🇧" in next(n for n in notes if n.startswith("roster flags added"))
+                     f"Fnatic {fnc}, 100 Thieves 🇺🇸 and LOUD 🇧🇷")
+    assert f"Fnatic {fnc}" in next(n for n in notes if n.startswith("roster flags added"))
     # an alias that is not the name in another case still needs the post's flag ("Sen" is a word too)
     assert "Sen 🇺🇸" not in cc("NEW 🚨: Sen are back", "Sentinels are back")[0]
 

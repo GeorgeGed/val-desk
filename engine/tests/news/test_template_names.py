@@ -8,6 +8,7 @@ from __future__ import annotations
 from desk import results
 from news.birthdays import copy_line
 from news.copycheck import possessive
+from news.roster import find_team
 
 
 def series(stage: str = "Playoffs", teams=(("Team Liquid", "nl"), ("G2 Esports", "us"))) -> dict:
@@ -17,12 +18,13 @@ def series(stage: str = "Playoffs", teams=(("Team Liquid", "nl"), ("G2 Esports",
 
 def test_results_copy_says_his_team_names_and_the_card_keeps_the_roster_name(seed_idx):
     doc = series()
-    assert results.series_copy(doc, seed_idx) == "NEW 🚨: Liquid 🇳🇱 take the series 2-1 against G2 🇺🇸"
+    tl = find_team("Team Liquid", seed_idx)["flag"]                # the roster's (George's 🇪🇺 call, 19 Dec)
+    assert results.series_copy(doc, seed_idx) == f"NEW 🚨: Liquid {tl} take the series 2-1 against G2 🇺🇸"
     lotus = {"n": 3, "map": "Lotus", "scores": [13, 3], "winner": 0}
     assert results.map_copy(doc, lotus, seed_idx, deciding=True) == \
-        "NEW 🚨: Liquid 🇳🇱 take Lotus 13-3 against G2 🇺🇸\n\nLiquid take the series 2-1"
+        f"NEW 🚨: Liquid {tl} take Lotus 13-3 against G2 🇺🇸\n\nLiquid take the series 2-1"
     assert results.series_copy(series("Grand Final"), seed_idx) == \
-        "NEW 🚨: Liquid 🇳🇱 win Red Bull Home Ground 🏆\n\nLiquid take the grand final 2-1 against G2 🇺🇸"
+        f"NEW 🚨: Liquid {tl} win Red Bull Home Ground 🏆\n\nLiquid take the grand final 2-1 against G2 🇺🇸"
     assert results.series_card(doc, seed_idx)["subject"] == "TEAM LIQUID"         # the card is not the copy
     assert results._side(doc, 0, seed_idx)["name"] == "Team Liquid"               # what photos and subjects use
 
@@ -44,7 +46,7 @@ def test_the_birthday_card_reads_as_he_writes_a_possessive():
     assert meteor == "🎂 QT DIG∞'s 🇯🇵 Meteor 🇰🇷 turns 27 today"                    # card 546 read "QT DIG∞ 🇯🇵's"
     assert copy_line("zekken", "🇺🇸", 21, {"name": "Sentinels", "flag": "🇺🇸"}) == \
         "🎂 Sentinels' 🇺🇸 zekken 🇺🇸 turns 21 today"
-    assert copy_line("kamo", "🇵🇱", 21, {"name": "Team Liquid", "flag": "🇳🇱"}) == \
-        "🎂 Liquid's 🇳🇱 kamo 🇵🇱 turns 21 today"
+    assert copy_line("kamo", "🇵🇱", 21, {"name": "Team Liquid", "flag": "🇪🇺"}) == \
+        "🎂 Liquid's 🇪🇺 kamo 🇵🇱 turns 21 today"
     assert copy_line("someone", "🇧🇷", 21, {"name": "Unflagged", "flag": ""}) == "🎂 Unflagged's someone 🇧🇷 turns 21 today"
     assert copy_line("thyy", "🇹🇭", 20, None) == "🎂 thyy 🇹🇭 turns 20 today"
