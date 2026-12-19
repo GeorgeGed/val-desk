@@ -253,6 +253,35 @@ def region_of(text: str) -> str:
     return found.pop() if len(found) == 1 else ""
 
 
+# The league an official league account posts for (data/sources.json, tier official): @vctpacific's clip from
+# "the Last Chance Qualifier" is the Pacific LCQ (#524).
+_LEAGUE_ACCOUNTS = {"vctpacific": "pacific", "vct_emea": "emea", "valesportsbr": "americas"}
+
+
+@lru_cache(maxsize=1)
+def _field_regions() -> dict[str, str]:
+    """Team name (lower case) -> league, for the 2027 Kickoff field (data/kickoff_field_2027.json), which holds
+    teams the roster has no row for (LEONES, #468)."""
+    try:
+        rows = json.loads((ENGINE / "data" / "kickoff_field_2027.json").read_text("utf-8")).get("teams") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(r.get("name") or "").strip().lower(): str(r.get("region") or "") for r in rows
+            if isinstance(r, dict) and r.get("name") and r.get("region")}
+
+
+def card_league(doc: dict) -> str:
+    """A card's league when neither the roster nor its words name one: its teams' league in the 2027 Kickoff field,
+    else the official league account it came from. "" when they say nothing or disagree."""
+    names = [doc.get("photoSubject"), doc.get("secondSubject")]
+    names += [s.get("name") for s in doc.get("subjects") or [] if isinstance(s, dict) and s.get("kind") == "team"]
+    found = {_field_regions().get(str(n or "").strip().lower(), "") for n in names} - {""}
+    if not found:
+        found = {_LEAGUE_ACCOUNTS.get(str(s.get("who") or "").lower(), "") for s in doc.get("sources") or []
+                 if isinstance(s, dict)} - {""}
+    return found.pop() if len(found) == 1 else ""
+
+
 _KIND_ORDER = {"lcq": 0, "masters": 1, "event": 2, "kickoff": 3, "vct": 4}
 
 
@@ -433,7 +462,7 @@ def after_logos(desk: Desk, doc: dict, pick: dict, texts: list[str], region: str
     frames = [s for s in ("slot1", "slot2") if is_frame(out.get(s))]
     if not frames or any(str((out.get(s) or {}).get("src")) == "art" for s in ("slot1", "slot2")):
         return out
-    row = art_for(texts, region, now)
+    row = art_for(texts, region or card_league(doc), now)
     got = art_choice(desk, row["key"]) if row else None
     if not got:
         return out
@@ -481,7 +510,7 @@ def for_empty_slot(desk: Desk, doc: dict, slot_no: str, idx: Any = None, *, phas
         return None
     if str((other or {}).get("src")) == "art":
         return None
-    row = art_for(art_texts(doc, extras.get("copy"), item, extras), region, desk.now())
+    row = art_for(art_texts(doc, extras.get("copy"), item, extras), region or card_league(doc), desk.now())
     if not row or f"art:{row['key']}" in skip:
         return None
     got = art_choice(desk, row["key"])

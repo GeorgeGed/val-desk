@@ -212,6 +212,23 @@ def test_the_art_names_its_own_event_and_league_while_it_is_on():
     assert alternatives.art_for(["the Americas LCQ"], "", later) is None              # the LCQ is over
 
 
+def test_a_card_with_no_league_in_the_roster_or_its_words_takes_its_teams_or_its_league_accounts(desk):
+    # #468 "LEONES se clasifica a la final del LCQ": LEONES has no roster row, the Kickoff field has them in Americas.
+    leones = {"subjects": [{"kind": "team", "name": "Leones"}], "photoSubject": "", "secondSubject": ""}
+    assert alternatives.card_league(leones) == "americas"
+    # #524: @vctpacific's clip "in the Last Chance Qualifier" with no league named, KRN not in the roster.
+    clip = {"subjects": [], "photoSubject": "Rinan", "secondSubject": "KRN",
+            "sources": [{"lane": "x", "who": "vctpacific", "aggregator": False}]}
+    assert alternatives.card_league(clip) == "pacific"
+    both = {"subjects": [{"kind": "team", "name": "Leones"}, {"kind": "team", "name": "Kryon Esports"}]}
+    assert alternatives.card_league(both) == ""                      # two leagues: no guess
+    assert alternatives.card_league({"sources": [{"who": "Sheep_VALORANT"}]}) == ""
+    frames = {"slot1": dict(ARENA), "slot2": dict(ARENA2), "candidates": []}
+    got = alternatives.after_logos(desk, {**leones, "id": 468}, frames, ["LEONES se clasifica a la final del LCQ"],
+                                   "", NOW)
+    assert got["slot1"]["key"] == "art:VCT27-AMER-LCQ"
+
+
 def test_every_card_in_the_event_pack_is_there_with_its_source():
     rows = alternatives.art_rows()
     assert {r["key"] for r in rows} >= {"VCT27-AMER-LCQ", "VCT27-PAC-LCQ", "VCT27-AMER-KO", "VCT27"}
@@ -305,13 +322,21 @@ def test_george_can_pick_the_art_or_the_post_image_from_the_panel(desk, clock, m
     assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "art:VCT27-PAC-LCQ")["src"] == "art"
 
 
-def test_a_pick_made_again_puts_a_photo_over_the_art_never_a_logo_or_a_frame():
+def test_a_pick_made_again_puts_a_photo_or_a_logo_over_the_art_and_a_logo_over_the_arena():
     art = {"src": "art", "cardType": "art", "key": "art:VCT27-AMER-LCQ", "has": {"full": True},
            "keys": {"full": "art/VCT27-AMER-LCQ-0123456789-full.jpg"}}
     assert photopick.upgrades(art, {"src": "flickr", "flickr_id": "1"})
     assert photopick.upgrades(art, {"src": "post", "card_type": "post", "key": "post:1-0"})
-    assert not photopick.upgrades(art, {"src": "logo", "card_type": "logo", "key": "logo:YFP"})
+    logo = {"src": "logo", "card_type": "logo", "key": "logo:YFP"}
+    assert photopick.upgrades(art, logo), "the team's logo comes before the event's art"
     assert not photopick.upgrades(art, dict(ARENA))
+    stage = {"src": "stock", "cardType": "stage", "key": "stage-1", "flickrId": "900", "has": {"full": True},
+             "keys": {"full": "stock/1.jpg"}}
+    assert photopick.upgrades(stage, logo), "George, 19 Dec: the logo, not the arena"
+    riot = {"src": "flickr", "cardType": "solo", "flickrId": "44", "url": "https://x/44_k.jpg", "subject": "kicks"}
+    assert not photopick.upgrades(riot, logo), "a photo stays"
+    assert not photopick.upgrades({"src": "logo", "cardType": "logo", "key": "logo:LEV", "has": {"full": True},
+                                   "keys": {"full": "logos/LEV.jpg"}}, logo)
     assert not photopick.upgrades(art, {"src": "flickr", "flickr_id": "1", "passing": True})
     assert photopick.upgrades({"src": "stock", "cardType": "stage", "key": "stage-1", "flickrId": "900"},
                               {"src": "art", "card_type": "art", "key": "art:VCT27-AMER-LCQ"})
