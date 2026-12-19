@@ -659,3 +659,27 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   12 h limit, most of the outage's posts would be skipped as stale. Set it to the switch's deploy time plus 24 h:
   `board_post /board/settings {"newsCatchupUntil": "2026-12-20T18:00:00Z"}`; `""` ends it early. A time more than
   7 days ahead is refused. `desk_config` takes the tick's time for it (`desk/tick.py` 166).
+- **Google News** (`news/gnews.py`, new; source row `rss:googlenews`, shipped **off**). A Google News search feed
+  (`q=VALORANT when:1d`) lists other sites' articles. On 17-19 Dec it carried 62, 11 of them Sheep Esports, which
+  Cloudflare keeps from the desk's own reads.
+  - Each kept item is the article itself: credited to its own site from the entry's `<source>` ("[Sheep
+    Esports]" when reported; confirmed news carries no credit, George's rule), never to Google. The headline
+    loses Google's " - Site" tail. The link is unwrapped to the article's own address: an old-style id holds it,
+    a current `AU_yqL` id takes Google's article page (signature and time) and one batchexecute call. That is two
+    requests, at most 8 a sweep, newest first, each address kept in the rss cursors (`gnews:links`). An item waits
+    for its address; after 3 refusals it keeps Google's link. The feed is read every 15 minutes.
+  - Only news sites are kept (`gnews.SITES`, or the row's own `sites`): Sheep Esports, Pley.gg, TalkEsport,
+    Esports.net, Inven Global, Players, Esports News UK, games.gg, Insider Gaming, Dexerto, Dot Esports, Lion
+    Esports, GosuGamers, Esports.gg, Upcomer, EGW.News and GameRiv. Never a site the desk already reads through
+    another RSS row (its feed brings the text). Robinhood's prediction markets, Riot's match pages, Weverse,
+    YouTube, guides and the rest are left out, and so is anything over 26 h old. The prefilter still drops other
+    games (TalkEsport's League of Legends story).
+  - **Why it is off.** The feed's own `<copyright>` says it is "made available solely for the purpose of
+    rendering Google News results within a personal feed reader for personal, non-commercial use". The desk is
+    not that, so turning the row on (`/board/sources`) is George's call. batchexecute is Google's own page
+    API, not a documented one, and can change without notice.
+  - Tests: `tests/news/test_gnews.py` (9) on the feed recorded 19 Dec 15:23 UTC (12 items), Google's article
+    page cut to its signature element, and one recorded batchexecute answer (G2 Gozen and eva, Sheep Esports).
+    To record them: one feed read, one page and one batchexecute call from the Mac. A test bug, fixed before
+    the commit, also made one real run of the feed, 6 page and 6 batchexecute reads plus the Hotspawn and VLR
+    feeds; nothing was written anywhere. The tests now refuse any real request.
