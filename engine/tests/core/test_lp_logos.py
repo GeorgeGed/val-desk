@@ -145,6 +145,27 @@ def test_a_page_in_another_leagues_region_is_another_team(desk, idx):
     assert lplogos.ensure(desk, ["PCIFIC Esports"], client=client, idx=idx, league="americas") == ["LP-PCIFICESPORTS"]
 
 
+def test_one_card_a_team_whatever_name_the_card_uses(desk, idx):
+    # #452 "Aurora" and #518 "Aurora Gaming" are one page: one download, one code, never the same mark twice.
+    lp = FakeLP()
+    assert lplogos.ensure(desk, ["Aurora Gaming", "Aurora"], client=lp, limit=2) == ["LP-AURORAGAMING"] * 2
+    assert lp.got == [URL] and lplogos.bank(desk)["aurora"]["same"] == "auroragaming"
+    assert logos.code_of("Aurora", idx, desk) == logos.code_of("Aurora Gaming", idx, desk) == "LP-AURORAGAMING"
+    doc = make_draft(desk, title="Aurora part ways with woxic", photoSubject="woxic",
+                     subjects=[{"kind": "team", "name": "Aurora"}, {"kind": "team", "name": "Aurora Gaming"}])
+    assert photojobs.logo_codes(doc, "team:Aurora", idx, desk) == ["LP-AURORAGAMING"]
+    assert lplogos.missing(desk, ["Aurora"], idx) == []                         # the alias is a fresh row
+    # MIBR GC's page files its logo under MIBR, a team the pack has: the pack's card, never a second MIBR mark.
+    if "MIBR" not in logos.manifest():
+        pytest.skip("the pack has no MIBR card")
+    text = "{{Infobox team\n|name=MIBR GC\n|image=MIBR 2018 lightmode.png\n|region=br\n}}"
+    lp = FakeLP(pages={"MIBR GC": {"text": text, "images": ["File:MIBR 2018 darkmode.png",
+                                                            "File:MIBR 2018 lightmode.png"]}}, commons={}, files={})
+    assert lplogos.ensure(desk, ["MIBR GC"], client=lp, idx=idx) == ["MIBR"]
+    assert [a["endpoint"] for a in lp.asked] == ["valorant"] and lp.got == []      # no Commons, no download
+    assert logos.code_of("MIBR GC", idx, desk) == "MIBR"
+
+
 def test_only_a_team_infobox_with_the_teams_name_counts():
     assert lplogos.is_team_page("{{Infobox team\n|name=Dplus\n}}", "Dplus KIA", "Dplus")
     assert not lplogos.is_team_page("{{Infobox player\n|id=Aurora\n}}", "Aurora", "Aurora")

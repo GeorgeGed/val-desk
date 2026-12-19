@@ -34,6 +34,7 @@ from .store import CACHE
 from .util import iso
 
 LP_DOC = "lplogos"               # cache/lplogos: {slug: {team, page, file, url, variant, ground, full, thumb, v, at}}
+                                 # or {team, page, same: <slug>} / {team, page, file, pack: <code>}: one card a team
 PREFIX = "LP-"
 COMMONS = "https://liquipedia.net/commons/api.php"
 SIZE = (1000, 1400)              # the pack's cards (desk/logos.py)
@@ -84,17 +85,30 @@ def _card_row(desk: Desk | None, code: Any) -> dict | None:
     return row if isinstance(row, dict) and row.get("full") and row.get("thumb") else None
 
 
+def _resolve(desk: Desk | None, s: str) -> str | None:
+    """The code a bank row stands for: its own card, the card of the team its page is banked under ("Aurora"
+    is Aurora Gaming), or the pack's card of the team Liquipedia files its logo under ("MIBR GC" shows MIBR's)."""
+    row = bank(desk).get(s)
+    if isinstance(row, dict) and row.get("pack"):
+        from . import logos  # noqa: PLC0415 - logos reads this module
+        code = str(row["pack"]).upper()
+        return code if code in logos.manifest() else None
+    if isinstance(row, dict) and row.get("same"):
+        s = str(row["same"])
+    code = code_for_slug(s)
+    got = _card_row(desk, code)
+    if not got:
+        return None
+    _names[code] = str(got.get("team") or "")
+    return code
+
+
 def code_for(desk: Desk | None, name: Any) -> str | None:
-    """"LP-<SLUG>" for a team whose Liquipedia logo card is banked, else None."""
+    """"LP-<SLUG>" for a team whose Liquipedia logo card is banked (or the pack's code it files under), else None."""
     s = slug(name)
     if len(s) < 2 or desk is None:
         return None
-    code = code_for_slug(s)
-    row = _card_row(desk, code)
-    if not row:
-        return None
-    _names[code] = str(row.get("team") or name)
-    return code
+    return _resolve(desk, s)
 
 
 def name_of(code: Any, desk: Desk | None = None) -> str:
@@ -201,7 +215,9 @@ def missing(desk: Desk, names: list[str], idx: Any = None) -> list[str]:
         row = rows.get(s)
         if isinstance(row, dict):
             age = _age_days(row.get("at"), now)
-            if row.get("full") and age < KEEP_DAYS or not row.get("full") and age < MISS_DAYS:
+            have = bool(row.get("full")) or bool(row.get("same") or row.get("pack")) and bool(_resolve(desk, s))
+            if have and age < KEEP_DAYS or not have and not (row.get("same") or row.get("pack")) and \
+                    age < MISS_DAYS:
                 continue
         out.append(n)
     return out
@@ -410,6 +426,32 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
                 continue
             found[n] = (final, candidates(final, page["text"], page["images"]))
             break
+    made: list[str] = []
+    aliased: set[str] = set()
+
+    def alias(n: str, page: str, fs: list[str]) -> bool:
+        """One card a team: a page already banked for another name, or a logo Liquipedia files under a team
+        George's pack has a card for (MIBR GC's infobox shows "MIBR 2018 lightmode.png")."""
+        from . import logos  # noqa: PLC0415 - logos reads this module
+
+        twin = next((k for k, r in bank(desk).items() if k != slug(n) and isinstance(r, dict) and r.get("full")
+                     and r.get("page") == page), "")
+        pack, filed = "", (_file_base(fs[0]) if fs else [])
+        if not twin and filed and filed != _base(page):
+            try:
+                pack = logos.code_of(" ".join(filed), idx) or ""
+            except Exception:  # noqa: BLE001 - its own card, then
+                pack = ""
+        if not (twin or pack):
+            return False
+        _remember(desk, n, row={"page": page, "same": twin} if twin else
+                  {"page": page, "file": fs[0].split(":", 1)[-1], "pack": pack})
+        made.append(code_for_slug(twin) if twin else pack)
+        aliased.add(n)
+        return True
+    for n in [n for n in want if n in found]:
+        if alias(n, *found[n]):
+            del found[n]
     files = [f for _, fs in found.values() for f in fs]
     info: dict[str, dict] = {}
     if files:
@@ -423,8 +465,9 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
             if ii.get("url"):
                 info[str(p.get("title"))] = ii
         info.update({a: info[b] for a, b in hop2.items() if b in info})
-    made: list[str] = []
     for n in want:
+        if n in aliased:
+            continue
         if n not in found:
             if whole:
                 _remember(desk, n, none="its Liquipedia page is another league's team" if n in elsewhere
@@ -438,10 +481,12 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
                                         "name or an old year)", page=page)
             continue
         f = usable[0]
+        if alias(n, page, fs):                      # the same page, banked for a name earlier in this call
+            continue
         raw = client.file(str(info[f]["url"]))
         if raw is None:
             continue
-        variant = (file_parts(f, _base(page)) or {}).get("variant") or ""
+        variant = (file_parts(f, _base(page)) or file_parts(f, _file_base(f)) or {}).get("variant") or ""
         try:
             full, thumb, ground = render(raw, variant)
         except Exception:  # noqa: BLE001 - a file PIL cannot read is no logo
