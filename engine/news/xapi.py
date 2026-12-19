@@ -28,6 +28,10 @@ phase 9 every instance keeps the day's ids in one doc, cursors/xbill, merged in 
 after each step, the day plan around its read), so a restart or a second instance no longer forgets what X billed.
 Usernames the desk has looked up are kept for good (cursors/x "xapi:users"), so an author is paid for once.
 
+Spend guard (phase 9): an XApiKey carries Settings xDailyCapUsd (default $8). Once the day's bill reaches it, get()
+reads nothing (paused: a 402 whose sentence says so) until 00:00 UTC, when the bill starts again at $0. Claude's
+lanes are not touched; the desk's whole-day cap (capUsd) stays as it is.
+
 Limits (rate-limits page, 19 Dec 2026): recent search 450 requests per 15 min per app, 10-100 posts a page,
 512-character queries (self-serve); GET /2/tweets 3,500 and GET /2/users 300 per 15 min. A 429 says when its window
 resets in the x-rate-limit-reset header (unix s; X sends it on every answer): a reset within RETRY_AFTER_MAX_S is
@@ -65,6 +69,8 @@ END_LAG_S = 15                  # end_time must be at least 10 s before the requ
 RATE_WAITS = (1, 2, 4)          # a 429 that clears within seconds is tried again, as news.x does
 RETRY_AFTER_MAX_S = 10.0        # a longer wait (the 15 min window is used up) is answered at once: the sweep stops
 RESET_MARGIN_S = 1.0            # on top of a wait until x-rate-limit-reset (whole seconds; a clock a little behind X's)
+DAILY_CAP_USD = 8.0             # Settings xDailyCapUsd's default (desk/settings.py)
+PAUSED = "X reads paused"       # how the spend guard's sentence starts (news/x.py passes it on as it is)
 BILL_DOC = "xbill"              # cursors/xbill: the day's billed ids, shared by every instance (desk/context.py)
 NAMES_MAX = 4000
 MEDIA_FIELDS = "duration_ms,height,preview_image_url,url,variants,width"
@@ -107,9 +113,16 @@ _now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)   # noqa: E731
 
 class XApiKey(str):
     """A bearer token for api.x.com. news/x.py and desk/clips.py hand the key they are given to news.x._get, which
-    sends an XApiKey's reads here and any other key's to twitterapi.io."""
+    sends an XApiKey's reads here and any other key's to twitterapi.io. cap_usd: Settings xDailyCapUsd (None: no
+    guard), the most the day's X bill may reach before reads pause."""
 
     provider = "xapi"
+    cap_usd: float | None = None
+
+    def __new__(cls, value: str, cap_usd: float | None = None) -> "XApiKey":
+        key = super().__new__(cls, value)
+        key.cap_usd = cap_usd
+        return key
 
 
 # ── what the desk has met and what X has billed today ──────────────────────────
@@ -290,7 +303,7 @@ def reset() -> None:
     _synced["grew"] = 0
 
 
-# ── the day's bill across instances ────────────────────────────────────────────
+# ── the day's bill across instances, and the spend guard ──────────────────────
 _synced: dict[str, int] = {"grew": 0}       # LEDGER.grew when this process last synced cursors/xbill
 
 
@@ -316,6 +329,27 @@ def bill_changed() -> bool:
 def bill_synced(mark: int) -> None:
     """A sync stored or found everything LEDGER held when its grew was mark."""
     _synced["grew"] = mark
+
+
+def paused(cap_usd: Any, now: datetime | None = None) -> str:
+    """The spend guard's sentence once the X bill of the UTC day has reached cap_usd (Settings xDailyCapUsd), else
+    "". None never pauses; 0 pauses every read. At 00:00 UTC the day's bill starts again at $0, and reads with it."""
+    if cap_usd is None or isinstance(cap_usd, bool):
+        return ""
+    try:
+        cap = float(cap_usd)
+    except (TypeError, ValueError):
+        return ""
+    spent = LEDGER.spent(now or _now())
+    if spent < cap:
+        return ""
+    return (f"{PAUSED}: X's bill today (UTC) is ${spent:.2f}, at the xDailyCapUsd cap of ${cap:.2f}; "
+            "X reads resume at 00:00 UTC")
+
+
+def paused_for(api_key: Any) -> str:
+    """paused() for the cap an XApiKey carries; "" for any other key."""
+    return paused(api_key.cap_usd) if isinstance(api_key, XApiKey) else ""
 
 
 def usd_of(data: Any) -> float | None:
@@ -779,13 +813,18 @@ def _search(http: _Http, params: dict[str, Any], purpose: str = "full", author: 
 
 
 def get(kind: str, token: str, params: dict[str, Any], timeout: float, *, waits_503: tuple[float, ...] = (5, 10),
-        pace: Callable[[], None] | None = None, sleep: Callable[[float], None] | None = None
-        ) -> tuple[int | None, Any, str]:
+        pace: Callable[[], None] | None = None, sleep: Callable[[float], None] | None = None,
+        cap_usd: float | None = None) -> tuple[int | None, Any, str]:
     """(status, json in twitterapi.io's shape, error) for one of news.x's reads:
     "search"       {query, queryType, cursor} as twitterapi.io's advanced search takes them
     "tweets"       {tweet_ids: "1,2,3"}; "_light": counts only (the clip views: no quoted posts, no usernames)
     "last_tweets"  {userName, count, "_since": unix s}: the account's own posts, newest first, no replies or retweets
-    An error answer's json is X's problem body; a failed full read's is {"_usd": what it billed}."""
+    An error answer's json is X's problem body; a failed full read's is {"_usd": what it billed}. cap_usd: the
+    spend guard (Settings xDailyCapUsd): once the day's bill has reached it, nothing is read and the answer is a 402
+    whose sentence starts with PAUSED."""
+    stop = paused(cap_usd)
+    if stop:
+        return 402, None, stop
     http = _Http(token, timeout, waits_503, pace or (lambda: None), sleep or time.sleep)
     if kind == "search":
         return _search(http, params)

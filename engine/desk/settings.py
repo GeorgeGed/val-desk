@@ -109,6 +109,11 @@ DESK_DEFAULTS: dict[str, Any] = {
     # newsMaxAgeHours says, then newsMaxAgeHours alone again. For the first day on the X API, when the sweep reads
     # the outage back (up to 24 h, news/x.py CATCHUP_MAX_S) and a 12 h limit would skip most of it as stale.
     "newsCatchupUntil": "",
+    # Intake phase 9 (19 Dec 2026): the X spend guard. Once X's bill for the UTC day (news/xapi.py Ledger: each post
+    # and user once a UTC day, kept by every instance in cursors/xbill) reaches xDailyCapUsd, X reads stop for the
+    # rest of the day (the x and clips lanes say so) and resume at 00:00 UTC. Claude's lanes run on; capUsd stays the
+    # desk's cap for everything. 0 stops X reads.
+    "xDailyCapUsd": 8.0,
 }
 CATCHUP_HOURS = 24.0
 CATCHUP_MAX_AHEAD = timedelta(days=7)
@@ -131,8 +136,9 @@ RANGES: dict[str, tuple[float, float]] = {
     "xFullMinutes": (2, 30),
     "clipMinViews": (0, 900_000),
     "clipTopN": (0, 50),
+    "xDailyCapUsd": (0, 50),             # $50 = 10,000 posts: cursors/xbill stays far under a Firestore doc's 1 MiB
 }
-FLOAT_KEYS = {"capUsd"}
+FLOAT_KEYS = {"capUsd", "xDailyCapUsd"}
 ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"},
          "xProvider": {"auto", "xapi", "twitterapi"}}
 STRING_KEYS = {"triageModel", "draftModel", "accountHandle"}

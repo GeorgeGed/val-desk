@@ -104,11 +104,18 @@ class Desk:
         return "X_BEARER_TOKEN"
 
     def x_key(self, settings: dict[str, Any] | None = None) -> str:
-        """The key news/x.py and desk/clips.py read X with: an XApiKey for the X API (news/xapi.py), the plain key
-        for twitterapi.io, "" when the chosen one is not set."""
+        """The key news/x.py and desk/clips.py read X with: an XApiKey for the X API (news/xapi.py), carrying
+        Settings xDailyCapUsd (the spend guard), the plain key for twitterapi.io, "" when the chosen one is not set."""
+        settings = settings if settings is not None else self.settings()
         name = self.x_key_name(settings)
         value = self.key(name)
-        return (XApiKey(value) if name == "X_BEARER_TOKEN" else value) if value else ""
+        if not value:
+            return ""
+        if name != "X_BEARER_TOKEN":
+            return value
+        cap = settings.get("xDailyCapUsd")
+        return XApiKey(value, cap_usd=float(cap) if isinstance(cap, (int, float)) and not isinstance(cap, bool)
+                       else xapi.DAILY_CAP_USD)
 
     def sync_x_bill(self, force: bool = True) -> dict[str, Any]:
         """Share the day's X bill with every instance (intake phase 9): lay the ids cursors/xbill keeps under this

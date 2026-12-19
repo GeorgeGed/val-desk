@@ -791,3 +791,79 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - Open: no real 429 has been seen yet. A 429 is read by its Retry-After header or the body's `retry_after`, which
     come from the docs, not from `x-rate-limit-reset`. Without either it waits 1, 2 and 4 s, then stops the sweep
     and keeps every watermark.
+
+## Phase 9 (19 Dec): links written out, one X bill for every instance, the 429 reset, the X spend guard
+
+- **t.co links written out** (`news/xapi.py` `expand_links`, `_legacy`). The full reads have asked for `entities`
+  since phase 7; the account read (the day plan) now does too. A field costs nothing: X bills each post and user an
+  answer returns (the canary asked for entities and was billed $0.005 a post and $0.010 a user).
+  - Each t.co link in a post's words becomes the address X gives for it, in place. A link X gives no address for
+    stays. A long post takes its links from its note.
+  - The links X adds for photos and videos are taken out (a `media_key`, pic.x.com, or `.../photo/N` and
+    `.../video/N`, another post's video shown again included): the media come with the post. They were in the text
+    until now: 319 of the 548 X posts of 18 Dec (twitterapi.io) and 126 of the 185 since the switch carried media
+    and a t.co. A post whose only words are its photos' link keeps its text, so its quote still reads as one
+    (RaGe1030's quote of VALORANTLeaksEN, 16 Dec).
+  - Where the links led, in the 124 stored X posts of 15-19 Dec that reached triage (161 links, resolved one a
+    second): 48 photos and videos, thespike.gg 21, YouTube 18, twitch.tv 16, X posts 10, valorant4jp.com 7,
+    sheepesports.com 6, valorantesports.com 5, lionesports.com, valorantnews.jp and e-sportsgg.com 4 each, 18 others.
+    No reddit.com and no vlr.gg link.
+  - Replay of those 124 posts through `relays_report` (triage's cap on signal and discovery accounts, and gate 20):
+    28 now relay a report. 27 are trusted reporters, whose tier needs none; the other is VCTCNPosting's joke about
+    mevius (rejected, NONE). No verdict changes. ari's two leads (Weibo and BABYBAY; qpert to Weibo as assistant
+    coach) link lionesports.com, which `_NEWS_SITE` does not list (discovery's `NEWS_HOSTS` does), so they stay leads.
+    Adding it is a gate change in `news/_validate.py`; not made.
+  - The clip join (`relayquote.clip_refs`) now sees a linked X post: VCTCNPosting's 18 Dec post adds
+    `x:2133650632435462502`. A reshared video was already joined by its media id.
+  - A Reddit or forum lead's linked X post (`discovery.primary_item` reads it with `fetch_tweet`) and George's posts
+    on the day plan (his polymarket.com links) now carry their real links.
+  - Watch: the writer's prompt says no links and copycheck refuses one in the tweet. Source texts now carry readable
+    links; no draft test shows one coming through.
+- **One X bill for every instance** (the coordinator's clips_views question).
+  - (a) The views read is billed through the ledger: `desk/clips.py lookup`, `news.x._get`, `xapi.get`, `_answer`,
+    `LEDGER.charge`; the clips_views row carries its figure.
+  - (b) Only the x lane's sweep loaded and stored the bill (cursors/x `xapi:billed`). The clip searches and views, a
+    pasted link (the queue step, before the sweep's load), a Reddit lead's linked post and the day plan billed in
+    memory, kept only when the same instance swept X again. The tick runs intake before clips, so a views read always
+    saw the day's bill; what it billed was lost when the next sweep ran on the other instance (max 2) or after a
+    restart. One clip post read at 16:50 is missing from the stored bill.
+  - (c) Recomputed at 17:24 UTC with per-day dedupe (the stored ids plus the 81 clip posts read since the switch):
+    664 posts and 146 users, $4.780. Stored: 663 posts, $4.775. The meter since the switch: $4.771-4.791 (the
+    morning's twitterapi.io rows are known to the cent). They agree.
+  - clips_views was $0.1296 (n 26) before the switch. The 16:28 read billed $0.175, 35 posts X had not billed that
+    day (the morning ran on twitterapi.io); the 16:50 and 17:10 reads billed $0.000 (n 28, 29). The ~$0.09 a call
+    was the first read spread over two.
+  - Fix: cursors/xbill holds the day's ids for every instance, merged in a transaction (`xapi.merge_bill`,
+    `Desk.sync_x_bill`). The tick reads it before its first step and stores what each step billed after it; the day
+    plan reads it before its read and stores after. A sync after a step that read nothing does nothing; a failed one
+    is tried after the next step. A doc of an earlier day adds nothing, and the ledger's day only moves forward (a
+    tick started at 23:59 reads after midnight). cursors/x `xapi:billed` is read once more on the deploy day, then
+    dropped.
+  - The views lane: the clips lane runs every 10 min and reads views every second run (`REFRESH_EVERY` 20 min less
+    2 min slack: 16:28, 16:50, 17:10). Each read takes the drafts under 48 h old (not skipped or duplicate) and the
+    waiting posts, every read while under 3 h old and about hourly after. Each post is billed once a UTC day, so the
+    first read after 00:00 UTC pays for the set again. Steady cost: the distinct posts read in a UTC day at $0.005,
+    19-76 a day on 15-19 Dec: $0.10-0.38 a day, about $0.25.
+- **The 429 reset** (`xapi._retry_after`, `_problem`). Retry-After first, then the body's `retry_after`, then X's
+  `x-rate-limit-reset` header (unix s, sent on every answer, any case) and 1 s more. A wait up to 10 s is waited for
+  (three times at most); a longer one stops the sweep at once with its watermarks kept, and the error names the
+  reset time from the header. X's real 429 carries no Retry-After, so before this a used-up window cost three
+  retries 1, 2 and 4 s apart.
+- **The X spend guard** (Settings `xDailyCapUsd`, default $8, 0-50; 0 stops X reads). `Desk.x_key` puts it on the
+  XApiKey. Once the day's bill (UTC, as cursors/xbill and this instance know it) reaches it:
+  - `xapi.get` answers 402 "X reads paused: X's bill today (UTC) is $8.02, at the xDailyCapUsd cap of $8.00; X
+    reads resume at 00:00 UTC" without asking X.
+  - The x lane does not start its sweep: every watermark is kept and the lane note is that sentence. A sweep that
+    reaches the cap stops at its next read with the same sentence, not "X lane off".
+  - The clips lane and its views note say it, a pasted link fails with it, a Reddit lead drafts as reported (as when
+    any X read fails), and the day plan keeps the posts it has.
+  - At 00:00 UTC the bill starts at $0 and reads go on. Claude's lanes run on; capUsd stays the desk's whole cap.
+  - It counts the desk's reads only (the canary or a script with the same token is not in it), and one answer can
+    pass it by a page at most (100 posts with their quotes and authors).
+- Tests: `tests/news/test_xapi_links.py` (12), `test_xapi_bill.py` (16), `test_xapi_guard.py` (9); the sweep,
+  canary and account tests in `test_xapi.py` read the links written out, and the restart test goes through
+  cursors/xbill. ari's quoted post in `xapi_news.json` carries its real lionesports.com link.
+- Shared files (line numbers on lane/intake9): `desk/tick.py` 231 (sync before the first step), 256 (after each
+  step), 806-807 (a lane's own note); `desk/context.py` 16, 107-133 (`x_key` cap, `sync_x_bill`); `desk/board.py`
+  14, 153-154, 158 (the day plan); `desk/clips.py` 1156-1159 (paused); `desk/settings.py` 112-116, 139, 141;
+  `news/x.py` 64-66, 471-472, 486, 489, 567-570.

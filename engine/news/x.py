@@ -61,8 +61,9 @@ SINGLES_MAX = 25
 SWEEP_RETRY_TAIL_S = 30.0
 RETRYABLE = {None, 500, 502, 503, 504, 520, 522, 524}
 # A status that stops the sweep at once: every other query would fail the same way. twitterapi.io: 402 out of
-# credits, 410 the service closed (19 Dec 2026). X API: the token (401), the credits or spend cap (402), the app
-# (403), the 15-minute window used up (429 after news/xapi.py's short retries); 410 for good measure.
+# credits, 410 the service closed (19 Dec 2026). X API: the token (401), the credits or spend cap (402; also the
+# desk's own guard, Settings xDailyCapUsd, news/xapi.py paused), the app (403), the 15-minute window used up (429
+# after news/xapi.py's short retries and its wait for a reset within seconds); 410 for good measure.
 STOPS = {402, 410}
 XAPI_STOPS = {401, 402, 403, 410, 429}
 XAPI_KINDS = {SEARCH_URL: "search", TWEETS_URL: "tweets", LAST_TWEETS_URL: "last_tweets"}
@@ -467,6 +468,8 @@ def _is_xapi(api_key: Any) -> bool:
 
 
 def _stop_note(status: int | None, err: str, api_key: Any) -> str:
+    if str(err or "").startswith(xapi.PAUSED):        # the spend guard (xDailyCapUsd): its own sentence says it all
+        return err
     if not _is_xapi(api_key) and status == 402:
         return "402 Credits is not enough — X lane off"
     if not _is_xapi(api_key) and status == 410:
@@ -480,10 +483,10 @@ def _get(url: str, api_key: str, params: dict[str, Any], timeout: float,
          waits_503: tuple[float, ...] = RETRY_WAITS) -> tuple[int | None, Any, str]:
     """(status, json, error). Retries a 429 (too many requests a second) after 1, 2 and 4 s or its
     Retry-After, and a 503 after each of waits_503 (5 s, then 10 s). Never retries a 402.
-    An xapi.XApiKey's read goes to the X API (news/xapi.py), paced the same way."""
+    An xapi.XApiKey's read goes to the X API (news/xapi.py), paced the same way, under the key's spend guard."""
     if _is_xapi(api_key):
         return xapi.get(XAPI_KINDS.get(url, url), str(api_key), params, timeout, waits_503=waits_503, pace=_pace,
-                        sleep=_sleep)
+                        sleep=_sleep, cap_usd=getattr(api_key, "cap_usd", None))
     waits = list(waits_503)
     rate_waits = list(RATE_WAITS)
     while True:
@@ -561,6 +564,10 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     xa = _is_xapi(api_key)
     if xa:
         xapi.restore(out_cursors, now)
+        pause = xapi.paused_for(api_key)
+        if pause:                                     # X's bill is at xDailyCapUsd: nothing read, every watermark kept
+            result["note"] = pause + "."              # type: ignore[typeddict-unknown-key]
+            return result
     by_handle = {str(s["handle"]).lower(): s for s in chosen}
     fast_set = {str(s["handle"]).lower() for s in fast_sources(chosen)} if full else set(by_handle)
     official = {h for h, s in every.items() if s.get("tier") == "official"} if xa else None

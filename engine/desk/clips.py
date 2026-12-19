@@ -1153,6 +1153,10 @@ def run(tick: Any) -> None:
     if not x_key or not claude_key:
         tick.lanes[LANE] = f"Off: {desk.x_key_name(settings) if not x_key else 'ANTHROPIC_API_KEY'} is not set."
         return
+    pause = news_xapi.paused_for(x_key)
+    if pause:                                    # X's bill is at xDailyCapUsd: no searches, no views until 00:00 UTC
+        tick.lanes[LANE] = tick.lanes["clips_views"] = pause + "."
+        return
     tick.check_cap()
 
     searches, discover = plan(settings, state, now, backfill_s)

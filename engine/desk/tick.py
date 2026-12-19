@@ -803,6 +803,8 @@ class Tick:
         stats = [s for s in res.get("stats") or [] if isinstance(s, dict) and s.get("key")]
         bad = sum(1 for s in stats if not s.get("ok", True))
         self.lanes[lane] = f"{len(items)} items from {len(stats)} checks" + (f", {bad} failed" if bad else "") + "."
+        if res.get("note"):                      # a lane that read nothing on purpose (the X spend guard) says why
+            self.lanes[lane] = str(res["note"])
         return items, stats
 
     def _store_items(self, items: list[dict], stats: list[dict]) -> None:
