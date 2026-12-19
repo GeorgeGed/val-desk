@@ -57,7 +57,7 @@ AD_ID = "2097975585418924536"         # valohabercisi quoting his own giveaway: 
 RT_ID = "2097915976407040297"         # a retweet: dropped at intake
 REPLY_ID = "2097904499377516840"      # a reply from a non-official account: dropped at intake
 VLR_STALE = "https://www.vlr.gg/755249/pcific-to-part-ways-with-assistant-coach-zaes"
-TWEET = "NEW 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+TWEET = "NEW 🚨: FNATIC 🇬🇧 are reportedly set to part ways with Veqaj 🇫🇷\n\n[@valohabercisi]"
 MARKET_LINE = "Predict roster moves: polymarket.com/esports/valorant/props"
 EMPTY_RSS = ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>feed</title>'
              '<link>https://example.invalid/</link></channel></rss>')

@@ -15,7 +15,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-from ._resolve import opener_for, opener_of, resolve
+from ._resolve import is_relay, opener_for, opener_of, resolve
 from ._text import has_word, norm_event, norm_flags
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
@@ -142,7 +142,8 @@ def _label(certainty: str, is_leak: bool, rumour: bool, suggested: str) -> str:
 
 
 def _pre_inputs(verdict: Verdict | None, *, text: str, idx: RosterIndex, tier: str | None, lane: str | None,
-                source_key: str | None, author: str | None, speaker_team: str | None) -> dict[str, Any]:
+                source_key: str | None, author: str | None, speaker_team: str | None,
+                aggregators: list[str] | None = None) -> dict[str, Any]:
     """opener / names_with_flags / attribution worked out from the triage verdict, before the call."""
     if not verdict:
         return {"opener": "", "names_with_flags": [], "attribution_line": ""}
@@ -150,7 +151,7 @@ def _pre_inputs(verdict: Verdict | None, *, text: str, idx: RosterIndex, tier: s
     team = next((s["name"] for s in verdict.get("subjects") or [] if s.get("kind") == "team"), None)
     pre = resolve({"kind": verdict.get("kind"), "person": person, "team": team, "is_leak": False}, body=text, idx=idx,
                   certainty=verdict.get("certainty") or "reported", tier=tier, lane=lane, source_key=source_key,
-                  author=author, speaker_team=speaker_team, credited=[], background_names=[])
+                  author=author, speaker_team=speaker_team, credited=[], background_names=[], aggregators=aggregators)
     names = pre["names_with_flags"] if pre["outcome"] == "continue" else []
     return {"opener": pre["opener"], "names_with_flags": names, "attribution_line": pre["attribution_line"]}
 
@@ -245,11 +246,12 @@ def gate_event(ev: dict[str, Any], item: RawItem, *, idx: RosterIndex, cfg: Desk
     certainty = chk.get("certainty") or ev2.get("certainty") or "reported"
     kind = str(ev2.get("kind") or fallback_kind or "NONE")
     credited = list(chk.get("credited_sources") or [])
+    aggregators = list(cfg.get("trusted_aggregators") or [])
     res = None
     if not hold:
         res = resolve(ev2, body=text, idx=idx, certainty=certainty, tier=tier, lane=lane, source_key=source_key,
                       author=author, speaker_team=speaker_team, credited=credited,
-                      background_names=chk.get("background_names") or [])
+                      background_names=chk.get("background_names") or [], aggregators=aggregators)
         if res["outcome"] != "continue":
             hold = res["reason"]
         else:
@@ -265,7 +267,7 @@ def gate_event(ev: dict[str, Any], item: RawItem, *, idx: RosterIndex, cfg: Desk
                        opener=opener, names_with_flags=names, attribution_line=attribution,
                        extra_names_with_flags=extras, event=ev2, resolved=rsv,
                        background_names=chk.get("background_names") or [], speaker=speaker or "", title=title,
-                       tier=tier, lane=lane, source_key=source_key)
+                       tier=tier, lane=lane, source_key=source_key, aggregators=aggregators)
     return {"chk": chk, "res": res, "hold": hold, "checks": checks, "event": ev2, "certainty": certainty,
             "kind": kind, "credited": credited, "opener": opener, "names_with_flags": names,
             "attribution_line": attribution, "extras": extras, "subjects": subjects, "resolved": rsv,
@@ -293,8 +295,9 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     author = item.get("author") or ""
     speaker = src.get("speaker") or None
     speaker_team = src.get("speaker_team") or None
+    aggregators = list(cfg.get("trusted_aggregators") or [])
     pre = _pre_inputs(verdict, text=text, idx=idx, tier=tier, lane=lane, source_key=source_key, author=author,
-                      speaker_team=speaker_team)
+                      speaker_team=speaker_team, aggregators=aggregators)
     v_person = next((s["name"] for s in (verdict or {}).get("subjects") or [] if s.get("kind") == "person"), None)
     payload: dict[str, Any] = {
         "source": "@" + author if lane == "x" and author else (src.get("handle") or author or source_key),
@@ -306,6 +309,8 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         "self_post": bool(speaker and v_person and str(speaker).lower() == str(v_person).lower()),
         "banned_phrases": [],
     }
+    if is_relay(author, aggregators):
+        payload["source_role"] = "relay"
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
     people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
@@ -368,6 +373,8 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
             "background": chk.get("background"), "extra_names_with_flags": extras,
             "source_text": text.strip(), "banned_phrases": banned, "previous_tweet": fixed, "problems": problems,
         }
+        if payload.get("source_role"):
+            rewrite_payload["source_role"] = payload["source_role"]
         if people:
             rewrite_payload.update(people=people, people_note=people_note(verdict))
         re_ans = _call(api_key, budget, spend, errors, purpose, model=model, system=DRAFT_SYSTEM,
@@ -477,6 +484,9 @@ def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex
                                           "other_teams", "game_subject", "is_leak") if k in ev},
         "background": ev.get("background"), "source_text": "\n".join([title or "", body]).strip(),
     }
+    aggregators = list(cfg.get("trusted_aggregators") or [])
+    if is_relay(item.get("author"), aggregators):
+        payload["source_role"] = "relay"
     budget = _Budget(cfg)
     out = _call(api_key, budget, spend, errors, "alts", model=cfg.get("draft_model") or "claude-sonnet-5-5",
                 system=DRAFT_SYSTEM, user=json.dumps(payload, ensure_ascii=False), tool=ALTS_TOOL, max_tokens=2500)
@@ -490,7 +500,7 @@ def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex
             poster=str(item.get("author") or ""), post_text=body, account_handle=str(cfg.get("account_handle") or ""),
             opener=opener or None, names_with_flags=names, attribution_line=attribution,
             extra_names_with_flags=list(ev.get("extra_names_with_flags") or []), event=ev,
-            background_names=list(ev.get("background_names") or []), title=title)
+            background_names=list(ev.get("background_names") or []), title=title, aggregators=aggregators)
         fixed = fixed.strip()
         if problems:
             errors.append({"source": "claude", "error": "alts: dropped one caption: " + "; ".join(problems)})

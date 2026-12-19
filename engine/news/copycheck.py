@@ -4,14 +4,20 @@ Automatic fixes (safe, noted): bullets become their own lines (withoutBullets), 
 roster row, no background name and no flag written in the post gave is stripped (the live "copy flies
 <flag>" rule; George: strip it, never drop the story), and a retired opener ("SOURCES 🚨:" and the like)
 becomes "NEW 🚨:" (round 2). Everything else is a hard problem that the one rewrite must fix. Unlike n8n, every failing check is listed (in check order), so the rewrite sees all.
+
+George's house style (19 Dec 2026, from his @PolymarketVAL posts against the drafts he copied) is applied
+the same way, by house_style: one sentence per line with a blank line between, no full stop on the headline,
+a lineup kept as one tight block of names, "reportedly" said once (never on a confirmed story, never as
+"reportedly says" on a statement), money and counts short ($96M), "Kickoff", and the credit line the desk
+worked out (removed, replaced or added at the end).
 """
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Iterable
 
 from ._jsre import js, js_escape, js_len
-from ._resolve import RETIRED_OPENER, attribution_for, opener_for, with_opener
+from ._resolve import RETIRED_OPENER, attribution_for, is_relay, opener_for, with_opener
 from ._text import ANY_FLAG, norm_copy
 from .types import RosterIndex, Subject
 
@@ -51,22 +57,148 @@ _TRAILING_FLAGS = js("\\s*[\\u{1F1E6}-\\u{1F1FF}\\s]+$", "u")
 _FIRST_PERSON = js("(?:^|[^\\p{L}\\p{N}'’])(I|I['’]m|I['’]ve|I['’]ll|I['’]d|[Mm]e|[Mm]y|[Mm]ine|[Mm]yself|[Ww]e|[Ww]e['’]re|[Ww]e['’]ve|[Ww]e['’]ll|[Oo]ur|[Oo]urs|us)(?=$|[^\\p{L}\\p{N}'’])", "u")
 _BULLET = re.compile("^\\s*[•‣◦⁃∙*]\\s*")
 _DASH_BULLET = re.compile(r"^\s*-\s+")
+_LIST_RUN = 3          # this many name lines in a row, with no blank line between them, are one lineup block
 
 
-def without_bullets(tweet: str) -> str:
+def is_name_line(line: str) -> bool:
+    """A lineup entry as George writes them: "Derke 🇫🇮", "🇵🇱 kamo", "JoshRT 🇺🇸 Head Coach",
+    "Gentle Mates 🇫🇷 BEAT BBL 🇹🇷" (a flag, at most four words, no sentence punctuation at the end)."""
+    s = str(line or "").strip()
+    if not s or len(s) > 48 or not ANY_FLAG.search(s) or s[-1] in ".!?:;," or s.startswith(("[", "NEW 🚨", "LEAK 🚨")):
+        return False
+    return 1 <= len(ANY_FLAG.sub(" ", s).split()) <= 4
+
+
+def without_bullets(tweet: str, keep_lists: bool = False) -> str:
+    """Every line without its bullet, a blank line between lines. keep_lists: a lineup (three or more name lines
+    in a row with no blank line between them) stays one block, one name per line, as George posts rosters, and so
+    does the staff block after it ("Sunshine 🇨🇳 Head Coach" / "ED101 🇨🇳 Staff")."""
     lines = [_DASH_BULLET.sub("", _BULLET.sub("", ln, count=1), count=1).rstrip() for ln in str(tweet or "").split("\n")]
+    tight = [False] * len(lines)
+    if keep_lists:
+        i, lineup = 0, False
+        while i < len(lines):
+            j = i
+            while j < len(lines) and is_name_line(lines[j]):
+                j += 1
+            if j - i >= _LIST_RUN or (lineup and j - i >= 2):
+                lineup = True
+                for k in range(i + 1, j):
+                    tight[k] = True          # no blank line before it: it follows a name of the same block
+            i = max(j, i + 1)
     out: list[str] = []
-    for line in lines:
+    for n, line in enumerate(lines):
         if not line.strip():
             if out and out[-1] != "":
                 out.append("")
             continue
-        if out and out[-1] != "":
+        if out and out[-1] != "" and not tight[n]:
             out.append("")
         out.append(line)
     while out and out[-1] == "":
         out.pop()
     return "\n".join(out)
+
+
+# ── house style ─────────────────────────────────────────────────────────────
+SOURCE_LINE = re.compile(r"^\[[^\[\]\n]+\]$")              # page/src/core.js SOURCE_LINE: the credit line
+_QUOTED = re.compile("\"[^\"\\n]*\"|“[^”\\n]*”")
+# A sentence ends at . ! or ? (and any closing quote) before a space and a capital, a digit or an opening quote.
+_SENTENCE_END = re.compile("([.!?]+)([\"”’)]*)(\\s+)(?=[\"“A-Z0-9À-ÖØ-Þ])")
+_ABBREV = re.compile(r"(?:\b(?:[Vv]s|Mrs?|Ms|Dr|St|Jr|Sr|No|Inc|Ltd|Co|Corp|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec"
+                     r"|approx|etc|e\.g|i\.e|U\.S|U\.K)|(?:^|[\s(])[A-Z])$")
+# What someone said on the record is a fact about what they said: "says", never "reportedly says" (George,
+# 15-16 Dec: cortezia, tkzin, Sacy). Only these verbs: "reportedly told teammates" or "reportedly wants" is hearsay.
+_REPORTEDLY_SAYS = re.compile(r"\breportedly\s+(says|said|explains|explained|adds|added|admits|admitted|reveals|revealed|"
+                              r"claims|claimed)\b", re.I)
+_KICK_OFF = re.compile(r"\bKick-[Oo]ff\b")
+_MONEY = re.compile(r"([$£€]?\d+(?:\.\d+)?)\s+(million|billion)\b", re.I)
+# Words that make a relay account's post a report rather than a relayed fact (a team's announcement, a result,
+# a qualification, an award): with any of them, or a question in its first line ("TEX CONTRACT CUT SHORT?"), the
+# copy must still read as reported. The question a relay ends on ("Thoughts?") asks the reader, not the news.
+_POST_REPORTING = js("\\b(sources?|reportedly|reports?|reported|reporting|per|understands?|according to|set to|expected to|"
+                     "rumou?rs?|rumou?red|leak\\w*|datamin\\w*|could|might|may|talks|verbal\\w*|negotiat\\w*|close to|"
+                     "nearing|linked|insiders?|allegedly|hearing|tipped|likely|possibl\\w*|potential\\w*|speculat\\w*)\\b", "i")
+# Words that make a statement hearsay rather than something said on the record.
+_POST_HEARSAY = js("\\b(sources?|reportedly|allegedly|rumou?rs?|rumou?red|insiders?|understands?|hearing|leak\\w*|"
+                   "behind closed doors|privately)\\b", "i")
+
+
+_OTHER_POSTS = re.compile(r"\n\n(?:Quoting @|Later post by @)")
+
+
+def own_words(text: str) -> str:
+    """The poster's own words: a quoted post or a later post added to the item is someone else's."""
+    return _OTHER_POSTS.split(str(text or ""))[0]
+
+
+def post_reports(text: str) -> bool:
+    """The post itself words its news as a report (see _POST_REPORTING)."""
+    first = next((ln for ln in str(text or "").split("\n") if ln.strip()), "")
+    return bool(_POST_REPORTING.search(str(text or ""))) or "?" in first
+
+
+def sentences(line: str) -> list[str]:
+    """One line cut into its sentences. Never inside quotation marks, after "...", or after an abbreviation
+    such as "vs." or an initial; a sentence that starts lower case (a handle) stays with the one before."""
+    spans = [m.span() for m in _QUOTED.finditer(line)]
+    out: list[str] = []
+    start = 0
+    for m in _SENTENCE_END.finditer(line):
+        punct, cut = m.group(1), m.end(2)
+        if punct.startswith(".."):
+            continue
+        if any(s < cut < e for s, e in spans):
+            continue
+        if punct == "." and _ABBREV.search(line[start:m.start(1)]):
+            continue
+        piece = line[start:cut].strip()
+        if piece:
+            out.append(piece)
+        start = m.end()
+    rest = line[start:].strip()
+    if rest:
+        out.append(rest)
+    return out or [line.strip()]
+
+
+def house_style(tweet: str, *, attribution_line: str, on_record: bool) -> tuple[str, list[str]]:
+    """George's layout and wording on a draft (the automatic part; the prompt asks for the rest). Returns the
+    text and notes on the changes he would want to know about (credits and hedges, not the layout)."""
+    notes: list[str] = []
+    text = str(tweet or "")
+    if on_record:
+        text, n = _REPORTEDLY_SAYS.subn(lambda m: m.group(1), text)
+        if n:
+            notes.append('"reportedly" cut before what was said on the record')
+    text = _KICK_OFF.sub("Kickoff", text)
+    text = _MONEY.sub(lambda m: m.group(1) + ("M" if m.group(2).lower() == "million" else "B"), text)
+
+    body: list[str] = []
+    for ln in text.split("\n"):
+        s = ln.strip()
+        if attribution_line and s != attribution_line and s.endswith(" " + attribution_line):
+            s = s[: -len(attribution_line)].rstrip()        # the credit goes on a line of its own, at the end
+        if not s or SOURCE_LINE.match(s) or is_name_line(s):
+            body.append(s)
+        else:
+            body.extend(sentences(s))
+    filled = [i for i, ln in enumerate(body) if ln]
+    last = body[filled[-1]] if filled else ""
+    if last and SOURCE_LINE.match(last) and last != attribution_line:
+        del body[filled[-1]]
+        notes.append(f"credit line {last} removed" if not attribution_line
+                     else f"credit line {last} replaced by {attribution_line}")
+    if attribution_line:
+        filled = [ln for ln in body if ln]
+        if not filled or filled[-1] != attribution_line or filled.count(attribution_line) > 1:
+            body = [ln for ln in body if ln != attribution_line] + ["", attribution_line]
+    rows = without_bullets("\n".join(body), keep_lists=True).split("\n")
+    head = rows[0] if rows else ""
+    if (head.endswith(".") and not head.endswith("..") and not SOURCE_LINE.match(head)
+            and not _ABBREV.search(head[:-1])):
+        rows[0] = head[:-1].rstrip()                      # the headline has no full stop
+    return "\n".join(rows), notes
 
 
 def first_person_word(tweet: str) -> str | None:
@@ -130,7 +262,8 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
                attribution_line: str | None = None, extra_names_with_flags: list[str] | None = None,
                event: dict[str, Any] | None = None, resolved: dict[str, Any] | None = None,
                background_names: list[str] | None = None, speaker: str = "", title: str = "",
-               tier: str | None = None, lane: str | None = "x", source_key: str | None = None
+               tier: str | None = None, lane: str | None = "x", source_key: str | None = None,
+               aggregators: Iterable[str] | None = None
                ) -> tuple[str, list[str], list[str]]:
     """(text after safe automatic fixes, notes on what was fixed, hard problems a rewrite must fix)."""
     ev = dict(event or {})
@@ -143,12 +276,21 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
         names_with_flags = default_names(subjects)
     if attribution_line is None:
         attribution_line = attribution_for(certainty=certainty, tier=tier, credited=credited, lane=lane,
-                                           source_key=source_key, author=poster)
+                                           source_key=source_key, author=poster, kind=kind, is_leak=is_leak,
+                                           aggregators=aggregators)
     extras = list(extra_names_with_flags or [])
     notes: list[str] = []
     problems: list[str] = []
+    source_words = "\n".join(t for t in (title or "", post_text or "") if t.strip())
+    # A relay account passing on a fact (a team's own announcement, a result, a qualification, an award) and
+    # what someone said on the record are written as fact: George cut "reportedly" from both (AQG, kozzy, Sacy).
+    relay_fact = (is_relay(poster, aggregators) and not [c for c in credited if not is_relay(c, aggregators)]
+                  and not post_reports(source_words))
+    # Only the poster's own words decide it: cortezia's interview (draft 310) quoted an older post where he was
+    # "rumored" to join LOUD; George posted "cortezia said".
+    on_record = kind == "STATEMENT" and not _POST_HEARSAY.search("\n".join([title or "", own_words(post_text)]))
 
-    fixed = without_bullets(caption)
+    fixed = without_bullets(caption, keep_lists=True)
     if any(_BULLET.match(ln) or _DASH_BULLET.match(ln) for ln in str(caption or "").split("\n")):
         notes.append("bullets removed: each detail on its own line")
     allowed = {f for nf in names_with_flags + extras for f in ANY_FLAG.findall(nf)}
@@ -160,6 +302,8 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     if retired and opener == "NEW 🚨:":
         fixed = with_opener(fixed.lstrip(), opener)
         notes.append(f'opener "{retired.group(0).strip()}" replaced by "{opener}"')
+    fixed, style_notes = house_style(fixed, attribution_line=attribution_line, on_record=on_record)
+    notes += style_notes
     tweet = fixed.strip()
 
     _ = idx  # names come in resolved; the index is kept in the signature for callers without them
@@ -188,10 +332,14 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
         problems.append(f'copy is written in the first person: "{fp}"')
     # 9-12
     game_announcement = kind == "GAME_UPDATE" and not is_leak
-    if certainty == "reported" and not game_announcement and not _REPORTED_WORDS.search(tweet):
+    if (certainty == "reported" and not game_announcement and not relay_fact and not on_record
+            and not _REPORTED_WORDS.search(tweet)):
         problems.append("reported story is worded as confirmed")
-    if certainty == "confirmed" and _HEDGED.search(tweet):
+    headline = next((ln for ln in tweet.split("\n") if ln.strip()), "")
+    if certainty == "confirmed" and _HEDGED.search(headline):
         # Draft 180 (14 Dec 2026): RRQ's own announcement went out "reportedly" (round 2: confirmed is fact).
+        # A later line may still hedge a part the announcement does not confirm: George kept crazyguy's
+        # confirmed exit with "is reportedly joining GAM Esports" (25 Nov).
         problems.append("confirmed story is worded as reported")
     evidence = " ".join([str(ev.get("evidence_quote") or ""), str(ev.get("action") or "")])
     conditional = bool(_IF.search(evidence) or _MAYBE.search(evidence) or _SPECULATIVE.search(evidence))

@@ -12,7 +12,7 @@ from tests.news.conftest import VEQAJ_EVENT, VEQAJ_POST, FakeClaude, FakeRespons
 NOW = datetime(2026, 9, 13, 15, 0, tzinfo=timezone.utc)
 CFG = {"draft_model": "claude-sonnet-5-5", "cap_usd": 5.0, "spent_today": 0.0, "draft_min_score": 55,
        "blocked": [], "account_handle": "PolymarketVAL"}
-GOOD = "NEW 🚨: FNATIC 🇪🇺 have moved Veqaj 🇫🇷 to their inactive roster."
+GOOD = "NEW 🚨: FNATIC 🇪🇺 have moved Veqaj 🇫🇷 to their inactive roster"   # house style: no full stop
 FNC_SRC = {"key": "x:FNATIC", "kind": "x", "handle": "FNATIC", "tier": "official"}
 FNC_ITEM = {"key": "x:2001", "lane": "x", "source_key": "x:FNATIC", "author": "FNATIC",
             "url": "https://x.com/FNATIC/status/2001", "text": "FNATIC: " + VEQAJ_POST,
@@ -74,7 +74,7 @@ def test_one_rewrite_with_the_problems_and_banned_phrases(monkeypatch, n8n_idx):
     copy, spend, errors = run(monkeypatch, n8n_idx, fake)
     assert fake.tools() == ["draft_story", "rewrite_copy"]
     sent = fake.calls[1]["user"]
-    assert sent["previous_tweet"] == lifted and any("first person" in p for p in sent["problems"])
+    assert sent["previous_tweet"] == lifted.rstrip(".") and any("first person" in p for p in sent["problems"])
     assert sent["banned_phrases"][0] == "we" and "we have decided to move him to the" in sent["banned_phrases"]
     assert copy["caption"] == GOOD and copy["hold_reason"] == ""
     assert copy["checks"][0].startswith("rewritten once: copy is written in the first person")
@@ -82,7 +82,7 @@ def test_one_rewrite_with_the_problems_and_banned_phrases(monkeypatch, n8n_idx):
 
 
 def test_still_failing_after_one_rewrite_is_held_not_dropped(monkeypatch, n8n_idx):
-    bad = "NEW 🚨: FNATIC have moved Veqaj to their inactive roster."
+    bad = "NEW 🚨: FNATIC have moved Veqaj to their inactive roster"
     fake = FakeClaude(draft_story=[answer(bad)], rewrite_copy=[{"tweet": bad, "card_kicker": "", "card_subject": "",
                                                                  "card_verdict": "", "headline": "", "title": ""}])
     copy, _spend, _errors = run(monkeypatch, n8n_idx, fake)
@@ -130,7 +130,7 @@ def test_reported_story_from_a_trusted_desk(monkeypatch, n8n_idx):
     assert copy["certainty"] == "reported" and copy["label"] == "REPORT"
     assert copy["event"]["opener"] == "NEW 🚨:"
     assert copy["source_reply"] == "[@valohabercisi]"
-    assert copy["caption"] == "NEW 🚨: FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+    assert copy["caption"] == "NEW 🚨: FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷\n\n[@valohabercisi]"
     assert 'opener "SOURCES 🚨:" replaced by "NEW 🚨:"' in copy["checks"]
 
 
@@ -148,7 +148,7 @@ def test_redraw_with_a_note_and_the_cap(monkeypatch, n8n_idx):
 def test_alternative_captions_pass_the_same_checks(monkeypatch, n8n_idx):
     fake = FakeClaude(draft_story=[answer()])
     copy, _, _ = run(monkeypatch, n8n_idx, fake)
-    alt_ok = "NEW 🚨: Veqaj 🇫🇷 has been moved to the inactive roster by FNATIC 🇪🇺."
+    alt_ok = "NEW 🚨: Veqaj 🇫🇷 has been moved to the inactive roster by FNATIC 🇪🇺"
     fake = FakeClaude(alternative_captions=[{"captions": [alt_ok, "NEW 🚨: Veqaj moves to inactive."]}])
     monkeypatch.setattr(requests, "post", fake)
     alts, spend, errors = draft.write_alts("k", copy, FNC_ITEM, idx=n8n_idx, cfg=CFG)
@@ -169,7 +169,7 @@ FF_ITEM = {"key": "x:2132233956409881012", "lane": "x", "source_key": "x:2COX1NU
 FF_VERDICT = {"key": FF_ITEM["key"], "is_news": True, "reject_reason": "none", "category": "roster",
               "kind": "SIGNING", "certainty": "reported", "rumor": False, "score": 60, "reason": "roster pickup",
               "subjects": [{"kind": "person", "name": "baha"}, {"kind": "team", "name": "Fire Flux"}]}
-FF_TWEET = ("NEW 🚨: Fire Flux 🇹🇷 have reportedly signed the REIGNITED roster for the TESFED Turkey Cup.\n\n"
+FF_TWEET = ("NEW 🚨: Fire Flux 🇹🇷 have reportedly signed the REIGNITED roster for the TESFED Turkey Cup\n\n"
             "The roster is baha 🇹🇷, deminatiX 🇹🇷, dRKY 🇹🇷, Nyanist 🇹🇷 and b0nasera 🇹🇷, with Gen1us 🇹🇷 as "
             "head coach.\n\n[@2COX1NUT]")
 
