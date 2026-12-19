@@ -82,13 +82,13 @@ def test_one_rewrite_with_the_problems_and_banned_phrases(monkeypatch, n8n_idx):
 
 
 def test_still_failing_after_one_rewrite_is_held_not_dropped(monkeypatch, n8n_idx):
-    bad = "NEW 🚨: FNATIC have moved Veqaj to their inactive roster"
+    bad = "NEW 🚨: FNATIC 🇪🇺 have moved Veqaj 🇫🇷 to their inactive roster — for now"
     fake = FakeClaude(draft_story=[answer(bad)], rewrite_copy=[{"tweet": bad, "card_kicker": "", "card_subject": "",
                                                                  "card_verdict": "", "headline": "", "title": ""}])
     copy, _spend, _errors = run(monkeypatch, n8n_idx, fake)
     assert len(fake.calls) == 2, "never a second rewrite"
     assert copy["caption"] == bad
-    assert copy["hold_reason"] == 'copy still fails after one rewrite: copy is missing "FNATIC 🇪🇺"; copy is missing "Veqaj 🇫🇷"'
+    assert copy["hold_reason"] == "copy still fails after one rewrite: copy contains an en or em dash"
 
 
 def test_a_failed_gate_holds_without_a_rewrite(monkeypatch, n8n_idx):
@@ -201,17 +201,15 @@ def test_one_team_s_roster_card_names_everyone_with_their_flags(monkeypatch, n8n
         "a", "b"]
 
 
-def test_a_roster_name_without_its_flag_is_rewritten_and_one_with_no_flag_holds(monkeypatch, n8n_idx):
+def test_a_roster_name_without_its_flag_gets_it_and_one_with_no_flag_holds(monkeypatch, n8n_idx):
+    # 19 Dec 2026: a name the desk resolved gets its flag in code, with no rewrite.
     no_flag = FF_TWEET.replace("dRKY 🇹🇷", "dRKY")
-    fake = FakeClaude(draft_story=[ff_answer(no_flag)], rewrite_copy=[{"tweet": no_flag, "card_kicker": "REPORT",
-                                                                     "card_subject": "FIRE FLUX", "card_verdict": "",
-                                                                     "headline": "", "title": ""}])
+    fake = FakeClaude(draft_story=[ff_answer(no_flag)])
     copy, _spend, _errors = run(monkeypatch, n8n_idx, fake, item=FF_ITEM, verdict=FF_VERDICT, source=FF_SRC,
                                 known_handles=["2COX1NUT"], now=datetime(2026, 12, 14, 3, 26, tzinfo=timezone.utc))
-    told = fake.calls[1]["user"]
-    assert '"dRKY" is missing its flag' in told["problems"]
-    assert told["people"] == [f"{n} 🇹🇷" for n in FF_SIX] and "dRKY 🇹🇷" in told["extra_names_with_flags"]
-    assert copy["hold_reason"].startswith("copy still fails after one rewrite")
+    assert fake.tools() == ["draft_story"] and fake.calls[0]["user"]["people"] == [f"{n} 🇹🇷" for n in FF_SIX]
+    assert "dRKY 🇹🇷," in copy["caption"] and "roster flags added: dRKY 🇹🇷" in copy["checks"]
+    assert copy["hold_reason"] == ""
     # The post gives Nyanist no flag and the roster has none: never guessed, so a card naming him holds.
     post = FF_POST.replace("🇹🇷 Nyanist", "Nyanist")
     tweet = FF_TWEET.replace("Nyanist 🇹🇷", "Nyanist")
