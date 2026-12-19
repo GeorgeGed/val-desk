@@ -39,6 +39,7 @@ from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
 
 AVOID_DAYS = 3                 # desk/feed.py: the board shows drafts of the last 3 days
+CLIPS_LANE = "clips"           # desk/clips.py LANE (clips imports this module)
 LP_CACHE_DAYS = lpphotos.CACHE_DAYS
 RETRY_AFTER = timedelta(minutes=6)  # Flickr's pause after a 429 is five minutes (news/photos.py)
 RETRY_MAX = 3                  # a draft's photos are picked again at most three times
@@ -417,7 +418,12 @@ def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) ->
     out = dict(pick)
     cands = list(out.get("candidates") or [])
     plan = bool(args.get("note"))                       # a no-subject card: the plan's teams keep the arena
-    for slot_key, who in (("slot1", args.get("primary")), ("slot2", args.get("second") or args.get("primary"))):
+    second = args.get("second")
+    if second and str(doc.get("lane") or "") == CLIPS_LANE and ":" not in str(second):
+        # A clip's second subject is its team (desk/clips.py _subject_names): #472 "rinsat puts up a big round for
+        # Kryon Esports" has no roster subjects, and its team's banked card was read as a person's name (photos9).
+        second = f"team:{second}"
+    for slot_key, who in (("slot1", args.get("primary")), ("slot2", second or args.get("primary"))):
         c = out.get(slot_key)
         if isinstance(c, dict) and str(c.get("card_type") or "") != "stage":
             continue

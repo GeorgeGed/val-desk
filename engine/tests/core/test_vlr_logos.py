@@ -277,3 +277,17 @@ def test_a_result_card_asks_by_its_own_match(desk, monkeypatch):
                      result={"vlrId": "799043", "winner": "LEONES", "loser": "Elevate", "kind": "series"})
     lane.pick("k", doc, None, None, uses=[], idx=None)
     assert seen["code"] == "LP-LEONES" and fake.asked[0] == "https://www.vlr.gg/team/23777"
+
+
+@pytest.mark.parametrize("lane, want", [("clips", "logo:LP-KRYONESPORTS"), ("x", "stage-2")])
+def test_a_clips_team_shows_its_banked_card_beside_the_clip(lcq, lane, want):
+    # #472 "rinsat puts up a big round for Kryon Esports against MZN": no roster subjects; the clip lane names the
+    # team as the second subject, which was read as a person's name. A news card's second subject stays a person.
+    liquipedia_says_no(lcq, "Kryon Esports")
+    vlrlogos.ensure(lcq, ["Kryon Esports"], client=FakeVlr().client())
+    doc = make_draft(lcq, lane=lane, title="rinsat puts up a big round for Kryon Esports against MZN",
+                     photoSubject="rinsat", secondSubject="Kryon Esports", subjects=[])
+    args = {"subjects": [], "primary": "rinsat", "second": "Kryon Esports", "note": ""}
+    got = photopick.logos_for_arenas(lcq, doc, {"slot1": dict(ARENA), "slot2": dict(ARENA2), "candidates": []},
+                                     args, None)
+    assert got["slot1"]["key"] == "stage-1" and got["slot2"]["key"] == want
