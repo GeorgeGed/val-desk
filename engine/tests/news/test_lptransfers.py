@@ -36,8 +36,8 @@ def rows():
 def test_rows():
     rs = rows()
     assert len(rs) == 14
-    assert rs[0] == {"date": "2026-12-13", "players": [{"name": "pho", "country": "United States"}], "from": "",
-                     "from_role": "", "to": "Rex Regum Qeon", "to_role": "Assistant Coach",
+    assert rs[0] == {"date": "2026-12-13", "players": [{"name": "pho", "country": "United States", "page": "Pho"}],
+                     "from": "", "from_role": "", "to": "Rex Regum Qeon", "to_role": "Assistant Coach",
                      "refs": ["https://x.com/teamrrqofficial/status/2132007619179213299"]}
     two = next(r for r in rs if len(r["players"]) == 2 and r["from"] == "Hertz Esport")
     assert [p["name"] for p in two["players"]] == ["k1ngkappa", "heyNF"] and len(two["refs"]) == 2

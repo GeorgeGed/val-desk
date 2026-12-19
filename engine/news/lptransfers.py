@@ -10,7 +10,9 @@ minutes (cursor "lptransfers:pause_until").
 Each player on a row becomes one item (a row naming two players is two moves), worded the way n8n's VAL 10
 worded them ("pho has joined Rex Regum Qeon as assistant coach on 13 December 2026."), with the post it
 cites. Only moves that touch the desk are kept: a rostered team on either side, or a player the roster
-knows; Game Changers teams and streamer or creator roles are left out. Rostered means any roster_teams tier:
+knows; Game Changers teams and streamer or creator roles are left out. Every row on the page also goes back to
+the tick as result["roster"] (news/rostermoves.py), which moves the roster rows it names (19 Dec 2026: Sharks
+was still XLG's a day after the desk read his exit). Rostered means any roster_teams tier:
 since 14 Dec 2026 the 2027 Kickoff qualifiers and contenders count too, on purpose (their moves are VCT news);
 only results.covered asks for a partner (news/roster.is_partner). When the cited post is a tweet,
 the item's time is the tweet's own (its id carries it) and echo_of names it, so a move the desk already read
@@ -27,7 +29,7 @@ from typing import Any
 
 import requests
 
-from . import relay, web
+from . import relay, rostermoves, web
 from ._util import iso, scrub
 from .lpphotos import flag_of
 from .types import CollectResult, RawItem, SourceRec, SourceStat
@@ -54,6 +56,7 @@ _NAME_CELL = re.compile(r'divCell Name">(.*?)<div class="divCell Team OldTeam', 
 _PLAYER = re.compile(r'<div class="block-player"[^>]*>(.*?)</span></div>', re.S)
 _FLAG = re.compile(r'<span class="flag"><img alt="([^"]*)"')
 _NAME = re.compile(r'<span class="name"[^>]*>(.*)$', re.S)
+_PAGE = re.compile(r'<a href="/valorant/(?!index\.php)[^"]*" title="([^"]+)"')     # a red link (no page) has none
 _OLD = re.compile(r'divCell Team OldTeam">(.*?)<div class="divCell Icon', re.S)
 _NEW = re.compile(r'divCell Team NewTeam">(.*?)<div class="divCell Ref', re.S)
 _TEAM = re.compile(r'data-highlighting-class="([^"]+)"')
@@ -77,7 +80,7 @@ def _side(cell: str) -> tuple[str, str]:
 
 
 def parse_rows(page_html: str) -> list[dict[str, Any]]:
-    """Every portal row: date, players [{name, country}], from/to team and role, refs."""
+    """Every portal row: date, players [{name, country, page}], from/to team and role, refs."""
     rows: list[dict[str, Any]] = []
     starts = [m.start() for m in _ROW.finditer(page_html or "")] + [len(page_html or "")]
     for a, b in zip(starts, starts[1:]):
@@ -91,8 +94,10 @@ def parse_rows(page_html: str) -> list[dict[str, Any]]:
             f = _FLAG.search(p)
             n = _NAME.search(p)
             name = _text(n.group(1)) if n else ""
+            page = _PAGE.search(n.group(1)) if n else None
             if name:
-                players.append({"name": name, "country": f.group(1) if f else ""})
+                players.append({"name": name, "country": f.group(1) if f else "",
+                                "page": html.unescape(page.group(1)) if page else ""})
         old = _OLD.search(chunk)
         new = _NEW.search(chunk)
         from_team, from_role = _side(old.group(1) if old else "")
@@ -266,4 +271,7 @@ def collect_lptransfers(sources: list[SourceRec], *, now: datetime, cursors: dic
     items = [to_item(mv, src, now) for mv in moves(rows, teams=teams, people=people, now=now)]
     stat.update(ok=True, items=len(items))
     result["items"] = items
+    # Every row on the page, whatever its age or its news fate (a move already read on X is still a move): the
+    # tick stores them and moves the roster rows they name in this sweep (news/rostermoves.py).
+    result["roster"] = rostermoves.from_page(rows, teams=teams, people=people)
     return result

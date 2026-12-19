@@ -8,14 +8,15 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
 from . import settings as desk_settings
 from .images import GcsImages, Images, MemoryImages
-from .store import SOURCES, FirestoreStore, MemoryStore, Store
-from .util import error_text, scrub, utcnow
+from .store import CURSORS, SOURCES, FirestoreStore, MemoryStore, Store
+from .util import error_text, iso, scrub, utcnow
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -27,6 +28,8 @@ LANE_KEYS = {"ANTHROPIC_API_KEY": "Claude (triage, drafts, redraws, captions)",
              "TWITTERAPI_KEY": "X intake and the day plan",
              "FLICKR_KEY": "Flickr photo search"}
 SOURCES_STATE = "state"
+ROSTER_DOC = "roster"           # cursors/roster: {moves, at}, the confirmed Liquipedia moves (news/rostermoves.py)
+ROSTER_TTL_S = 300.0            # how stale another instance's copy of the moves may get before it reads them again
 
 
 class Desk:
@@ -41,6 +44,10 @@ class Desk:
         self._data: dict[str, Any] = {}
         self._idx: Any = None
         self._lock = threading.RLock()
+        self._moves: list[dict] = []            # cursors/roster as last read; laid over roster_people.json
+        self._moves_v = ""                      # rostermoves.version of the moves `people` was built with
+        self._moves_read: float | None = None   # monotonic time of the last read
+        self._moves_error: str | None = None
         self.feed_cache: dict[Any, Any] = {}
         self.feed_lock = threading.Lock()
 
@@ -86,7 +93,72 @@ class Desk:
 
     @property
     def people(self) -> list[dict]:
-        return self._json("roster_people.json")
+        """roster_people.json with every confirmed Liquipedia move the transfers lane stored laid over it
+        (news/rostermoves.py): a move moves its person in the sweep that reads it, without a new image."""
+        with self._lock:
+            self._read_moves()
+            if "people:moved" not in self._data:
+                from news import rostermoves
+                rows, changes = rostermoves.apply(self._json("roster_people.json"), self.teams, self._moves)
+                self._data["people:moved"], self._data["people:changes"] = rows, changes
+            return self._data["people:moved"]
+
+    def roster_changes(self) -> list[dict]:
+        """What the stored moves changed in the bundled rows (rostermoves.apply), for notes and checks."""
+        with self._lock:
+            _ = self.people
+            return list(self._data.get("people:changes") or [])
+
+    def _read_moves(self, force: bool = False) -> None:
+        """Read cursors/roster again when ROSTER_TTL_S has passed (or when forced); new moves rebuild the people
+        list and the roster index. A failed read keeps the moves already in use."""
+        t = time.monotonic()
+        if not force and self._moves_read is not None and t - self._moves_read < ROSTER_TTL_S:
+            return
+        self._moves_read = t
+        try:
+            doc = self.store.get(CURSORS, ROSTER_DOC) or {}
+        except Exception as exc:  # noqa: BLE001 - the roster still works from the bundle and the last moves
+            self._moves_error = self.error_text(exc)
+            return
+        self._moves_error = None
+        self._use_moves(list(doc.get("moves") or []))
+
+    def _use_moves(self, moves: list[dict]) -> None:
+        from news import rostermoves
+        v = rostermoves.version(moves)
+        if v == self._moves_v:
+            return
+        self._moves, self._moves_v = moves, v
+        for name in ("people:moved", "people:changes", "people:speakers"):
+            self._data.pop(name, None)
+        self._idx = None
+
+    def absorb_moves(self, page: dict | None) -> list[str]:
+        """A transfers sweep's rows (news/lptransfers.py result["roster"]: {moves, window}) into cursors/roster,
+        and in use at once. Returns what they change that the stored moves did not: one line per row
+        ("Sharks left XLG Esports (2026-12-18)"), held namesakes included."""
+        from news import rostermoves
+        if not page or not page.get("window"):
+            return []
+        before: list[dict] = []
+
+        def fn(cur: dict | None) -> dict | None:
+            nonlocal before
+            before = list((cur or {}).get("moves") or [])
+            moves = rostermoves.reconcile(before, page.get("moves") or [], str(page.get("window") or ""))
+            if rostermoves.version(moves) == rostermoves.version(before):
+                return None                     # nothing new: no write
+            return {"moves": moves, "at": iso(self.now())}
+
+        doc = self.store.mutate(CURSORS, ROSTER_DOC, fn) or {}
+        with self._lock:
+            self._moves_read = time.monotonic()
+            self._use_moves(list(doc.get("moves") or []))
+            after = self.roster_changes()
+        bundle = self._json("roster_people.json")
+        old = {c["text"] for c in rostermoves.apply(bundle, self.teams, before)[1]}
+        return [c["text"] for c in after if c["text"] not in old]
 
     @property
     def teams(self) -> list[dict]:
@@ -113,18 +185,21 @@ class Desk:
         return desk_settings.load(self.store, self.public_settings)
 
     def roster_index(self) -> tuple[Any, str | None]:
-        """(RosterIndex, error). Built once per process by the news port; a bare index when it fails."""
+        """(RosterIndex, error). Built by the news port once per process and again whenever the stored
+        Liquipedia moves change (people); a bare index when it fails."""
         with self._lock:
+            people = self.people                # re-reads cursors/roster when it is due, which can drop _idx
             if self._idx is not None:
-                return self._idx, None
+                return self._idx, self._moves_error
         from news import roster as news_roster
         try:
-            idx = news_roster.build_roster_index(self.people, self.teams)
+            idx = news_roster.build_roster_index(people, self.teams)
         except Exception as exc:  # noqa: BLE001 - a lane error, recorded by the caller
-            return {"people": self.people, "teams": self.teams, "by_person": {}, "by_team": {}}, self.error_text(exc)
+            return {"people": people, "teams": self.teams, "by_person": {}, "by_team": {}}, self.error_text(exc)
         with self._lock:
-            self._idx = idx
-        return idx, None
+            if self._data.get("people:moved") is people:
+                self._idx = idx
+        return idx, self._moves_error
 
     # ── sources ───────────────────────────────────────────────────────────
     def source_state(self) -> dict[str, Any]:
@@ -132,13 +207,17 @@ class Desk:
 
     def source_recs(self, state: dict[str, Any] | None = None) -> list[dict]:
         """Bundled sources as SourceRec dicts (news/types.py), with George's on/off applied.
-        The seed's own keys (id, lane, enabled, notes) ride along."""
+        The seed's own keys (id, lane, enabled, notes) ride along. A person's own account speaks for the team
+        the stored Liquipedia moves put them on (moved_speakers)."""
         state = self.source_state() if state is None else state
         toggles = state.get("toggles") or {}
+        speakers = self.moved_speakers()
         out = []
         for row in self.sources:
             key = row.get("id") or ""
             on = toggles.get(key, bool(row.get("enabled", True)))
+            handle = str(row.get("handle") or "").lower()
+            team = speakers[handle] if row.get("speaker") and handle in speakers else row.get("speaker_team")
             out.append({
                 **row,
                 "key": key,
@@ -150,9 +229,22 @@ class Desk:
                 "priority": row.get("priority") or "normal",
                 "on": bool(on),
                 "speaker": row.get("speaker"),
-                "speaker_team": row.get("speaker_team"),
+                "speaker_team": team,
             })
         return out
+
+    def moved_speakers(self) -> dict[str, str | None]:
+        """X handle (lower case) -> team code (None for no team) for every person a stored Liquipedia move changed:
+        their own account speaks for the team they are on now, as roster2 moved 77 accounts with their people by
+        hand (sources.json speaker_team)."""
+        with self._lock:
+            people = self.people
+            if "people:speakers" not in self._data:
+                bundle = {id(r) for r in self._json("roster_people.json")}
+                self._data["people:speakers"] = {
+                    str(r["twitter"]).lstrip("@").lower(): (r.get("team_code") or None)
+                    for r in people if id(r) not in bundle and r.get("twitter")}
+            return self._data["people:speakers"]
 
     def sources_by_key(self, recs: list[dict] | None = None) -> dict[str, dict]:
         return {r["key"]: r for r in (recs if recs is not None else self.source_recs())}
