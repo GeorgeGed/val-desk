@@ -39,7 +39,15 @@ QUOTE_LINE = js("\\n\\nQuoting @(\\w{1,15})(?: on (\\d{4}-\\d{2}-\\d{2}))?(?: \\
 _RETIRE = js("\\b(retir\\w*|step(s|ped|ping)? (away|back)|hiatus)\\b", "i")
 _ANNOUNCED = js("\\[official\\]|\\bofficial\\s*:|\\b(riot|valorant)\\b[^.\\n]{0,40}\\b(introduc\\w*|reveal\\w*|announc\\w*|confirm\\w*|unveil\\w*|launch\\w*)|\\b(teaser|patch notes|dev updates?|dev diary)\\b", "i")
 _LEAKED = js("\\b(leak\\w*|datamin\\w*)\\b", "i")
-_OFFICIAL_RELAY = js("(^|\\n)[^\\p{L}\\p{N}\\n]{0,6}(\\[OFFICIAL\\]|OFFICIAL\\s*:)", "iu")
+# A line that opens with an official marker, "[OFFICIAL]" or "OFFICIAL:", in the languages the news accounts post in
+# (intake phase 8, 19 Dec 2026). Until then only English counted, so nandoshowww's "🚨OFICIAL: AS 12 EQUIPES QUE VÃO
+# DISPUTAR O KICKOFF AMERICAS 2027" and Smurfistcom's "🐴 RESMİ: Team Liquid, VCT 2027 kadrosunu duyurdu." (16 Dec)
+# read as reports ("Team Liquid have reportedly unveiled their roster"). OFICIAL is Spanish and Portuguese, OFFICIEL
+# French, RESMİ Turkish. Turkish writes RESMİ, RESMI, Resmi or resmî: Python's case-insensitive match takes İ, I, i and
+# ı as one letter (JavaScript's would not), and the circumflex and a decomposed dot (NFD: I + U+0307) are spelled out.
+OFFICIAL_MARKERS = ("OFFICIAL", "OFICIAL", "OFFICIEL", "RESM[İIıiÎî][\\u0302\\u0307]?")
+_OFFICIAL_WORD = "(?:" + "|".join(OFFICIAL_MARKERS) + ")"
+_OFFICIAL_RELAY = js("(^|\\n)[^\\p{L}\\p{N}\\n]{0,6}(\\[" + _OFFICIAL_WORD + "\\]|" + _OFFICIAL_WORD + "\\s*:)", "iu")
 _LIQUIPEDIA_REF = js("^https?:\\/\\/(?:www\\.)?(?:x|twitter)\\.com\\/([A-Za-z0-9_]{1,15})\\/status\\/\\d+")
 _X_STATUS = js("https?:\\/\\/(?:www\\.)?(?:x|twitter)\\.com\\/[A-Za-z0-9_]{1,15}\\/status\\/\\d+", "i")
 _NEWS_SITE = js("https?:\\/\\/(?:www\\.)?(?:vlr\\.gg\\/\\d|dotesports|sheepesports|thespike|dexerto|hltv)\\b", "i")

@@ -729,3 +729,18 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
       Berke's news card, now his quote card.
     - The two valohabercisi posts read differently between the runs because they shared a triage call with the
       new agent-buffs post: model variance, not the change.
+
+## Phase 8 (19 Dec): official markers, one card per clip, the X switch
+
+- **Official markers in other languages** (`news/_validate.py` `OFFICIAL_MARKERS`; triage and gate 13 use
+  `_OFFICIAL_RELAY`). A line that opens with "[X]" or "X:" for X in OFFICIAL, OFICIAL (Spanish, Portuguese),
+  OFFICIEL (French) or RESMİ (Turkish) marks a news account's relay of an official post: confirmed, so no
+  "reportedly" and no credit.
+  - Examples from 16 Dec: Smurfistcom's "🐴 RESMİ: Team Liquid, VCT 2027 kadrosunu duyurdu." (the phase-7 replay
+    wrote "Team Liquid have reportedly unveiled their roster") and nandoshowww's "🚨OFICIAL: AS 12 EQUIPES QUE VÃO
+    DISPUTAR O KICKOFF AMERICAS 2027".
+  - Turkish writes RESMİ, RESMI, Resmi or resmî. Python's case-insensitive match takes İ, I, i and ı as one letter
+    (JavaScript's would not). The circumflex and a decomposed dot (NFD) are spelled out. A word in a sentence
+    ("ilk resmi maçında", "C'est officiel", "OFICIALMENTE") is no marker.
+  - The 2,525 stored posts of 14-19 Dec held no other label form: news accounts post in English, Portuguese,
+    Turkish, Japanese, French and Spanish, and the 51 Japanese ones use no 【公式】 label.
