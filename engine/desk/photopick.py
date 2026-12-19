@@ -238,6 +238,12 @@ class PhotoLane:
         self._vlr: vlrlogos.Client | None = None
         self._vlr_teams = 0             # and of vlr.gg, the next fallback (desk/vlrlogos.py)
         self._vlr_seen = 0
+        # photos11: what the logo chain did this tick, for its lane note, and its own failures, for error rows.
+        self._lp_out: dict[str, tuple[str, str]] = {}   # slug -> (team, why Liquipedia gave no answer this tick)
+        self._lp_asked: dict[str, str] = {}             # slug -> team: Liquipedia asked this tick (once a team)
+        self._vlr_asked: dict[str, str] = {}            # slug -> team: vlr.gg asked this tick (once a team)
+        self._vlr_made: dict[str, str] = {}             # slug -> team: and the ones with a card after it
+        self._logo_errors: list[dict] = []
 
     # ── the visible desk ─────────────────────────────────────────────────────
     def visible(self) -> set[str]:
@@ -294,35 +300,87 @@ class PhotoLane:
         """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
         (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick). `league` is the
         card's VCT league, so a page with the same name in another league's region is never taken for them.
-        Then, for the teams Liquipedia has none for, their vlr.gg logo by the team id the results lane stored
-        (desk/vlrlogos.py): at most vlrlogos.FETCH_TEAMS teams a tick. `match` is a result card's vlr.gg match."""
+        Then, for the teams Liquipedia has none for, or gave no answer for this tick (paused after a refusal,
+        refused, failed: photos11), their vlr.gg logo by the team id the results lane stored (desk/vlrlogos.py):
+        at most vlrlogos.FETCH_TEAMS teams a tick. `match` is a result card's vlr.gg match. Each source is asked
+        about a team once a tick; what happened goes in logo_note(), a failure of the chain itself in errors()."""
         made: list[str] = []
-        left = lplogos.FETCH_TEAMS - self._logo_teams
-        if left > 0 and names:
-            try:
-                want = lplogos.missing(self.desk, names, idx)[:left]
-                if want:
-                    if self._lp is None:
-                        self._lp = lpphotos.Liquipedia()
-                    self._logo_teams += len(want)
-                    made += lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
-            except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
-                pass
+        if not names:
+            return made
+        try:
+            want = lplogos.missing(self.desk, names, idx)
+        except Exception as exc:  # noqa: BLE001 - the pack's cards and the arena still stand
+            self._logo_failed("which teams need a logo card", exc)
+            return made
+        out = {s: why for s, (_, why) in self._lp_out.items()}
+        ask = [n for n in want if lplogos.slug(n) not in self._lp_asked]
+        pause = lpphotos.refused_pause_left()
+        if ask and pause > 0:
+            why = f"Liquipedia paused {int(pause // 60) + 1} min after a refusal"
+            for n in ask:
+                self._lp_out[lplogos.slug(n)] = (n, why)
+                out[lplogos.slug(n)] = why
+        elif ask:
+            ask = ask[:max(0, lplogos.FETCH_TEAMS - self._logo_teams)]   # the rest wait for Liquipedia's next tick
+            if ask:
+                if self._lp is None:
+                    self._lp = lpphotos.Liquipedia()
+                self._logo_teams += len(ask)
+                self._lp_asked.update({lplogos.slug(n): n for n in ask})
+                seen = len(getattr(self._lp, "errors", None) or [])
+                try:
+                    made += lplogos.ensure(self.desk, ask, client=self._lp, idx=idx, limit=len(ask), league=league)
+                    still = set(lplogos.missing(self.desk, ask, idx))
+                except Exception as exc:  # noqa: BLE001
+                    self._logo_failed("the Liquipedia logo lookup", exc)
+                    still = set(ask)
+                said = (getattr(self._lp, "errors", None) or [])[seen:]
+                why = _lp_why(said)
+                for n in ask:
+                    if n in still:                          # no row written: Liquipedia gave no answer
+                        self._lp_out[lplogos.slug(n)] = (n, why)
+                        out[lplogos.slug(n)] = why
         left = vlrlogos.FETCH_TEAMS - self._vlr_teams
-        if left > 0 and names:
+        if left > 0:
             try:
-                want = vlrlogos.missing(self.desk, names, idx)[:left]
+                want = [n for n in vlrlogos.missing(self.desk, names, idx, out)
+                        if lplogos.slug(n) not in self._vlr_asked][:left]
                 if want:
                     if self._vlr is None:
                         self._vlr = vlrlogos.Client()
                     self._vlr_teams += len(want)
-                    made += vlrlogos.ensure(self.desk, want, client=self._vlr, idx=idx, match=match, limit=left)
-            except Exception:  # noqa: BLE001
-                pass
+                    self._vlr_asked.update({lplogos.slug(n): n for n in want})
+                    made += vlrlogos.ensure(self.desk, want, client=self._vlr, idx=idx, match=match, limit=left,
+                                            waiting=out)
+                    self._vlr_made.update({lplogos.slug(n): n for n in want if lplogos.code_for(self.desk, n)})
+            except Exception as exc:  # noqa: BLE001
+                self._logo_failed("the vlr.gg logo lookup", exc)
         return made
 
+    def _logo_failed(self, what: str, exc: BaseException) -> None:
+        self._logo_errors.append({"source": "logos", "error": f"logo cards, {what}: {type(exc).__name__}: "
+                                                              f"{str(exc)[:160]}"})
+
+    def logo_note(self) -> str:
+        """The logo chain's lane note for this tick ("" when it asked nobody): which teams Liquipedia gave no answer
+        for and why, and what vlr.gg made of them."""
+        if not (self._lp_asked or self._lp_out or self._vlr_asked):
+            return ""
+        parts = []
+        answered = [t for s, t in self._lp_asked.items() if s not in self._lp_out]
+        if answered:
+            parts.append(f"Liquipedia answered for {_names(answered)}")
+        if self._lp_out:
+            why = next(iter(self._lp_out.values()))[1]
+            parts.append(f"{why}, no answer for {_names(t for t, _ in self._lp_out.values())} (asked again once it "
+                         f"answers)")
+        if self._vlr_asked:
+            n = len(self._vlr_made)
+            parts.append(f"vlr.gg asked about {_names(self._vlr_asked.values())}: {n} card{'s' if n != 1 else ''}")
+        return "Logo cards: " + "; ".join(parts) + "."
+
     def errors(self) -> list[dict]:
-        """Liquipedia and vlr.gg failures not reported yet, as the tick's error rows."""
+        """Liquipedia and vlr.gg failures not reported yet, and the logo chain's own, as the tick's error rows."""
         out: list[dict] = []
         if self._lp is not None:
             new = self._lp.errors[self._errors_seen:]
@@ -332,6 +390,8 @@ class PhotoLane:
             new = self._vlr.errors[self._vlr_seen:]
             self._vlr_seen = len(self._vlr.errors)
             out += [{"source": "vlr", "error": e} for e in new]
+        out += self._logo_errors
+        self._logo_errors = []
         return out
 
     # ── the call ─────────────────────────────────────────────────────────────
@@ -402,6 +462,22 @@ class PhotoLane:
 
 
 # ── round 3: logo cards and the bank ──────────────────────────────────────────
+def _lp_why(said: list[str]) -> str:
+    """Why Liquipedia gave no answer, from its client's new errors ("liquipedia: RuntimeError: HTTP 429")."""
+    text = str(said[-1]) if said else ""
+    code = re.search(r"HTTP (\d{3})", text)
+    if code and code.group(1) in ("403", "429"):
+        return f"Liquipedia refused, HTTP {code.group(1)}, paused {int(lpphotos.REFUSED_COOLDOWN_S // 60)} min"
+    if text:
+        return "Liquipedia failed: " + re.sub(r"^liquipedia:\s*", "", text)[:80]
+    return "Liquipedia gave no answer"
+
+
+def _names(teams: Any, most: int = 3) -> str:
+    teams = list(dict.fromkeys(str(t) for t in teams))
+    return ", ".join(teams[:most]) + (f" and {len(teams) - most} more" if len(teams) > most else "")
+
+
 def _card_league(doc: dict, idx: Any) -> str:
     """The card's VCT league for its Liquipedia lookups ("" when its teams and words name none)."""
     from .photojobs import card_region  # noqa: PLC0415 - photojobs imports this module's neighbours

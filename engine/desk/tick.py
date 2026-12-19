@@ -256,6 +256,17 @@ class Tick:
 
     def finish(self) -> None:
         self.meter.flush()
+        if self._photo_lane is not None:
+            # Whatever the photo lane has not reported yet (a logo lookup in a tick's last job, the results lane's),
+            # and the logo chain's note: a Liquipedia pause that skipped a lookup is never silent (photos11).
+            try:
+                self.absorb([], self._photo_lane.errors())
+                note = self._photo_lane.logo_note()
+            except Exception as exc:  # noqa: BLE001 - the tick still records itself
+                self.err("photos", exc)
+                note = ""
+            if note:
+                self.lanes["logos"] = note
         self.summary["errors"] = len(self.errors)
         self.summary["spentToday"] = round(self.meter.spent, 4)
         self.summary["ms"] = int((time.monotonic() - self.t0) * 1000)
@@ -571,6 +582,11 @@ class Tick:
         if not api_key:
             raise RuntimeError("FLICKR_KEY is not set.")
         lane = self.photo_lane()
+        if per_slot and str(doc.get("lane") or "") == results_lane.LANE:
+            # The side's logo card first, before the player's own Liquipedia lookup can take the request a refusal
+            # answers (photos11): the logo is the slot's stand-in before any arena, and vlr.gg makes it when
+            # Liquipedia is out. results.team_logo below then finds it banked.
+            self.side_logos(doc, slot)
         if per_slot:                                      # results/stats: this slot's own person
             # A result card may show the player's Liquipedia photo; a stats card keeps to Riot's (photos8).
             lp = accepted(news_photos.pick_photos, {"lp_lookup": lane.lp_lookup}) \
@@ -622,8 +638,10 @@ class Tick:
                 if not stand or str(stand.get("key") or "") in skip:
                     stand = alternatives.for_empty_slot(self.desk, doc, slot, self.idx, phase="after",
                                                         region=card_region(doc, self.idx))
-            except Exception:  # noqa: BLE001 - the frame still fills the slot
+            except Exception as exc:  # noqa: BLE001 - the frame still fills the slot, and the error row says why
+                self.err("photos", exc)
                 stand = None
+            self.absorb([], lane.errors())                  # the logo chain's own: never left for a later job
             if stand and str(stand.get("key") or "") not in skip:
                 pool.insert(0, stand)
         if pool:
@@ -650,6 +668,23 @@ class Tick:
         assign(self.desk, doc["id"], slot, None, msg=msg)
         if not performer:
             log_gap(self.desk, doc["id"], slot, msg)
+
+    def side_logos(self, doc: dict, slot: str) -> None:
+        """The logo chain for one side of a result card (desk/photopick.py team_logos): its team, its league and the
+        card's own vlr.gg match. Never raises; a failure is an error row."""
+        try:
+            teams = [x for x in results_lane.side_subjects(doc, slot) if x.get("kind") == "team"]
+            names = [str(x.get("name") or x.get("team_code") or "") for x in teams]
+            if not names:
+                return
+            try:
+                league = news_photos.fallback_region(teams, self.idx)
+            except Exception:  # noqa: BLE001 - the page's name is still checked
+                league = ""
+            result = doc.get("result") if isinstance(doc.get("result"), dict) else {}
+            self.photo_lane().team_logos(names, self.idx, league, match=result.get("vlrId") or "")
+        except Exception as exc:  # noqa: BLE001 - the slot is still picked
+            self.err("photos", exc)
 
     # ── intake ────────────────────────────────────────────────────────────
     def intake(self) -> None:
