@@ -313,7 +313,7 @@ _NAME_GOES_ON = re.compile(r"[ \t]+[A-Z][a-z]")
 # "Sentinels and Controllers get buffs": the agent class, not the team.
 _AGENT_TALK = re.compile(r"\b(?:duelists?|initiators?|controllers?|patch|buffs?|buffed|nerfs?|nerfed)\b", re.I)
 _PROTECTED = re.compile("\"[^\"\\n]*\"|“[^”\\n]*”|\\[[^\\]\\n]*\\]|[@#]\\w+|https?://\\S+")
-_FLAG_AFTER = re.compile("^(?:['’]s)?[ \\t\\u00a0]*(?:" + ANY_FLAG.pattern + ")")
+_FLAG_AFTER = re.compile("^(?:['’]s?)?[ \\t\\u00a0]*(?:" + ANY_FLAG.pattern + ")")
 _FLAG_BEFORE = re.compile("(?:" + ANY_FLAG.pattern + ")[ \\t\\u00a0]*$")
 # A name's edges: Latin letters and digits only, so "RRQが" in a Japanese post still names RRQ.
 _LATIN = "0-9A-Za-z_\u00c0-\u024f"
@@ -348,12 +348,14 @@ def display_names(names: Iterable[str] | None) -> list[str]:
 
 
 def carries(tweet: str, nf: str) -> bool:
-    """The copy names nf with its flag: "Veqaj 🇫🇷", the possessive "Veqaj's 🇫🇷", or a list's "🇫🇷 Veqaj"."""
+    """The copy names nf with its flag: "Veqaj 🇫🇷", the possessive "Veqaj's 🇫🇷" ("Sentinels' 🇺🇸"), or a list's
+    "🇫🇷 Veqaj"."""
     name = _name_of(nf)
     flags = nf[len(name):].strip() if nf.startswith(name) else ""
     if nf in tweet or not name or not flags:
         return nf in tweet
-    return any(form in tweet for form in (f"{name}'s {flags}", f"{name}’s {flags}", f"{flags} {name}"))
+    marks = ("'s", "’s", "'", "’") if name[-1:] in ("s", "S") else ("'s", "’s")
+    return f"{flags} {name}" in tweet or any(f"{name}{m} {flags}" in tweet for m in marks)
 
 
 def _open_spans(line: str) -> list[tuple[int, int]]:
@@ -466,12 +468,14 @@ def roster_mentions(text: str, *, idx: RosterIndex, source: str, codes: set[str]
         if not flag or not name:
             continue
         mine = [name, display_team(name)]
+        same = {m.casefold() for m in mine}
         allf = list(dict.fromkeys(str(f) for f in [*mine, *(t.get("aliases") or []), t.get("code")]
                                   if f and len(str(f)) >= 2))
         if not any(_found(f, source) for f in allf):
             continue
         for f in allf:
-            if f in mine or not _plain(f) or written_flag(f, source):
+            # the name in another case is still the name: "Fnatic" is FNATIC (#494 went out without 🇬🇧, 19 Dec)
+            if f in mine or f.casefold() in same or not _plain(f) or written_flag(f, source):
                 forms.append((f, "team:" + str(t.get("code") or name).upper(), f, flag, False))
     people_seen: set[str] = set()
     for p in idx.get("people") or []:
@@ -535,7 +539,7 @@ def with_roster_flags(text: str, mentions: list[dict[str, Any]]) -> tuple[str, l
     """The roster's flag where the copy names a roster team or person without one (George: every player named
     carries a flag; the roster's, never a guess). In the sentences, on the first mention of a name none of its
     mentions there flags, as George does ("TenZ 🇨🇦 moves to controller ... TenZ played duelist"): after the name,
-    or after the 's of a possessive ("TenZ's 🇨🇦"). In a lineup, on every entry, first when the list's other
+    or after the apostrophe of a possessive ("TenZ's 🇨🇦", "Sentinels' 🇺🇸"). In a lineup, on every entry, first when the list's other
     entries have theirs first ("🇵🇱 kamo"), else after."""
     lines = str(text or "").split("\n")
 
@@ -560,7 +564,7 @@ def with_roster_flags(text: str, mentions: list[dict[str, Any]]) -> tuple[str, l
         if is_entry and _flag_first_block(lines, m["line"]):
             lines[m["line"]] = line[:s0] + m["flag"] + " " + line[s0:]
         else:
-            poss = re.match(r"['’]s(?![\w])", line[e0:])
+            poss = re.match(r"['’]s(?![\w])" if line[e0 - 1:e0] not in ("s", "S") else r"['’]s?(?![\w])", line[e0:])
             at = e0 + (poss.end() if poss else 0)
             lines[m["line"]] = line[:at] + " " + m["flag"] + line[at:]
     return "\n".join(lines), list(dict.fromkeys(f"{m['label']} {m['flag']}" for m, _e in todo))
