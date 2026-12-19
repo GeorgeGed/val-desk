@@ -763,3 +763,31 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     15 words; #7 RocketBullets, 43 words). This branch makes 7: one lukxo card with RocketBullets' 43 words and
     erafps, LevialorantBR and RocketBullets as sources. The other six are unchanged. Spend: $0.08 new on the before
     run, $0 after (cached), and the join made no model call.
+- **The X switch** (George's token, 19 Dec). When the runbook was written it had already run: secret
+  `x-api-bearer-token` version 1 (16:05 UTC), the run account's grant on it, `X_BEARER_TOKEN` mounted from revision
+  00041-2fj (16:09), `newsCatchupUntil` 2026-12-20T16:10:00Z, and `cursors/x` `xapi:scheme` "tweet".
+  - The sequence, for a new token or a rebuild: read the state (`gcloud secrets versions list` and
+    `get-iam-policy` on the secret, the service's secret env); grant the run account
+    `roles/secretmanager.secretAccessor` on the secret (Phase 7 above); `bash scripts/deploy.sh` from the checkout
+    being shipped; the canary with the token on stdin; then the catch-up, its time computed when it is set:
+    `UNTIL="$(date -u -v+24H '+%Y-%m-%dT%H:%M:%SZ')"` and `board_post /board/settings {"newsCatchupUntil": "<UNTIL>"}`.
+    Check the X lane note on `/board/health`, new lane-x items and `spend/<day>.by.x`.
+  - To stop X at once: `{"xProvider": "twitterapi"}` (twitterapi.io answers 410, which nobody bills). `"auto"`
+    turns it back on.
+  - The first read cost about $4.40, between 16:10 and 16:28 UTC: up to 24 hours back for each handle, 591 posts
+    and 143 authors. After that it ran at about $0.15 an hour (16:28-16:42 UTC), all of it new posts in the news
+    sweeps; the clip lanes billed nothing new in that time.
+- **X's own answers as fixtures** (`tests/news/fixtures/xapi_live.json`): the canary's search page (VCT Pacific's
+  birthday photos and Karonvlrt's clip) and its `/2/users` answer, unedited.
+  - A test runs them through the fast sweep. The desk asks with the field names X took, and keeps the posts, the
+    photos, the video thumbnail, the author (151,723 followers) and the $0.02 bill exactly as the canary counted
+    them.
+  - The first sweep test takes its field names from that answer. VCT Pacific's user record in `xapi_news.json` is
+    now X's own.
+  - The rest is still built from the docs (replies, quotes, retweets, long posts, the clip lane, the fallback names,
+    errors), because the canary's two posts had none of those.
+  - X's own answers also carry `entities.mentions`, a `media_key` on each pic.x.com link and the
+    `x-rate-limit-limit`/`-remaining`/`-reset` headers. The desk reads none of them.
+  - Open: no real 429 has been seen yet. A 429 is read by its Retry-After header or the body's `retry_after`, which
+    come from the docs, not from `x-rate-limit-reset`. Without either it waits 1, 2 and 4 s, then stops the sweep
+    and keeps every watermark.

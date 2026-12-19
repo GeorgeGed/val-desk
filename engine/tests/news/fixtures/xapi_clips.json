@@ -1,5 +1,5 @@
 {
- "_about": "X API v2 answers for tests/news/test_xapi.py, built from real posts of 18 Dec 2026 (see the generator note in docs/lanes/intake.md). Field names: 'tweet' answers use the guides' names, 'post' answers the API reference's (OpenAPI 2.175).",
+ "_about": "X API v2 answers for tests/news/test_xapi.py: the desk's real clip posts of 18 Dec 2026 (their ids and words) in the shapes the X API docs give, with made-up user ids, media keys and counts, under the guides' field names. X's own video answer (xapi_live.json, 19 Dec) carries the same media fields: duration_ms, preview_image_url and variants with bit_rate.",
  "search_page": {
   "data": [
    {

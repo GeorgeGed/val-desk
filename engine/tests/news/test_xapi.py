@@ -1,7 +1,9 @@
 """news/xapi.py: X through the official X API v2, behind news/x.py and desk/clips.py. HTTP mocked.
 
-The answers (fixtures/xapi_news.json, xapi_clips.json) are real posts of 18 Dec 2026 in the X API's shapes (OpenAPI
-2.175); no test calls X."""
+fixtures/xapi_live.json holds X's own answers to scripts/xapi_canary.py (19 Dec 2026): the field names X took and one
+search page and users answer as X sent them. fixtures/xapi_news.json and xapi_clips.json are the desk's real posts of
+18 Dec 2026 in the shapes the X API docs give, for the cases the canary's two posts did not have (replies, quotes,
+retweets, long posts, the clip lane, the fallback field names, errors). No test calls X."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -16,6 +18,8 @@ NOW = datetime(2026, 12, 18, 15, 30, 0, tzinfo=timezone.utc)
 KEY = xapi.XApiKey("x-bearer-test-token-0123456789")
 NEWS = fixture("xapi_news.json")
 CLIPS = fixture("xapi_clips.json")
+LIVE = fixture("xapi_live.json")["answers"]          # X's own: [search, users], 19 Dec 2026 16:06 UTC
+TOOK = LIVE[0]["params"]                              # the field names X took
 ERR = NEWS["errors"]
 SOURCES = [
     {"key": "x:RocketBullets", "kind": "x", "handle": "RocketBullets", "tier": "trusted_report", "priority": "fast"},
@@ -84,8 +88,8 @@ def test_fast_sweep_reads_the_x_api_in_the_desks_own_shape(monkeypatch):
     assert first["params"]["start_time"] == "2026-12-17T15:30:00Z"        # no watermark yet: the last 24 h
     assert "end_time" not in first["params"] and first["params"]["max_results"] == 100
     assert first["params"]["sort_order"] == "recency"
-    assert first["params"]["tweet.fields"] == ("created_at,lang,attachments,public_metrics,possibly_sensitive,entities,"
-                                               "author_id,referenced_tweets,note_tweet")
+    for name in ("tweet.fields", "expansions", "media.fields"):               # the names X took on 19 Dec
+        assert first["params"][name] == TOOK[name]
     assert first["params"]["expansions"] == "attachments.media_keys"         # no author or reference expansion
     assert "user.fields" not in first["params"]
     assert searches[2]["params"]["next_token"] == "b26v89c19zqg8o3fpdy5vqnbkp7ecqz2dk8bu0ee0dm"
@@ -93,7 +97,7 @@ def test_fast_sweep_reads_the_x_api_in_the_desks_own_shape(monkeypatch):
     assert [c["params"]["ids"] for c in lookups] == ["2133714046960472375,2133573481497506212"]
     assert lookups[0]["params"]["expansions"] == "attachments.media_keys,referenced_tweets.id"
     users = [c["params"]["ids"] for c in rec.calls if c["url"] == xapi.USERS_URL]
-    assert users == ["1067405623377739776,1402744285627924480,731377012585713664",
+    assert users == ["1329124077458452480,1402744285627924480,731377012585713664",
                      "1013546742427402240,1709348526018736128"]    # the quoted authors' names come from the links
 
     by = {it["key"]: it for it in out["items"]}
@@ -124,6 +128,44 @@ def test_fast_sweep_reads_the_x_api_in_the_desks_own_shape(monkeypatch):
     assert cur["xapi:scheme"] == "tweet" and cur["xapi:billed"].startswith("2026-12-18|")
     assert '"1286388069590568960":["RocketBullets",null,""]' in cur["xapi:users"]
     assert '"1013546742427402240":["erafps",61570,"Era"]' in cur["xapi:users"]
+
+
+def test_x_s_own_answers_come_through_the_sweep_as_the_canary_read_them(monkeypatch):
+    """X's answers to the canary, unedited: the desk asks with the names X took and keeps what X sent."""
+    search, named = LIVE
+    now = datetime(2026, 12, 19, 16, 6, 51, tzinfo=timezone.utc)
+    monkeypatch.setattr(xapi, "_now", lambda: now)
+
+    def router(call):
+        answer = {xapi.SEARCH_URL: search, xapi.USERS_URL: named}[call["url"]]
+        return FakeResponse(answer["status"], answer["body"], headers=answer["headers"])
+
+    rec = Recorder(router)
+    monkeypatch.setattr(requests, "get", rec)
+    pac = [s for s in SOURCES if s["handle"] == "vctpacific"]
+    out = x.collect_x(KEY, pac, full=False, now=now, cursors={}, settle_s=0)
+    assert out["errors"] == []
+    assert [c["url"] for c in rec.calls] == [xapi.SEARCH_URL, xapi.USERS_URL]
+    asked, looked = rec.calls[0]["params"], rec.calls[1]["params"]
+    assert asked["query"] == "(from:vctpacific) -is:retweet"
+    assert {k: v for k, v in asked.items() if k not in ("query", "start_time")} == \
+        {k: v for k, v in TOOK.items() if k not in ("query", "start_time")}
+    assert looked == named["params"]
+
+    by = {it["key"]: it for it in out["items"]}
+    assert set(by) == {"x:2134317850534044015", "x:2134289559144038832"}
+    bday, clip = by["x:2134317850534044015"], by["x:2134289559144038832"]
+    assert bday["author"] == "vctpacific" and bday["url"] == "https://x.com/vctpacific/status/2134317850534044015"
+    assert bday["posted_at"] == "2026-12-19T16:00:03.000Z" and bday["lang"] == "en"
+    assert bday["text"] == search["body"]["data"][0]["text"]                  # X's own t.co link stays in the text
+    assert bday["media"] == ["https://pbs.twimg.com/media/HZ6DmL2aEAAuELc.jpg?name=large",
+                             "https://pbs.twimg.com/media/HZ6DmvAaUAEe4_M.jpg?name=large"]
+    assert clip["media"] == ["https://pbs.twimg.com/amplify_video_thumb/2134289151336034305/img/KW9ohbK4NsNXLa9w.jpg"]
+    assert clip["is_reply"] is False and clip["is_retweet"] is False          # opens with @Karonvlrt, not a reply
+    assert out["billed"] == {"day": "2026-12-19", "posts": 2, "users": 1, "usd": 0.02}   # the canary's own bill
+    assert out["spend"] == [{"purpose": "x", "usd": 0.02, "n": 1}]
+    assert out["cursors"]["xapi:scheme"] == "tweet"
+    assert out["cursors"]["xapi:users"] == '{"1329124077458452480":["vctpacific",151723,"VCT Pacific"]}'
 
 
 def test_the_next_sweep_pays_only_for_new_posts_and_authors_and_survives_a_restart(monkeypatch):
