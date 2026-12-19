@@ -6357,6 +6357,19 @@
   "lang": "ja"
  },
  {
+  "id": "rss:googlenews",
+  "lane": "rss",
+  "handle": "Google News",
+  "url": "https://news.google.com/rss/search?q=VALORANT+when:1d&hl=en-US&gl=US&ceid=US:en",
+  "tier": "trusted_report",
+  "enabled": false,
+  "notes": "Google News search for VALORANT (intake phase 7, 19 Dec 2026): each article is credited to its own site and its news.google.com link unwrapped (news/gnews.py); only the news sites in news/gnews.py SITES, never a site the desk already reads. Off: Google's feed says it is for personal, non-commercial feed readers only, so turning it on is George's call.",
+  "speaker": null,
+  "speaker_team": null,
+  "priority": "normal",
+  "lang": "en"
+ },
+ {
   "id": "vlrforum:vlr",
   "lane": "vlrforum",
   "handle": "VLR forums",

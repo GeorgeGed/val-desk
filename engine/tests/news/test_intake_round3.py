@@ -149,7 +149,10 @@ def test_a_quote_an_aggregator_relays_is_a_quote(seed_idx):
     v = triage.finish_verdict(raw, _rb(SAADHAK, lang="en"), RB, seed_idx, 40, aggregators=["RocketBullets"])
     assert v["is_news"] and v["quote"] and v["kind"] == "STATEMENT" and v["score"] == 50
     assert v["headline"] == "saadhak doubts LEVIATÁN 2027 will dominate"
-    assert not triage.finish_verdict(raw, _rb(SAADHAK, lang="en"), RB, seed_idx, 40, aggregators=[])["quote"]
+    # with no aggregator set, RocketBullets is still a news account (intake phase 7); a signal account is not
+    assert triage.finish_verdict(raw, _rb(SAADHAK, lang="en"), RB, seed_idx, 40, aggregators=[])["quote"]
+    assert not triage.finish_verdict(raw, _rb(SAADHAK, lang="en"), {**RB, "tier": "signal"}, seed_idx, 40,
+                                     aggregators=[])["quote"]
     pt = triage.finish_verdict(raw, _rb(SAADHAK, lang="pt"), RB, seed_idx, 40, aggregators=["RocketBullets"])
     assert not pt["quote"]                                                    # a Portuguese post: not a card
     short = _rb('aspas 🇧🇷 on LOUD: "they were the best"', lang="en")

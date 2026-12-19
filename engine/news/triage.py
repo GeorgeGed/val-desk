@@ -201,6 +201,14 @@ def qualifier_series(text: str, posted_at: Any = None) -> str:
 _QUOTE_PASSAGE = re.compile(r"[\"“]([^\"”]{30,})[\"”]?")
 QUOTE_MIN_WORDS = 12
 QUOTE_SCORE = 50
+# Intake phase 7 (19 Dec 2026): a news account's own X post (source tier trusted_report) that relays an interview quote
+# is a Quotes-tab draft as well, not only the trusted aggregators'. Sheep Esports' nyshAA and Team Liquid's Berke (16
+# Dec) were drafted as news STATEMENTs, and erafps' lukxo on canezerra (17 Dec) was rejected as
+# interview_without_event. Only what triage calls a STATEMENT or nothing (kind NONE) is a quote card: a roster move, a
+# game update, a report or a result that carries a quote stays a news card. The 16-18 Dec replay made RocketBullets'
+# "Riot confirms Neon nerfs are coming in 2027" (GAME_UPDATE, a news card on 16 Dec) a held "🎙️ Riot on upcoming Neon
+# nerfs" quote card: triage marks relayed_quote on Riot's own announcements too.
+QUOTE_KINDS = ("STATEMENT", "NONE")
 # A player's complaint about an event, its organiser or Riot is news (George, 1 Oct: player drama is caught by the
 # desk itself). The prefilter lets it through (news/prefilter.py grievance); triage called @totallynotbalax's post on
 # what LCQ prize money leaves players after costs "opinion" on 17 Dec, so a rejected one is a STATEMENT at this score.
@@ -278,8 +286,19 @@ def via_aggregator(item: RawItem, aggregators: Any) -> str:
     return ""
 
 
-def relays_quote(item: RawItem, text: str, aggregators: Any) -> bool:
-    if not via_aggregator(item, aggregators):
+def quote_relay(item: RawItem, aggregators: Any, src: SourceRec | None = None) -> str:
+    """Who relays the quote: the trusted aggregator that posted or retweeted it, else the news account whose own X
+    post it is (source tier trusted_report), else ""."""
+    agg = via_aggregator(item, aggregators)
+    if agg:
+        return agg
+    if (src or {}).get("tier") == "trusted_report" and item.get("lane") == "x" and not item.get("via_account"):
+        return str(item.get("author") or "").lstrip("@")
+    return ""
+
+
+def relays_quote(item: RawItem, text: str, aggregators: Any, src: SourceRec | None = None) -> bool:
+    if not quote_relay(item, aggregators, src):
         return False
     lang = str(item.get("lang") or "").lower()
     if lang and lang not in ("en", "und", "zxx", "qme", "qht"):
@@ -542,11 +561,11 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     # The model names the speaker only when it calls the post news (lukxo on canezerra, Ludwig on overtime: person
     # null, relayed_quote true); the quote writer picks the speaker itself, so the flag alone is enough.
     quote_news = is_news
-    quote = bool(raw.get("relayed_quote")) and relays_quote(item, text, aggregators)
+    quote = bool(raw.get("relayed_quote")) and kind in QUOTE_KINDS and relays_quote(item, text, aggregators, src)
     if quote:
         is_news, reject, kind = True, "none", "STATEMENT"
         score = max(score, QUOTE_SCORE)
-        notes.append(f"a quote @{via_aggregator(item, aggregators)} relays: a Quotes-tab draft")
+        notes.append(f"a quote @{quote_relay(item, aggregators, src)} relays: a Quotes-tab draft")
     # Game Changers is out (George, 14 and 18 Dec 2026), whatever the rules above made of the post: the prefilter
     # skips the posts that name it, and this also catches a post whose team the model calls a GC side ("MIBR GC").
     if game_changers(item, teams=[clean_name(raw.get("team"))]):
