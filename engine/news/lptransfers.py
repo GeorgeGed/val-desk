@@ -108,14 +108,18 @@ def parse_rows(page_html: str) -> list[dict[str, Any]]:
     return rows
 
 
-def transfer_kind(from_team: str, to_team: str, roles: list[str]) -> str | None:
-    """n8n's transferKind (valbot-n8n/code/liquipedia.js)."""
+def transfer_kind(from_team: str, to_team: str, roles: list[str], new_role: str | None = None) -> str | None:
+    """n8n's transferKind (valbot-n8n/code/liquipedia.js). Given new_role (the new side's own role), a same-team
+    row takes its direction from it: "Team Liquid (Inactive) -> Team Liquid" is a player back from inactive, not
+    one moved there (19 Dec 2026: nAts's return on 16 Dec read "moved to Team Liquid's inactive roster")."""
     f, t = norm(from_team), norm(to_team)
     rs = [norm(r) for r in roles if r]
     coach = any(re.search(r"coach|manager|analyst", r) for r in rs)
     inactive = any("inactive" in r for r in rs)
     loan = any("loan" in r for r in rs)
     if f and t and f == t:
+        if inactive and new_role is not None and "inactive" not in norm(new_role):
+            return "ACTIVE"
         return "INACTIVE" if inactive else "COACH_CHANGE" if coach else "BENCH"
     if not f and t:
         return "COACH_CHANGE" if coach else "SIGNING"
@@ -139,6 +143,8 @@ def transfer_action(person: str, from_team: str, to_team: str, roles: list[str],
     if kind == "INACTIVE" and same:
         return (f"{person} has moved to an inactive role as {_poss(to_team)} {staff.lower()}" if staff
                 else f"{person} has been moved to {_poss(to_team)} inactive roster")
+    if kind == "ACTIVE" and same:
+        return f"{person} is back on {_poss(to_team)} active roster" + (f" as {staff.lower()}" if staff else "")
     if kind == "BENCH" and same:
         return f"{person} has been benched by {to_team}"
     if kind == "COACH_CHANGE" and same:
@@ -192,7 +198,7 @@ def moves(rows: list[dict[str, Any]], *, teams: list[dict], people: list[dict], 
         roles = [x for x in ((r["to_role"], r["from_role"]) if r["to"] else (r["from_role"], r["to_role"])) if x]
         if any(SKIP_ROLES.search(x) for x in roles):
             continue
-        kind = transfer_kind(r["from"], r["to"], roles)
+        kind = transfer_kind(r["from"], r["to"], roles, new_role=r["to_role"])
         if not kind:
             continue
         team_hit = norm(r["from"]) in names or norm(r["to"]) in names

@@ -74,6 +74,22 @@ def test_transfer_wording():
     assert lptransfers.transfer_kind("", "", []) is None
 
 
+def test_back_from_inactive_is_not_benched(seed_teams, seed_people):
+    # nAts on 16 Dec 2026: "Team Liquid (Inactive) -> Team Liquid" read as "moved to Team Liquid's inactive roster"
+    back = {"date": "2026-12-16", "players": [{"name": "nAts", "country": "Russia", "page": "NAts"}],
+            "from": "Team Liquid", "from_role": "Inactive", "to": "Team Liquid", "to_role": "",
+            "refs": ["https://x.com/LiquidValorant/status/2133155178459324671"]}
+    benched = {**back, "from_role": "", "to_role": "Inactive"}
+    coach = {**back, "from_role": "Inactive Coach", "to_role": "Coach"}
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+    got = lptransfers.moves([back, benched, coach], teams=seed_teams, people=seed_people, now=now)
+    assert [(m["kind"], m["action"]) for m in got] == [
+        ("ACTIVE", "nAts is back on Team Liquid's active roster"),
+        ("INACTIVE", "nAts has been moved to Team Liquid's inactive roster"),
+        ("ACTIVE", "nAts is back on Team Liquid's active roster as coach")]
+    assert lptransfers.transfer_kind("Team Liquid", "Team Liquid", ["Inactive"]) == "INACTIVE"     # n8n's call
+
+
 def test_item(seed_teams, seed_people):
     pho = lptransfers.moves(rows(), teams=seed_teams, people=seed_people, now=NOW)[0]
     it = lptransfers.to_item(pho, SRC, NOW)
