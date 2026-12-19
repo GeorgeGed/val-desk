@@ -1,8 +1,8 @@
 """Relayed quotes (round 3, ROUND3 contract 6). OWNER: intake.
 
-A quote that a trusted aggregator relays (setting trustedAggregators; triage marks such a verdict `quote`) becomes
-a Quotes-tab card in the Quote Desk format George posts (Brain notes quote-card-tight-format, quote-cut-never-worked,
-quote-card-player-flags):
+A quote that a trusted aggregator relays (setting trustedAggregators), or that a news account relays in its own X post
+(intake phase 7, 19 Dec 2026; triage marks such a verdict `quote`), becomes a Quotes-tab card in the Quote Desk
+format George posts (Brain notes quote-card-tight-format, quote-cut-never-worked, quote-card-player-flags):
 
     🎙️ LEV Lukxo 🇧🇷 on SEN's canezerra:
 
@@ -22,8 +22,9 @@ quote-card-player-flags):
 - Byline: the roster's team code when the speaker plays or coaches for a team (streamers and free agents carry
   none), the handle (an all-lower-case handle title-cased, as George writes them), the roster's verified flag.
   A flag is never guessed: no roster flag holds the card.
-- Source: the interview, stream or outlet the post credits, never the aggregator, and the date. None named:
-  "[Source, Dec 17]" and the card is held until George names it.
+- Source: the interview, stream or outlet the post credits, never the aggregator, and the date. None named: the
+  account that published the words (the post it quotes, the post an aggregator retweeted, or a news account's own
+  post); an aggregator's own post names none: "[Source, Dec 17]" and the card is held until George names it.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from ._resolve import is_relay
 from .claude import ClaudeError, call_tool
 from .roster import find_person, find_team
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SpendRow, Verdict
@@ -165,7 +167,12 @@ def speaker_row(name: str, idx: RosterIndex, body: str = "") -> dict[str, Any] |
         return person
     h = str(name or "").strip().lstrip("@").lower()
     hits = [r for r in idx.get("people") or [] if h and str(r.get("twitter") or "").strip().lstrip("@").lower() == h]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    # a possessive the post wrote without its apostrophe (17 Dec, erafps: "Lukxos 🇧🇷 opinion on Canezerra" held as
+    # "Lukxos is not in the roster")
+    bare = re.sub(r"(?:['’]s|['’]|(?<=[a-z0-9])s)$", "", str(name or "").strip())
+    return speaker_row(bare, idx, body) if bare and bare != str(name or "").strip() else None
 
 
 def byline_for(person: dict[str, Any] | None, name: str, idx: RosterIndex) -> tuple[str, str, str]:
@@ -200,21 +207,21 @@ def month_day(when: Any) -> str:
 
 def source_line(source: str, aggregators: list[str], item: RawItem) -> tuple[str, str]:
     """('[@valesportsbr, Dec 17]', hold reason). The date is the quoted post's when the relay quotes the clip,
-    else the relay's own. The aggregator is never the source."""
+    else the relay's own. The aggregator, or an account that only relays (news._resolve.RELAY_ACCOUNTS), is never the
+    source."""
     quoted = item.get("quoted") or {}
     day = month_day(quoted.get("posted_at") if isinstance(quoted, dict) and quoted.get("posted_at")
                     else item.get("posted_at")) or month_day(datetime.now(timezone.utc).isoformat())
     src = re.sub(r"\s+", " ", _EMOJI.sub("", str(source or ""))).strip().strip("[]").strip()
     banned = {str(a).lower().lstrip("@") for a in aggregators or []} | {str(item.get("via_account") or "").lower()}
-    if not item.get("via_account"):
-        banned.add(str(item.get("author") or "").lower())   # the aggregator's own post: its author only relays
-    if src.lower().lstrip("@") in banned - {""}:
+    if src.lower().lstrip("@") in banned - {""} or (src.startswith("@") and is_relay(src, aggregators)):
         src = ""
-    # The post names none: the account that published the words is the source, that is the post it quotes, or the
-    # post an aggregator retweeted (RocketBullets retweeting @hotspawnval's trentFPS interview, 12 Dec).
+    # The post names none: the account that published the words is the source, that is the post it quotes, the post
+    # an aggregator retweeted (RocketBullets retweeting @hotspawnval's trentFPS interview, 12 Dec), or a news
+    # account's own post (Sheep Esports' Berke interview, 16 Dec). An aggregator's own post only relays: none.
     q_author = str(quoted.get("author") or "").lstrip("@") if isinstance(quoted, dict) else ""
-    publisher = q_author or (str(item.get("author") or "").lstrip("@") if item.get("via_account") else "")
-    if not src and publisher and publisher.lower() not in banned:
+    publisher = q_author or str(item.get("author") or "").lstrip("@")
+    if not src and publisher and publisher.lower() not in banned and not is_relay(publisher, aggregators):
         src = "@" + publisher
     if not src:
         return f"[Source, {day}]", "Name the interview or stream: the post does not say where the quote is from."

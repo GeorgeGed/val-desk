@@ -1,8 +1,8 @@
 """Relayed quotes on the board (round 3, ROUND3 contract 6). OWNER: intake.
 
-A post triage marked `quote` (a quote a trusted aggregator relays) becomes a Quotes-tab draft instead of a news
-card: lane "quotes", category "quote", via "xquote", viaAccount the aggregator, the Quote Desk card copy
-(news/relayquote.py) and two photos of the speaker.
+A post triage marked `quote` (a quote a trusted aggregator relays, or since intake phase 7 a news account in its own
+post) becomes a Quotes-tab draft instead of a news card: lane "quotes", category "quote", via "xquote", viaAccount
+the aggregator or the news account, the Quote Desk card copy (news/relayquote.py) and two photos of the speaker.
 
 One card per quote: items/<news.relayquote.quote_key> claims it (store.create), so the same quote relayed again,
 reposted (RocketBullets posted lukxo on canezerra three times in 14 minutes) or retweeted joins the first card's
@@ -111,7 +111,8 @@ def _as_news(t: "Tick", row_id: str, doc: dict) -> bool:
 
 
 def relayquote_via(item: dict, aggregators: list[str]) -> str:
-    """The aggregator that relayed the quote: the retweeter, else the post's own author."""
+    """The account that relayed the quote: the aggregator that retweeted it, else the post's own author (the
+    aggregator or the news account)."""
     from news.triage import via_aggregator
     return via_aggregator(item, aggregators) or str(item.get("author") or "")
 

@@ -694,3 +694,38 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - Still dropped: questions with nothing stated (RocketBullets' "will we get a Spanish agent?"), signal accounts
     (VCTCNPosting's 11) and polls that end with a statement (kuulvibes).
   - A headline question over a report, like maisesportsbr's "FIM DO PDL EM DOBRO?", is the one shape left.
+- **Relayed interview quotes** (`news/triage.py` `quote_relay`, `QUOTE_KINDS`; `news/relayquote.py`
+  `source_line`, `speaker_row`).
+  - A news account's own X post (tier `trusted_report`, English, a 12+ word quote that triage marks
+    `relayed_quote`) is a Quotes-tab card too, not only the trusted aggregators'. Sheep Esports' nyshAA and Team
+    Liquid's Berke (16 Dec) were news STATEMENTs, and erafps' lukxo on canezerra (17 Dec) was rejected as
+    interview_without_event.
+  - Only a post triage calls a STATEMENT or nothing (kind NONE) becomes a quote card, for the aggregators too. A
+    roster move, a game update, a report or a result that carries a quote stays a news card. Triage marks
+    `relayed_quote` on Riot's own announcements as well: on the 16-18 Dec replay, RocketBullets' "Riot confirms
+    Neon nerfs are coming in 2027" (a GAME_UPDATE card on 16 Dec) became a held "🎙️ Riot on upcoming Neon nerfs"
+    quote card. It now joins THESPIKEGG's agent-buffs card.
+  - Source: when the post names none, the account that published the words. That is the post it quotes, the post
+    an aggregator retweeted, or a news account's own post ("[@Sheep_VALORANT, Dec 16]"). An aggregator, or an
+    account that only relays (`news._resolve.RELAY_ACCOUNTS`), is never the source.
+  - A speaker the post writes as a possessive without its apostrophe ("Lukxos 🇧🇷 opinion on Canezerra") is the
+    roster's player.
+  - saadhak on LEVIATÁN 2027 and lukxo on canezerra, the misses in this phase's first report, were triaged on 17
+    Dec, before round 3 went live (val-desk-00021, 18 Dec 19:05 UTC). The round-3 code already makes both quote
+    cards.
+  - Known gap: two accounts relaying different excerpts of one clip make two cards. On 17 Dec erafps' 14-word
+    lukxo card came 42 minutes before RocketBullets' 43-word one. The quote key is the speaker plus the start of
+    the passage.
+- **Replay 16-18 Dec** (main 733618c before, this branch after). There is no X to read, so this replays the
+  1,630 items the live desk stored.
+  - Prefilter, free: 972 of the 1,630 items reach triage before and 976 after (16 Dec 269 → 272, 17 Dec 352 →
+    353, 18 Dec 351 → 351).
+  - With model calls ($0.55 in all): only the 19 posts the changes can alter, each step 30 minutes.
+    - Before: 4 news cards (1 held, 1 skipped by the writer) and 6 quote cards (2 held, one of them "Riot" on Neon).
+    - After: 7 news cards (1 skipped by the writer) and 8 quote cards (2 held: Berke for a flag, Rob Moore for a
+      source).
+    - New: THESPIKEGG's agent buffs (RocketBullets' Neon post joins it), Smurfistcom's Team Liquid roster and
+      2.5 million bans cards, and the nyshAA, Berke and erafps lukxo quotes. Gone: the held "Riot" quote card, and
+      Berke's news card, now his quote card.
+    - The two valohabercisi posts read differently between the runs because they shared a triage call with the
+      new agent-buffs post: model variance, not the change.
