@@ -507,3 +507,97 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   - Tests: `tests/news/test_splits.py` (one card per other team, whatever its kinds; the post's own team's stories
     are one card); new `tests/core/test_one_card_per_team.py`, `tests/news/test_team_names.py` and
     `tests/news/test_former_team.py`.
+
+## Phase 6: a confirmed transfer moves the roster (19 Dec, the photos lane: Sharks still active on XLG)
+
+- **Why the roster never moved.** `engine/data/roster_people.json` is baked into the image, and `Desk.people` read
+  it once per process. Only hand-run roster checks ever changed it (roster2 on 14 Dec, a few small edits since).
+  - `news/lptransfers.py` turned each portal row into a news item and nothing else. No code moved a roster row,
+    and there was no roster state in Firestore.
+  - A move the desk had already read on X was stored as skipped ("already read"), so neither path reached the
+    roster. Sharks's exit was drafted as #514 on 18 Dec, and his row still said XLG, active, joined 13 Jul.
+- **The fix.** The sweep that reads a confirmed move now moves its person (team, role, squad status, join date)
+  before that tick triages. No new Liquipedia call: the moves come from the portal page the lane already reads
+  every 30 minutes, through the relay.
+  - `news/rostermoves.py` (new), pure functions:
+    - `from_page`: every portal row that touches the roster becomes a move, one per player, with the player's
+      Liquipedia page (`parse_rows` now reads it).
+    - `reconcile`: keeps this page's moves, plus stored ones from before the page's oldest day (they scrolled
+      off). A stored move inside the window that the page no longer shows goes, because Liquipedia corrected or
+      removed it. At most 400 (`MAX_MOVES`).
+    - `apply`: lays the moves over the bundled rows, oldest first. The bundle's rows are never changed in place.
+  - `news/lptransfers.py`: the collector returns the page's moves as `result["roster"]`.
+  - `desk/context.py`: `Desk.people` is the bundle with the stored moves (Firestore `cursors/roster`,
+    `{moves, at}`) laid over it.
+    - Other instances (the board) read the doc again every 5 minutes (`ROSTER_TTL_S`).
+    - `absorb_moves` stores a sweep, writing only when the moves changed, and returns what changed.
+    - A moved player's own X account speaks for their new team (`source_recs` `speaker_team`).
+    - Unreadable entries in the doc are skipped (`_readable`).
+  - `desk/tick.py` `roster_moves`: stores the sweep and rebuilds the tick's roster index, sources and official
+    accounts, so triage and drafting in that same tick already see the moved rows. It writes a "roster" lane note
+    ("Liquipedia transfers moved 4 roster rows: Sharks left XLG Esports (2026-12-18); ..."). If storing fails,
+    it records a "roster" error, the sweep's items still go on, and the next sweep stores the moves.
+- **Row rules** (`apply`):
+  - Joining a roster team, or a role or status change on the same team:
+    - the team is set, and so is the role (coach or other staff role, sub, stand-in, else player; "Inactive"
+      alone keeps the current role);
+    - squad status is inactive if the new role says so, else active;
+    - joined is the move's date.
+  - Leaving for an off-roster team or for none: team and squad status become null and the join date goes, as on
+    every teamless row in the bundle.
+  - Which rows move:
+    - Rows are matched by Liquipedia page first, then by handle among rows on either team, then teamless rows.
+    - A namesake only on a third team is held, and the note says so.
+    - A newer join date already in the bundle wins.
+    - Streamer and creator roles are left alone, and Game Changers and academy teams are not roster teams.
+  - A person the roster lacks gets a row only when they join a roster team, with Liquipedia's nationality flag.
+- **Wording fix** (`news/lptransfers.py`, its own commit). A portal row "Team Liquid (Inactive) → Team Liquid"
+  (nAts, 16 Dec) read "has been moved to Team Liquid's inactive roster". It now reads "is back on Team Liquid's
+  active roster". That item went out as already read, so no card carried the wrong text.
+- **XLG now** (its own data commit, from Liquipedia's XLG_Esports page and the portal):
+  - Active players: happywei (since 14 Mar 2024), WsLeo (since 25 Nov, back from inactive), ZmjjKK and d4v41.
+  - Staff: steady is head coach since 17 Dec (was "staff"), and Century (Liu Shiji, 🇨🇳) is assistant coach
+    since 17 Dec (new row).
+  - Gone: Sharks (18 Dec) and NoMan (16 Dec, inactive since October), now teamless. @noman_val speaks for no
+    team.
+- **The other stale rows.** The lane's 16 items since 14 Dec, against the bundle on c88c8ee:
+  - Leavers still shown active: Sharks, plus 1 other, windett (Galatasaray).
+  - Leavers still on their old team as inactive: 3, NoMan (XLG), Spear (Eternal Fire) and Verno (MIBR).
+  - Joins and role changes the roster lacked: 9.
+    - Kicks (TL), chloric (TH) and hiro (TH) were teamless.
+    - Kachoww (TL), Jamelinho213 (TH) and Century (XLG) had no row.
+    - steady's role and nAts's return date were missing.
+  - That is 13 rows from the portal. With WsLeo and happywei from XLG's own page, the two data commits change 15.
+  - The second data commit holds the nine non-XLG rows, so the bundle is right even if the portal scrolls past
+    them before a deploy. With both data commits in, the 19 Dec portal changes nothing.
+- **Limits.**
+  - Only moves on Portal:Transfers are seen. A team page edit with no portal row (WsLeo's 25 Nov return) still
+    needs a roster check.
+  - New rows have no birthday or X account until a roster check adds them.
+  - `team_accounts.json` staff accounts keep their team.
+  - A stored move on the page's oldest day that Liquipedia later removes is kept.
+  - Moves older than the newest 400 drop out of `cursors/roster`, so a roster check should fold them into the
+    bundle, as these two data commits do.
+- **Liquipedia calls.** 3, all 200, from the Mac directly, with no key and 35 s or more apart:
+  - parse Portal:Transfers;
+  - parse XLG_Esports;
+  - one revisions query for Century, Kachoww and Jamelinho213's own pages.
+
+  None went through the relay, so the desk's per-IP budget is untouched. The fixture
+  `tests/news/fixtures/lp_portal_transfers_1219.json` is 16 rows cut from the first call.
+- **Shared files** (line numbers on lane/intake-roster):
+  - `engine/desk/tick.py`: 745-748 (`_read_source` hands the sweep to `roster_moves`) and 751-768
+    (`roster_moves`). Nothing else.
+  - `engine/desk/context.py`: imports, constants and `_readable` (11, 18-19, 31-38); `Desk` fields (53-56); `people`,
+    `roster_changes`, `_read_moves`, `_use_moves`, `absorb_moves` (102-167); `roster_index` (194-208);
+    `source_recs`, `moved_speakers` (216-254).
+  - `engine/desk/store.py`: the collections docstring (17-18).
+  - `engine/news/lptransfers.py`: docstring (13-15), import (32), `_PAGE` (59), `parse_rows` (83-100),
+    `transfer_kind` (111-114, 121-122), `transfer_action` (146-147), `moves` (201), `collect_lptransfers`
+    (280-282).
+  - Data: `engine/data/roster_people.json` (15 rows) and `engine/data/sources.json` (six `speaker_team` values).
+  - Tests:
+    - new `tests/news/test_roster_moves.py` (12) and `tests/core/test_roster_moves_tick.py` (8);
+    - `tests/news/test_lptransfers.py` (page, back from inactive);
+    - `tests/core/test_photo_identity.py` (Sharks's row);
+    - `tests/core/test_photo_standins.py` (NoMan's row, in the merge of main e18176b).
