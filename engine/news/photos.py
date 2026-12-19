@@ -64,8 +64,9 @@ STANDIN_ROLES = ("player", "sub", "stand-in", "substitute")
 STAFF_ROLES = re.compile(r"coach|manager|analyst|owner|staff|ceo|founder")
 # A story about one person with no usable photo of them. False, George's 14 Dec chain: their team's frame, else
 # its logo card, beside one current teammate or staff member. True: the logo card and an event frame, nobody
-# else's face (19 Dec 2026, #514 "Sharks has left Xi Lai Gaming" showed his teammate NoMan). George's call.
-ONE_PERSON_NO_PHOTO_LOGO_ONLY = False
+# else's face (19 Dec 2026, #514 "Sharks has left Xi Lai Gaming" showed his teammate NoMan). On since George,
+# 19 Dec 2026: "yes switch it to logo - the arena shots suck we need alternatives".
+ONE_PERSON_NO_PHOTO_LOGO_ONLY = True
 
 _sleep = time.sleep
 

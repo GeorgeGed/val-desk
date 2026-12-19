@@ -10,8 +10,9 @@ people stood in, and the forced re-pick gave coach Bati's solo trophy lift and R
 The rule now (news/photos.py): the chain stays in every lane. A stand-in is current (news.photos.current_member: a
 player or sub not benched, a coach or staff member not marked inactive), in a photo naming the team from the last
 18 months, and there is one per card: a pick made again or New photo never puts a second beside the first
-(photojobs.same_shoot). ONE_PERSON_NO_PHOTO_LOGO_ONLY, off, is George's call: on, a story about one person with no
-usable photo of them gets their team's logo card and an event frame, nobody else's face.
+(photojobs.same_shoot). ONE_PERSON_NO_PHOTO_LOGO_ONLY is on since George said yes (19 Dec 2026: "yes switch it to
+logo - the arena shots suck we need alternatives"): a story about one person with no usable photo of them gets their
+team's logo card and an event frame, nobody else's face. The tests of his 14 Dec chain turn it off (old_chain).
 
 Captions are Riot's own, read from the cards on 19 Dec 2026, unless marked as made up."""
 from __future__ import annotations
@@ -134,8 +135,14 @@ def quiet(monkeypatch):
 
 @pytest.fixture
 def logo_only(monkeypatch):
-    """The switch on: George says yes to "logo plus arena" for a story about one person with no photo of them."""
+    """The switch on (the default since 19 Dec): "logo plus arena" for a story about one person with no photo of them."""
     monkeypatch.setattr(ph, "ONE_PERSON_NO_PHOTO_LOGO_ONLY", True)
+
+
+@pytest.fixture
+def old_chain(monkeypatch):
+    """The switch off: George's 14 Dec chain, a current teammate or the team's own frame for that story."""
+    monkeypatch.setattr(ph, "ONE_PERSON_NO_PHOTO_LOGO_ONLY", False)
 
 
 def real_frames(monkeypatch):
@@ -176,11 +183,11 @@ def team_pick(monkeypatch, idx, rows):
 
 
 # ── a story about one person, by George's chain (the switch off) ──────────────
-def test_the_switch_is_off():
-    assert ph.ONE_PERSON_NO_PHOTO_LOGO_ONLY is False, "George's 14 Dec chain until he says otherwise"
+def test_the_switch_is_on():
+    assert ph.ONE_PERSON_NO_PHOTO_LOGO_ONLY is True, "George, 19 Dec 2026: 'yes switch it to logo'"
 
 
-def test_514_one_current_teammate_stands_in_never_noman(monkeypatch, idx):
+def test_514_one_current_teammate_stands_in_never_noman(monkeypatch, idx, old_chain):
     got = pick(monkeypatch, idx, XLG_TEAM)
     assert got["slot1"]["card_type"] == "stage", "no Riot photo of Sharks: the arena, which the desk makes XLG's logo"
     assert got["slot2"]["subject"] == "zmjjkk", "a teammate on XLG now, before its coach steady"
@@ -188,7 +195,7 @@ def test_514_one_current_teammate_stands_in_never_noman(monkeypatch, idx):
     assert got["slot2"]["passing"] is True and "zmjjkk" in got["slot2"]["crew"] and "noman" not in got["slot2"]["crew"]
 
 
-def test_514_on_the_desk_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx):
+def test_514_on_the_desk_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx, old_chain):
     monkeypatch.setattr(ph, "pick_photos", real_pick_photos)          # tests/core's fake stands in otherwise
     real_frames(monkeypatch)
     monkeypatch.setattr(requests, "get", Words(XLG_TEAM))
@@ -204,7 +211,7 @@ def doc_514() -> dict:
             "subjects": SUBJECTS_514, "photoPeople": [], "lane": "news", "title": "Sharks leaves XLG Esports"}
 
 
-def test_with_no_photo_of_sharks_xlgs_own_frame_comes_before_a_teammate(monkeypatch, idx):
+def test_with_no_photo_of_sharks_xlgs_own_frame_comes_before_a_teammate(monkeypatch, idx, old_chain):
     # "Teammates and the team": XLG's lineup now on image 1, one teammate on image 2.
     got = pick(monkeypatch, idx, XLG_TEAM + [XLG_NOW])
     assert (got["slot1"]["flickr_id"], got["slot2"]["subject"]) == ("55600000104", "zmjjkk")
@@ -222,7 +229,7 @@ def test_the_copys_second_subject_is_its_image_2_not_a_stand_in(monkeypatch, idx
     assert got["slot2"]["subject"] == "zmjjkk" and "crew" not in got["slot2"] and not got["slot2"].get("passing")
 
 
-def test_with_no_current_teammate_a_current_coach_stands_in(monkeypatch, idx):
+def test_with_no_current_teammate_a_current_coach_stands_in(monkeypatch, idx, old_chain):
     got = pick(monkeypatch, idx, [NOMAN, STEADY, HVOYA])
     assert got["slot1"]["card_type"] == "stage" and got["slot2"]["subject"] == "steady", "George's step 3"
     got = pick(monkeypatch, idx, [NOMAN, HVOYA])
@@ -346,7 +353,7 @@ def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(des
     assert got["1"]["flickrId"] == "55551775956" and got["2"]["flickrId"] == "55347802", "Bati never joins DaviH"
 
 
-def test_a_pick_made_again_never_puts_a_second_teammate_over_the_logo(desk, monkeypatch, idx):
+def test_a_pick_made_again_never_puts_a_second_teammate_over_the_logo(desk, monkeypatch, idx, old_chain):
     # #514 on the desk: XLG's logo and d4v41. Picked again, ZmjjKK comes first; he never replaces the logo.
     from tests.core.conftest import make_draft
     t = _tick(desk, monkeypatch, idx, XLG_TEAM + [D4V41])
@@ -425,7 +432,7 @@ def test_a_forced_re_pick_keeps_georges_own_picks(desk, monkeypatch, idx):
     assert got["2"]["flickrId"] == "55494725188" and got["1"]["cardType"] == "stage"
 
 
-def test_a_forced_re_pick_of_514_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx):
+def test_a_forced_re_pick_of_514_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx, old_chain):
     t = _tick(desk, monkeypatch, idx, XLG_TEAM)
     from tests.core.conftest import make_draft
     logo = photojobs.ready_slot(desk, logos.choice(desk, "XLG"), 1)
