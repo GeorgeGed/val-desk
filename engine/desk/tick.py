@@ -400,9 +400,10 @@ class Tick:
         source = None
         note = ""
         if m:
-            x_key = self.desk.key("TWITTERAPI_KEY")
+            x_key = self.desk.x_key(self.settings)
             if not x_key:
-                raise RuntimeError("X is off (TWITTERAPI_KEY is not set), so the post link could not be read.")
+                raise RuntimeError(f"X is off ({self.desk.x_key_name(self.settings)} is not set), so the post link "
+                                   f"could not be read.")
             got, spend, errors = news_x.fetch_tweet(x_key, m.group(0))
             self.absorb(spend, errors)
             if not got:
@@ -643,10 +644,10 @@ class Tick:
         on = [r for r in self.recs if r.get("on")]
         items: list[dict] = []
         stats: list[dict] = []
-        x_key = self.desk.key("TWITTERAPI_KEY")
+        x_key = self.desk.x_key(self.settings)
         lane = "x_full" if full else "x_fast"
         if not x_key:
-            self.lanes[lane] = "Off: TWITTERAPI_KEY is not set."
+            self.lanes[lane] = f"Off: {self.desk.x_key_name(self.settings)} is not set."
         safety = False
         if x_key:
             safety = full and not self.backfill_s and newslane.safety_due(state, self.settings, self.now)
@@ -1131,7 +1132,7 @@ class Tick:
             return item, source, []
         try:
             d_item, d_source, how, spend, errors = news_discovery.primary_item(
-                item, source, x_key=self.desk.key("TWITTERAPI_KEY"), recs=self.recs)
+                item, source, x_key=self.desk.x_key(self.settings), recs=self.recs)
         except Exception as exc:  # noqa: BLE001 - the post drafts as it is
             self.err("discovery", exc)
             return item, source, []

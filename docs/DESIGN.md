@@ -72,7 +72,8 @@ The venv is ready at `engine/.venv`, from `engine/requirements*.txt`. Don't inst
     | `PATH_TOKEN` | `val-desk-mcp-path` |
     | `INGEST_TOKEN` | `val-desk-ingest-token` |
     | `ANTHROPIC_API_KEY` | `anthropic-api-key` |
-    | `TWITTERAPI_KEY` | `twitterapi-io-key` |
+    | `X_BEARER_TOKEN` | `x-api-bearer-token` (the X API, since 19 Dec 2026) |
+    | `TWITTERAPI_KEY` | `twitterapi-io-key` (closed 19 Dec 2026) |
     | `FLICKR_KEY` | `flickr-api-key` |
 
   - Plain env: `BUCKET=valbot-desk-board`, `GOOGLE_CLOUD_PROJECT=valbot-desk`.

@@ -61,6 +61,7 @@ from news import claude as news_claude
 from news import photos as news_photos
 from news import roster as news_roster
 from news import x as news_x
+from news import xapi as news_xapi
 from news._text import strip_flags
 from news._util import parse_when
 from news.copycheck import first_person_word, without_bullets
@@ -248,10 +249,14 @@ def fetch(api_key: str, plan: list[tuple[str, str, str, int]]) -> tuple[list[tup
     errors: list[dict] = []
     failed: set[str] = set()
     calls = tweets = 0
+    billed: float | None = None                                         # the X API's bill (news/xapi.py)
     for group, query, qtype, pages in plan:
         cursor = ""
         for _ in range(max(1, pages)):
             status, data, err = search(api_key, query, qtype, cursor)    # paced; retries a 429 (news.x._get)
+            usd = news_xapi.usd_of(data)
+            if usd is not None:
+                billed = (billed or 0.0) + usd
             if status != 200:                                           # not billed, as news.x counts it
                 errors.append({"source": "clips_x", "error": f"{group} search: {err or status}"})
                 failed.add(group)
@@ -263,7 +268,8 @@ def fetch(api_key: str, plan: list[tuple[str, str, str, int]]) -> tuple[list[tup
             cursor = str((data or {}).get("next_cursor") or "")
             if not (data or {}).get("has_next_page") or not cursor:
                 break
-    spend = [{"purpose": "clips_x", "usd": round((calls + tweets) * news_x.USD_PER_UNIT, 6), "n": calls}] if calls else []
+    usd = billed if billed is not None else (calls + tweets) * news_x.USD_PER_UNIT
+    spend = [{"purpose": "clips_x", "usd": round(usd, 6), "n": calls}] if calls or billed else []
     return found, spend, errors, failed
 
 
@@ -513,8 +519,12 @@ def views_bar(settings: dict) -> tuple[int, int, int]:
 
 
 def lookup_page(api_key: str, ids: list[str]) -> tuple[int | None, Any, str]:
-    """One /twitter/tweets call for up to LOOKUP_BATCH post ids: (status, json, error). Tests replace this."""
-    return news_x._get(news_x.TWEETS_URL, api_key, {"tweet_ids": ",".join(ids)}, X_TIMEOUT_S)  # noqa: SLF001
+    """One /twitter/tweets call for up to LOOKUP_BATCH post ids: (status, json, error). Tests replace this.
+    On the X API the counts alone are read (no quoted posts, no usernames)."""
+    params: dict[str, Any] = {"tweet_ids": ",".join(ids)}
+    if isinstance(api_key, news_xapi.XApiKey):
+        params["_light"] = True
+    return news_x._get(news_x.TWEETS_URL, api_key, params, X_TIMEOUT_S)  # noqa: SLF001
 
 
 def lookup(api_key: str, ids: list[str]) -> tuple[dict[str, dict], list[dict], list[dict], bool]:
@@ -526,12 +536,16 @@ def lookup(api_key: str, ids: list[str]) -> tuple[dict[str, dict], list[dict], l
     out: dict[str, dict] = {}
     errors: list[dict] = []
     calls = billed = 0
+    metered: float | None = None                    # the X API's bill (news/xapi.py: each post once a UTC day)
     complete = True
     for i in range(0, len(ids), LOOKUP_BATCH):
         batch = ids[i:i + LOOKUP_BATCH]
         if i:
             _sleep(LOOKUP_GAP_S)
         status, data, err = lookup_page(api_key, batch)
+        usd = news_xapi.usd_of(data)
+        if usd is not None:
+            metered = (metered or 0.0) + usd
         if status != 200:
             errors.append({"source": "clips_x", "error": f"views lookup: {err or status}"})
             complete = False
@@ -544,7 +558,8 @@ def lookup(api_key: str, ids: list[str]) -> tuple[dict[str, dict], list[dict], l
             tid = str(t.get("id") or "")
             if tid in want:
                 out[tid] = counts_of(t)
-    spend = [{"purpose": "clips_views", "usd": round(billed * news_x.USD_PER_UNIT, 6), "n": calls}] if calls else []
+    usd = metered if metered is not None else billed * news_x.USD_PER_UNIT
+    spend = [{"purpose": "clips_views", "usd": round(usd, 6), "n": calls}] if calls else []
     return out, spend, errors, complete
 
 
@@ -1134,9 +1149,9 @@ def run(tick: Any) -> None:
     if tick.time_left() < MIN_START_S:
         tick.lanes[LANE] = "Waiting for a tick with time to spare."
         return
-    x_key, claude_key = desk.key("TWITTERAPI_KEY"), desk.key("ANTHROPIC_API_KEY")
+    x_key, claude_key = desk.x_key(settings), desk.key("ANTHROPIC_API_KEY")
     if not x_key or not claude_key:
-        tick.lanes[LANE] = f"Off: {'TWITTERAPI_KEY' if not x_key else 'ANTHROPIC_API_KEY'} is not set."
+        tick.lanes[LANE] = f"Off: {desk.x_key_name(settings) if not x_key else 'ANTHROPIC_API_KEY'} is not set."
         return
     tick.check_cap()
 

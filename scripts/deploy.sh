@@ -20,6 +20,11 @@ SECRETS=PATH_TOKEN=val-desk-mcp-path:latest,RELAY_KEY=relay-key:latest,INGEST_TO
 if gcloud secrets describe lp-relay-key --project "$P" >/dev/null 2>&1; then
   SECRETS="$SECRETS,LP_RELAY_KEY=lp-relay-key:latest"
 fi
+# George's X API bearer token (news/xapi.py; twitterapi.io closed on 19 Dec 2026), once it is in Secret Manager.
+# The run account needs roles/secretmanager.secretAccessor on that secret, as on the others (docs/lanes/intake.md).
+if gcloud secrets describe x-api-bearer-token --project "$P" >/dev/null 2>&1; then
+  SECRETS="$SECRETS,X_BEARER_TOKEN=x-api-bearer-token:latest"
+fi
 
 gcloud run deploy "$SVC" --source . --region "$R" --project "$P" \
   --service-account "$SA" --allow-unauthenticated \

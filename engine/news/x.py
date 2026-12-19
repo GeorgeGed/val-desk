@@ -1,4 +1,10 @@
-"""X intake through twitterapi.io (NEWS-PORT §1-2). OWNER: news builder."""
+"""X intake (NEWS-PORT §1-2). OWNER: news builder.
+
+Through twitterapi.io until it closed on 19 Dec 2026, and through the official X API (news/xapi.py) once the desk has
+George's bearer token: the key decides. An xapi.XApiKey's reads go to news/xapi.py, which answers in twitterapi.io's
+shape; there the queries of non-official handles leave replies out (each post returned is billed, and normalize_x
+drops those replies anyway), the safety sweep re-reads today only (UTC: X bills a post once a UTC day), and the
+spend rows carry what X bills (xapi.Ledger) instead of twitterapi.io's credits."""
 from __future__ import annotations
 
 import re
@@ -8,6 +14,7 @@ from typing import Any
 
 import requests
 
+from . import xapi
 from ._util import iso, parse_when, scrub
 from .types import AccountPost, CollectResult, ErrorRow, RawItem, SourceRec, SourceStat, SpendRow
 
@@ -53,6 +60,12 @@ SINGLES_MAX = 25
 # keeps its watermarks for the next sweep.
 SWEEP_RETRY_TAIL_S = 30.0
 RETRYABLE = {None, 500, 502, 503, 504, 520, 522, 524}
+# A status that stops the sweep at once: every other query would fail the same way. twitterapi.io: 402 out of
+# credits, 410 the service closed (19 Dec 2026). X API: the token (401), the credits or spend cap (402), the app
+# (403), the 15-minute window used up (429 after news/xapi.py's short retries); 410 for good measure.
+STOPS = {402, 410}
+XAPI_STOPS = {401, 402, 403, 410, 429}
+XAPI_KINDS = {SEARCH_URL: "search", TWEETS_URL: "tweets", LAST_TWEETS_URL: "last_tweets"}
 # Round 3: twitterapi.io's search leaves out native retweets, and include:nativeretweets returns nothing (tested 18
 # Dec, 3 tries); filter:nativeretweets returns only the retweets, packed queries included. One such query per sweep
 # reads the trusted aggregators' retweets (setting trustedAggregators): each becomes the original post, read as if
@@ -152,8 +165,10 @@ def fast_sources(sources: list[SourceRec]) -> list[SourceRec]:
     return [s for s in xs if str(s["handle"]).lower() in fast]
 
 
-def build_query(handles: list[str], since: int, until: int | None = None, retweets: bool = False) -> str:
+def build_query(handles: list[str], since: int, until: int | None = None, retweets: bool = False,
+                replies: bool = True) -> str:
     q = "(" + " OR ".join("from:" + h for h in handles) + ")" + (RT_FILTER if retweets else "")
+    q += "" if replies else " -filter:replies"
     q += " since_time:" + str(int(since))
     return q + (" until_time:" + str(int(until)) if until else "")
 
@@ -186,18 +201,30 @@ def _mark(cursors: dict[str, str], handle: str) -> int:
         return -1
 
 
-def sweep_packs(chosen: list[SourceRec], cursors: dict[str, str], *, full: bool) -> list[list[str]]:
+def packs_apart(handles: list[str], limit: int = MAX_QUERY_CHARS, apart: set[str] | None = None,
+                keep_order: bool = False) -> list[list[str]]:
+    """pack_handles, with the handles in apart (lowercase) packed on their own first when apart is given."""
+    if apart is None:
+        return pack_handles(handles, limit, keep_order)
+    mine = [h for h in handles if str(h).lstrip("@").lower() in apart]
+    rest = [h for h in handles if str(h).lstrip("@").lower() not in apart]
+    return pack_handles(mine, limit, keep_order) + pack_handles(rest, limit, keep_order)
+
+
+def sweep_packs(chosen: list[SourceRec], cursors: dict[str, str], *, full: bool,
+                apart: set[str] | None = None) -> list[list[str]]:
     """The sweep's queries in reading order. A fast sweep packs the fast-tier handles as before. A full sweep reads
     the fast-tier handles first, then every other handle stalest first (no watermark first), packed in that order: a
     sweep the budget cuts short leaves the freshest handles for the next one, and each query's handles share a
-    watermark, so none drags a fresh handle into a long catch-up read."""
+    watermark, so none drags a fresh handle into a long catch-up read. apart (X API: the official handles, whose
+    replies are kept): those handles never share a query with the others, whose queries leave replies out."""
     handles = [str(s["handle"]) for s in chosen]
     if not full:
-        return pack_handles(handles)
+        return packs_apart(handles, apart=apart)
     fast = {str(s["handle"]).lower() for s in fast_sources(chosen)}
     first = [h for h in handles if h.lower() in fast]
     rest = sorted((h for h in handles if h.lower() not in fast), key=lambda h: (_mark(cursors, h), h.lower()))
-    return pack_handles(first) + pack_handles(rest, keep_order=True)
+    return packs_apart(first, apart=apart) + packs_apart(rest, apart=apart, keep_order=True)
 
 
 def since_for(handles: list[str], cursors: dict[str, str], now_s: int, lookback_s: int = LOOKBACK_S,
@@ -230,11 +257,12 @@ def pages_for(since: int, now_s: int, until: int | None = None) -> int:
 
 def _read(api_key: str, query: str, max_pages: int, timeout: float,
           waits_503: tuple[float, ...] = RETRY_WAITS, deadline: float | None = None) -> dict[str, Any]:
-    """One search, newest first, up to max_pages pages of 20.
-    {pages, calls, tweets, failed, stop (402), capped, cut, oldest (unix s of the oldest post read)}.
+    """One search, newest first, up to max_pages pages (20 posts each on twitterapi.io, up to 100 on the X API).
+    {pages, calls, tweets, usd (what the X API billed), failed, stop (STOPS), capped, cut, oldest (unix s of the
+    oldest post read)}.
     waits_503: the in-place waits before trying a 503 again (the sweep passes none: it retries later itself).
     deadline (_clock time): no further page once it has passed; the read is then capped and "cut"."""
-    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "failed": "", "status": None, "stop": "",
+    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "usd": 0.0, "failed": "", "status": None, "stop": "",
                            "capped": False, "cut": False, "oldest": None}
     cursor = ""
     for page_no in range(max_pages):
@@ -243,8 +271,9 @@ def _read(api_key: str, query: str, max_pages: int, timeout: float,
             break
         status, data, err = _get(SEARCH_URL, api_key, {"query": query, "queryType": "Latest", "cursor": cursor}, timeout,
                                  waits_503=waits_503)
-        if status == 402:
-            out["stop"] = out["failed"] = "402 Credits is not enough — X lane off"
+        out["usd"] += xapi.usd_of(data) or 0.0
+        if status in (XAPI_STOPS if _is_xapi(api_key) else STOPS):
+            out["stop"] = out["failed"] = _stop_note(status, err, api_key)
             break
         if status != 200 or not isinstance(data, dict):
             out["failed"] = err or f"HTTP {status}"
@@ -433,10 +462,28 @@ def _retry_after(r: Any, default: float) -> float:
         return float(default)
 
 
+def _is_xapi(api_key: Any) -> bool:
+    return isinstance(api_key, xapi.XApiKey)
+
+
+def _stop_note(status: int | None, err: str, api_key: Any) -> str:
+    if not _is_xapi(api_key) and status == 402:
+        return "402 Credits is not enough — X lane off"
+    if not _is_xapi(api_key) and status == 410:
+        return "410 twitterapi.io has closed its API (19 Dec 2026) — X lane off until the X API token is set"
+    if status == 429:
+        return f"{err}; the X sweep stops here and the next one reads the gap"
+    return f"{err or f'HTTP {status}'} — X lane off"
+
+
 def _get(url: str, api_key: str, params: dict[str, Any], timeout: float,
          waits_503: tuple[float, ...] = RETRY_WAITS) -> tuple[int | None, Any, str]:
     """(status, json, error). Retries a 429 (too many requests a second) after 1, 2 and 4 s or its
-    Retry-After, and a 503 after each of waits_503 (5 s, then 10 s). Never retries a 402."""
+    Retry-After, and a 503 after each of waits_503 (5 s, then 10 s). Never retries a 402.
+    An xapi.XApiKey's read goes to the X API (news/xapi.py), paced the same way."""
+    if _is_xapi(api_key):
+        return xapi.get(XAPI_KINDS.get(url, url), str(api_key), params, timeout, waits_503=waits_503, pace=_pace,
+                        sleep=_sleep)
     waits = list(waits_503)
     rate_waits = list(RATE_WAITS)
     while True:
@@ -511,21 +558,26 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         return result
     now_s = int(now.timestamp())
     at = iso(now)
+    xa = _is_xapi(api_key)
+    if xa:
+        xapi.restore(out_cursors, now)
     by_handle = {str(s["handle"]).lower(): s for s in chosen}
     fast_set = {str(s["handle"]).lower() for s in fast_sources(chosen)} if full else set(by_handle)
+    official = {h for h, s in every.items() if s.get("tier") == "official"} if xa else None
     jobs: list[dict[str, Any]] = []
     for pack in pack_handles([str(s["handle"]) for s in aggs.values()], MAX_QUERY_CHARS - len(RT_FILTER)):
-        jobs.append({"handles": pack, "rt": True, "n": 0, "part": "", "tries": 0})
-    for n, pack in enumerate(sweep_packs(chosen, out_cursors, full=full), 1):
-        jobs.append({"handles": pack, "rt": False, "n": n, "part": "", "tries": 0})
+        jobs.append({"handles": pack, "rt": True, "n": 0, "part": "", "tries": 0, "replies": True})
+    for n, pack in enumerate(sweep_packs(chosen, out_cursors, full=full, apart=official), 1):
+        jobs.append({"handles": pack, "rt": False, "n": n, "part": "", "tries": 0,
+                     "replies": official is None or pack[0].lower() in official})
     n_queries = sum(1 for j in jobs if not j["rt"])
-    tally = {"calls": 0, "tweets": 0, "retries": 0, "recovered": 0, "singles": 0}
+    tally: dict[str, Any] = {"calls": 0, "tweets": 0, "usd": 0.0, "retries": 0, "recovered": 0, "singles": 0}
     pages_x: list[dict[str, Any]] = []
     pages_rt: list[dict[str, Any]] = []
     status_of: dict[str, tuple[bool, str | None]] = {}
     stop_reason = ""
     started = _clock()
-    _settle(settle_s)
+    _settle(0 if xa else settle_s)                      # the X API asks for no such pause
     end = started + budget_s
     retry_end = end
     queue = list(jobs)
@@ -572,11 +624,14 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
                 _sleep(wait)
         key = _rt_cursor_key if job["rt"] else _cursor_key
         since = since_for(job["handles"], out_cursors, now_s, lookback_s, key=key)
+        if xa and lookback_s > LOOKBACK_S:              # the safety sweep: today (UTC), and any gap the marks show
+            since = min(max(since, now_s - now_s % 86400), since_for(job["handles"], out_cursors, now_s, key=key))
         max_pages = pages_for(since, now_s)
-        got = _read(api_key, build_query(job["handles"], since, retweets=job["rt"]), max_pages, timeout, waits_503=(),
-                    deadline=None if job["rt"] else retry_end)
+        got = _read(api_key, build_query(job["handles"], since, retweets=job["rt"], replies=job["replies"]), max_pages,
+                    timeout, waits_503=(), deadline=None if job["rt"] else retry_end)
         tally["calls"] += got["calls"]
         tally["tweets"] += got["tweets"]
+        tally["usd"] += got["usd"]
         (pages_rt if job["rt"] else pages_x).extend(got["pages"])
         if got["stop"]:
             stop_reason = got["stop"]
@@ -613,9 +668,10 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
         give_up(job, job["handles"], str(job.get("last") or "not read this tick"))
     if full and not stop_reason:
         waiting_holes = [s["handle"] for s in chosen if _hole_key(s["handle"]) in (cursors or {})]
-        hole = _fill_holes(api_key, waiting_holes, out_cursors, now_s, timeout, end - _clock())
+        hole = _fill_holes(api_key, waiting_holes, out_cursors, now_s, timeout, end - _clock(), apart=official)
         tally["calls"] += hole["calls"]
         tally["tweets"] += hole["tweets"]
+        tally["usd"] += hole["usd"]
         pages_x.extend(hole["pages"])
         result["errors"].extend(hole["errors"])
     items = normalize_x(pages_x, chosen)
@@ -640,9 +696,12 @@ def collect_x(api_key: str, sources: list[SourceRec], *, full: bool, now: dateti
     result["retries"] = tally["retries"]             # type: ignore[typeddict-unknown-key]
     result["recovered"] = tally["recovered"]         # type: ignore[typeddict-unknown-key]
     result["queries"] = n_queries                    # type: ignore[typeddict-unknown-key]
-    if tally["calls"]:
-        result["spend"].append({"purpose": "x", "usd": round((tally["calls"] + tally["tweets"]) * USD_PER_UNIT, 6),
-                                "n": tally["calls"]})
+    if tally["calls"] or tally["usd"]:
+        usd = tally["usd"] if xa else (tally["calls"] + tally["tweets"]) * USD_PER_UNIT
+        result["spend"].append({"purpose": "x", "usd": round(usd, 6), "n": tally["calls"]})
+    if xa:
+        xapi.save(out_cursors)
+        result["billed"] = xapi.LEDGER.today()          # type: ignore[typeddict-unknown-key]
     return result
 
 
@@ -671,10 +730,11 @@ def _retry_parts(job: dict[str, Any], fast_set: set[str], singles_left: int) -> 
 
 
 def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s: int, timeout: float,
-                budget_s: float) -> dict[str, Any]:
+                budget_s: float, apart: set[str] | None = None) -> dict[str, Any]:
     """Re-read the stretches a page-capped read did not reach, with until_time, oldest first.
-    A stretch older than 24 h, or one that makes no progress in 3 tries, is dropped and reported."""
-    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "errors": []}
+    A stretch older than 24 h, or one that makes no progress in 3 tries, is dropped and reported.
+    apart: as for sweep_packs (the X API's official handles, the others' replies left out)."""
+    out: dict[str, Any] = {"pages": [], "calls": 0, "tweets": 0, "usd": 0.0, "errors": []}
     groups: dict[tuple[int, int, int], list[str]] = {}
     for h in handles:
         key = _hole_key(h)
@@ -693,13 +753,15 @@ def _fill_holes(api_key: str, handles: list[str], cursors: dict[str, str], now_s
         groups.setdefault((since, hole[1], hole[2]), []).append(h)
     started = _clock()
     for (since, until, tries), group in sorted(groups.items())[:HOLES_PER_SWEEP]:
-        for pack in pack_handles(group, MAX_QUERY_CHARS - UNTIL_CHARS):
+        for pack in packs_apart(group, MAX_QUERY_CHARS - UNTIL_CHARS, apart):
             if _clock() - started > budget_s:
                 return out
-            got = _read(api_key, build_query(pack, since, until + 1), CATCHUP_PAGES, timeout,
+            replies = apart is None or pack[0].lower() in apart
+            got = _read(api_key, build_query(pack, since, until + 1, replies=replies), CATCHUP_PAGES, timeout,
                         deadline=started + budget_s)
             out["calls"] += got["calls"]
             out["tweets"] += got["tweets"]
+            out["usd"] += got["usd"]
             out["pages"].extend(got["pages"])
             if got["stop"]:
                 out["errors"].append({"source": "x", "error": got["stop"]})
@@ -739,10 +801,13 @@ def fetch_tweet(api_key: str, id_or_url: str, *, timeout: float = 20.0) -> tuple
     if not api_key:
         return None, [], [{"source": "x", "error": "no twitterapi.io key"}]
     status, data, err = _get(TWEETS_URL, api_key, {"tweet_ids": tid}, timeout)
+    billed = xapi.usd_of(data)
     if status != 200:
-        return None, [], [{"source": "x", "error": err or f"HTTP {status}"}]
+        return None, ([{"purpose": "x", "usd": billed, "n": 1}] if billed else []), \
+            [{"source": "x", "error": err or f"HTTP {status}"}]
     got = _tweets_of(data)
-    spend: list[SpendRow] = [{"purpose": "x", "usd": round((1 + len(got)) * USD_PER_UNIT, 6), "n": 1}]
+    usd = billed if billed is not None else (1 + len(got)) * USD_PER_UNIT
+    spend: list[SpendRow] = [{"purpose": "x", "usd": round(usd, 6), "n": 1}]
     t = next((x for x in got if str(x.get("id")) == tid), got[0] if got else None)
     if not t:
         return None, spend, [{"source": "x", "error": f"post {tid} not found (deleted or protected)"}]
@@ -770,15 +835,21 @@ def _int(v: Any) -> int | None:
 
 def account_posts(api_key: str, handle: str, *, hours: int, now: datetime,
                   timeout: float = 20.0, count: int = 20) -> tuple[list[AccountPost], list[SpendRow], list[ErrorRow]]:
-    """The account's own recent posts (day plan / perf): user/last_tweets, newest first, within `hours`."""
+    """The account's own recent posts (day plan / perf): user/last_tweets, newest first, within `hours`.
+    On the X API: a search of the account's posts in the window, replies and retweets left out."""
     h = str(handle or "").lstrip("@")
     if not api_key or not h:
         return [], [], [{"source": "x", "error": "no twitterapi.io key or handle"}]
-    status, data, err = _get(LAST_TWEETS_URL, api_key, {"userName": h, "count": count}, timeout)
+    params: dict[str, Any] = {"userName": h, "count": count}
+    if _is_xapi(api_key):
+        params["_since"] = int(now.timestamp() - hours * 3600)
+    status, data, err = _get(LAST_TWEETS_URL, api_key, params, timeout)
     if status != 200:
         return [], [], [{"source": f"x:{h}", "error": err or f"HTTP {status}"}]
     got = _tweets_of(data)
-    spend: list[SpendRow] = [{"purpose": "x", "usd": round((1 + len(got)) * USD_PER_UNIT, 6), "n": 1}]
+    billed = xapi.usd_of(data)
+    usd = billed if billed is not None else (1 + len(got)) * USD_PER_UNIT
+    spend: list[SpendRow] = [{"purpose": "x", "usd": round(usd, 6), "n": 1}]
     cutoff = now.timestamp() - hours * 3600
     posts: list[AccountPost] = []
     for t in got:

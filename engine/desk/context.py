@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from news.xapi import XApiKey
+
 from . import settings as desk_settings
 from .images import GcsImages, Images, MemoryImages
 from .store import CURSORS, SOURCES, FirestoreStore, MemoryStore, Store
@@ -21,11 +23,12 @@ from .util import error_text, iso, scrub, utcnow
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 # Env names (DESIGN.md "Env"). Values are never logged or returned.
-SECRET_NAMES = ("PATH_TOKEN", "INGEST_TOKEN", "ANTHROPIC_API_KEY", "TWITTERAPI_KEY", "FLICKR_KEY", "LP_RELAY_KEY",
-                "RELAY_KEY")
+SECRET_NAMES = ("PATH_TOKEN", "INGEST_TOKEN", "ANTHROPIC_API_KEY", "TWITTERAPI_KEY", "X_BEARER_TOKEN", "FLICKR_KEY",
+                "LP_RELAY_KEY", "RELAY_KEY")
 PLAIN_NAMES = ("BUCKET", "GOOGLE_CLOUD_PROJECT", "LP_RELAY_URL", "RELAY_URL")
 LANE_KEYS = {"ANTHROPIC_API_KEY": "Claude (triage, drafts, redraws, captions)",
-             "TWITTERAPI_KEY": "X intake and the day plan",
+             "X_BEARER_TOKEN": "X through the X API (intake, clips, the day plan)",
+             "TWITTERAPI_KEY": "X through twitterapi.io (closed 19 Dec 2026)",
              "FLICKR_KEY": "Flickr photo search"}
 SOURCES_STATE = "state"
 ROSTER_DOC = "roster"           # cursors/roster: {moves, at}, the confirmed Liquipedia moves (news/rostermoves.py)
@@ -88,6 +91,23 @@ class Desk:
 
     def missing_keys(self) -> dict[str, str]:
         return {k: label for k, label in LANE_KEYS.items() if not self.key(k)}
+
+    def x_key_name(self, settings: dict[str, Any] | None = None) -> str:
+        """The env name of the key the X reads use. Settings xProvider: "auto" (the default) takes the X API
+        (X_BEARER_TOKEN, George's pay-per-use app; Secret Manager x-api-bearer-token) whenever its token is set, and
+        twitterapi.io (TWITTERAPI_KEY) only without it; "xapi" and "twitterapi" choose one."""
+        choice = str((settings if settings is not None else self.settings()).get("xProvider") or "auto")
+        if choice == "twitterapi" or (choice == "auto" and not self.key("X_BEARER_TOKEN")
+                                      and self.key("TWITTERAPI_KEY")):
+            return "TWITTERAPI_KEY"
+        return "X_BEARER_TOKEN"
+
+    def x_key(self, settings: dict[str, Any] | None = None) -> str:
+        """The key news/x.py and desk/clips.py read X with: an XApiKey for the X API (news/xapi.py), the plain key
+        for twitterapi.io, "" when the chosen one is not set."""
+        name = self.x_key_name(settings)
+        value = self.key(name)
+        return (XApiKey(value) if name == "X_BEARER_TOKEN" else value) if value else ""
 
     # ── bundled data ──────────────────────────────────────────────────────
     def _json(self, name: str) -> Any:

@@ -99,6 +99,10 @@ DESK_DEFAULTS: dict[str, Any] = {
     # discoveryDrafts: a Reddit or VLR forum post that reports something is drafted like any other report (from the
     # post it links when the desk can read it). Off: such posts stay leads, capped one point under the drafting bar.
     "discoveryDrafts": True,
+    # Intake phase 7 (19 Dec 2026): twitterapi.io closed that morning (410 service_discontinued on every call). X is
+    # read through the official X API (news/xapi.py) with George's bearer token, X_BEARER_TOKEN. "auto" takes it
+    # whenever it is set and twitterapi.io only without it; "xapi" or "twitterapi" chooses one.
+    "xProvider": "auto",
 }
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts", "trustedAggregators"}
@@ -121,7 +125,8 @@ RANGES: dict[str, tuple[float, float]] = {
     "clipTopN": (0, 50),
 }
 FLOAT_KEYS = {"capUsd"}
-ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"}}
+ENUMS = {"mapPicks": {"off", "hype", "all"}, "schedule": {"off", "hype", "all"},
+         "xProvider": {"auto", "xapi", "twitterapi"}}
 STRING_KEYS = {"triageModel", "draftModel", "accountHandle"}
 
 DOC = "desk"
