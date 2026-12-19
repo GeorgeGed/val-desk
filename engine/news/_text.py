@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from ._jsre import js, js_escape
 
@@ -62,6 +63,37 @@ def name_keys(s: object) -> set[str]:
     if cut != k and len(cut) >= 3:
         keys.add(cut)
     return keys
+
+
+# A team's X handle names the team when it is the team's name, or the name with these words before or after it
+# (George's draft 523, 19 Dec 2026: "Team: @NovaEsportsTeam" is Nova Esports). Only whole words around the whole
+# name: a handle that shares a word with the name is someone else (@NovaGG is not Nova Esports).
+HANDLE_AFFIXES = ("valorant", "official", "esports", "team", "val", "gg")
+_AFFIXES = "(?:" + "|".join(HANDLE_AFFIXES) + ")*"
+
+
+def fold(s: object) -> str:
+    """Lowercase ASCII letters and digits only, accents folded: "KRÜ Esports" -> "kruesports"."""
+    t = unicodedata.normalize("NFKD", "" if s is None else str(s)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", t)
+
+
+def handle_names(handle: object, name: object, *, affixes: bool = True) -> bool:
+    """The X handle names this team: the name itself when it has 5+ letters, as before; or, with affixes, the name
+    (3+ letters) with HANDLE_AFFIXES before or after it: @NovaEsportsTeam and @TeamNovaEsports for Nova Esports,
+    @LOUDgg for LOUD, @KRUesports for KRÜ Esports, @LEVIATANgg for LEVIATÁN. A roster alias is often one word of
+    the name ("Nova" for Nova Esports), so callers give aliases affixes=False: @NovaGG only shares that word."""
+    h, n = fold(str(handle or "").lstrip("@")), fold(name)
+    if not h or not n:
+        return False
+    if h == n:
+        return len(n) >= 5
+    return affixes and len(n) >= 3 and re.fullmatch(_AFFIXES + re.escape(n) + _AFFIXES, h) is not None
+
+
+def post_handles(text: object) -> list[str]:
+    """The @handles a post writes, without the @."""
+    return re.findall(r"@([A-Za-z0-9_]{2,})", "" if text is None else str(text))
 
 
 def same_name(a: object, b: object) -> bool:

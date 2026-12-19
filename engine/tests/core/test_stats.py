@@ -65,7 +65,7 @@ def test_a_finished_day_gets_one_stats_draft_with_two_performer_cards(rdesk):
     assert run_stats(rdesk) == "1 new stats card."
     [d] = lane_drafts(rdesk, "stats")
     assert d["caption"] == ("NEW 🚨: leaf 🇺🇸 is the highest-rated player of the quarterfinals and semifinals at "
-                            "Red Bull Home Ground\n\nkeiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 🇺🇸")
+                            "Red Bull Home Ground\n\nkeiko 🇬🇧 is second even as Sentinels 🇺🇸 lost to G2 🇺🇸")
     assert d["cards"] == {"1": {"kicker": "STATS", "subject": "LEAF", "verdict": "TOP RATING 1.57"},
                           "2": {"kicker": "STATS", "subject": "KEIKO", "verdict": "SECOND BEST RATING 1.39"}}
     assert (d["lane"], d["label"], d["format"], d["column"]) == ("stats", "STATS", "card", "unsorted")

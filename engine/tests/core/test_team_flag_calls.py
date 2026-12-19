@@ -49,7 +49,7 @@ def test_a_rebuilt_roster_cannot_undo_the_calls(tmp_path):
     # the Results card George held on 18 Dec (#500 said "Elevate 🇺🇸"); vlr.gg's own country is never asked first
     doc = {"winner": 0, "series": [2, 0], "stage": "Main Event–Round Robin",
            "teams": [{"name": "LEONES", "cc": "mx"}, {"name": "Elevate", "cc": "us"}]}
-    assert results.series_copy(doc, idx).endswith("against Elevate 🇧🇷")
+    assert results.series_copy(doc, idx).endswith("took down Elevate 🇧🇷 2-0")
     assert results.team_flag("Elevate", "us", idx) == "🇧🇷" and results.team_flag("G2 Esports", "de", idx) == "🇺🇸"
     # birthdays read the team rows themselves
     assert birthdays.copy_line("someone", "🇧🇷", 21, teams["ELV"]) == "🎂 Elevate's 🇧🇷 someone 🇧🇷 turns 21 today"

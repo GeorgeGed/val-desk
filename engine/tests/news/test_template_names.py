@@ -19,12 +19,12 @@ def series(stage: str = "Playoffs", teams=(("Team Liquid", "nl"), ("G2 Esports",
 def test_results_copy_says_his_team_names_and_the_card_keeps_the_roster_name(seed_idx):
     doc = series()
     tl = find_team("Team Liquid", seed_idx)["flag"]                # the roster's (George's 🇪🇺 call, 19 Dec)
-    assert results.series_copy(doc, seed_idx) == f"NEW 🚨: Liquid {tl} take the series 2-1 against G2 🇺🇸"
+    assert results.series_copy(doc, seed_idx) == f"NEW 🚨: Liquid {tl} took down G2 🇺🇸 2-1"
     lotus = {"n": 3, "map": "Lotus", "scores": [13, 3], "winner": 0}
     assert results.map_copy(doc, lotus, seed_idx, deciding=True) == \
         f"NEW 🚨: Liquid {tl} take Lotus 13-3 against G2 🇺🇸\n\nLiquid take the series 2-1"
     assert results.series_copy(series("Grand Final"), seed_idx) == \
-        f"NEW 🚨: Liquid {tl} win Red Bull Home Ground 🏆\n\nLiquid take the grand final 2-1 against G2 🇺🇸"
+        f"NEW 🚨: Liquid {tl} won Red Bull Home Ground 🏆\n\nLiquid took down G2 🇺🇸 2-1 in the grand final"
     assert results.series_card(doc, seed_idx)["subject"] == "TEAM LIQUID"         # the card is not the copy
     assert results._side(doc, 0, seed_idx)["name"] == "Team Liquid"               # what photos and subjects use
 
@@ -32,7 +32,7 @@ def test_results_copy_says_his_team_names_and_the_card_keeps_the_roster_name(see
 def test_a_team_he_has_no_name_for_stays_whole(seed_idx):
     doc = series(teams=(("Sentinels", "us"), ("Any Questions Gaming", "us")))
     assert results.series_copy(doc, seed_idx) == \
-        "NEW 🚨: Sentinels 🇺🇸 take the series 2-1 against Any Questions Gaming 🇺🇸"
+        "NEW 🚨: Sentinels 🇺🇸 took down Any Questions Gaming 🇺🇸 2-1"
 
 
 def test_a_possessive_takes_its_flag_after_the_apostrophe():

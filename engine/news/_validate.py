@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from ._jsre import js, js_escape
-from ._text import has_word, norm_event
+from ._text import handle_names, has_word, norm_event, post_handles
 
 PERSON_KINDS = ["SIGNING", "DEPARTURE", "BENCH", "INACTIVE", "LFT", "NEGOTIATION", "COACH_CHANGE", "TRYOUT",
                 "STANDIN", "EXTENSION", "CONTRACT"]
@@ -133,8 +133,12 @@ def team_named(text: str, team: Any, official_accounts: dict[str, dict] | None =
     """The post names the team: as the writer wrote it, else by another of its names (its code or an alias, from
     the team's entry in official_accounts) or its own X account. 18 Dec 2026: "Can you imagine a world with SEN
     marteen?" (462: held, and George posted it by hand), "TL snatch victory ... move on to the Semi Final!" (490)
-    and "Team: @EDG_Edward (now @TraceEsports_)" (480) were held as "team is not named in the post"."""
+    and "Team: @EDG_Edward (now @TraceEsports_)" (480) were held as "team is not named in the post". A handle that is
+    the team's name with a common word around it names it too: "Team: @NovaEsportsTeam" (523, 19 Dec)."""
     if has_word(text, team):
+        return True
+    handles = post_handles(text)
+    if any(handle_names(h, team) for h in handles):
         return True
     want = norm_event(team)
     for handle, acct in (official_accounts or {}).items():
