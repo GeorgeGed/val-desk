@@ -372,6 +372,110 @@ def test_new_photo_never_puts_a_second_stand_in_beside_the_first(desk):
     assert photojobs.next_candidate(desk, get_draft(desk, doc["id"]), "2")["key"] == "stage-1"
 
 
+def loud_card(desk, photos: dict) -> dict:
+    from tests.core.conftest import make_draft
+    return make_draft(desk, title="LOUD's Kickoff bracket", caption="LOUD's Kickoff bracket", photoSubject="LOUD",
+                      secondSubject="", subjects=LOUD_SUBJECTS, photos=photos)
+
+
+def stand_in(row: dict, subject: str) -> dict:
+    """A choice news.photos marked as standing in for LOUD."""
+    return {"src": "flickr", "flickr_id": row["id"], "url": row["url_k"], "thumb": row["url_k"], "subject": subject,
+            "shoot": f"valorantesports:{row['datetaken'][:10]}", "owner": row["owner"], "passing": True,
+            "crew": ["artzin", "bati", "davih", "romanilly", "tkzin"]}
+
+
+def test_a_forced_re_pick_drops_both_stand_ins_and_picks_the_card_from_scratch(desk, monkeypatch, idx):
+    # #533 as the live re-pick left it: coach Bati and Romanilly, two stand-ins.
+    monkeypatch.setattr(logos, "manifest", lambda: {})                 # LOUD came from the no-subject plan: no logo
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": _slot(BATI_LIFT, "bati"), "2": _slot(ROMANILLY, "romanilly")})
+    pick, changed = t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert pick["slot1"]["crew"] and pick["slot2"]["card_type"] == "stage"
+    assert (got["1"]["flickrId"], got["2"]["flickrId"]) == (pick["slot1"]["flickr_id"], pick["slot2"]["flickr_id"]), \
+        "the fresh pick as it is: one stand-in on image 1, never the arena because Romanilly was still on image 2"
+    assert changed == 2
+
+
+def test_a_forced_re_pick_turns_an_arena_first_card_the_right_way_round(desk, monkeypatch, idx):
+    # What the forced re-pick did before: the arena on image 1, the stand-in on image 2.
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": _arena(), "2": _slot(DAVIH[0], "davih")})
+    pick, _changed = t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert got["1"]["subject"] == pick["slot1"]["subject"] and got["1"]["cardType"] != "stage"
+    assert got["2"]["cardType"] == "stage"
+
+
+def test_a_forced_re_pick_keeps_georges_own_picks(desk, monkeypatch, idx):
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": {**_slot(BATI_LIFT, "bati"), "photoSetBy": "george"},
+                           "2": _slot(ROMANILLY, "romanilly")})
+    t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert got["1"]["flickrId"] == "55596950678" and got["1"]["photoSetBy"] == "george"
+    assert got["2"]["cardType"] == "stage", "Romanilly goes: never a second stand-in beside George's Bati"
+    # His pick on image 2 stays too, and image 1 is never a second stand-in beside it.
+    doc = loud_card(desk, {"1": _slot(DAVIH[0], "davih"), "2": {**_slot(ROMANILLY, "romanilly"), "photoSetBy": "george"}})
+    t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert got["2"]["flickrId"] == "55494725188" and got["1"]["cardType"] == "stage"
+
+
+def test_a_forced_re_pick_of_514_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx):
+    t = _tick(desk, monkeypatch, idx, XLG_TEAM)
+    from tests.core.conftest import make_draft
+    logo = photojobs.ready_slot(desk, logos.choice(desk, "XLG"), 1)
+    doc = make_draft(desk, title="Sharks leaves XLG Esports", caption="Sharks has left Xi Lai Gaming",
+                     photoSubject="Sharks", secondSubject="Xi Lai Gaming", subjects=SUBJECTS_514,
+                     photos={"1": logo, "2": _slot(NOMAN, "noman")})
+    t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert (got["1"]["key"], got["2"]["subject"]) == ("logo:XLG", "zmjjkk")
+
+
+def test_the_queued_new_photo_refuses_a_second_stand_in(desk, monkeypatch, idx):
+    # Everything the picker has left is a stand-in. Before, the first of them went in beside DaviH (sorted last).
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": _slot(DAVIH[0], "davih"), "2": _arena()})
+    only = {"slot1": stand_in(TKZIN[0], "tkzin"), "slot2": None, "candidates": [stand_in(BATI_LIFT, "bati")],
+            "notes": []}
+    monkeypatch.setattr(t.photo_lane(), "pick", lambda *a, **k: (only, [], []))
+    t.do_newphoto({"draftId": doc["id"], "slot": "2"})
+    got = get_draft(desk, doc["id"])["photos"]
+    assert got["2"]["cardType"] == "stage" and got["2"]["flickrId"] != "55347802", "another event frame"
+    assert got["1"]["flickrId"] == "55551775956"
+
+
+def test_the_queued_new_photo_still_changes_a_stand_in_for_another(desk, monkeypatch, idx):
+    # New photo on the stand-in's own image: the other image is the event frame, so another stand-in may come in.
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": _slot(DAVIH[0], "davih"), "2": _arena()})
+    only = {"slot1": stand_in(TKZIN[0], "tkzin"), "slot2": None, "candidates": [stand_in(BATI_LIFT, "bati")],
+            "notes": []}
+    monkeypatch.setattr(t.photo_lane(), "pick", lambda *a, **k: (only, [], []))
+    t.do_newphoto({"draftId": doc["id"], "slot": "1"})
+    got = get_draft(desk, doc["id"])["photos"]
+    assert (got["1"]["subject"], got["2"]["flickrId"]) == ("tkzin", "55347802")
+
+
+def test_a_forced_re_pick_with_no_fresh_image_2_never_doubles_a_photo(desk, monkeypatch, idx):
+    # The fresh pick has nothing for image 2: image 1 still steers clear of what image 2 holds.
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = loud_card(desk, {"1": _arena(), "2": _slot(DAVIH[0], "davih")})
+    only = {"slot1": stand_in(DAVIH[0], "davih"), "slot2": None, "candidates": [], "notes": []}
+    monkeypatch.setattr(t.photo_lane(), "pick", lambda *a, **k: (only, [], []))
+    t._pick_again(get_draft(desk, doc["id"]), force=True)
+    got = get_draft(desk, doc["id"])["photos"]
+    assert got["1"]["flickrId"] != got["2"]["flickrId"]
+
+
 def test_a_performer_card_never_shows_a_stand_in(monkeypatch, idx):
     # A stats performer card is the player's own photo or it is held (George, 30 Sep): never a teammate.
     got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS], second="")
