@@ -127,7 +127,7 @@ def test_fast_sweep_reads_the_x_api_in_the_desks_own_shape(monkeypatch):
     assert out["billed"] == {"day": "2026-12-18", "posts": 7, "users": 5, "usd": 0.085}
     cur = out["cursors"]
     assert all(cur["x:" + s["handle"].lower()] == str(int(NOW.timestamp())) for s in SOURCES)
-    assert cur["xapi:scheme"] == "tweet" and cur["xapi:billed"].startswith("2026-12-18|")
+    assert cur["xapi:scheme"] == "tweet" and "xapi:billed" not in cur          # the bill: cursors/xbill (phase 9)
     assert '"1286388069590568960":["RocketBullets",null,""]' in cur["xapi:users"]
     assert '"1013546742427402240":["erafps",61570,"Era"]' in cur["xapi:users"]
 
@@ -176,7 +176,10 @@ def test_x_s_own_answers_come_through_the_sweep_as_the_canary_read_them(monkeypa
 def test_the_next_sweep_pays_only_for_new_posts_and_authors_and_survives_a_restart(monkeypatch):
     monkeypatch.setattr(requests, "get", Recorder(news_router))
     first = x.collect_x(KEY, SOURCES, full=False, now=NOW, cursors={}, settle_s=0)
-    xapi.reset()                                            # a new instance: what cursors/x kept is all it knows
+    bill = xapi.merge_bill(None)                            # the tick's sync after the step: cursors/xbill
+    assert bill["day"] == "2026-12-18" and (bill["posts"], bill["users"], bill["usd"]) == (7, 5, 0.085)
+    xapi.reset()                                            # a new instance: what cursors/x and /xbill kept is all
+    assert xapi.merge_bill(bill) is None                    # it knows, and it holds nothing the doc lacks: no write
     rec = Recorder(news_router)
     monkeypatch.setattr(requests, "get", rec)
     later = NOW + timedelta(minutes=2)

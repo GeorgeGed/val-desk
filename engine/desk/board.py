@@ -149,9 +149,11 @@ def dayplan(desk: Desk) -> dict:
     if at is None or now - at >= DAYPLAN_TTL:
         api_key = desk.x_key()
         if api_key:
+            desk.sync_x_bill()                   # the day's X bill from every instance, before the read
             handle = str(desk.settings().get("accountHandle") or "PolymarketVAL")
             try:
                 got, spend, errors = news_x.account_posts(api_key, handle, hours=30, now=now)
+                desk.sync_x_bill(force=False)
                 add_spend(desk, spend, now)
                 record_errors(desk, errors, now)
                 posts = [{"at": str(p.get("at") or ""), "text": str(p.get("text") or "")[:300],

@@ -22,11 +22,16 @@ for the life of the process (cursors/x "xapi:scheme" keeps it over a restart).
 
 Billing (docs.x.com/x-api/getting-started/pricing and /fundamentals/post-cap, read 19 Dec 2026): "charged per
 resource returned in the response", $0.005 a post and $0.010 a user, each "deduplicated within a 24-hour UTC day
-window"; a failed request is not billed. Ledger counts the same way, across the news and clips lanes of the process
-(cursors/x "xapi:billed" carries it over a restart); the spend rows carry its figure. Usernames the desk has looked
-up are kept for good (cursors/x "xapi:users"), so an author is paid for once. Limits (rate-limits page, 19 Dec
-2026): recent search 450 requests per 15 min per app, 10-100 posts a page, 512-character queries (self-serve);
-GET /2/tweets 3,500 and GET /2/users 300 per 15 min; a 429 says when its window resets.
+window"; a failed request is not billed. Ledger counts the same way for every X reader of the process (the news and
+clips lanes, a pasted link, a Reddit lead's linked post, the day plan); the spend rows carry its figure. Since intake
+phase 9 every instance keeps the day's ids in one doc, cursors/xbill, merged in a transaction (merge_bill: the tick
+after each step, the day plan around its read), so a restart or a second instance no longer forgets what X billed.
+Usernames the desk has looked up are kept for good (cursors/x "xapi:users"), so an author is paid for once.
+
+Limits (rate-limits page, 19 Dec 2026): recent search 450 requests per 15 min per app, 10-100 posts a page,
+512-character queries (self-serve); GET /2/tweets 3,500 and GET /2/users 300 per 15 min. A 429 says when its window
+resets in the x-rate-limit-reset header (unix s; X sends it on every answer): a reset within RETRY_AFTER_MAX_S is
+waited for, a later one stops the sweep at once with its watermarks kept.
 """
 from __future__ import annotations
 
@@ -59,6 +64,8 @@ LOOKBACK_MAX_S = 7 * 86400 - 600    # recent search reaches back 7 days
 END_LAG_S = 15                  # end_time must be at least 10 s before the request
 RATE_WAITS = (1, 2, 4)          # a 429 that clears within seconds is tried again, as news.x does
 RETRY_AFTER_MAX_S = 10.0        # a longer wait (the 15 min window is used up) is answered at once: the sweep stops
+RESET_MARGIN_S = 1.0            # on top of a wait until x-rate-limit-reset (whole seconds; a clock a little behind X's)
+BILL_DOC = "xbill"              # cursors/xbill: the day's billed ids, shared by every instance (desk/context.py)
 NAMES_MAX = 4000
 MEDIA_FIELDS = "duration_ms,height,preview_image_url,url,variants,width"
 USER_FIELDS = "name,public_metrics,username"
@@ -160,18 +167,37 @@ def _b36(n: Any) -> str:
             return out
 
 
+def _day(now: datetime) -> str:
+    return now.astimezone(timezone.utc).date().isoformat()
+
+
+def _usd(posts: int, users: int) -> float:
+    return round(posts * USD_PER_POST + users * USD_PER_USER, 6)
+
+
+def _parse_bill(raw: Any) -> tuple[str, set[str], set[str]]:
+    """("day", posts, users) of a dump ("day|p,p|u,u"); ("", set(), set()) for anything else."""
+    parts = str(raw or "").split("|")
+    if len(parts) != 3 or not parts[0]:
+        return "", set(), set()
+    return parts[0], {p for p in parts[1].split(",") if p}, {u for u in parts[2].split(",") if u}
+
+
 class Ledger:
-    """The posts and users X has billed this UTC day (each once a day): charge() returns what an answer added."""
+    """The posts and users X has billed this UTC day (each once a day): charge() returns what an answer added.
+    The day only moves forward (a tick that started before midnight reads after it). grew counts the times the
+    sets gained an id, so a sync after a step that read nothing writes nothing."""
 
     def __init__(self) -> None:
         self.day = ""
         self.posts: set[str] = set()
         self.users: set[str] = set()
+        self.grew = 0
         self._lock = threading.Lock()
 
     def _roll(self, now: datetime) -> None:
-        day = now.astimezone(timezone.utc).date().isoformat()
-        if day != self.day:
+        day = _day(now)
+        if day > self.day:
             self.day, self.posts, self.users = day, set(), set()
 
     def charge(self, now: datetime, posts: Iterable[Any], users: Iterable[Any] = ()) -> tuple[int, int, float]:
@@ -182,15 +208,30 @@ class Ledger:
             new_u = {_b36(u) for u in users if str(u).isdigit()} - self.users
             self.posts |= new_p
             self.users |= new_u
-        return len(new_p), len(new_u), round(len(new_p) * USD_PER_POST + len(new_u) * USD_PER_USER, 6)
+            self.grew += bool(new_p or new_u)
+        return len(new_p), len(new_u), _usd(len(new_p), len(new_u))
 
-    def load(self, raw: Any, now: datetime) -> None:
-        parts = str(raw or "").split("|")
+    def load(self, raw: Any, now: datetime) -> int:
+        """Lay a dump of this UTC day under what the ledger holds (another day's adds nothing): the ids it added."""
+        day, posts, users = _parse_bill(raw)
         with self._lock:
             self._roll(now)
-            if len(parts) == 3 and parts[0] == self.day:
-                self.posts |= {p for p in parts[1].split(",") if p}
-                self.users |= {u for u in parts[2].split(",") if u}
+            if day != self.day:
+                return 0
+            new_p, new_u = posts - self.posts, users - self.users
+            self.posts |= new_p
+            self.users |= new_u
+            self.grew += bool(new_p or new_u)
+            return len(new_p) + len(new_u)
+
+    def missing_from(self, raw: Any) -> bool:
+        """This ledger holds ids of its day that the dump lacks (or the dump is of another day and the ledger is
+        not empty)."""
+        day, posts, users = _parse_bill(raw)
+        with self._lock:
+            if not (self.posts or self.users):
+                return False
+            return day != self.day or bool(self.posts - posts or self.users - users)
 
     def dump(self) -> str:
         with self._lock:
@@ -199,11 +240,18 @@ class Ledger:
     def today(self) -> dict[str, Any]:
         with self._lock:
             return {"day": self.day, "posts": len(self.posts), "users": len(self.users),
-                    "usd": round(len(self.posts) * USD_PER_POST + len(self.users) * USD_PER_USER, 4)}
+                    "usd": round(_usd(len(self.posts), len(self.users)), 4)}
+
+    def spent(self, now: datetime) -> float:
+        """What X has billed in the UTC day of now, as far as this process knows; $0 once a new day has begun."""
+        with self._lock:
+            if _day(now) != self.day:
+                return 0.0
+            return round(_usd(len(self.posts), len(self.users)), 4)
 
     def clear(self) -> None:
         with self._lock:
-            self.day, self.posts, self.users = "", set(), set()
+            self.day, self.posts, self.users, self.grew = "", set(), set(), 0
 
 
 NAMES = Names()
@@ -214,7 +262,9 @@ STATE_SCHEME = "xapi:scheme"
 
 
 def restore(cursors: dict[str, Any], now: datetime) -> None:
-    """Lay what cursors/x kept (usernames, today's bill, the field names that work) under what this process knows."""
+    """Lay what cursors/x kept (usernames, the field names that work) under what this process knows. Its
+    "xapi:billed" (the day's bill before phase 9 moved it to cursors/xbill) is read once more, the day phase 9 is
+    deployed, and then dropped by save()."""
     cur = cursors or {}
     NAMES.load(cur.get(STATE_USERS))
     LEDGER.load(cur.get(STATE_BILLED), now)
@@ -227,7 +277,7 @@ def restore(cursors: dict[str, Any], now: datetime) -> None:
 
 def save(cursors: dict[str, Any]) -> None:
     cursors[STATE_USERS] = NAMES.dump()
-    cursors[STATE_BILLED] = LEDGER.dump()
+    cursors.pop(STATE_BILLED, None)              # the bill lives in cursors/xbill (merge_bill), for every instance
     cursors[STATE_SCHEME] = SCHEMES[_scheme["i"]]["name"]
 
 
@@ -237,6 +287,35 @@ def reset() -> None:
     LEDGER.clear()
     _scheme.clear()
     _scheme["i"] = 0
+    _synced["grew"] = 0
+
+
+# ── the day's bill across instances ────────────────────────────────────────────
+_synced: dict[str, int] = {"grew": 0}       # LEDGER.grew when this process last synced cursors/xbill
+
+
+def merge_bill(cur: dict[str, Any] | None, now: datetime | None = None) -> dict[str, Any] | None:
+    """One transaction's work on cursors/xbill (Store.mutate; it may run again on contention): lay the day's ids the
+    doc keeps under LEDGER's, and give back the doc to write when this process billed ids it lacks, else None (no
+    write). A doc of an earlier UTC day adds nothing and is replaced by today's. now: the clock's time (a tick's
+    start can be the day before its reads)."""
+    now = now or _now()
+    stored = (cur or {}).get("billed")
+    LEDGER.load(stored, now)
+    if not LEDGER.missing_from(stored):
+        return None
+    at = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"billed": LEDGER.dump(), **LEDGER.today(), "at": at}
+
+
+def bill_changed() -> bool:
+    """LEDGER has gained ids since the last sync of cursors/xbill (bill_synced)."""
+    return LEDGER.grew != _synced["grew"]
+
+
+def bill_synced(mark: int) -> None:
+    """A sync stored or found everything LEDGER held when its grew was mark."""
+    _synced["grew"] = mark
 
 
 def usd_of(data: Any) -> float | None:
@@ -316,8 +395,9 @@ def _json(r: Any) -> Any:
         return None
 
 
-def _problem(status: int, body: Any, text: str) -> str:
-    """One sentence from an RFC 7807 answer (title, the first error's message or the detail, when a 429 resets)."""
+def _problem(status: int, body: Any, text: str, reset: int | None = None) -> str:
+    """One sentence from an RFC 7807 answer (title, the first error's message or the detail, when a 429 resets:
+    reset, the x-rate-limit-reset header, else the body's)."""
     b = body if isinstance(body, dict) else {}
     title = str(b.get("title") or "").strip()
     errs = b.get("errors") if isinstance(b.get("errors"), list) else []
@@ -325,21 +405,35 @@ def _problem(status: int, body: Any, text: str) -> str:
     words = " ".join(w for w in (title, (first or str(b.get("detail") or "")).strip()[:200]) if w)
     words = words or str(text or "")[:160]
     if status == 429:
-        reset = _int(b.get("reset"))
+        reset = reset or _int(b.get("reset"))
         if reset:
             words += f" (resets at {datetime.fromtimestamp(reset, tz=timezone.utc):%H:%M} UTC)"
     return f"X API HTTP {status} {words}".strip()
 
 
-def _retry_after(r: Any, body: Any) -> float | None:
+def _header(r: Any, name: str) -> Any:
+    """A response header, whatever its case (requests' headers ignore case; a plain dict does not)."""
     headers = getattr(r, "headers", None) or {}
-    raw = headers.get("Retry-After") or headers.get("retry-after")
+    got = headers.get(name)
+    if got is None and hasattr(headers, "items"):
+        got = next((v for k, v in headers.items() if str(k).lower() == name.lower()), None)
+    return got
+
+
+def _retry_after(r: Any, body: Any) -> float | None:
+    """Seconds to wait before a 429 is tried again: its Retry-After, the body's retry_after, else until X's
+    x-rate-limit-reset (unix s) and RESET_MARGIN_S more. None when X gives none of them."""
+    raw = _header(r, "Retry-After")
     if raw is None and isinstance(body, dict):
         raw = body.get("retry_after")
     try:
         return max(0.0, float(raw))
     except (TypeError, ValueError):
+        pass
+    reset = _int(_header(r, "x-rate-limit-reset"))
+    if reset is None:
         return None
+    return max(0.0, reset - _now().timestamp()) + RESET_MARGIN_S
 
 
 def _about_fields(body: Any, err: str) -> bool:
@@ -365,8 +459,10 @@ class _Http:
         self.token, self.timeout, self.waits_503, self.pace, self.sleep = token, timeout, waits_503, pace, sleep
 
     def call(self, url: str, params: dict[str, Any]) -> tuple[int | None, Any, str]:
-        """(status, json, error). A 429 that clears within RETRY_AFTER_MAX_S is tried again after its Retry-After (1,
-        2, 4 s without one); a 503 after each of waits_503. Never another 4xx, and never a key in the error."""
+        """(status, json, error). A 429 that clears within RETRY_AFTER_MAX_S is tried again after its Retry-After or
+        at its x-rate-limit-reset (_retry_after; 1, 2, 4 s without either), up to three times; one that clears later
+        is answered at once. A 503 is tried after each of waits_503. Never another 4xx, and never a key in the
+        error."""
         waits, rate_waits = list(self.waits_503), list(RATE_WAITS)
         while True:
             self.pace()
@@ -378,7 +474,8 @@ class _Http:
             body = _json(r)
             if r.status_code == 200:
                 return (200, body, "") if isinstance(body, dict) else (200, None, "X API answer was not JSON")
-            err = scrub(_problem(r.status_code, body, getattr(r, "text", "")), self.token)
+            reset = _int(_header(r, "x-rate-limit-reset")) if r.status_code == 429 else None
+            err = scrub(_problem(r.status_code, body, getattr(r, "text", ""), reset), self.token)
             if r.status_code == 429 and rate_waits:
                 wait = _retry_after(r, body)
                 default = rate_waits.pop(0)

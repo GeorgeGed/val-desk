@@ -228,6 +228,7 @@ class Tick:
         self.idx, problem = self.desk.roster_index()
         if problem:
             self.err("roster", problem)
+        self.desk.sync_x_bill()                  # the day's X bill from every instance (cursors/xbill), before X reads
         self.step("queue", self.process_queue)
         self.step("results", self.results)
         self.step("stats", self.stats)
@@ -252,6 +253,7 @@ class Tick:
             self.lanes[name] = f"Failed: {self.err(name, exc)}"
         finally:
             self.meter.flush()
+            self.desk.sync_x_bill(force=False)   # what this step billed on X, kept for every instance
             self.step_ms[name] = int((time.monotonic() - started) * 1000)
 
     def finish(self) -> None:
