@@ -71,16 +71,18 @@ def is_name_line(line: str) -> bool:
 
 def without_bullets(tweet: str, keep_lists: bool = False) -> str:
     """Every line without its bullet, a blank line between lines. keep_lists: a lineup (three or more name lines
-    in a row with no blank line between them) stays one block, one name per line, as George posts rosters."""
+    in a row with no blank line between them) stays one block, one name per line, as George posts rosters, and so
+    does the staff block after it ("Sunshine 🇨🇳 Head Coach" / "ED101 🇨🇳 Staff")."""
     lines = [_DASH_BULLET.sub("", _BULLET.sub("", ln, count=1), count=1).rstrip() for ln in str(tweet or "").split("\n")]
     tight = [False] * len(lines)
     if keep_lists:
-        i = 0
+        i, lineup = 0, False
         while i < len(lines):
             j = i
             while j < len(lines) and is_name_line(lines[j]):
                 j += 1
-            if j - i >= _LIST_RUN:
+            if j - i >= _LIST_RUN or (lineup and j - i >= 2):
+                lineup = True
                 for k in range(i + 1, j):
                     tight[k] = True          # no blank line before it: it follows a name of the same block
             i = max(j, i + 1)
@@ -112,13 +114,28 @@ _REPORTEDLY_SAYS = re.compile(r"\breportedly\s+(says|said|explains|explained|add
 _KICK_OFF = re.compile(r"\bKick-[Oo]ff\b")
 _MONEY = re.compile(r"([$£€]?\d+(?:\.\d+)?)\s+(million|billion)\b", re.I)
 # Words that make a relay account's post a report rather than a relayed fact (a team's announcement, a result,
-# a qualification, an award): with any of them the copy must still read as reported.
+# a qualification, an award): with any of them, or a question in its first line ("TEX CONTRACT CUT SHORT?"), the
+# copy must still read as reported. The question a relay ends on ("Thoughts?") asks the reader, not the news.
 _POST_REPORTING = js("\\b(sources?|reportedly|reports?|reported|reporting|per|understands?|according to|set to|expected to|"
                      "rumou?rs?|rumou?red|leak\\w*|datamin\\w*|could|might|may|talks|verbal\\w*|negotiat\\w*|close to|"
-                     "nearing|linked|insiders?|allegedly|hearing|tipped|likely|possibl\\w*|potential\\w*|speculat\\w*)\\b|\\?", "i")
+                     "nearing|linked|insiders?|allegedly|hearing|tipped|likely|possibl\\w*|potential\\w*|speculat\\w*)\\b", "i")
 # Words that make a statement hearsay rather than something said on the record.
 _POST_HEARSAY = js("\\b(sources?|reportedly|allegedly|rumou?rs?|rumou?red|insiders?|understands?|hearing|leak\\w*|"
                    "behind closed doors|privately)\\b", "i")
+
+
+_OTHER_POSTS = re.compile(r"\n\n(?:Quoting @|Later post by @)")
+
+
+def own_words(text: str) -> str:
+    """The poster's own words: a quoted post or a later post added to the item is someone else's."""
+    return _OTHER_POSTS.split(str(text or ""))[0]
+
+
+def post_reports(text: str) -> bool:
+    """The post itself words its news as a report (see _POST_REPORTING)."""
+    first = next((ln for ln in str(text or "").split("\n") if ln.strip()), "")
+    return bool(_POST_REPORTING.search(str(text or ""))) or "?" in first
 
 
 def sentences(line: str) -> list[str]:
@@ -264,14 +281,16 @@ def check_copy(caption: str, *, idx: RosterIndex, subjects: list[Subject], certa
     extras = list(extra_names_with_flags or [])
     notes: list[str] = []
     problems: list[str] = []
-    source_words = " ".join([title or "", post_text or ""])
+    source_words = "\n".join(t for t in (title or "", post_text or "") if t.strip())
     # A relay account passing on a fact (a team's own announcement, a result, a qualification, an award) and
     # what someone said on the record are written as fact: George cut "reportedly" from both (AQG, kozzy, Sacy).
     relay_fact = (is_relay(poster, aggregators) and not [c for c in credited if not is_relay(c, aggregators)]
-                  and not _POST_REPORTING.search(source_words))
-    on_record = kind == "STATEMENT" and not _POST_HEARSAY.search(source_words)
+                  and not post_reports(source_words))
+    # Only the poster's own words decide it: cortezia's interview (draft 310) quoted an older post where he was
+    # "rumored" to join LOUD; George posted "cortezia said".
+    on_record = kind == "STATEMENT" and not _POST_HEARSAY.search("\n".join([title or "", own_words(post_text)]))
 
-    fixed = without_bullets(caption)
+    fixed = without_bullets(caption, keep_lists=True)
     if any(_BULLET.match(ln) or _DASH_BULLET.match(ln) for ln in str(caption or "").split("\n")):
         notes.append("bullets removed: each detail on its own line")
     allowed = {f for nf in names_with_flags + extras for f in ANY_FLAG.findall(nf)}

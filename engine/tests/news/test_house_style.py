@@ -98,6 +98,10 @@ def test_a_lineup_stays_one_block_of_names():
              "Rarga 🇷🇺\nd3nZ 🇷🇺\nmepeezy 🇹🇷\n\nJoshRT 🇺🇸 Head Coach")
     assert style(tweet) == ("NEW 🚨: Aurora 🇷🇸 have officially announced their new roster\n\n"
                             "Derke 🇫🇮\ntrexx 🇷🇺\nBoo 🇱🇹\nRarga 🇷🇺\nd3nZ 🇷🇺\nmepeezy 🇹🇷\n\nJoshRT 🇺🇸 Head Coach")
+    # Draft 542 (19 Dec): the staff block after a lineup stays a block too.
+    assert style("NEW 🚨: AQG 🇨🇳 have QUALIFIED\n\n5CM 🇨🇳\nkoalanoob 🇨🇦\nS1Mon 🇹🇼\n\nSunshine 🇨🇳 Head Coach\n"
+                 "ED101 🇨🇳 Staff") == ("NEW 🚨: AQG 🇨🇳 have QUALIFIED\n\n5CM 🇨🇳\nkoalanoob 🇨🇦\nS1Mon 🇹🇼\n\n"
+                                       "Sunshine 🇨🇳 Head Coach\nED101 🇨🇳 Staff")
     assert is_name_line("🇵🇱 kamo") and is_name_line("Gentle Mates 🇫🇷 BEAT BBL 🇹🇷")
     assert not is_name_line("He joined NRG 🇺🇸 before the 2025 season.") and not is_name_line("Derke")
     # Two lines are details, not a lineup: a blank line between them, as before.
@@ -105,6 +109,17 @@ def test_a_lineup_stays_one_block_of_names():
         "NEW 🚨: Two moves\n\nKeiko 🇬🇧 is BACK\n\nOXY 🇺🇸 starts"
     # Everyone else (the clips lane) keeps the old blank line between every line.
     assert without_bullets("Derke 🇫🇮\ntrexx 🇷🇺\nBoo 🇱🇹") == "Derke 🇫🇮\n\ntrexx 🇷🇺\n\nBoo 🇱🇹"
+
+
+def test_check_copy_keeps_the_lineup_the_model_wrote(n8n_idx):
+    # Drafts 444 and 450 (17 Dec, replayed 19 Dec): the model wrote the roster one name per line, and the bullet
+    # pass put a blank line between every name. George posts it as one block.
+    post = "OFFICIAL: FNATIC have signed Veqaj\n\nVeqaj 🇫🇷\nENGH 🇷🇺\nBoaster 🇬🇧\nkaajak 🇵🇱\nAlfajer 🇹🇷"
+    c = ctx(n8n_idx, post, {**SIGNED, "certainty": "confirmed"}, tier="official", author="FNATIC")
+    tweet = "NEW 🚨: FNATIC 🇪🇺 have announced their roster\n\nVeqaj 🇫🇷\nENGH 🇷🇺\nBoaster 🇬🇧\nkaajak 🇵🇱\nAlfajer 🇹🇷"
+    assert check_copy(tweet, **c["copy_kwargs"]) == (tweet, [], [])
+    fixed, notes, _ = check_copy(tweet.replace("\nENGH", "\n- ENGH"), **c["copy_kwargs"])
+    assert fixed == tweet and notes == ["bullets removed: each detail on its own line"]
 
 
 def test_money_and_counts_are_short():
@@ -161,6 +176,11 @@ def test_a_relay_passing_on_a_fact_is_written_as_fact(n8n_idx):
     # Its post says it is a report: still worded as reported.
     c = ctx(n8n_idx, "SOURCES: FNATIC have signed Veqaj", SIGNED)
     assert check_copy(tweet, **c["copy_kwargs"])[2] == ["reported story is worded as confirmed"]
+    c = ctx(n8n_idx, "FNATIC HAVE SIGNED VEQAJ?\n\nMore soon", SIGNED)
+    assert check_copy(tweet, **c["copy_kwargs"])[2] == ["reported story is worded as confirmed"]
+    # The question a relay ends on asks its readers; it does not make the news a report.
+    c = ctx(n8n_idx, "FNATIC have signed Veqaj for 2027\n\nThoughts?", SIGNED)
+    assert check_copy(tweet, **c["copy_kwargs"]) == (tweet, [], [])
     # A reporter's own post is a report whatever it says.
     c = ctx(n8n_idx, "FNATIC have signed Veqaj for 2027", SIGNED, author="Sheep_VALORANT")
     assert check_copy(tweet, **c["copy_kwargs"])[2] == ["reported story is worded as confirmed"]
@@ -175,6 +195,11 @@ def test_a_statement_needs_no_hedge_unless_the_post_is_hearsay(n8n_idx):
                                         "[@aloTalksEsports]", **c["copy_kwargs"])
     assert fixed == "NEW 🚨: Veqaj 🇫🇷 says he wants to stay at FNATIC 🇪🇺\n\n[@aloTalksEsports]" and problems == []
     assert notes == ['"reportedly" cut before what was said on the record']
+    # A rumour in a post it quotes does not make the interview hearsay (draft 310, cortezia).
+    c = ctx(n8n_idx, "Veqaj said he wants to stay at FNATIC\n\nQuoting @RocketBullets on 2026-11-30 "
+                     "(https://x.com/RocketBullets/status/1): Veqaj is now rumored to leave", ev, author="aloTalksEsports")
+    assert check_copy("NEW 🚨: Veqaj 🇫🇷 says he wants to stay at FNATIC 🇪🇺\n\n[@aloTalksEsports]",
+                      **c["copy_kwargs"])[2] == []
     c = ctx(n8n_idx, "Sources: Veqaj said he wants to stay at FNATIC", ev, author="aloTalksEsports")
     assert check_copy("NEW 🚨: Veqaj 🇫🇷 says he wants to stay at FNATIC 🇪🇺\n\n[@aloTalksEsports]",
                       **c["copy_kwargs"])[2] == ["reported story is worded as confirmed"]
