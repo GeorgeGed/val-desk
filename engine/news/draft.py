@@ -19,7 +19,7 @@ from ._resolve import is_relay, opener_for, opener_of, resolve
 from ._text import has_word, norm_event, norm_flags
 from ._validate import check_event
 from .claude import ClaudeError, call_tool
-from .copycheck import _name_of, check_card, check_copy
+from .copycheck import _name_of, check_card, check_copy, display_names
 from .discovery import names_discovery
 from .eventkey import dedupe_keys, event_key
 from .market import ROSTER_KINDS, market_line
@@ -303,7 +303,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         "source": "@" + author if lane == "x" and author else (src.get("handle") or author or source_key),
         "source_tier": tier, "speaker": speaker, "speaker_team": speaker_team,
         "published_at": item.get("posted_at") or None, "title": title or None, "post": body,
-        "opener": pre["opener"], "names_with_flags": pre["names_with_flags"],
+        "opener": pre["opener"], "names_with_flags": display_names(pre["names_with_flags"]),
         "attribution_line": pre["attribution_line"], "extra_names_with_flags": [],
         "speaker_role": speaker if speaker and EXEC_ROLE.match(str(speaker).strip()) else None,
         "self_post": bool(speaker and v_person and str(speaker).lower() == str(v_person).lower()),
@@ -314,11 +314,13 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     if verdict:
         payload["triage"] = {k: verdict.get(k) for k in ("kind", "certainty", "reason")}
     people, bare = _people_with_flags(card_people(item), text=text, idx=idx)
+    people_extras: list[str] = []           # the roster's full names: the writer is shown George's (display_names)
     if people:
         payload["people"] = people
         payload["people_note"] = people_note(verdict)
         have = {norm_flags(_name_of(n)) for n in pre["names_with_flags"]}
-        payload["extra_names_with_flags"] = [n for n in people if n not in bare and norm_flags(_name_of(n)) not in have]
+        people_extras = [n for n in people if n not in bare and norm_flags(_name_of(n)) not in have]
+        payload["extra_names_with_flags"] = display_names(people_extras)
     focus = item.get("focus")
     if isinstance(focus, dict) and focus:
         payload["focus"] = {k: focus.get(k) for k in ("kind", "person", "people", "team", "region", "action")
@@ -347,7 +349,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
     subjects, rsv, copy_kwargs = ctx["subjects"], ctx["resolved"], ctx["copy_kwargs"]
     if people:              # one team's several moves: every flagged name is checked for its flag like the rest
         named = {norm_flags(_name_of(n)) for n in names + extras}
-        extras = extras + [n for n in payload["extra_names_with_flags"] if norm_flags(_name_of(n)) not in named]
+        extras = extras + [n for n in people_extras if norm_flags(_name_of(n)) not in named]
         copy_kwargs = {**copy_kwargs, "extra_names_with_flags": extras}
     tweet = str(ans.get("tweet") or "")
     card = {k: str(ans.get(k) or "") for k in ("card_kicker", "card_subject", "card_verdict")}
@@ -358,7 +360,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
         banned = _banned(problems)
         rewrite_payload = {
             "instructions": REWRITE_INSTRUCTIONS,
-            "opener": opener, "names_with_flags": names, "attribution_line": attribution,
+            "opener": opener, "names_with_flags": display_names(names), "attribution_line": attribution,
             "speaker_role": payload["speaker_role"],
             "self_post": bool(speaker and ev2.get("person") and str(speaker).lower() == str(ev2["person"]).lower()),
             "event": {
@@ -370,7 +372,7 @@ def write_draft(api_key: str, item: RawItem, *, verdict: Verdict | None, idx: Ro
                 "game_subject": ev2.get("game_subject"), "game_subject_type": ev2.get("game_subject_type"),
                 "is_leak": bool(ev2.get("is_leak")), "price_credits": ev2.get("price_credits"),
             },
-            "background": chk.get("background"), "extra_names_with_flags": extras,
+            "background": chk.get("background"), "extra_names_with_flags": display_names(extras),
             "source_text": text.strip(), "banned_phrases": banned, "previous_tweet": fixed, "problems": problems,
         }
         if payload.get("source_role"):
@@ -478,8 +480,8 @@ def write_alts(api_key: str, copy: DraftCopy, item: RawItem, *, idx: RosterIndex
         attribution = ""
     payload = {
         "instructions": ALTS_INSTRUCTIONS, "current_tweet": caption, "opener": opener,
-        "names_with_flags": names, "attribution_line": attribution,
-        "extra_names_with_flags": list(ev.get("extra_names_with_flags") or []),
+        "names_with_flags": display_names(names), "attribution_line": attribution,
+        "extra_names_with_flags": display_names(ev.get("extra_names_with_flags")),
         "event": {k: ev.get(k) for k in ("kind", "person", "team", "destination_team", "action", "certainty",
                                           "other_teams", "game_subject", "is_leak") if k in ev},
         "background": ev.get("background"), "source_text": "\n".join([title or "", body]).strip(),

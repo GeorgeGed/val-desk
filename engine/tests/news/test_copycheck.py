@@ -60,7 +60,12 @@ def test_good_copy_passes(n8n_idx):
 
 def test_copy_without_flags_with_dashes_copied_text_or_generic_cards_never_ships(n8n_idx):
     c = ready(n8n_idx, "FNATIC: " + VEQAJ_POST, VEQAJ_EVENT)
-    assert copy(c, "NEW 🚨: FNATIC have moved Veqaj to their inactive roster.")[2] == [
+    # A name the desk resolved gets its roster flag in code (19 Dec 2026: every name carries its flag)...
+    fixed, notes, problems = copy(c, "NEW 🚨: FNATIC have moved Veqaj to their inactive roster.")
+    assert fixed == "NEW 🚨: FNATIC 🇪🇺 have moved Veqaj 🇫🇷 to their inactive roster" and problems == []
+    assert "roster flags added: FNATIC 🇪🇺, Veqaj 🇫🇷" in notes
+    # ...and a copy that leaves the story's names out still goes back for a rewrite.
+    assert copy(c, "NEW 🚨: The team have moved a player to their inactive roster.")[2] == [
         'copy is missing "FNATIC 🇪🇺"', 'copy is missing "Veqaj 🇫🇷"']
     assert copy(c, "NEW 🚨: FNATIC 🇪🇺 have moved Veqaj 🇫🇷 to inactive — big news.")[2] == ["copy contains an en or em dash"]
     lifted = copy(c, "NEW 🚨: FNATIC 🇪🇺 and Veqaj 🇫🇷: after discussions with Veqaj we have decided to move him to the inactive roster.")[2]
