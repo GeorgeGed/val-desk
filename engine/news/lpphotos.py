@@ -247,7 +247,9 @@ class Liquipedia:
             body = gzip.decompress(body)
         return body
 
-    def _api(self, **params: str) -> dict[str, Any]:
+    def _api(self, _endpoint: str = API, **params: str) -> dict[str, Any]:
+        """One paced action=query (or opensearch) request: the game wiki by default, Commons for team logo files
+        (desk/lplogos.py), whose titles are spaced."""
         if refused_pause_left() > 0:
             self.errors.append(f"liquipedia: paused for {int(refused_pause_left() // 60) + 1} min after a refusal")
             return {}
@@ -257,7 +259,7 @@ class Liquipedia:
                 self._sleep(wait)
         self._last = self._clock()
         self.calls += 1
-        url = API + "?" + urllib.parse.urlencode({**params, "format": "json"})
+        url = _endpoint + "?" + urllib.parse.urlencode({**params, "format": "json"})
         try:
             data = json.loads(self._fetch(url))
         except Exception as exc:  # noqa: BLE001 - a failed lookup is reported, never fatal, never cached
@@ -269,6 +271,26 @@ class Liquipedia:
             self.errors.append(f"liquipedia: {str((data or {}).get('error') if isinstance(data, dict) else data)[:120]}")
             return {}
         return data
+
+    def file(self, url: str) -> bytes | None:
+        """One paced download of a Liquipedia file (desk/lplogos.py: a team's logo), or None. A 429 or 403 starts
+        the same pause as a refused query."""
+        if refused_pause_left() > 0:
+            self.errors.append(f"liquipedia: paused for {int(refused_pause_left() // 60) + 1} min after a refusal")
+            return None
+        if self._last is not None:
+            wait = self._last + PAUSE_S - self._clock()
+            if wait > 0:
+                self._sleep(wait)
+        self._last = self._clock()
+        self.calls += 1
+        try:
+            return self._fetch(url)
+        except Exception as exc:  # noqa: BLE001 - a failed download is reported, never fatal, never cached
+            self.errors.append(f"liquipedia: {type(exc).__name__}: {str(exc)[:120]}")
+            if any(code in str(exc) for code in ("HTTP 429", "HTTP 403")):
+                _refused_until["t"] = time.monotonic() + REFUSED_COOLDOWN_S
+            return None
 
     def lookup(self, people: list[dict[str, Any]], team: dict[str, Any] | None = None) -> dict[str, list[dict[str, Any]]]:
         """{key(handle): [{file, url, width, height, page}]}. A person missing from the answer was not looked

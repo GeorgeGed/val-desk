@@ -159,7 +159,8 @@ def test_sources_rows(desk):
     assert len(rows) == len(desk.sources) >= 532          # round 2: 264 X + 3 RSS became 490 X + 14 others; xall +28 X
     assert {r["kind"] for r in rows} == {"x", "rss", "vlrforum", "reddit", "riot", "lptransfers", "birthday"}
     off = {s["id"] for s in desk.sources if s.get("enabled") is False}
-    assert off == {"x:AriVLRNT", "x:loud_lukxo"}          # xall: the account is gone; the account went private
+    # xall: the account is gone; the account went private. Intake phase 7: Google News ships off (its terms).
+    assert off == {"x:AriVLRNT", "x:loud_lukxo", "rss:googlenews"}
     for r in rows:
         assert set(r) == {"key", "kind", "handle", "label", "lang", "priority", "extra", "on", "last", "items7d",
                           "used7d", "error"}

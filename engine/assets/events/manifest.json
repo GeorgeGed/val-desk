@@ -1,0 +1,129 @@
+{
+ "source": "Each event's own logo from its Liquipedia event page infobox (the darkmode file where there is one), fetched 19 Dec 2026 and drawn on VALORANT's dark by desk/alternatives.art_card. George allows any Liquipedia image (liquipedia-photos-allowed). An event is matched only between from and until.",
+ "size": [
+  1000,
+  1400
+ ],
+ "events": [
+  {
+   "key": "VCT27-AMER-LCQ",
+   "name": "VCT 2027: Americas Kickoff - Last Chance Qualifier",
+   "kind": "lcq",
+   "region": "americas",
+   "page": "VCT/2027/Americas/Kickoff/Last Chance Qualifier",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/Americas/Kickoff/Last_Chance_Qualifier",
+   "lpFile": "VCT 2027 Americas Kickoff - LCQ darkmode.png",
+   "url": "https://liquipedia.net/commons/images/8/8e/VCT_2027_Americas_Kickoff_-_LCQ_darkmode.png",
+   "from": "2026-12-01",
+   "until": "2027-01-13",
+   "file": "VCT27-AMER-LCQ.jpg"
+  },
+  {
+   "key": "VCT27-PAC-LCQ",
+   "name": "VCT 2027: Pacific Kickoff - Last Chance Qualifier",
+   "kind": "lcq",
+   "region": "pacific",
+   "page": "VCT/2027/Pacific/Kickoff/Last Chance Qualifier",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/Pacific/Kickoff/Last_Chance_Qualifier",
+   "lpFile": "VCT 2027 Pacific Kickoff - LCQ darkmode.png",
+   "url": "https://liquipedia.net/commons/images/3/31/VCT_2027_Pacific_Kickoff_-_LCQ_darkmode.png",
+   "from": "2026-12-01",
+   "until": "2027-01-10",
+   "file": "VCT27-PAC-LCQ.jpg"
+  },
+  {
+   "key": "VCT27-AMER-KO",
+   "name": "VCT 2027: Americas Kickoff",
+   "kind": "kickoff",
+   "region": "americas",
+   "page": "VCT/2027/Americas/Kickoff",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/Americas/Kickoff",
+   "lpFile": "VCT 2027 Americas League Kickoff darkmode.png",
+   "url": "https://liquipedia.net/commons/images/d/d3/VCT_2027_Americas_League_Kickoff_darkmode.png",
+   "from": "2026-11-01",
+   "until": "2027-02-15",
+   "file": "VCT27-AMER-KO.jpg"
+  },
+  {
+   "key": "VCT27-PAC-KO",
+   "name": "VCT 2027: Pacific Kickoff",
+   "kind": "kickoff",
+   "region": "pacific",
+   "page": "VCT/2027/Pacific/Kickoff",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/Pacific/Kickoff",
+   "lpFile": "VCT 2027 Pacific League Kickoff darkmode.png",
+   "url": "https://liquipedia.net/commons/images/e/e1/VCT_2027_Pacific_League_Kickoff_darkmode.png",
+   "from": "2026-11-01",
+   "until": "2027-02-07",
+   "file": "VCT27-PAC-KO.jpg"
+  },
+  {
+   "key": "VCT27-EMEA-KO",
+   "name": "VCT 2027: EMEA Kickoff",
+   "kind": "kickoff",
+   "region": "emea",
+   "page": "VCT/2027/EMEA/Kickoff",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/EMEA/Kickoff",
+   "lpFile": "VCT 2027 EMEA League Kickoff darkmode.png",
+   "url": "https://liquipedia.net/commons/images/3/31/VCT_2027_EMEA_League_Kickoff_darkmode.png",
+   "from": "2026-11-01",
+   "until": "2027-02-15",
+   "file": "VCT27-EMEA-KO.jpg"
+  },
+  {
+   "key": "VCT27-CN-KO",
+   "name": "VCT 2027: China Kickoff",
+   "kind": "kickoff",
+   "region": "china",
+   "page": "VCT/2027/China/Kickoff",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/China/Kickoff",
+   "lpFile": "VCT 2027 China League Kickoff darkmode.png",
+   "url": "https://liquipedia.net/commons/images/f/f5/VCT_2027_China_League_Kickoff_darkmode.png",
+   "from": "2026-11-01",
+   "until": "2027-02-07",
+   "file": "VCT27-CN-KO.jpg"
+  },
+  {
+   "key": "VCT27-MASTERS-SEOUL",
+   "name": "VALORANT Masters Seoul 2027",
+   "kind": "masters",
+   "region": "",
+   "page": "VCT/2027/Stage 1/Masters",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027/Stage_1/Masters",
+   "lpFile": "Valorant Champions Tour Masters Seoul 2027 allmode.png",
+   "url": "https://liquipedia.net/commons/images/0/01/Valorant_Champions_Tour_Masters_Seoul_2027_allmode.png",
+   "from": "2026-11-01",
+   "until": "2027-03-15",
+   "file": "VCT27-MASTERS-SEOUL.jpg",
+   "words": "\\bmasters\\s+seoul\\b"
+  },
+  {
+   "key": "VCT27",
+   "name": "VALORANT Champions Tour 2027",
+   "kind": "vct",
+   "region": "",
+   "page": "VCT/2027",
+   "pageUrl": "https://liquipedia.net/valorant/VCT/2027",
+   "lpFile": "VALORANT Champions Tour 2027 allmode.png",
+   "url": "https://liquipedia.net/commons/images/8/87/VALORANT_Champions_Tour_2027_allmode.png",
+   "from": "2026-11-01",
+   "until": "2027-11-30",
+   "file": "VCT27.jpg",
+   "words": "\\bvct\\s*2027\\b|\\bchampions\\s+tour\\s+2027\\b"
+  },
+  {
+   "key": "SEN-CC-2026",
+   "name": "SEN City Classic 2026",
+   "kind": "event",
+   "region": "",
+   "page": "SEN City Classic/2026",
+   "pageUrl": "https://liquipedia.net/valorant/SEN_City_Classic/2026",
+   "lpFile": "SEN City Classic 2026 allmode.png",
+   "url": "https://liquipedia.net/commons/images/b/b5/SEN_City_Classic_2026_allmode.png",
+   "from": "2026-12-01",
+   "until": "2026-12-31",
+   "file": "SEN-CC-2026.jpg",
+   "words": "\\bsen\\s+city\\s+classic\\b"
+  }
+ ]
+}

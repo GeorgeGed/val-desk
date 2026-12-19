@@ -29,7 +29,7 @@ from news import photos as news_photos
 
 from . import bank
 from . import images as img
-from . import logos
+from . import logos, lplogos
 from . import photoinfo, previews
 from .context import Desk
 from .drafts import (choice_id, desk_lane, get_draft, get_extras, mutate_draft, needs_photos, photo_ids, replace_slot,
@@ -625,6 +625,13 @@ def card_region(doc: dict, idx: Any = None) -> str:
     return region or news_photos.region_in_text(doc.get("title"), doc.get("headline"), doc.get("caption"))
 
 
+def _own_image(c: Any) -> bool:
+    """Image 1 shows the card's own subject (not empty, not an arena or event frame): only then may image 2 be a
+    team the headline names. #468 (LEONES, no card) would otherwise lead with its opponent YFP's logo."""
+    from . import alternatives  # noqa: PLC0415 - alternatives reads this module's helpers
+    return isinstance(c, dict) and bool(c) and not alternatives.is_frame(c)
+
+
 def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:
     """The team's logo card for an empty slot (round 3, George 18 Dec 2026: "if we don't have a second photo for
     one of the players... we would need to kind of utilize those logos"): the slot subject's team, then any team
@@ -637,19 +644,24 @@ def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict 
         (str(doc.get("secondSubject") or "") if str(slot_no) == "2" else "") or str(doc.get("photoSubject") or "")
     taken = {option_key(other), shown_key(other)} | {f"logo:{x[5:]}" for x in excluded_ids(doc) if x.startswith("logo:")}
     taken |= {x for x in excluded_ids(doc) if x.startswith("logo:")}
-    for code in logo_codes(doc, subject, idx):
+    for code in logo_codes(doc, subject, idx, desk, headline=str(slot_no) == "2" and _own_image(other)):
         if f"logo:{code}" in taken:
             continue
         got = logos.choice(desk, code)
         if got:
-            return {**got, "why": f"{logos.team_name(code)}'s logo card: no other photo of the card's own was left"}
+            return {**got, "why": f"{logos.team_name(code, desk)}'s logo card: no other photo of the card's own "
+                                  f"was left"}
     return None
 
 
 def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: bool = True) -> dict | None:
-    """What fills an empty slot: the team's logo card first (logo_fallback, round 3), else an event frame: never
-    one this card shows, refused or already showed, another shoot than the other image while one is left; its
-    league's arena first, then recent VCT events."""
+    """What fills an empty slot: the person's own banked photo or the official post's own image, then the team's
+    logo card (logo_fallback, round 3), then the event's own art (desk/alternatives.py, George 19 Dec 2026: "the
+    arena shots suck we need alternatives"), and only then an event frame: never one this card shows, refused or
+    already showed, another shoot than the other image while one is left; its league's arena first, then recent
+    VCT events."""
+    from . import alternatives  # noqa: PLC0415 - alternatives reads this module's helpers
+
     photos = doc.get("photos") or {}
     other = photos.get("2" if str(slot_no) == "1" else "1") or None
     if idx is None:
@@ -657,6 +669,12 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: b
             idx = desk.roster_index()[0]        # built once per process: the teams' own leagues
         except Exception:  # noqa: BLE001 - the flags still name a league
             idx = None
+    try:
+        got = alternatives.for_empty_slot(desk, doc, slot_no, idx, phase="before")
+    except Exception:  # noqa: BLE001 - the logo card or an event frame still fills the slot
+        got = None
+    if got:
+        return got
     if logo:
         try:
             got = logo_fallback(desk, doc, slot_no, idx)
@@ -664,6 +682,12 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: b
             got = None
         if got:
             return got
+    try:
+        got = alternatives.for_empty_slot(desk, doc, slot_no, idx, phase="after", region=card_region(doc, idx))
+    except Exception:  # noqa: BLE001
+        got = None
+    if got:
+        return got
     skip = excluded_ids(doc)
     for k in ("flickrId", "url", "key"):
         if isinstance(other, dict) and other.get(k):
@@ -703,17 +727,23 @@ def _roster_idx(desk: Desk, idx: Any) -> Any:
         return None
 
 
-def _person_code(name: Any, idx: Any, team_code: Any = "") -> str | None:
+def _person_code(name: Any, idx: Any, team_code: Any = "", desk: Desk | None = None) -> str | None:
     from news.roster import find_person  # noqa: PLC0415
-    code = logos.code_of(str(team_code or ""), idx) if team_code else None
+    code = logos.code_of(str(team_code or ""), idx, desk) if team_code else None
     if code:
         return code
     row = find_person(str(name or ""), idx) if idx and name else None
-    return logos.code_of(str((row or {}).get("team_code") or ""), idx) if row and row.get("team_code") else None
+    return logos.code_of(str((row or {}).get("team_code") or ""), idx, desk) if row and row.get("team_code") else None
 
 
-def logo_codes(doc: dict, subject: Any = "", idx: Any = None) -> list[str]:
-    """Teams with a logo card for a slot: its own subject's team first, then every team on the card."""
+def logo_codes(doc: dict, subject: Any = "", idx: Any = None, desk: Desk | None = None,
+               headline: bool = False) -> list[str]:
+    """Teams with a logo card for a slot: its own subject's team first, then every team on the card, then (for
+    image 2, `headline`) the teams the card's headline names: #503 "Gentle Mates beat BBL 2-0 in Project Blender
+    Phase 3..." had only Gentle Mates as a subject, and an arena beside its logo (coordinator, 19 Dec 2026). The
+    desk's own headline only, never the title: an unwritten card's title is the post's own words ("A NOVA KEYD
+    STARS" is Portuguese for "the new Keyd Stars", not Nova Esports). Never a no-subject card's headline teams:
+    those keep the arena (18 Dec 2026). With a desk, Liquipedia logo cards count too."""
     out: list[str] = []
 
     def add(code: str | None) -> None:
@@ -721,16 +751,23 @@ def logo_codes(doc: dict, subject: Any = "", idx: Any = None) -> list[str]:
             out.append(code)
     s = str(subject or "").strip()
     if s.lower().startswith("team:"):
-        add(logos.code_of(s[5:], idx))
+        add(logos.code_of(s[5:], idx, desk))
     elif s:
-        add(_person_code(s, idx))
+        add(_person_code(s, idx, "", desk))
     for sub in doc.get("subjects") or []:
         if not isinstance(sub, dict):
             continue
         if sub.get("kind") == "team":
-            add(logos.code_of(sub, idx))
+            add(logos.code_of(sub, idx, desk))
         elif sub.get("kind") == "person":
-            add(_person_code(sub.get("handle") or sub.get("name"), idx, sub.get("team_code")))
+            add(_person_code(sub.get("handle") or sub.get("name"), idx, sub.get("team_code"), desk))
+    if headline and idx is not None and lplogos.own_subject(doc):
+        from news import eventteams  # noqa: PLC0415
+        try:
+            for t in eventteams.teams_in_text(str(doc.get("headline") or ""), idx):
+                add(logos.code_of(t, idx, desk))
+        except Exception:  # noqa: BLE001 - the card's subjects still stand
+            pass
     return out
 
 
@@ -767,12 +804,13 @@ def stand_ins(desk: Desk, doc: dict, choices: dict, idx: Any = None) -> dict:
                                                       if not isinstance(choices.get(other_no), dict) else ""}
         got = None
         try:
-            for code in logo_codes(doc, c.get("subject"), idx):
+            for code in logo_codes(doc, c.get("subject"), idx, desk):
                 if f"logo:{code}" in avoid:
                     continue
                 k = logos.keys(desk, code)
                 if k:
-                    got = {"full": k["full"], "thumb": k["thumb"], "key": f"logo:{code}", "info": logos.info(code)}
+                    got = {"full": k["full"], "thumb": k["thumb"], "key": f"logo:{code}",
+                           "info": logos.info(code, desk)}
                     break
             if got is None:
                 got = _event_stand_in(desk, doc, slot_no, avoid, idx)

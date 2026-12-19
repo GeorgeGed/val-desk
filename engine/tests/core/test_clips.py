@@ -144,9 +144,9 @@ def test_tick_drafts_a_clip_with_video_poster_and_flickr_photo(clipdesk, fake, j
     [d] = clip_drafts(desk)
     assert d["category"] == "clip" and d["format"] == "clip" and d["column"] == "unsorted" and d["hasVideo"] is True
     # Flags from the roster (marteen is Czech, not the model's 🇫🇷), the source credit last.
-    assert d["caption"] == "marteen 🇨🇿 drops an ace for FNATIC 🇬🇧 at Red Bull Home Ground 🔥\n\n[@FNATIC_JP]"
+    assert d["caption"] == "marteen 🇨🇿 drops an ace for FNATIC 🇪🇺 at Red Bull Home Ground 🔥\n\n[@FNATIC_JP]"
     assert d["sourceReply"] == "[@FNATIC_JP]" and d["score"] == 8
-    assert d["title"] == "marteen 🇨🇿 drops an ace for FNATIC 🇬🇧 at Red Bull Home Ground 🔥"
+    assert d["title"] == "marteen 🇨🇿 drops an ace for FNATIC 🇪🇺 at Red Bull Home Ground 🔥"
     assert d["sources"] == [{"who": "FNATIC_JP", "lane": "x", "url": "https://x.com/FNATIC_JP/status/2131945353964626429",
                              "aggregator": False}]
     assert d["marketLine"] == "Trade on everything VALORANT: polymarket.com/esports/valorant"
@@ -532,7 +532,7 @@ def test_render_caption_reads_namesakes_in_the_clips_team(idx):
 
 def test_render_caption_puts_the_flag_after_a_possessive_and_uses_roster_spelling(idx):
     _, body, _, _ = desk_clips.render_caption("{{MARTEEN}}'s ace for {{fnatic}}", idx, "FNATIC")
-    assert body == "marteen's 🇨🇿 ace for fnatic 🇬🇧"
+    assert body == "marteen's 🇨🇿 ace for fnatic 🇪🇺"
 
 
 def test_render_caption_holds_what_george_must_fix(idx):

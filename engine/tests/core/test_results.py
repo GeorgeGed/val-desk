@@ -168,7 +168,7 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
     drafts = lane_drafts(rdesk)
     assert [d["caption"] for d in drafts] == [                      # newest first, three a tick
         "NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸",
-        "NEW 🚨: FNATIC 🇬🇧 take the series 2-0 against LOUD 🇧🇷",
+        "NEW 🚨: FNATIC 🇪🇺 take the series 2-0 against LOUD 🇧🇷",
         "NEW 🚨: G2 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵",   # a best-of-one is its map
     ]
     # the 2nd card to come (round 3, contract 7): the SEA Qualifier final, Xipto 3-0 Sharper, both in the 2027 Kickoff field

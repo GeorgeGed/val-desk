@@ -1563,6 +1563,17 @@ def make_draft(tick: Any, c: dict, v: dict, posters: dict[str, bytes] | None = N
     return draft_id
 
 
+def clip_photo(picks: list[dict]) -> dict | None:
+    """The clip's one photo from a pick: the player's photo; when only the arena passed for them, the team's photo
+    (the picker's second image) or the post's own image; then the team's logo card (photos3, round 3); then the
+    event's own art (photos8); the arena last."""
+    for ok in (lambda t: t not in ("stage", "logo", "art"), lambda t: t == "logo", lambda t: t == "art"):
+        got = next((x for x in picks if ok(str(x.get("card_type") or ""))), None)
+        if got is not None:
+            return got
+    return picks[0] if picks else None
+
+
 def _second_photo(tick: Any, doc: dict) -> None:
     """Image 2: a Riot Flickr photo of the player or team for the Mac helper, now or from the queue."""
     desk = tick.desk
@@ -1599,10 +1610,7 @@ def _second_photo(tick: Any, doc: dict) -> None:
         return
     pick = pick or {}
     picks = [x for x in (pick.get("slot1"), pick.get("slot2")) if isinstance(x, dict)]
-    # The player's photo; when only the arena passed for them, the team's photo (the picker's second image);
-    # then the team's logo card (photos3, round 3); the arena last.
-    choice = next((x for x in picks if x.get("card_type") not in ("stage", "logo")),
-                  next((x for x in picks if x.get("card_type") == "logo"), picks[0] if picks else None))
+    choice = clip_photo(picks)
     notes = [str(n) for n in pick.get("notes") or []][:10]
     if choice is not None and choice is not pick.get("slot1"):
         notes = [n for n in notes if "is the arena" not in n and "second image shows" not in n]

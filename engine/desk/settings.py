@@ -6,9 +6,11 @@ Number boxes on the board already refuse values outside the ranges below; the de
 from __future__ import annotations
 
 import re
+from datetime import datetime, timedelta
 from typing import Any
 
 from .store import SETTINGS, Store
+from .util import parse_iso, utcnow
 
 # Board keys, with the beta's values (§6). Whales, results and auto-posting are off in the beta. Clips are on
 # (beta 2): autoClips runs the Clips lane (league, organizer and clip accounts, search), teamClips adds team accounts.
@@ -103,7 +105,13 @@ DESK_DEFAULTS: dict[str, Any] = {
     # read through the official X API (news/xapi.py) with George's bearer token, X_BEARER_TOKEN. "auto" takes it
     # whenever it is set and twitterapi.io only without it; "xapi" or "twitterapi" chooses one.
     "xProvider": "auto",
+    # newsCatchupUntil (a UTC time, "" = off): until then news up to CATCHUP_HOURS old is drafted whatever
+    # newsMaxAgeHours says, then newsMaxAgeHours alone again. For the first day on the X API, when the sweep reads
+    # the outage back (up to 24 h, news/x.py CATCHUP_MAX_S) and a 12 h limit would skip most of it as stale.
+    "newsCatchupUntil": "",
 }
+CATCHUP_HOURS = 24.0
+CATCHUP_MAX_AHEAD = timedelta(days=7)
 
 LIST_KEYS = {"famousTeams", "tier1Events", "clipAccounts", "organizerAccounts", "blockedAccounts", "trustedAggregators"}
 BOOL_KEYS = {k for k, v in {**BOARD_DEFAULTS, **DESK_DEFAULTS}.items() if isinstance(v, bool)}
@@ -203,6 +211,15 @@ def clean_value(key: str, value: Any) -> tuple[Any, str | None]:
         if not isinstance(value, str) or not value.strip():
             return None, f"{key} must be a name."
         return value.strip(), None
+    if key == "newsCatchupUntil":
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return "", None
+        when = parse_iso(value) if isinstance(value, str) and "T" in value else None
+        if when is None:
+            return None, "newsCatchupUntil must be a UTC time like 2026-12-20T18:00:00Z, or empty for off."
+        if when > utcnow() + CATCHUP_MAX_AHEAD:
+            return None, "newsCatchupUntil must be within 7 days."
+        return when.strftime("%Y-%m-%dT%H:%M:%SZ"), None
     return None, f"Unknown setting: {key}."
 
 
@@ -226,8 +243,18 @@ def save(store: Store, patch: dict[str, Any], public_rows: list[dict] | None = N
     return load(store, public_rows), None
 
 
-def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
-    """The DeskConfig the news functions take (news/types.py)."""
+def news_max_age(settings: dict[str, Any], now: datetime | None = None) -> float:
+    """newsMaxAgeHours, or at least CATCHUP_HOURS while newsCatchupUntil is still ahead of now."""
+    hours = float(settings.get("newsMaxAgeHours") if settings.get("newsMaxAgeHours") is not None
+                  else DESK_DEFAULTS["newsMaxAgeHours"])
+    until = parse_iso(settings.get("newsCatchupUntil"))
+    if now is not None and until is not None and now < until:
+        return max(hours, CATCHUP_HOURS)
+    return hours
+
+
+def desk_config(settings: dict[str, Any], spent_today: float, now: datetime | None = None) -> dict[str, Any]:
+    """The DeskConfig the news functions take (news/types.py). now: the tick's time (newsCatchupUntil)."""
     return {
         "triage_model": settings.get("triageModel") or DESK_DEFAULTS["triageModel"],
         "draft_model": settings.get("draftModel") or DESK_DEFAULTS["draftModel"],
@@ -236,8 +263,7 @@ def desk_config(settings: dict[str, Any], spent_today: float) -> dict[str, Any]:
         "draft_min_score": int(settings.get("draftMinScore") if settings.get("draftMinScore") is not None
                                else DESK_DEFAULTS["draftMinScore"]),
         "max_drafts_per_tick": int(settings.get("maxDraftsPerTick") if settings.get("maxDraftsPerTick") is not None else 5),
-        "news_max_age_hours": float(settings.get("newsMaxAgeHours") if settings.get("newsMaxAgeHours") is not None
-                                    else DESK_DEFAULTS["newsMaxAgeHours"]),
+        "news_max_age_hours": news_max_age(settings, now),
         "blocked": [str(b).lstrip("@").lower() for b in settings.get("blockedAccounts") or []],
         "account_handle": settings.get("accountHandle") or "PolymarketVAL",
         "aggregator_news": bool(settings.get("aggregatorNews", DESK_DEFAULTS["aggregatorNews"])),

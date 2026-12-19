@@ -46,7 +46,7 @@ def test_one_call_per_batch_with_the_cached_news_prompt(monkeypatch, seed_idx):
         "input_tokens": 1000, "output_tokens": 200, "cache_read_input_tokens": 4000}), "n": 2}]
     official, reported = out
     assert official["certainty"] == "confirmed" and official["category"] == "roster"
-    assert [(s["name"], s["flag"]) for s in official["subjects"]] == [("Boaster", "🇬🇧"), ("FNATIC", "🇬🇧")]
+    assert [(s["name"], s["flag"]) for s in official["subjects"]] == [("Boaster", "🇬🇧"), ("FNATIC", "🇪🇺")]
     assert reported["certainty"] == "reported", "a trusted desk can never publish as confirmed"
 
 

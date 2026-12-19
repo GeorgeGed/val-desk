@@ -31,6 +31,9 @@ TWO = [s for s in SOURCES if s["handle"] in ("RocketBullets", "erafps")]
 
 @pytest.fixture(autouse=True)
 def _fresh(monkeypatch):
+    def offline(*a, **kw):
+        raise AssertionError(f"a real request in a test: {a[:1]}")
+    monkeypatch.setattr(requests, "get", offline)      # each test fakes X itself; nothing reaches the real one
     xapi.reset()
     monkeypatch.setattr(xapi, "_now", lambda: NOW)
     monkeypatch.setattr(x, "_sleep", lambda s: None)

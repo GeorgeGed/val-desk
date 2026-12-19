@@ -17,6 +17,7 @@ from typing import Any
 
 import requests
 
+from . import gnews
 from ._jsre import js
 from ._util import iso, scrub
 from .types import CollectResult, RawItem, SourceRec, SourceStat
@@ -122,7 +123,8 @@ def _strip_html(s: str) -> str:
 
 def parse_feed(xml_text: str | bytes) -> list[dict[str, Any]]:
     """RSS 2.0 items or Atom entries as rss-parser-like dicts: title, link, guid, content,
-    contentSnippet, summary, pubDate, categories."""
+    contentSnippet, summary, pubDate, categories, and source / source_url (an RSS 2.0 <source>: Google News
+    names the article's own site there)."""
     root = ET.fromstring(xml_text)
     entries: list[dict[str, Any]] = []
     for el in root.iter():
@@ -149,6 +151,7 @@ def parse_feed(xml_text: str | bytes) -> list[dict[str, Any]]:
                 if v:
                     cats.append(v)
         main = description or content
+        site = next((c for c in el if _local(c.tag) == "source"), None)
         entries.append({
             "title": _strip_html(_child_text(el, "title")),
             "link": link,
@@ -158,6 +161,8 @@ def parse_feed(xml_text: str | bytes) -> list[dict[str, Any]]:
             "summary": _strip_html(summary) if summary else "",
             "pubDate": _child_text(el, "pubdate", "published", "updated", "date"),
             "categories": cats,
+            "source": (site.text or "").strip() if site is not None else "",
+            "source_url": (site.attrib.get("url") or "").strip() if site is not None else "",
         })
     return entries
 
@@ -210,8 +215,12 @@ def collect_rss(sources: list[SourceRec], *, now: datetime, cursors: dict[str, s
     feeds = [s for s in sources or [] if source_kind(s) == "rss" and source_on(s) and s.get("url")]
     result: CollectResult = {"items": [], "stats": [], "spend": [], "errors": [], "cursors": dict(cursors or {})}
     at = iso(now)
+    covered = {gnews._host(str(s["url"])) for s in feeds if not gnews.is_gnews(s)}  # noqa: SLF001
     for src in feeds:
         key = src.get("key") or src.get("id") or f"rss:{src.get('handle')}"
+        google = gnews.is_gnews(src)
+        if google and not gnews.due(result["cursors"], key, now):
+            continue                                    # news/gnews.py: every 15 minutes
         stat: SourceStat = {"key": key, "ok": False, "at": at, "error": None, "items": 0}
         try:
             r = requests.get(src["url"], headers={"User-Agent": USER_AGENT,
@@ -224,6 +233,16 @@ def collect_rss(sources: list[SourceRec], *, now: datetime, cursors: dict[str, s
             stat["error"] = scrub(f"{type(e).__name__}: {e}")
             result["errors"].append({"source": key, "error": stat["error"]})
             result["stats"].append(stat)
+            continue
+        if google:
+            rows, failed, done = gnews.items(src, key, entries, now=now, cursors=result["cursors"], covered=covered,
+                                             parse_date=parse_feed_date, timeout=timeout)
+            if failed and not done:                     # Google refused every unwrap this sweep
+                result["errors"].append({"source": key, "error": f"Google News: {len(failed)} link"
+                                         f"{'' if len(failed) == 1 else 's'} not unwrapped ({failed[0]})"})
+            stat.update(ok=True, items=len(rows))
+            result["stats"].append(stat)
+            result["items"].extend(rows)
             continue
         rows = [x for x in (normalize_rss(e, src) for e in entries) if x]
         dates = [datetime.fromisoformat(x["posted_at"].replace("Z", "+00:00")) if x.get("posted_at") else None for x in rows]

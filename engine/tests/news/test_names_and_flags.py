@@ -184,7 +184,7 @@ def test_the_writer_is_given_his_names_and_the_desk_keeps_the_full_one(monkeypat
                "team": "Team Liquid", "action": "signed", "certainty": "confirmed",
                "evidence_quote": "Team Liquid have signed kamo", "background_names": [], "credited_sources": [],
                "other_teams": [], "related_agents": [], "related_weapons": [], "more_events": [], "is_leak": False,
-               "game_subject_type": "none", "tweet": "NEW 🚨: Team Liquid 🇳🇱 have signed kamo 🇵🇱 for 2027",
+               "game_subject_type": "none", "tweet": "NEW 🚨: Team Liquid 🇪🇺 have signed kamo 🇵🇱 for 2027",
                "card_kicker": "OFFICIAL", "card_subject": "KAMO", "card_verdict": "JOINS TEAM LIQUID",
                "headline": "h", "title": "t", "label": "OFFICIAL", "photo_subject": "kamo",
                "second_subject": "Team Liquid", "credits": []})
@@ -193,9 +193,9 @@ def test_the_writer_is_given_his_names_and_the_desk_keeps_the_full_one(monkeypat
     cfg = {"draft_model": "claude-sonnet-5-5", "cap_usd": 5.0, "spent_today": 0.0, "account_handle": "PolymarketVAL"}
     copy, _spend, errors = draft.write_draft("k", item, verdict=verdict, idx=idx(), cfg=cfg, source=src, now=NOW,
                                              known_handles=None)
-    assert "Liquid 🇳🇱" in fake.calls[0]["user"]["names_with_flags"]
-    assert errors == [] and copy["caption"] == "NEW 🚨: Liquid 🇳🇱 have signed kamo 🇵🇱 for 2027"
-    assert copy["event"]["team"] == "Team Liquid" and "Team Liquid 🇳🇱" in copy["names_with_flags"]
+    assert "Liquid 🇪🇺" in fake.calls[0]["user"]["names_with_flags"]
+    assert errors == [] and copy["caption"] == "NEW 🚨: Liquid 🇪🇺 have signed kamo 🇵🇱 for 2027"
+    assert copy["event"]["team"] == "Team Liquid" and "Team Liquid 🇪🇺" in copy["names_with_flags"]
 
 
 # ── 19 Dec redraws ───────────────────────────────────────────────────────────

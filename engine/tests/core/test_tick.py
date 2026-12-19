@@ -56,7 +56,7 @@ def test_happy_path_drafts_news(desk, fake):
     out = run_tick(desk)
     assert out["full"] is True and out["fetched"] == 2 and out["fresh"] == 2 and out["skipped"] == 1
     assert out["triaged"] == 1 and out["drafted"] == 1
-    rss_feeds = sum(1 for r in desk.sources if r["lane"] == "rss")          # 6 since round 2
+    rss_feeds = sum(1 for r in desk.sources if r["lane"] == "rss" and r.get("enabled", True))   # 6 on since round 2
     assert fake.calls["collect_x"][0]["full"] is True and fake.calls["collect_rss"] == [rss_feeds]
     [d] = feed(desk)
     assert d["column"] == "unsorted" and d["kind"] == "new" and d["score"] == 8 and d["category"] == "roster"

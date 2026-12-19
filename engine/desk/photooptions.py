@@ -37,7 +37,7 @@ from typing import Any
 from news import photos as news_photos
 from news import roster as news_roster
 
-from . import bank, logos, photoinfo, previews
+from . import alternatives, bank, logos, photoinfo, previews
 from . import images as img
 from .context import Desk
 from .drafts import get_draft, get_extras, mutate_draft, needs_photos, served_key, set_extras
@@ -183,7 +183,8 @@ def _card_choices(desk: Desk, doc: dict) -> list[dict]:
 def person_rows(desk: Desk, doc: dict, handle: str, card_rows: list[dict], view: Any,
                 idx: Any = None) -> list[dict]:
     rows = [{**p, "src": "flickr", "subject": handle, "banked": True} for p in view.photos(handle)]
-    rows += [c for c in card_rows if _subject_is(c, handle) and str(c.get("card_type") or "") not in ("stage", "logo")]
+    rows += [c for c in card_rows if _subject_is(c, handle) and
+             str(c.get("card_type") or "") not in ("stage", "logo", "post", "art")]   # those have their own options
     lib = desk.store.get(LIB, slug(handle)) or {}
     rows += [{**p, "src": "flickr", "subject": p.get("subject") or handle} for p in lib.get("photos") or []
              if not p.get("rejected")]
@@ -263,6 +264,26 @@ def event_rows(desk: Desk, doc: dict, idx: Any) -> list[dict]:
             for r in rows if safe_id(r.get("key")) not in refused]
     rows.sort(key=lambda r: 0 if r["cached"] else 1)
     return rows
+
+
+def alternative_options(desk: Desk, doc: dict, idx: Any) -> list[dict]:
+    """The official post's own images (stored on first view; photographs of people only, never on a results or
+    stats card) and the event's own art while EVENT_ART_FRAMES is on (desk/alternatives.py)."""
+    out: list[dict] = []
+    ex = get_extras(desk, doc["id"]) or {}
+    item = ex.get("item") if isinstance(ex.get("item"), dict) else None
+    author, urls = alternatives.post_media(item) if alternatives.posts_allowed(doc) else ("", [])
+    for n in range(min(len(urls), 2)):        # fetched once and stored: two at most per panel
+        got = alternatives.post_choice(desk, item, n, str(doc.get("photoSubject") or ""))
+        if got:
+            out.append(_option(got, str(doc.get("photoSubject") or "")))
+    row = alternatives.art_for(alternatives.art_texts(doc, ex.get("copy"), item, ex), card_region(doc, idx),
+                               desk.now()) if alternatives.art_on() else None
+    if row and alternatives.art_bytes(row["key"], "thumb"):
+        name = str(row.get("name") or row["key"])
+        out.append({"key": f"art:{row['key']}", "kind": "event", "subject": f"event:{name}", "label": name[:120],
+                    "caption": "", "credit": f"Liquipedia · {name}"[:160], "check": "event"})
+    return out
 
 
 # ── what can be shown ─────────────────────────────────────────────────────────
@@ -365,15 +386,17 @@ def options(desk: Desk, draft_id: int) -> dict:
         waiting += [previews.entry(_key_of(c), c, slug(handle)) for c in bare]
     for team in teams:
         group: list[dict] = []
-        code = logos.code_of(team.get("code") or team["name"], idx) or logos.code_of(team["name"], idx)
-        if code and logos.card_bytes(code, "thumb"):
-            group.append({**logos.info(code), "key": f"logo:{code}", "label": f"{logos.team_name(code)} logo"})
+        code = logos.code_of(team.get("code") or team["name"], idx, desk) or logos.code_of(team["name"], idx, desk)
+        if code and logos.card_bytes(code, "thumb", desk):
+            group.append({**logos.info(code, desk), "key": f"logo:{code}",
+                          "label": f"{logos.team_name(code, desk)} logo"})
         rows = _showable(team_rows(desk, team, card_rows, view), down, refused, set(), on_card)
         for c in _ranked(rows, used)[:GROUP_MAX - len(group)]:
             group.append(_option(c, f"team:{team['name']}"))
             if not _has_bytes(c, set(), on_card):
                 waiting.append(previews.entry(_key_of(c), c))
         out += group
+    out += alternative_options(desk, doc, idx)
     for r in _showable(event_rows(desk, doc, idx), set(), refused, set(), on_card)[:EVENT_MAX]:
         out.append(_option(r, ""))
         if not r.get("cached"):
@@ -407,7 +430,7 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
     kind, _, rest = str(key or "").partition(":")
     want = "thumb" if thumb else "full"
     if kind == "logo":
-        data = logos.card_bytes(safe_id(rest).upper(), want)
+        data = logos.card_bytes(safe_id(rest).upper(), want, desk)
         return ((data, "image/jpeg"), "") if data else (None, NO_LOGO)
     if kind == "event":
         cached = stock_keys(desk, safe_id(rest))
@@ -432,6 +455,12 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
     if kind == "lp":
         got = _slot_photo(desk, str(key), want) or desk.images.get(previews.preview_key(str(key)))
         return (got, "") if got else (None, "Liquipedia photos show once they are in a slot.")
+    if kind == "art":
+        data = alternatives.art_bytes(safe_id(rest), want)
+        return ((data, "image/jpeg"), "") if data else (None, NO_PHOTO)
+    if kind == "post":
+        got = alternatives.post_bytes(desk, rest, want)
+        return (got, "") if got else (None, "This post image is not stored yet.")
     return None, UNKNOWN
 
 
@@ -507,6 +536,16 @@ def _find_choice(desk: Desk, doc: dict, key: str) -> dict | None:
     if kind == "event":
         p = stage_photo(safe_id(rest))
         return {**p, "src": "stock"} if p else None
+    if kind == "art":
+        return alternatives.art_choice(desk, safe_id(rest))
+    if kind == "post":
+        if not alternatives.posts_allowed(doc):
+            return None
+        item = (get_extras(desk, doc["id"]) or {}).get("item")
+        pid, _, n = rest.rpartition("-")
+        if not isinstance(item, dict) or not n.isdigit() or alternatives.post_id(item) != safe_id(pid, 40):
+            return None
+        return alternatives.post_choice(desk, item, int(n), str(doc.get("photoSubject") or ""))
     idx = _idx(desk)
     people, teams = card_subjects(doc, idx)
     view = bank.View(desk)

@@ -26,7 +26,7 @@ def test_people_resolve_by_handle_alias_case_and_team_tag(seed_idx):
 
 
 def test_teams_resolve_with_their_roster_flag(seed_idx):
-    assert flagged(resolve_name("Fnatic", seed_idx)) == ("team", "FNATIC", "🇬🇧", True, "FNC")
+    assert flagged(resolve_name("Fnatic", seed_idx)) == ("team", "FNATIC", "🇪🇺", True, "FNC")
     assert flagged(resolve_name("KCorp", seed_idx)) == ("team", "Karmine Corp", "🇫🇷", True, "KC")
     assert flagged(resolve_name("Na'Vi", seed_idx)) == ("team", "Natus Vincere", "🇺🇦", True, "NAVI")
     assert flagged(resolve_name("RRQ", seed_idx)) == ("team", "Rex Regum Qeon", "🇮🇩", True, "RRQ")
@@ -56,7 +56,7 @@ def test_unrostered_names_take_the_flag_written_beside_them(seed_idx):
 def test_resolve_subjects_dedupes_and_canonicalises(seed_idx):
     subs = resolve_subjects([{"kind": "person", "name": "boester"}, {"kind": "person", "name": "Boaster"},
                              {"kind": "team", "name": "fnatic"}, {"kind": "team", "name": "FNC"}], seed_idx)
-    assert [(s["name"], s["flag"]) for s in subs] == [("Boaster", "🇬🇧"), ("FNATIC", "🇬🇧")]
+    assert [(s["name"], s["flag"]) for s in subs] == [("Boaster", "🇬🇧"), ("FNATIC", "🇪🇺")]
 
 
 def test_stand_in_team_needs_one_flagged_roster_team_named_in_the_post(seed_idx):

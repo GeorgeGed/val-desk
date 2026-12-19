@@ -179,7 +179,7 @@ def test_a_clip_post_becomes_a_card_george_can_save_and_paste(net, desk, engine_
     feed, _ = tools_call(client, "board_get", {"path": "/board/feed", "query": {"days": "3"}})
     [card] = [d for d in feed["drafts"] if d.get("lane") == "clips"]
     base.assert_board_draft(card)
-    assert card["caption"] == "Veqaj 🇫🇷 closes it out with a 1v3 clutch for FNATIC 🇬🇧 🤯\n\n[@FNATIC]"
+    assert card["caption"] == "Veqaj 🇫🇷 closes it out with a 1v3 clutch for FNATIC 🇪🇺 🤯\n\n[@FNATIC]"
     assert card["hasVideo"] is True and card["category"] == "clip" and card["column"] == "unsorted"
     assert card["video"]["bytes"] == len(MP4) and card["video"]["parts"] == 5 and card["video"]["durationMs"] == 21478
 
