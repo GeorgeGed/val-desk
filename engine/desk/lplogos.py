@@ -143,7 +143,8 @@ def own_subject(doc: dict) -> bool:
 
 def card_teams(doc: dict, idx: Any = None) -> list[str]:
     """Every team a card shows or names, by name: its team subjects, its people's teams, a result's two sides and,
-    on a card with a subject of its own, the teams its title and headline name (news/eventteams.py)."""
+    on a card with a subject of its own, the teams its headline names (news/eventteams.py; never the title, which
+    on an unwritten card is the post's own words)."""
     from news import eventteams  # noqa: PLC0415
     from news.roster import find_team  # noqa: PLC0415
 
@@ -159,19 +160,23 @@ def card_teams(doc: dict, idx: Any = None) -> list[str]:
             return find_team(str(code), idx) if code and idx is not None else None
         except (KeyError, TypeError):
             return None
+    def canonical(name: Any, code: Any = "") -> Any:
+        """The roster's own name for a team it knows ("PCIFIC" -> "PCIFIC Esports"), else the card's spelling."""
+        row = team_row(code) or team_row(name)
+        return (row or {}).get("name") or name
     for sub in doc.get("subjects") or []:
         if not isinstance(sub, dict):
             continue
         if sub.get("kind") == "team":
-            add(sub.get("name") or (team_row(sub.get("team_code")) or {}).get("name"))
+            add(canonical(sub.get("name"), sub.get("team_code")))
         elif sub.get("kind") == "person":
             add((team_row(sub.get("team_code")) or {}).get("name"))
     result = doc.get("result") if isinstance(doc.get("result"), dict) else {}
-    add(result.get("winner"))
-    add(result.get("loser"))
+    add(canonical(result.get("winner")))
+    add(canonical(result.get("loser")))
     if own_subject(doc) and idx is not None:
         try:
-            for t in eventteams.teams_in_text(f"{doc.get('title') or ''}\n{doc.get('headline') or ''}", idx):
+            for t in eventteams.teams_in_text(str(doc.get("headline") or ""), idx):
                 add(t.get("name"))
         except Exception:  # noqa: BLE001 - the subjects still name the card's own teams
             pass
@@ -213,17 +218,19 @@ def titles_for(name: Any) -> list[str]:
         t = " ".join(t.split())
         if t and t not in out:
             out.append(t)
+    cased = " ".join(w.capitalize() if w.isupper() and len(w) >= 4 else w for w in words)     # LEONES -> Leones
     add(name)
-    add(" ".join(w.capitalize() if w.isupper() and len(w) >= 4 else w for w in words))    # LEONES -> Leones
+    add(cased)
     if len(words) > 1 and words[-1].lower() in _GENERIC:
         add(" ".join(words[:-1]))
     if len(words) == 1:
-        add(f"{out[-1]} Esports")                           # Leones Esports
+        add(f"{cased} Esports")                             # Leones Esports
+        add(f"{cased} Gaming")                              # "Aurora" -> Aurora Gaming
     rest = words[1:]
     if rest and len(words[0]) >= 4 and words[0].lower() not in _GENERIC and \
             all(w.isupper() and len(w) <= 4 for w in rest):
         add(words[0])                                       # "Dplus KIA" -> Dplus: a sponsor or squad tag
-    return out[:5]
+    return out[:6]
 
 
 def _base(title: str) -> list[str]:
@@ -261,6 +268,30 @@ def _field(box: str, name: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+# Liquipedia's region codes, by VCT league. A page filed under another league's region is another team:
+# Liquipedia's "LEO" is a Swedish org, while LATAM's LEONES are "LEO" on their own graphics (#460, #465).
+_LEAGUES = {"americas": ("na", "br", "latam", "las", "lan", "north america", "south america", "brazil", "americas"),
+            "emea": ("eu", "europe", "emea", "mena", "cis", "tr", "turkey", "middle east", "africa"),
+            "pacific": ("ap", "apac", "asia", "asia-pacific", "pacific", "kr", "korea", "jp", "japan", "sea",
+                        "southeast asia", "south asia", "oce", "oceania"),
+            "china": ("cn", "china")}
+_LEAGUE_OF = {code: league for league, codes in _LEAGUES.items() for code in codes}
+
+
+def page_league(text: str) -> str:
+    """The VCT league a team page's infobox region belongs to; "" for a region this does not know."""
+    box = _infobox(text)
+    return _LEAGUE_OF.get(_field(box, "region").lower(), "") if box else ""
+
+
+def _roster_league(name: str, idx: Any) -> str:
+    from news.roster import find_team  # noqa: PLC0415
+    try:
+        return str((find_team(name, idx) or {}).get("region") or "") if idx is not None else ""
+    except (KeyError, TypeError):
+        return ""
+
+
 def is_team_page(text: str, name: str, title: str) -> bool:
     """A team infobox whose name (else the page's title) is the team's: the same letters, or one the start of the
     other ("Dplus" for "Dplus KIA")."""
@@ -271,25 +302,44 @@ def is_team_page(text: str, name: str, title: str) -> bool:
     return bool(a and b) and any(x == b or b.startswith(x) or x.startswith(b) for x in (a, t) if x)
 
 
+def _file_base(file_name: str) -> list[str]:
+    """The name an infobox's logo file is filed under, without its year, mode, "full" or "logo"."""
+    stem = re.sub(r"\.(png|jpe?g|svg|webp|gif)$", "", re.sub(r"^(file|image):", "", str(file_name or "").strip(),
+                                                              flags=re.I), flags=re.I)
+    words = stem.replace("_", " ").lower().split()
+    while words and (_YEAR.match(words[-1]) or words[-1] in ("allmode", "darkmode", "lightmode", "full", "logo")):
+        words.pop()
+    return words
+
+
 def candidates(title: str, text: str, images: list[str]) -> list[str]:
-    """The page's own current logo files, best first (as the page lists them: "File:<spaced name>")."""
-    base = _base(title)
+    """The page's own current logo files, best first (as the page lists them: "File:<spaced name>"). Filed under
+    the page's own name, else under the name its infobox's logo is filed under (MIBR GC shows "MIBR 2018")."""
     box = _infobox(text)
-    anchored, year = False, None
-    for f in (_field(box, "image"), _field(box, "imagedark"), _field(box, "imagelight")):
-        got = file_parts(f, base) if f else None
-        if got is not None:
-            anchored, year = True, got["year"]
-            break
-    rows = [(f, p) for f in images for p in [file_parts(f, base)] if p is not None and not p["full"]]
-    if anchored:
-        rows = [r for r in rows if r[1]["year"] == year]
-    else:
-        years = [r[1]["year"] for r in rows if r[1]["year"]]
-        if years:
-            rows = [r for r in rows if r[1]["year"] == max(years)]
-    rows.sort(key=lambda r: VARIANTS.index(r[1]["variant"]))
-    return [f for f, _ in rows][:3]
+    shown = [f for f in (_field(box, "image"), _field(box, "imagedark"), _field(box, "imagelight")) if f]
+    bases = [_base(title)]
+    for f in shown:
+        b = _file_base(f)
+        if b and b not in bases:
+            bases.append(b)
+    for base in bases:
+        anchored, year = False, None
+        for f in shown:
+            got = file_parts(f, base)
+            if got is not None:
+                anchored, year = True, got["year"]
+                break
+        rows = [(f, p) for f in images for p in [file_parts(f, base)] if p is not None and not p["full"]]
+        if anchored:
+            rows = [r for r in rows if r[1]["year"] == year]
+        else:
+            years = [r[1]["year"] for r in rows if r[1]["year"]]
+            if years:
+                rows = [r for r in rows if r[1]["year"] == max(years)]
+        if rows:
+            rows.sort(key=lambda r: VARIANTS.index(r[1]["variant"]))
+            return [f for f, _ in rows][:3]
+    return []
 
 
 def _pages(data: dict) -> tuple[dict[str, str], dict[str, dict]]:
@@ -320,9 +370,12 @@ def _final(title: str, hop: dict[str, str]) -> str:
     return title
 
 
-def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, limit: int = FETCH_TEAMS) -> list[str]:
+def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, limit: int = FETCH_TEAMS,
+           league: str = "") -> list[str]:
     """Bank logo cards for up to `limit` of the named teams that have none (no pack card, no fresh row): the codes
-    made. Never raises; a failed request remembers nothing, so the next pick asks again."""
+    made. `league` is the card's VCT league ("" unknown); a team the roster knows goes by its own. A page in
+    another league's region is not the team. Never raises; a failed request remembers nothing, so the next pick
+    asks again."""
     from news import lpphotos  # noqa: PLC0415
 
     try:
@@ -344,13 +397,19 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
     whole = "continue" not in data                  # every page's files are in this answer
     hop, pages = _pages(data)
     found: dict[str, tuple[str, list[str]]] = {}
+    elsewhere: dict[str, str] = {}
     for n in want:
+        lg = _roster_league(n, idx) or str(league or "")
         for t in titles_for(n):
             final = _final(t, hop)
             page = pages.get(final)
-            if page and is_team_page(page["text"], n, final):
-                found[n] = (final, candidates(final, page["text"], page["images"]))
-                break
+            if not page or not is_team_page(page["text"], n, final):
+                continue
+            if lg and page_league(page["text"]) not in ("", lg):
+                elsewhere.setdefault(n, final)              # the same name, another league's team
+                continue
+            found[n] = (final, candidates(final, page["text"], page["images"]))
+            break
     files = [f for _, fs in found.values() for f in fs]
     info: dict[str, dict] = {}
     if files:
@@ -368,13 +427,15 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
     for n in want:
         if n not in found:
             if whole:
-                _remember(desk, n, none="no Liquipedia team page")
+                _remember(desk, n, none="its Liquipedia page is another league's team" if n in elsewhere
+                          else "no Liquipedia team page", page=elsewhere.get(n, ""))
             continue
         page, fs = found[n]
         usable = [f for f in fs if f in info]
         if not usable:
             if whole:
-                _remember(desk, n, none="no current logo file but the sponsor lockup", page=page)
+                _remember(desk, n, none="no current logo file of its own (only the sponsor lockup, another "
+                                        "name or an old year)", page=page)
             continue
         f = usable[0]
         raw = client.file(str(info[f]["url"]))

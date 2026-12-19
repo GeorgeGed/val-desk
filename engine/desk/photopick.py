@@ -286,9 +286,10 @@ class PhotoLane:
             return None
         return {**got, "why": f"{logos.team_name(code, self.desk)}'s logo card: no Riot photo of the team itself"}
 
-    def team_logos(self, names: list[str], idx: Any = None) -> list[str]:
+    def team_logos(self, names: list[str], idx: Any = None, league: str = "") -> list[str]:
         """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
-        (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick)."""
+        (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick). `league` is the
+        card's VCT league, so a page with the same name in another league's region is never taken for them."""
         left = lplogos.FETCH_TEAMS - self._logo_teams
         if left <= 0 or not names:
             return []
@@ -299,7 +300,7 @@ class PhotoLane:
             if not want:
                 return []
             self._logo_teams += len(want)
-            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left)
+            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
         except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
             return []
 
@@ -341,7 +342,7 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
-        self.team_logos(lplogos.card_teams(doc, idx), idx)     # before the pick: its logo steps see them
+        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx))   # before the pick
         kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
         if args.get("note"):
             # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
@@ -378,10 +379,19 @@ class PhotoLane:
 
 
 # ── round 3: logo cards and the bank ──────────────────────────────────────────
+def _card_league(doc: dict, idx: Any) -> str:
+    """The card's VCT league for its Liquipedia lookups ("" when its teams and words name none)."""
+    from .photojobs import card_region  # noqa: PLC0415 - photojobs imports this module's neighbours
+    try:
+        return card_region(doc, idx)
+    except Exception:  # noqa: BLE001 - a lookup with no league still checks the page's name
+        return ""
+
+
 def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) -> dict:
     """The team's logo card instead of a generic arena or event frame on a team story, and as image 2 when a
     player has only one good photo (George, 18 Dec 2026). A team without a card in the pack keeps the frame."""
-    from .photojobs import logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
+    from .photojobs import _own_image, logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
     out = dict(pick)
     cands = list(out.get("candidates") or [])
     plan = bool(args.get("note"))                       # a no-subject card: the plan's teams keep the arena
@@ -391,7 +401,8 @@ def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) ->
             continue
         other = out.get("slot2" if slot_key == "slot1" else "slot1")
         taken = {option_key(other)}
-        for code in logo_codes(doc, "" if plan else who, idx, desk, headline=slot_key == "slot2"):
+        headline = slot_key == "slot2" and _own_image(out.get("slot1"))    # never an opponent's logo alone
+        for code in logo_codes(doc, "" if plan else who, idx, desk, headline=headline):
             if f"logo:{code}" in taken:
                 continue
             got = logos.choice(desk, code)

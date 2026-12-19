@@ -14,6 +14,7 @@ import pytest
 from PIL import Image
 
 from desk import logos, lplogos, photojobs, photooptions, photopick, results
+from desk.store import CACHE
 from news.roster import build_roster_index
 from tests.core.conftest import make_draft
 
@@ -68,7 +69,8 @@ class FakeLP:
 
 # ── which page and which file ─────────────────────────────────────────────────
 def test_the_names_a_team_may_be_filed_under():
-    assert lplogos.titles_for("LEONES") == ["LEONES", "Leones", "Leones Esports"]
+    assert lplogos.titles_for("LEONES") == ["LEONES", "Leones", "Leones Esports", "Leones Gaming"]
+    assert lplogos.titles_for("Aurora") == ["Aurora", "Aurora Esports", "Aurora Gaming"]    # #452's subject
     assert lplogos.titles_for("Dplus KIA") == ["Dplus KIA", "Dplus"]               # Liquipedia's page is "Dplus"
     assert lplogos.titles_for("KEYD Stars") == ["KEYD Stars", "Keyd Stars"]
     assert lplogos.titles_for("Fire Flux Esports") == ["Fire Flux Esports", "Fire Flux"]   # never "Fire"
@@ -103,6 +105,9 @@ def test_a_logo_file_is_the_pages_own_name_with_only_a_year_and_a_mode():
     ("CGN Esports", "CGN Esports full lightmode.png",
      ["File:CGN Esports darkmode.png", "File:CGN Esports full darkmode.png", "File:CGN Esports lightmode.png",
       "File:CGN Sakura darkmode.png"], ["File:CGN Esports darkmode.png", "File:CGN Esports lightmode.png"]),
+    ("MIBR GC", "MIBR 2018 lightmode.png",
+     ["File:MIBR 2018 darkmode.png", "File:MIBR 2018 lightmode.png", "File:MIBR GC 2019 Roster.jpg"],
+     ["File:MIBR 2018 darkmode.png", "File:MIBR 2018 lightmode.png"]),       # filed under its org's name
     ("Fire Flux Esports", "Fire Flux Esports lightmode full.png",
      ["File:Eternal Fire 2023 allmode.png", "File:Fire Flux Esports allmode.png", "File:Fire Flux Esports full darkmode.png",
       "File:Fire Flux Young allmode.png"], ["File:Fire Flux Esports allmode.png"]),
@@ -110,6 +115,34 @@ def test_a_logo_file_is_the_pages_own_name_with_only_a_year_and_a_mode():
 def test_the_current_logo_without_the_sponsor_allmode_first(title, infobox, files, want):
     text = "{{Infobox team\n|name=" + title + ("\n|image=" + infobox if infobox else "") + "\n}}"
     assert lplogos.candidates(title, text, files) == want
+
+
+def test_a_page_in_another_leagues_region_is_another_team(desk, idx):
+    # Liquipedia's "LEO" is a Swedish org (region eu); LATAM's LEONES are "LEO" on their own graphics.
+    leo = "{{Infobox team\n|name=LEO\n|image=LEO Esports full lightmode.png\n|location=Sweden\n|region=eu\n}}"
+    url = "https://liquipedia.net/commons/images/0/0a/LEO_darkmode.png"
+
+    def lp():
+        return FakeLP(pages={"LEO": {"text": leo, "images": ["File:LEO darkmode.png", "File:LEO lightmode.png"]}},
+                      commons={"File:LEO darkmode.png": url}, files={url: png_mark()})
+    assert [lplogos.page_league(leo), lplogos.page_league(leo.replace("eu", "br")),
+            lplogos.page_league(leo.replace("eu", "ap")), lplogos.page_league(leo.replace("eu", "cn")),
+            lplogos.page_league(leo.replace("|region=eu", ""))] == ["emea", "americas", "pacific", "china", ""]
+    client = lp()
+    assert lplogos.ensure(desk, ["LEO"], client=client, league="americas") == [] and client.got == []
+    assert lplogos.bank(desk)["leo"]["none"] == "its Liquipedia page is another league's team"
+    assert lplogos.ensure(desk, ["LEO"], client=lp(), league="emea") == []             # remembered: not asked again
+    desk.store.mutate(CACHE, lplogos.LP_DOC, lambda cur: {})
+    assert lplogos.ensure(desk, ["LEO"], client=lp(), league="emea") == ["LP-LEO"]
+    desk.store.mutate(CACHE, lplogos.LP_DOC, lambda cur: {})
+    assert lplogos.ensure(desk, ["LEO"], client=lp()) == ["LP-LEO"]                       # no league known: the name
+    # A team the roster knows goes by its own league, whatever the card's words say.
+    desk.store.mutate(CACHE, lplogos.LP_DOC, lambda cur: {})
+    pcf = "{{Infobox team\n|name=PCIFIC Esports\n|location=Turkey\n|region=eu\n}}"
+    purl = "https://liquipedia.net/commons/images/2/2b/PCIFIC_Esports_2025_allmode.png"
+    client = FakeLP(pages={"PCIFIC Esports": {"text": pcf, "images": ["File:PCIFIC Esports 2025 allmode.png"]}},
+                    commons={"File:PCIFIC Esports 2025 allmode.png": purl}, files={purl: png_mark()})
+    assert lplogos.ensure(desk, ["PCIFIC Esports"], client=client, idx=idx, league="americas") == ["LP-PCIFICESPORTS"]
 
 
 def test_only_a_team_infobox_with_the_teams_name_counts():
@@ -163,7 +196,8 @@ def test_at_most_two_new_teams_a_tick(desk):
     lane = photopick.PhotoLane(desk, desk.now(), [])
     lane._lp = FakeLP(pages={})
     lane.team_logos(["Kryon Esports", "LEONES", "MeatZn"])
-    assert lane._lp.asked[0]["titles"].split("|") == ["Kryon Esports", "Kryon", "LEONES", "Leones", "Leones Esports"]
+    assert lane._lp.asked[0]["titles"].split("|") == ["Kryon Esports", "Kryon", "LEONES", "Leones", "Leones Esports",
+                                                      "Leones Gaming"]
     lane.team_logos(["MeatZn"])
     assert len(lane._lp.asked) == 1                                  # the tick's two are spent
 
@@ -192,7 +226,9 @@ def test_the_mark_sits_in_the_middle_on_a_ground_it_reads_on(color, variant, gro
 TEAMS = [{"code": "BBL", "name": "BBL Esports", "flag": "🇹🇷", "region": "emea", "aliases": ["BBL"]},
          {"code": "M8", "name": "Gentle Mates", "flag": "🇫🇷", "region": "emea", "aliases": ["M8"]},
          {"code": "TL", "name": "Team Liquid", "flag": "🇳🇱", "region": "emea", "aliases": ["Liquid"]},
-         {"code": "PCF", "name": "PCIFIC Esports", "flag": "🇹🇷", "region": "emea", "aliases": ["PCIFIC"]}]
+         {"code": "PCF", "name": "PCIFIC Esports", "flag": "🇹🇷", "region": "emea", "aliases": ["PCIFIC"]},
+         {"code": "YFP", "name": "YFP", "flag": "", "region": "americas", "aliases": []},
+         {"code": "NOVA", "name": "Nova Esports", "flag": "", "region": "china", "aliases": ["NOVA"]}]
 ARENA = {"src": "stock", "key": "stage-1", "card_type": "stage", "flickr_id": "900"}
 ARENA2 = {"src": "stock", "key": "stage-2", "card_type": "stage", "flickr_id": "901"}
 
@@ -211,9 +247,11 @@ def banked(desk, name="Aurora Gaming"):
 
 def test_image_2_counts_the_teams_the_headline_names(desk, idx):
     # #503 "Gentle Mates beat BBL 2-0, face Liquid next": Gentle Mates its only subject, an arena beside its logo.
-    if not {"M8", "BBL"} <= set(logos.manifest()):
-        pytest.skip("the pack has no Gentle Mates or BBL card")
+    if not {"M8", "BBL", "YFP", "NOVA"} <= set(logos.manifest()):
+        pytest.skip("the pack has no Gentle Mates, BBL, YFP or Nova card")
     doc = make_draft(desk, title="Gentle Mates beat BBL 2-0, face Liquid next", photoSubject="Gentle Mates",
+                     headline="Gentle Mates beat BBL 2-0 in Project Blender Phase 3 and will face Liquid in the "
+                              "semifinal.",
                      subjects=[{"kind": "team", "name": "Gentle Mates", "team_code": "M8"}])
     got = photopick.logos_for_arenas(desk, doc, {"slot1": dict(ARENA), "slot2": dict(ARENA2), "candidates": []},
                                      {"primary": "team:Gentle Mates", "second": "", "note": ""}, idx)
@@ -225,6 +263,40 @@ def test_image_2_counts_the_teams_the_headline_names(desk, idx):
                                      {"primary": "team:BBL Esports", "second": "team:Gentle Mates",
                                       "note": "the teams the card names (BBL Esports, Gentle Mates)"}, idx)
     assert (got["slot1"]["key"], got["slot2"]["key"]) == ("stage-1", "stage-2")
+    # The desk's own headline only: an unwritten card's title is the post's words. #435 "A NOVA KEYD STARS" is
+    # Portuguese for "the new Keyd Stars", not Nova Esports.
+    keyd = make_draft(desk, title="A NOVA KEYD STARS", headline="", photoSubject="Guigo",
+                      subjects=[{"kind": "person", "name": "Guigo"}, {"kind": "team", "name": "KEYD Stars"}])
+    assert photojobs.logo_codes(keyd, "KEYD Stars", idx, desk, headline=True) == []
+    # Never an opponent's logo alone: #468, LEONES (no card) "se clasifica... contra de YFP", keeps its frames
+    # rather than leading with YFP's logo; the same headline beside the card's own image 1 does count.
+    leo = make_draft(desk, title="LEONES reach the LCQ final", photoSubject="LEONES",
+                     headline="LEONES reach the LCQ final and face YFP tomorrow.",
+                     subjects=[{"kind": "team", "name": "LEONES"}])
+    got = photopick.logos_for_arenas(desk, leo, {"slot1": dict(ARENA), "slot2": dict(ARENA2), "candidates": []},
+                                     {"primary": "team:LEONES", "second": "", "note": ""}, idx)
+    assert (got["slot1"]["key"], got["slot2"]["key"]) == ("stage-1", "stage-2")
+    leo["photos"] = {"1": {"src": "flickr", "flickrId": "77", "cardType": "group", "subject": "team:leones"}}
+    assert photojobs.logo_fallback(desk, leo, "2", idx)["key"] == "logo:YFP"
+    leo["photos"] = {"1": {"src": "stock", "key": "event:x", "cardType": "stage"}}
+    assert photojobs.logo_fallback(desk, leo, "2", idx) is None
+
+
+@pytest.mark.parametrize("kind", ["group", "solo"])
+def test_team_photos_and_allowed_lifts_stay_ahead_of_the_liquipedia_card(desk, idx, kind):
+    # photos4: a current-lineup team photo or a lift the lineup rule allows keeps its slot; the card only takes
+    # the place of a frame.
+    code = banked(desk, "Aurora Gaming")
+    doc = make_draft(desk, title="Aurora Gaming name their 2027 roster", photoSubject="Aurora Gaming",
+                     subjects=[{"kind": "team", "name": "Aurora Gaming"}])
+    photo = {"src": "flickr", "flickr_id": "55", "card_type": kind, "subject": "team:aurora gaming"}
+    got = photopick.logos_for_arenas(desk, doc, {"slot1": dict(photo), "slot2": dict(ARENA), "candidates": []},
+                                     {"primary": "team:Aurora Gaming", "second": "", "note": ""}, idx)
+    assert got["slot1"]["flickr_id"] == "55" and got["slot2"]["key"] == f"logo:{code}"
+    got = photopick.logos_for_arenas(desk, doc, {"slot1": dict(photo), "slot2": dict(photo, flickr_id="56"),
+                                                 "candidates": []},
+                                     {"primary": "team:Aurora Gaming", "second": "", "note": ""}, idx)
+    assert (got["slot1"]["flickr_id"], got["slot2"]["flickr_id"]) == ("55", "56")
 
 
 def test_a_rostered_team_the_pack_lacks_takes_its_liquipedia_card_by_its_code(desk, idx):
@@ -249,13 +321,14 @@ def test_a_result_side_the_pack_lacks_shows_its_liquipedia_card(desk):
             t = self
 
             class Lane:
-                def team_logos(self, names, idx=None):
+                def team_logos(self, names, idx=None, league=""):
                     t.asked.append(names)
+                    t.league = league
                     return []
             return Lane()
     t = T()
     got = results.team_logo(t, [{"kind": "team", "name": "CGN Esports"}])
-    assert got["key"] == "logo:LP-CGNESPORTS" and t.asked == [["CGN Esports"]]
+    assert got["key"] == "logo:LP-CGNESPORTS" and t.asked == [["CGN Esports"]] and t.league == ""
     assert results.team_logo(t, [{"kind": "team", "name": "CGN Esports"}], "logo:LP-CGNESPORTS") is None
 
 

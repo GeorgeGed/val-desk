@@ -625,6 +625,13 @@ def card_region(doc: dict, idx: Any = None) -> str:
     return region or news_photos.region_in_text(doc.get("title"), doc.get("headline"), doc.get("caption"))
 
 
+def _own_image(c: Any) -> bool:
+    """Image 1 shows the card's own subject (not empty, not an arena or event frame): only then may image 2 be a
+    team the headline names. #468 (LEONES, no card) would otherwise lead with its opponent YFP's logo."""
+    from . import alternatives  # noqa: PLC0415 - alternatives reads this module's helpers
+    return isinstance(c, dict) and bool(c) and not alternatives.is_frame(c)
+
+
 def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict | None:
     """The team's logo card for an empty slot (round 3, George 18 Dec 2026: "if we don't have a second photo for
     one of the players... we would need to kind of utilize those logos"): the slot subject's team, then any team
@@ -637,7 +644,7 @@ def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict 
         (str(doc.get("secondSubject") or "") if str(slot_no) == "2" else "") or str(doc.get("photoSubject") or "")
     taken = {option_key(other), shown_key(other)} | {f"logo:{x[5:]}" for x in excluded_ids(doc) if x.startswith("logo:")}
     taken |= {x for x in excluded_ids(doc) if x.startswith("logo:")}
-    for code in logo_codes(doc, subject, idx, desk, headline=str(slot_no) == "2"):
+    for code in logo_codes(doc, subject, idx, desk, headline=str(slot_no) == "2" and _own_image(other)):
         if f"logo:{code}" in taken:
             continue
         got = logos.choice(desk, code)
@@ -732,9 +739,11 @@ def _person_code(name: Any, idx: Any, team_code: Any = "", desk: Desk | None = N
 def logo_codes(doc: dict, subject: Any = "", idx: Any = None, desk: Desk | None = None,
                headline: bool = False) -> list[str]:
     """Teams with a logo card for a slot: its own subject's team first, then every team on the card, then (for
-    image 2, `headline`) the teams its title and headline name: #503 "Gentle Mates beat BBL 2-0, face Liquid next"
-    had only Gentle Mates as a subject, and an arena beside its logo (coordinator, 19 Dec 2026). Never a no-subject
-    card's headline teams: those keep the arena (18 Dec 2026). With a desk, Liquipedia logo cards count too."""
+    image 2, `headline`) the teams the card's headline names: #503 "Gentle Mates beat BBL 2-0 in Project Blender
+    Phase 3..." had only Gentle Mates as a subject, and an arena beside its logo (coordinator, 19 Dec 2026). The
+    desk's own headline only, never the title: an unwritten card's title is the post's own words ("A NOVA KEYD
+    STARS" is Portuguese for "the new Keyd Stars", not Nova Esports). Never a no-subject card's headline teams:
+    those keep the arena (18 Dec 2026). With a desk, Liquipedia logo cards count too."""
     out: list[str] = []
 
     def add(code: str | None) -> None:
@@ -755,7 +764,7 @@ def logo_codes(doc: dict, subject: Any = "", idx: Any = None, desk: Desk | None 
     if headline and idx is not None and lplogos.own_subject(doc):
         from news import eventteams  # noqa: PLC0415
         try:
-            for t in eventteams.teams_in_text(f"{doc.get('title') or ''}\n{doc.get('headline') or ''}", idx):
+            for t in eventteams.teams_in_text(str(doc.get("headline") or ""), idx):
                 add(logos.code_of(t, idx, desk))
         except Exception:  # noqa: BLE001 - the card's subjects still stand
             pass

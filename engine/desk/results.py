@@ -404,7 +404,12 @@ def team_logo(t: Any, subjects: list[dict], not_key: str = "") -> dict | None:
     teams = [sub for sub in subjects or [] if isinstance(sub, dict) and sub.get("kind") == "team"]
     lane = t.photo_lane() if teams and callable(getattr(t, "photo_lane", None)) else None
     if lane is not None and callable(getattr(lane, "team_logos", None)):
-        lane.team_logos([str(x.get("name") or x.get("team_code") or "") for x in teams], t.idx)
+        try:
+            from news.photos import fallback_region  # noqa: PLC0415
+            league = fallback_region(teams, t.idx)          # the sides' league: roster, else their flags
+        except Exception:  # noqa: BLE001 - the page's name is still checked
+            league = ""
+        lane.team_logos([str(x.get("name") or x.get("team_code") or "") for x in teams], t.idx, league)
     for sub in teams:
         code = logos.code_of(sub, t.idx, t.desk)
         if code and f"logo:{code}" != not_key:
