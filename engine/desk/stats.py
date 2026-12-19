@@ -12,7 +12,7 @@ day's last series, and SETTLE has passed. Then, once, a draft:
 
     NEW 🚨: leaf 🇺🇸 is the highest-rated player of the semifinals at Red Bull Home Ground
 
-    keiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 Esports 🇺🇸
+    keiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 🇺🇸
 
 with George's three beats (prompts/write-stats-copy.md, 25 Sep 2026): who leads and where, the next name with
 the match behind it ("a close second" under 0.10), and the region line only when the top two share one
@@ -39,7 +39,7 @@ from . import graphics
 from .drafts import GENERIC_MARKET, market_title, mutate_draft, new_draft, new_ids, put_draft, source_entry
 from .photojobs import lean_choice
 from .results import (CLAIMS, RESULTS, STATE as RESULTS_STATE, _cid, _remember, _side, attach_photos, claim,
-                      copy_problem, game_changers, person_subject, pick_for, player_flag, short_event, stage_part,
+                      copy_problem, game_changers, person_subject, pick_for, player_flag, said, short_event, stage_part,
                       team_subject, trophy, two_photos, with_flag)
 from .store import CURSORS
 from .util import iso, parse_iso
@@ -210,8 +210,7 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
         if len(teams) == 1:
             res = _team_result(day, tied[0]["team"], idx)
             if res and res["won"] and res["me"]["flag"] and res["them"]["flag"]:
-                lines.append(f"{with_flag(res['me']['name'], res['me']['flag'])} took down "
-                             f"{with_flag(res['them']['name'], res['them']['flag'])}")
+                lines.append(f"{said(res['me'])} took down {said(res['them'])}")
     else:
         lines.append(f"NEW 🚨: {with_flag(top['name'], flags[0])} is the highest-rated player of {where}")
         if len(board) > 1:
@@ -220,8 +219,7 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
             res = _team_result(day, second["team"], idx)
             line = f"{with_flag(second['name'], flags[1])} is {place}"
             if res and res["me"]["flag"] and res["them"]["flag"]:
-                me = with_flag(res["me"]["name"], res["me"]["flag"])
-                them = with_flag(res["them"]["name"], res["them"]["flag"])
+                me, them = said(res["me"]), said(res["them"])
                 line += f" after {me} took down {them}" if res["won"] else f" even as {me} fell to {them}"
             lines.append(line)
     angle = region_line(flags[:2]) if len(tied) < 3 else ""

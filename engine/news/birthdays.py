@@ -1,8 +1,11 @@
 """Daily birthday cards (the n8n desk's VAL 31, switched off on 14 Dec 2026). OWNER: sources lane.
 
 At 09:00 London time, one card per active VCT player born that day, from the roster (roster_people.json).
-The copy is n8n's, word for word: "🎂 {Team} {team flag}'s {handle} {flag} turns {age} today" (or without
-the team when the player has none). Born on 29 February: the card runs on 28 February in other years.
+The copy is n8n's, "🎂 {Team}'s {team flag} {handle} {flag} turns {age} today" (or without the team when the
+player has none), with the possessive as George writes it since 19 Dec 2026: the team's flag after the apostrophe
+("🎂 QT DIG∞'s 🇯🇵 Meteor 🇰🇷", not n8n's "QT DIG∞ 🇯🇵's"), a bare apostrophe after a final s ("🎂 Sentinels' 🇺🇸
+zekken 🇺🇸"), and his name for the team (news/copycheck.py TEAM_DISPLAY: "Liquid's", "G2's").
+Born on 29 February: the card runs on 28 February in other years.
 Staff are left out (n8n's rule), and so is anyone whose squad status is former or inactive.
 
 The roster keeps birthdates the way Liquipedia's database gave them to n8n: midnight London time written
@@ -13,6 +16,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from .copycheck import display_team, possessive
 
 LONDON = ZoneInfo("Europe/London")
 HOUR = 9                    # London time
@@ -64,11 +69,10 @@ def is_player(p: dict[str, Any]) -> bool:
 
 
 def copy_line(handle: str, flag: str, age: int, team: dict[str, Any] | None) -> str:
-    """n8n's birthdays.js caption."""
+    """n8n's birthdays.js caption, with George's possessive and team name (see above)."""
     who = f"{handle}{' ' + flag if flag else ''}"
     if team and team.get("name"):
-        side = f"{team['name']}{' ' + team['flag'] if team.get('flag') else ''}"
-        return f"🎂 {side}'s {who} turns {age} today"
+        return f"🎂 {possessive(display_team(team['name']), team.get('flag'))} {who} turns {age} today"
     return f"🎂 {who} turns {age} today"
 
 

@@ -65,7 +65,7 @@ def test_a_finished_day_gets_one_stats_draft_with_two_performer_cards(rdesk):
     assert run_stats(rdesk) == "1 new stats card."
     [d] = lane_drafts(rdesk, "stats")
     assert d["caption"] == ("NEW 🚨: leaf 🇺🇸 is the highest-rated player of the quarterfinals and semifinals at "
-                            "Red Bull Home Ground\n\nkeiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 Esports 🇺🇸")
+                            "Red Bull Home Ground\n\nkeiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 🇺🇸")
     assert d["cards"] == {"1": {"kicker": "STATS", "subject": "LEAF", "verdict": "TOP RATING 1.57"},
                           "2": {"kicker": "STATS", "subject": "KEIKO", "verdict": "SECOND BEST RATING 1.39"}}
     assert (d["lane"], d["label"], d["format"], d["column"]) == ("stats", "STATS", "card", "unsorted")
@@ -85,7 +85,7 @@ def test_a_close_second_a_win_and_a_shared_region(rdesk):
     board_rows[1]["rating"] = 1.80
     text, flags, hold = stats.stats_copy([doc], board_rows, "the quarterfinals", idx)
     assert text == ("NEW 🚨: trent 🇺🇸 is the highest-rated player of the quarterfinals at Red Bull Home Ground\n\n"
-                    "leaf 🇺🇸 is a close second after G2 Esports 🇺🇸 took down ZETA DIVISION 🇯🇵\n\nNA on top 🇺🇸")
+                    "leaf 🇺🇸 is a close second after G2 🇺🇸 took down ZETA DIVISION 🇯🇵\n\nNA on top 🇺🇸")
     assert hold == ""
 
 
@@ -136,7 +136,7 @@ def test_a_day_waits_while_its_event_still_plays(rdesk, monkeypatch, clock):
     note = run_stats(rdesk)
     assert note == "0 new stats cards. Waiting: Red Bull Home Ground: a series is still being played."
     assert lane_drafts(rdesk, "stats") == []
-    assert "NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 Esports 🇺🇸" in \
+    assert "NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 🇺🇸" in \
         [d["caption"] for d in lane_drafts(rdesk)]                     # its first map is in already
 
 

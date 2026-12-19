@@ -196,3 +196,30 @@ def test_the_writer_is_given_his_names_and_the_desk_keeps_the_full_one(monkeypat
     assert "Liquid 🇪🇺" in fake.calls[0]["user"]["names_with_flags"]
     assert errors == [] and copy["caption"] == "NEW 🚨: Liquid 🇪🇺 have signed kamo 🇵🇱 for 2027"
     assert copy["event"]["team"] == "Team Liquid" and "Team Liquid 🇪🇺" in copy["names_with_flags"]
+
+
+# ── 19 Dec redraws ───────────────────────────────────────────────────────────
+def test_a_team_written_in_another_case_is_still_that_team(seed_idx):
+    # Draft 494, redrawn 19 Dec: the post lists "Fnatic", the roster's name is FNATIC (alias "Fnatic"), and the
+    # copy's Fnatic was the one team left without its flag.
+    post = "Sen City Classic 2026: times, jogos, formato e mais\nTimes do Sen City Classic 2026\nSentinels\nFnatic\n100 Thieves\nLOUD"
+    fixed, notes, _ = check_copy(
+        "NEW 🚨: The SEN City Classic 2026 runs December 18 to 20 in Los Angeles with Sentinels, Fnatic, 100 Thieves and LOUD",
+        idx=seed_idx, subjects=[], certainty="confirmed", kind="REPORT", credits=[], poster="THESPIKEGG",
+        post_text=post, account_handle="PolymarketVAL", opener="NEW 🚨:", names_with_flags=[], attribution_line="",
+        tier="official")
+    fnc = find_team("FNATIC", seed_idx)["flag"]                    # the roster's (George's 🇪🇺 call, 19 Dec)
+    assert fixed == ("NEW 🚨: The SEN City Classic 2026 runs December 18 to 20 in Los Angeles with Sentinels 🇺🇸, "
+                     f"Fnatic {fnc}, 100 Thieves 🇺🇸 and LOUD 🇧🇷")
+    assert f"Fnatic {fnc}" in next(n for n in notes if n.startswith("roster flags added"))
+    # an alias that is not the name in another case still needs the post's flag ("Sen" is a word too)
+    assert "Sen 🇺🇸" not in cc("NEW 🚨: Sen are back", "Sentinels are back")[0]
+
+
+def test_a_name_ending_in_s_takes_its_flag_after_the_apostrophe():
+    # George: "Sentinels' 🇺🇸 new team went 50-22", "100 Thieves' current roster"
+    fixed = cc("NEW 🚨: Sentinels' new team won its first match", "The new Sentinels roster has won a match")[0]
+    assert fixed == "NEW 🚨: Sentinels' 🇺🇸 new team won its first match"
+    fixed, _, problems = cc("NEW 🚨: Sentinels' 🇺🇸 new team won its first match", "Sentinels won a match",
+                            names=["Sentinels 🇺🇸"])
+    assert fixed == "NEW 🚨: Sentinels' 🇺🇸 new team won its first match" and problems == []

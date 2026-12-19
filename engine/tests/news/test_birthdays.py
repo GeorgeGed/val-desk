@@ -20,12 +20,12 @@ def at(y, m, d, h=9, mi=0):
 def test_the_roster_has_birthdays(seed_people, seed_teams):
     """The real roster, the next days: the cards n8n would have sent."""
     assert [b["caption"] for b in birthdays.birthdays_today(seed_people, seed_teams, at(2026, 12, 15))] == \
-        ["🎂 FULL SENSE 🇹🇭's thyy 🇹🇭 turns 20 today"]
+        ["🎂 FULL SENSE's 🇹🇭 thyy 🇹🇭 turns 20 today"]
     assert [b["caption"] for b in birthdays.birthdays_today(seed_people, seed_teams, at(2026, 12, 16))] == \
-        ["🎂 Sentinels 🇺🇸's cortezia 🇧🇷 turns 22 today", "🎂 NRG 🇺🇸's mada 🇨🇦 turns 23 today"]
+        ["🎂 Sentinels' 🇺🇸 cortezia 🇧🇷 turns 22 today", "🎂 NRG's 🇺🇸 mada 🇨🇦 turns 23 today"]
     [delb] = birthdays.birthdays_today(seed_people, seed_teams, at(2026, 9, 10))
     assert delb == {"key": "birthday:delb:2026", "handle": "deLb", "flag": "🇮🇩", "age": 22, "team_code": "TE",
-                    "team_name": "Trace Esports", "caption": "🎂 Trace Esports 🇨🇳's deLb 🇮🇩 turns 22 today",
+                    "team_name": "Trace Esports", "caption": "🎂 Trace Esports' 🇨🇳 deLb 🇮🇩 turns 22 today",
                     "title": "deLb turns 22 today", "born": "2004-09-10", "day": "2026-09-10"}
 
 
@@ -57,9 +57,9 @@ def test_who_gets_a_card():
               person("sub", "2003-12-16", role="sub"), person("noflag", "2005-12-16", flag_verified=False),
               person("free", "2006-12-16", team_code=""), person("A", "2004-12-16")]
     got = birthdays.birthdays_today(people, TEAMS, at(2026, 12, 16))
-    assert [b["caption"] for b in got] == ["🎂 Sentinels 🇺🇸's a 🇧🇷 turns 22 today", "🎂 free 🇧🇷 turns 20 today",
-                                           "🎂 Sentinels 🇺🇸's noflag turns 21 today",
-                                           "🎂 Sentinels 🇺🇸's sub 🇧🇷 turns 23 today"]
+    assert [b["caption"] for b in got] == ["🎂 Sentinels' 🇺🇸 a 🇧🇷 turns 22 today", "🎂 free 🇧🇷 turns 20 today",
+                                           "🎂 Sentinels' 🇺🇸 noflag turns 21 today",
+                                           "🎂 Sentinels' 🇺🇸 sub 🇧🇷 turns 23 today"]
 
 
 def test_leap_day_birthdays_run_on_the_28th():
