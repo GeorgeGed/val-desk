@@ -172,11 +172,15 @@ def excluded_ids(doc: dict) -> set[str]:
 def same_shoot(c: dict, slot: dict | None) -> bool:
     """The same subject from the same shoot as the other image: not a second picture (photos lane). Nor is any
     photo of someone the post only names in passing (news.photos marks it "passing") beside that person
-    (George, 18 Dec 2026, #475: Kicks in both images)."""
+    (George, 18 Dec 2026, #475: Kicks in both images), nor a player standing in for the team beside another
+    stand-in (news.photos lists them as "crew"; 19 Dec 2026, #533: coach Bati and Romanilly for LOUD)."""
     if not slot or str(c.get("card_type") or "") == "stage" or str(slot.get("cardType") or "") == "stage":
         return False
     shoot, subject = str(c.get("shoot") or ""), str(c.get("subject") or "").strip().lower()
     if c.get("passing") and subject and subject == str(slot.get("subject") or "").strip().lower():
+        return True
+    crew = {str(x).strip().lower() for x in c.get("crew") or []}
+    if subject in crew and str(slot.get("subject") or "").strip().lower() in crew:
         return True
     return bool(shoot) and shoot == str(slot.get("shoot") or "") and \
         subject == str(slot.get("subject") or "").strip().lower()
@@ -216,7 +220,7 @@ def next_candidate(desk: Desk, doc: dict, slot: str | None = None) -> dict | Non
 def lean_choice(c: dict) -> dict:
     keep = ("src", "url", "thumb", "flickr_id", "owner", "shoot", "title", "event", "taken_at", "w", "h",
             "portrait", "frontal", "subject", "lenient", "key", "label", "category", "card_type", "tier", "why",
-            "caption", "check", "passing")
+            "caption", "check", "passing", "crew")
     return {k: c[k] for k in keep if k in c and c[k] is not None}
 
 

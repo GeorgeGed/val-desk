@@ -423,8 +423,11 @@ def test_a_429_stops_every_flickr_search_for_five_minutes(monkeypatch, idx):
     pick, spend, errors = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="FNATIC", uses=[], now=NOW, idx=idx)
     assert len(calls) == 1 and spend[0]["n"] == 1, "no retry, no second subject, no team: Flickr asked for a pause"
     assert [e["error"] for e in errors] == ["search valorantesports for 'Veqaj': HTTP 429"]
-    # Nothing from Flickr: the arena, then FNATIC's own trophy lift (the copy chose FNATIC as image 2).
-    assert pick["slot1"]["card_type"] == "stage" and pick["slot2"]["moment"]["teams"][0] == "FNATIC"
+    # Nothing from Flickr: no photo of Veqaj, so two event frames (the desk puts a logo card on image 1). Not
+    # FNATIC's trophy lift though the copy chose FNATIC for image 2: with no Veqaj on the card, its players
+    # would read as him (19 Dec 2026, #514).
+    assert pick["slot1"]["card_type"] == pick["slot2"]["card_type"] == "stage"
+    assert pick["slot1"]["flickr_id"] != pick["slot2"]["flickr_id"]
     pick, _, _ = ph.pick_photos("fk", subjects=subs, primary="Veqaj", second="", uses=[], now=NOW, idx=idx)
     assert pick["slot2"]["card_type"] == "stage", "no second subject: no trophy lift on a player's card"
     assert len(calls) == 1, "the next story inside five minutes asks nothing"
