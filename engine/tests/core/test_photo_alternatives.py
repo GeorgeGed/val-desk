@@ -325,3 +325,28 @@ def test_a_clips_one_photo_is_the_logo_before_the_art_and_the_art_before_the_are
     assert clips.clip_photo([dict(ARENA), art]) is art
     assert clips.clip_photo([art, rinsat]) is rinsat
     assert clips.clip_photo([dict(ARENA)])["key"] == "stage-1" and clips.clip_photo([]) is None
+
+
+def test_new_photo_on_a_result_card_takes_the_events_art_before_the_arena(desk, clock, monkeypatch):
+    # #500 "LEONES take the series 2-0 against Elevate": no Riot photo of Elevate's player, an arena in image 2.
+    from desk.tick import Tick
+    clock.t = NOW
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    arena = {"src": "stock", "cardType": "stage", "flickrId": "900", "key": "stage-1", "subject": "", "v": 1,
+             "url": ARENA["url"], "thumb": "", "has": {"full": True, "thumb": True},
+             "keys": {"full": "stock/1.jpg", "thumb": "stock/1t.jpg"}}
+    doc = make_draft(desk, lane="results", title="LEONES take the series 2-0 against Elevate", photoSubject="kon4n",
+                     secondSubject="Elevate", slotSubjects={"1": "kon4n", "2": "Elevate"},
+                     subjects=[{"kind": "team", "name": "LEONES"}, {"kind": "team", "name": "Elevate"}],
+                     result={"event": "VCT 2027: America Kickoff - Last Chance Qualifier"}, photos={"2": arena})
+    seen = {}
+
+    def fake_pick(api_key, **kw):
+        seen.update(kw)
+        return {"slot1": dict(ARENA), "slot2": None, "candidates": [dict(ARENA2)]}, [], []
+    monkeypatch.setattr(ph, "pick_photos", fake_pick)
+    t = Tick(desk, NOW)
+    t.idx, t._uses = None, []
+    t.do_newphoto({"draftId": doc["id"], "slot": "2"})
+    assert get_draft(desk, doc["id"])["photos"]["2"]["key"] == "art:VCT27-AMER-LCQ"
+    assert "lp_lookup" in seen                                       # and Liquipedia was asked for the player

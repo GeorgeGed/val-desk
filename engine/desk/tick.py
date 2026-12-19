@@ -38,6 +38,7 @@ from news import triage as news_triage
 from news import vlrforum as news_vlrforum
 from news import x as news_x
 
+from . import alternatives
 from . import clips as desk_clips
 from . import graphics
 from . import newslane
@@ -50,8 +51,8 @@ from .drafts import (GENERIC_MARKET, desk_lane, find_stories, get_draft, get_ext
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, put_stand_ins, ready_slot,
-                        recent_uses, record_use, same_shoot, second_stand_in, stand_ins)
-from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
+                        card_region, recent_uses, record_use, same_shoot, second_stand_in, stand_ins)
+from .photopick import PhotoLane, accepted, apply_fields, due_retries, frame_ids, retry_fields, upgrades
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
 from .store import DRAFTS as DRAFTS_COLL
@@ -570,11 +571,14 @@ class Tick:
             raise RuntimeError("FLICKR_KEY is not set.")
         lane = self.photo_lane()
         if per_slot:                                      # results/stats: this slot's own person
+            # A result card may show the player's Liquipedia photo; a stats card keeps to Riot's (photos8).
+            lp = accepted(news_photos.pick_photos, {"lp_lookup": lane.lp_lookup}) \
+                if str(doc.get("lane") or "") == results_lane.LANE else {}
             pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
                                                           primary=per_slot or doc.get("photoSubject") or "",
                                                           second="" if per_slot else doc.get("secondSubject") or "",
                                                           uses=self.uses(), now=self.now, idx=self.idx,
-                                                          item_key=doc.get("itemKey") or "")
+                                                          item_key=doc.get("itemKey") or "", **lp)
         else:
             extras = get_extras(self.desk, doc["id"]) or {}
             pick, spend, errors = lane.pick(api_key, doc, extras.get("copy"), extras.get("item"), uses=self.uses(),
@@ -606,6 +610,15 @@ class Tick:
             pool.append(c)
         # Never the other image's subject from the same shoot while anything else is left.
         pool.sort(key=lambda c: same_shoot(c, other))
+        if per_slot and not performer and (not pool or alternatives.is_frame(pool[0])):
+            # The event's own art before an arena (photos8, George 19 Dec 2026): lane.pick does this for the rest.
+            try:
+                art = alternatives.for_empty_slot(self.desk, doc, slot, self.idx, phase="after",
+                                                  region=card_region(doc, self.idx))
+            except Exception:  # noqa: BLE001 - the frame still fills the slot
+                art = None
+            if art and str(art.get("key") or "") not in skip:
+                pool.insert(0, art)
         if pool:
             assign(self.desk, doc["id"], slot, pool[0])
             rest = [lean_choice(c) for c in pool[1:41]]
