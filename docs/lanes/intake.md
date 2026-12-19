@@ -744,3 +744,22 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     ("ilk resmi maçında", "C'est officiel", "OFICIALMENTE") is no marker.
   - The 2,525 stored posts of 14-19 Dec held no other label form: news accounts post in English, Portuguese,
     Turkish, Japanese, French and Spanish, and the 51 Japanese ones use no 【公式】 label.
+- **One card per clip** (`desk/relayquotes.py`; `news/relayquote.py` `same_clip`, `better`, `may_beat`). On 17 Dec
+  erafps relayed lukxo on canezerra at 22:32 UTC (15 words, "original clip from @LevialorantBR"). RocketBullets
+  relayed a longer excerpt of the same clip 42 minutes later, and the phase-7 replay made two cards of it.
+  - A relay joins the card of its clip: the same speaker (the roster handle) within 24 hours, and the same clip post
+    (`x:<id>`, quoted or linked) or video (`v:<media id>`, kept when X reshares it), or 8 words in a row that both
+    excerpts have. The two lukxo relays share 12: "I hate this guy. Congrats to the team that put him in".
+  - When nothing shows it but the speaker has a card that day, the desk's same-story check (`news/samestory.py`, one
+    haiku call over at most 5 of the speaker's cards) decides. Its prompt is not changed.
+  - The card keeps the excerpt the quote rules prefer: 35-80 words first, then no [unclear] gap, then the longer quote
+    up to 80 words. A tie keeps the card's own words. The text only changes while George has not touched the card,
+    and a card that can be posted never turns into a held one. A relay that names no source takes the clip's.
+  - Before the writer is asked: a relay whose longest passage cannot beat a card that is complete (35-80 words, no
+    gap, a source) joins it with no model call.
+  - `cache/quoterecent` lists the relayed-quote cards of the last 48 hours. After a deploy it is built again from the
+    drafts.
+  - Replay of the 11 quote posts of 16-18 Dec: main 5800f2b made 8 quote cards (2 held), lukxo's clip twice (#6 erafps,
+    15 words; #7 RocketBullets, 43 words). This branch makes 7: one lukxo card with RocketBullets' 43 words and
+    erafps, LevialorantBR and RocketBullets as sources. The other six are unchanged. Spend: $0.08 new on the before
+    run, $0 after (cached), and the join made no model call.
