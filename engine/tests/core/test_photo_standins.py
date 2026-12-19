@@ -1,16 +1,17 @@
 """Who may stand in when a card has no photo of its own subject (19 Dec 2026, after photos5 went live).
 
+George's chain (14 Dec, docs/lanes/photos2.md), per slot: the subject's own photos, then teammates and the team,
+then coach and org staff, then the event or league, then recent VCT events. Two cards broke it:
 #514 "Sharks has left Xi Lai Gaming": no Riot photo of Sharks passed the identity rules, so image 1 was XLG's logo
-card, and image 2 was "NoMan of Xi Lai Gaming" (Masters Santiago, Feb 2026), a teammate picked from the roster.
-George would take him for Sharks. #533, the São Paulo Kickoff bracket (LOUD, chosen by the no-subject plan):
-LOUD's frames are all from before its current lineup, so its people stood in, and the forced re-pick gave coach
-Bati's solo trophy lift and Romanilly, two staff stand-ins on one card. Rotation chose them: every shoot of
-DaviH and tkzin that Flickr returned had been shown before, Bati's and Romanilly's had not.
+card and image 2 "NoMan of Xi Lai Gaming" (Masters Santiago, Feb 2026), benched: not a teammate now. #533, the São
+Paulo Kickoff bracket (LOUD, chosen by the no-subject plan): LOUD's frames all predate its current lineup, so its
+people stood in, and the forced re-pick gave coach Bati's solo trophy lift and Romanilly, two stand-ins on one card.
 
-The rule now (news/photos.py): a story about one person never shows anyone else in their place; with no usable
-photo of the person the card is their team's logo and an event frame. A team story may show one of its current
-players (news.photos.current_player: not a coach, not staff, not benched) in the team's colours, in one image
-only, and a pick made again or New photo never puts a second stand-in beside the first (photojobs.same_shoot).
+The rule now (news/photos.py): the chain stays in every lane. A stand-in is current (news.photos.current_member: a
+player or sub not benched, a coach or staff member not marked inactive), in a photo naming the team from the last
+18 months, and there is one per card: a pick made again or New photo never puts a second beside the first
+(photojobs.same_shoot). ONE_PERSON_NO_PHOTO_LOGO_ONLY, off, is George's call: on, a story about one person with no
+usable photo of them gets their team's logo card and an event frame, nobody else's face.
 
 Captions are Riot's own, read from the cards on 19 Dec 2026, unless marked as made up."""
 from __future__ import annotations
@@ -45,10 +46,11 @@ def person(handle, team, role="player", joined=None, status="active"):
             "flag": "", "flag_verified": False, "aliases": []}
 
 
-PEOPLE = [  # the 19 Dec 2026 rows that matter
+PEOPLE = [  # the 19 Dec 2026 rows that matter, and a former coach (made up: hvoya left on 13 Oct 2026)
     person("NoMan", "XLG", status="inactive"), person("ZmjjKK", "XLG", joined="2026-12-01"),
     person("d4v41", "XLG", joined="2026-12-05"), person("steady", "XLG", role="staff", status=None),
     person("Sharks", "XLG", joined="2026-07-13"), person("happywei", "XLG", status=None),
+    person("hvoya", "XLG", role="head coach", status="inactive"),
     person("Bati", "LOUD", role="staff", status=None), person("DaviH", "LOUD"),
     person("Romanilly", "LOUD", role="staff", status=None), person("artzin", "LOUD", joined="2026-12-04"),
     person("tkzin", "LOUD"), person("bench", "LOUD", status="inactive"),
@@ -63,7 +65,7 @@ def raw(pid, desc, day, owner=GLOBAL):
 
 NOMAN = raw("55123247599", "NoMan of Xi Lai Gaming at VALORANT Masters Santiago on set during Features and B-roll in "
                            "Santiago, Chile", "2026-02-27")
-# Made up: a teammate who is on XLG now, a coach, Sharks himself, and XLG's current lineup together.
+# Made up: teammates who are on XLG now, its coach, Sharks himself, XLG's current lineup together, a former coach.
 ZMJJKK = raw("55600000101", "ZmjjKK of Xi Lai Gaming poses during the XLG media day on December 10, 2026 in "
                             "Shanghai, China", "2026-12-10")
 STEADY = raw("55600000102", "Coach steady of Xi Lai Gaming looks on during the XLG media day on December 10, 2026 in "
@@ -72,6 +74,10 @@ SHARKS = raw("55600000103", "Sharks of Xi Lai Gaming reacts onstage during VCT C
                             "Shanghai, China", "2026-08-02")
 XLG_NOW = raw("55600000104", "Xi Lai Gaming celebrate onstage during the XLG media day on December 12, 2026 in "
                              "Shanghai, China", "2026-12-12")
+D4V41 = raw("55600000107", "d4v41 of Xi Lai Gaming poses during the XLG media day on December 10, 2026 in "
+                           "Shanghai, China", "2026-12-10")
+HVOYA = raw("55600000108", "Coach hvoya of Xi Lai Gaming looks on during VCT China Stage 2 on August 2, 2026 in "
+                           "Shanghai, China", "2026-08-02")
 XLG_TEAM = [NOMAN, ZMJJKK, STEADY]
 
 BATI_LIFT = raw("55596950678", "Coach Bati of LOUD lifts the trophy onstage after being crowned champions of the "
@@ -125,6 +131,12 @@ def quiet(monkeypatch):
     real_frames(monkeypatch)
 
 
+@pytest.fixture
+def logo_only(monkeypatch):
+    """The switch on: George says yes to "logo plus arena" for a story about one person with no photo of them."""
+    monkeypatch.setattr(ph, "ONE_PERSON_NO_PHOTO_LOGO_ONLY", True)
+
+
 def real_frames(monkeypatch):
     """The real arena and event frames (card_type "stage"); tests/core's desk fixture puts its own stock list in."""
     monkeypatch.setattr(ph, "STAGE_PHOTOS", REAL_STAGE)
@@ -157,50 +169,95 @@ def everyone(got: dict) -> set[str]:
     return {who(c) for c in [got["slot1"], got["slot2"], *got["candidates"]]} - {""}
 
 
-# ── a story about one person ──────────────────────────────────────────────────
-def test_514_with_no_photo_of_sharks_no_teammate_stands_in_for_him(monkeypatch, idx):
+def team_pick(monkeypatch, idx, rows):
+    return pick(monkeypatch, idx, rows, subjects=XLG_SUBJECTS, primary="Xi Lai Gaming", second="", item_key="x:xlg",
+                logo_lookup=logo_card)
+
+
+# ── a story about one person, by George's chain (the switch off) ──────────────
+def test_the_switch_is_off():
+    assert ph.ONE_PERSON_NO_PHOTO_LOGO_ONLY is False, "George's 14 Dec chain until he says otherwise"
+
+
+def test_514_one_current_teammate_stands_in_never_noman(monkeypatch, idx):
     got = pick(monkeypatch, idx, XLG_TEAM)
-    assert got["slot1"]["card_type"] == got["slot2"]["card_type"] == "stage", "an event frame, never NoMan"
-    assert got["slot1"]["flickr_id"] != got["slot2"]["flickr_id"]
-    assert not everyone(got) & {"noman", "zmjjkk", "steady"}, "nobody else is even a candidate"
-    assert "no Riot photo of Sharks passed the identity rules" in " ".join(got["notes"])
-    # Nor anyone the post names: in passing, or as the copy's image 2. Alone on the card, they would read as Sharks.
-    for kw in ({"background": ["ZmjjKK"]}, {"second": "ZmjjKK"}):
-        got = pick(monkeypatch, idx, XLG_TEAM, **kw)
-        assert who(got["slot1"]) == who(got["slot2"]) == "", kw
+    assert got["slot1"]["card_type"] == "stage", "no Riot photo of Sharks: the arena, which the desk makes XLG's logo"
+    assert got["slot2"]["subject"] == "zmjjkk", "a teammate on XLG now, before its coach steady"
+    assert "noman" not in everyone(got), "benched at XLG: never a stand-in, not even a candidate"
+    assert got["slot2"]["passing"] is True and "zmjjkk" in got["slot2"]["crew"] and "noman" not in got["slot2"]["crew"]
 
 
-def test_514_on_the_desk_is_xlgs_logo_and_an_event_frame(desk, monkeypatch, idx):
+def test_514_on_the_desk_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx):
     monkeypatch.setattr(ph, "pick_photos", real_pick_photos)          # tests/core's fake stands in otherwise
     real_frames(monkeypatch)
     monkeypatch.setattr(requests, "get", Words(XLG_TEAM))
-    doc = {"id": 514, "itemKey": "x:514", "photoSubject": "Sharks", "secondSubject": "Xi Lai Gaming",
-           "subjects": SUBJECTS_514, "photoPeople": [], "lane": "news", "title": "Sharks leaves XLG Esports"}
     lane = photopick.PhotoLane(desk, NOW)
     lane.lp_lookup = lambda people, team: []
-    got, _spend, _errors = lane.pick("k", doc, None, None, uses=[], idx=idx)
+    got, _spend, _errors = lane.pick("k", doc_514(), None, None, uses=[], idx=idx)
     assert (got["slot1"]["src"], got["slot1"]["key"]) == ("logo", "logo:XLG")
-    assert got["slot2"]["card_type"] == "stage"
+    assert got["slot2"]["subject"] == "zmjjkk"
 
 
-def test_a_team_frame_without_the_person_is_not_their_photo_either(monkeypatch, idx):
-    # XLG's lineup now, without Sharks: the faces would read as his. The card is XLG's logo and an event frame.
+def doc_514() -> dict:
+    return {"id": 514, "itemKey": "x:514", "photoSubject": "Sharks", "secondSubject": "Xi Lai Gaming",
+            "subjects": SUBJECTS_514, "photoPeople": [], "lane": "news", "title": "Sharks leaves XLG Esports"}
+
+
+def test_with_no_photo_of_sharks_xlgs_own_frame_comes_before_a_teammate(monkeypatch, idx):
+    # "Teammates and the team": XLG's lineup now on image 1, one teammate on image 2.
     got = pick(monkeypatch, idx, XLG_TEAM + [XLG_NOW])
-    assert got["slot1"]["card_type"] == got["slot2"]["card_type"] == "stage"
-    assert "55600000104" not in {c.get("flickr_id") for c in [got["slot1"], got["slot2"], *got["candidates"]]}
+    assert (got["slot1"]["flickr_id"], got["slot2"]["subject"]) == ("55600000104", "zmjjkk")
 
 
-def test_with_one_photo_of_sharks_image_2_is_never_a_teammate(monkeypatch, idx):
+def test_with_a_photo_of_sharks_image_2_is_one_current_teammate(monkeypatch, idx):
     got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS])
-    assert got["slot1"]["flickr_id"] == "55600000103"
-    assert got["slot2"]["card_type"] == "stage", "the arena (the desk's logo card), never NoMan or ZmjjKK"
-    assert not everyone(got) & {"noman", "zmjjkk", "steady"}
+    assert (got["slot1"]["flickr_id"], got["slot2"]["subject"]) == ("55600000103", "zmjjkk")
+    assert "noman" not in everyone(got)
 
 
-def test_with_one_photo_of_sharks_his_teams_frame_is_still_image_2(monkeypatch, idx):
-    # Image 1 shows Sharks, so XLG as it is now is the team, not someone in his place.
-    got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS, XLG_NOW])
-    assert (got["slot1"]["flickr_id"], got["slot2"]["flickr_id"]) == ("55600000103", "55600000104")
+def test_the_copys_second_subject_is_its_image_2_not_a_stand_in(monkeypatch, idx):
+    # Made up: "ZmjjKK replaces Sharks", the copy choosing ZmjjKK for image 2. He is in the story, not in its place.
+    got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS, D4V41], second="ZmjjKK")
+    assert got["slot2"]["subject"] == "zmjjkk" and "crew" not in got["slot2"] and not got["slot2"].get("passing")
+
+
+def test_with_no_current_teammate_a_current_coach_stands_in(monkeypatch, idx):
+    got = pick(monkeypatch, idx, [NOMAN, STEADY, HVOYA])
+    assert got["slot1"]["card_type"] == "stage" and got["slot2"]["subject"] == "steady", "George's step 3"
+    got = pick(monkeypatch, idx, [NOMAN, HVOYA])
+    assert who(got["slot1"]) == who(got["slot2"]) == "", "hvoya left XLG in October: never a stand-in"
+
+
+# ── the switch on: logo plus arena, no stand-in ───────────────────────────────
+def test_switch_on_514_is_the_logo_and_an_event_frame(monkeypatch, idx, logo_only):
+    got = pick(monkeypatch, idx, XLG_TEAM + [D4V41])
+    assert got["slot1"]["card_type"] == got["slot2"]["card_type"] == "stage"
+    assert got["slot1"]["flickr_id"] != got["slot2"]["flickr_id"]
+    assert not everyone(got), "nobody else's face, not even as a candidate"
+    # Nor XLG's lineup without him, nor anyone the post names in passing.
+    got = pick(monkeypatch, idx, XLG_TEAM + [XLG_NOW], background=["ZmjjKK"])
+    assert who(got["slot1"]) == who(got["slot2"]) == "" and not everyone(got)
+
+
+def test_switch_on_514_on_the_desk_is_xlgs_logo_and_an_event_frame(desk, monkeypatch, idx, logo_only):
+    monkeypatch.setattr(ph, "pick_photos", real_pick_photos)
+    real_frames(monkeypatch)
+    monkeypatch.setattr(requests, "get", Words(XLG_TEAM))
+    lane = photopick.PhotoLane(desk, NOW)
+    lane.lp_lookup = lambda people, team: []
+    got, _spend, _errors = lane.pick("k", doc_514(), None, None, uses=[], idx=idx)
+    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["card_type"] == "stage"
+
+
+def test_switch_on_a_photo_of_sharks_keeps_the_chain(monkeypatch, idx, logo_only):
+    # The switch is for a card with no photo of its person: with Sharks on image 1, a teammate is the team.
+    got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS])
+    assert (got["slot1"]["flickr_id"], got["slot2"]["subject"]) == ("55600000103", "zmjjkk")
+
+
+def test_switch_on_a_team_story_keeps_its_stand_in(monkeypatch, idx, logo_only):
+    got = team_pick(monkeypatch, idx, XLG_TEAM)
+    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["subject"] == "zmjjkk"
 
 
 # ── a team story ──────────────────────────────────────────────────────────────
@@ -211,17 +268,21 @@ def loud(monkeypatch, idx, **kw):
     return pick(monkeypatch, idx, LOUD_PEOPLE, **args)
 
 
-def test_533_one_current_player_stands_in_never_a_coach_and_never_two(monkeypatch, idx):
+def test_533_one_stand_in_per_card(monkeypatch, idx):
     got = loud(monkeypatch, idx)
-    assert got["slot1"]["subject"] in ("davih", "tkzin"), "a player on LOUD now, though Bati's shoot is fresher"
-    assert got["slot2"]["card_type"] == "stage", "one stand-in: image 2 is an event frame, not a second player"
-    assert not everyone(got) & {"bati", "romanilly", "bench"}, "coaches, staff and benched players never stand in"
+    # LOUD's coaches Bati and Romanilly are current (Liquipedia, 19 Dec), and their shoots are the fresh ones.
+    assert got["slot1"]["subject"] in ("bati", "romanilly")
+    assert got["slot2"]["card_type"] == "stage", "never a second stand-in beside the first"
+    assert "bench" not in everyone(got), "a benched player never stands in"
+    got = loud(monkeypatch, idx, uses=[])
+    assert got["slot1"]["subject"] in ("davih", "tkzin") and got["slot2"]["card_type"] == "stage", \
+        "nothing shown yet: a player before the coaches, still one"
 
 
 def test_533_a_stand_in_carries_every_stand_in_so_a_second_one_is_refused_later(monkeypatch, idx):
     got = loud(monkeypatch, idx)
     one = got["slot1"]
-    assert one["passing"] is True and set(one["crew"]) == {"davih", "artzin", "tkzin"}
+    assert one["passing"] is True and set(one["crew"]) == {"davih", "artzin", "tkzin", "bati", "romanilly"}
     other = next(c for c in got["candidates"] if c.get("subject") not in ("", one["subject"]) and who(c))
     assert other["crew"] == one["crew"]
     slot = {"src": "flickr", "flickrId": one["flickr_id"], "subject": one["subject"], "shoot": one["shoot"]}
@@ -231,23 +292,20 @@ def test_533_a_stand_in_carries_every_stand_in_so_a_second_one_is_refused_later(
     assert photojobs.lean_choice(other)["crew"] == one["crew"], "stored with the candidates for New photo"
 
 
-def test_a_team_story_with_its_logo_shows_one_current_player_on_image_2(monkeypatch, idx):
-    got = pick(monkeypatch, idx, XLG_TEAM, subjects=XLG_SUBJECTS, primary="Xi Lai Gaming", second="",
-               item_key="x:xlg", logo_lookup=logo_card)
-    assert got["slot1"]["key"] == "logo:XLG"
-    assert got["slot2"]["subject"] == "zmjjkk", "on XLG now; NoMan is benched, steady a coach"
-    # No current player with a photo: the logo and an event frame.
-    got = pick(monkeypatch, idx, [NOMAN, STEADY], subjects=XLG_SUBJECTS, primary="Xi Lai Gaming", second="",
-               item_key="x:xlg", logo_lookup=logo_card)
-    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["card_type"] == "stage"
+def test_a_team_story_with_its_logo_shows_one_current_stand_in_on_image_2(monkeypatch, idx):
+    got = team_pick(monkeypatch, idx, XLG_TEAM)
+    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["subject"] == "zmjjkk", "a player before the coach"
+    got = team_pick(monkeypatch, idx, [NOMAN, STEADY])
+    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["subject"] == "steady", "no current player: its coach"
+    got = team_pick(monkeypatch, idx, [NOMAN, HVOYA])
+    assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["card_type"] == "stage", "benched, gone: the arena"
 
 
 def test_a_stand_in_is_a_recent_photo_in_the_teams_colours(monkeypatch, idx):
     # Made up: happywei with XLG almost three years ago (tier 2). A stand-in is seen as one of the team now.
     old = raw("55600000106", "happywei of Xi Lai Gaming reacts onstage during VCT China Stage 1 on March 9, 2024 in "
                              "Shanghai, China", "2024-03-09")
-    got = pick(monkeypatch, idx, [NOMAN, STEADY, old], subjects=XLG_SUBJECTS, primary="Xi Lai Gaming", second="",
-               item_key="x:xlg", logo_lookup=logo_card)
+    got = team_pick(monkeypatch, idx, [NOMAN, old])
     assert got["slot1"]["key"] == "logo:XLG" and got["slot2"]["card_type"] == "stage"
 
 
@@ -265,43 +323,66 @@ def _arena() -> dict:
             "has": {"full": True, "thumb": True}, "keys": {"full": "stock/2.jpg", "thumb": "stock/2t.jpg"}}
 
 
-def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(desk, monkeypatch, idx):
+def _tick(desk, monkeypatch, idx, rows):
     from desk.tick import Tick
-    from tests.core.conftest import make_draft
     monkeypatch.setattr(ph, "pick_photos", real_pick_photos)
     real_frames(monkeypatch)
-    monkeypatch.setattr(logos, "manifest", lambda: {})                 # no logo card: the stand-in branch
-    monkeypatch.setattr(requests, "get", Words(LOUD_PEOPLE))
-    doc = make_draft(desk, title="LOUD's Kickoff bracket", caption="LOUD's Kickoff bracket", photoSubject="LOUD",
-                     secondSubject="", subjects=LOUD_SUBJECTS, photos={"1": _slot(DAVIH[0], "davih"), "2": _arena()})
+    monkeypatch.setattr(requests, "get", Words(rows))
     t = Tick(desk, NOW)
     t.idx, t._uses = idx, []
     t.photo_lane().lp_lookup = lambda people, team: []
+    return t
+
+
+def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(desk, monkeypatch, idx):
+    from tests.core.conftest import make_draft
+    monkeypatch.setattr(logos, "manifest", lambda: {})                 # no logo card: the stand-in branch
+    t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
+    doc = make_draft(desk, title="LOUD's Kickoff bracket", caption="LOUD's Kickoff bracket", photoSubject="LOUD",
+                     secondSubject="", subjects=LOUD_SUBJECTS, photos={"1": _slot(DAVIH[0], "davih"), "2": _arena()})
     t._pick_again(get_draft(desk, doc["id"]), force=False)
     got = get_draft(desk, doc["id"])["photos"]
-    assert got["1"]["flickrId"] == "55551775956" and got["2"]["flickrId"] == "55347802", "tkzin never joins DaviH"
+    assert got["1"]["flickrId"] == "55551775956" and got["2"]["flickrId"] == "55347802", "Bati never joins DaviH"
+
+
+def test_a_pick_made_again_never_puts_a_second_teammate_over_the_logo(desk, monkeypatch, idx):
+    # #514 on the desk: XLG's logo and d4v41. Picked again, ZmjjKK comes first; he never replaces the logo.
+    from tests.core.conftest import make_draft
+    t = _tick(desk, monkeypatch, idx, XLG_TEAM + [D4V41])
+    logo = photojobs.ready_slot(desk, logos.choice(desk, "XLG"), 1)
+    doc = make_draft(desk, title="Sharks leaves XLG Esports", caption="Sharks has left Xi Lai Gaming",
+                     photoSubject="Sharks", secondSubject="Xi Lai Gaming", subjects=SUBJECTS_514,
+                     photos={"1": logo, "2": _slot(D4V41, "d4v41")})
+    pick, _changed = t._pick_again(get_draft(desk, doc["id"]), force=False)
+    assert pick["slot2"]["subject"] == "zmjjkk"
+    got = get_draft(desk, doc["id"])["photos"]
+    assert (got["1"]["key"], got["2"]["flickrId"]) == ("logo:XLG", "55600000107")
 
 
 def test_new_photo_never_puts_a_second_stand_in_beside_the_first(desk):
     from tests.core.conftest import make_draft
-    crew = ["davih", "tkzin"]
+    crew = ["bati", "davih", "tkzin"]
     tk = {"src": "flickr", "flickr_id": "55580849330", "url": "u", "subject": "tkzin", "passing": True, "crew": crew,
           "shoot": "valorantesports:2026-10-10"}
     arena = {"src": "stock", "card_type": "stage", "flickr_id": "55347801", "key": "stage-1", "url": "a"}
     doc = make_draft(desk, photoSubject="LOUD", subjects=LOUD_SUBJECTS,
-                     photos={"1": _slot(DAVIH[0], "davih"), "2": _arena()})
+                     photos={"1": _slot(BATI_LIFT, "bati"), "2": _arena()})
     set_extras(desk, doc["id"], {"candidates": [tk, arena]})
     assert photojobs.next_candidate(desk, get_draft(desk, doc["id"]), "2")["key"] == "stage-1"
 
 
-# ── who counts as a current player ────────────────────────────────────────────
-def test_a_current_player_plays_for_the_team_now():
-    assert ph.current_player({"role": "player", "squad_status": "active"})
-    assert ph.current_player({"role": "Sub", "squad_status": None}), "a blank status is not a benching"
-    assert not ph.current_player({"role": "player", "squad_status": "inactive"})
-    assert not ph.current_player({"role": "inactive", "squad_status": None})
-    for role in ("staff", "head coach", "assistant coach", "performance coach", "manager", "streamer", "owner"):
-        assert not ph.current_player({"role": role, "squad_status": "active"}), role
+# ── who is current ────────────────────────────────────────────────────────────
+def test_who_counts_as_current():
+    assert ph.current_member({"role": "player", "squad_status": "active"})
+    assert ph.current_member({"role": "Sub", "squad_status": None}), "a blank status is not a benching"
+    assert not ph.current_member({"role": "player", "squad_status": "inactive"})
+    assert not ph.current_member({"role": "inactive", "squad_status": None})
+    for role in ("staff", "head coach", "assistant coach", "performance coach", "manager", "analyst", "owner"):
+        assert ph.current_member({"role": role, "squad_status": None}, staff=True), role
+        assert not ph.current_member({"role": role, "squad_status": "inactive"}, staff=True), role
+        assert not ph.current_member({"role": role, "squad_status": "active"}), f"{role} is not a player"
+    assert not ph.current_member({"role": "player", "squad_status": "active"}, staff=True)
+    assert not ph.current_member({"role": "streamer", "squad_status": "active"}, staff=True)
 
 
 @pytest.fixture(scope="module")
@@ -311,7 +392,8 @@ def roster():
 
 
 def test_on_the_19_dec_roster(roster):
-    assert not ph.current_player(roster["NoMan"]), "benched at XLG"
-    assert not ph.current_player(roster["Bati"]) and not ph.current_player(roster["Romanilly"]), "LOUD staff"
-    assert ph.current_player(roster["Jemkin"]), "RRQ's Jemkin (blank status, active on Liquipedia): #544 is unchanged"
-    assert ph.current_player(roster["DaviH"]) and ph.current_player(roster["ZmjjKK"])
+    assert not ph.current_member(roster["NoMan"]), "benched at XLG"
+    assert ph.current_member(roster["Bati"], staff=True) and ph.current_member(roster["Romanilly"], staff=True), \
+        "LOUD's coaches on Liquipedia"
+    assert ph.current_member(roster["Jemkin"]), "RRQ's Jemkin (blank status, active on Liquipedia): #544 is unchanged"
+    assert ph.current_member(roster["DaviH"]) and ph.current_member(roster["ZmjjKK"])
