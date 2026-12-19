@@ -386,9 +386,10 @@ def options(desk: Desk, draft_id: int) -> dict:
         waiting += [previews.entry(_key_of(c), c, slug(handle)) for c in bare]
     for team in teams:
         group: list[dict] = []
-        code = logos.code_of(team.get("code") or team["name"], idx) or logos.code_of(team["name"], idx)
-        if code and logos.card_bytes(code, "thumb"):
-            group.append({**logos.info(code), "key": f"logo:{code}", "label": f"{logos.team_name(code)} logo"})
+        code = logos.code_of(team.get("code") or team["name"], idx, desk) or logos.code_of(team["name"], idx, desk)
+        if code and logos.card_bytes(code, "thumb", desk):
+            group.append({**logos.info(code, desk), "key": f"logo:{code}",
+                          "label": f"{logos.team_name(code, desk)} logo"})
         rows = _showable(team_rows(desk, team, card_rows, view), down, refused, set(), on_card)
         for c in _ranked(rows, used)[:GROUP_MAX - len(group)]:
             group.append(_option(c, f"team:{team['name']}"))
@@ -429,7 +430,7 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
     kind, _, rest = str(key or "").partition(":")
     want = "thumb" if thumb else "full"
     if kind == "logo":
-        data = logos.card_bytes(safe_id(rest).upper(), want)
+        data = logos.card_bytes(safe_id(rest).upper(), want, desk)
         return ((data, "image/jpeg"), "") if data else (None, NO_LOGO)
     if kind == "event":
         cached = stock_keys(desk, safe_id(rest))

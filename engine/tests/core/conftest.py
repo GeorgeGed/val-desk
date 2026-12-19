@@ -342,6 +342,21 @@ def fake(monkeypatch) -> FakeNews:
     return f
 
 
+LIQUIPEDIA_ASKED: list[str] = []          # what the suite would have sent to Liquipedia (never sent)
+
+
+@pytest.fixture(autouse=True)
+def no_liquipedia(monkeypatch):
+    """No test reaches liquipedia.net: a Liquipedia client made without its own fetch (desk/lplogos.py's logo
+    lookups, PhotoLane.lp_lookup) gets this refusal and goes on without the answer."""
+    import news.lpphotos
+
+    def refuse(url):
+        LIQUIPEDIA_ASKED.append(str(url))
+        raise RuntimeError("no network in tests")
+    monkeypatch.setattr(news.lpphotos.Liquipedia, "_http", staticmethod(refuse))
+
+
 @pytest.fixture
 def clock() -> Clock:
     return Clock(T0)

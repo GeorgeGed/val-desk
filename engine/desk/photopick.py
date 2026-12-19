@@ -33,7 +33,7 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
-from . import alternatives, bank, logos
+from . import alternatives, bank, logos, lplogos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
@@ -233,6 +233,7 @@ class PhotoLane:
         self._visible: set[str] | None = None
         self._lp: lpphotos.Liquipedia | None = None
         self._errors_seen = 0
+        self._logo_teams = 0            # teams asked of Liquipedia for a logo card this tick (desk/lplogos.py)
 
     # ── the visible desk ─────────────────────────────────────────────────────
     def visible(self) -> set[str]:
@@ -279,11 +280,28 @@ class PhotoLane:
     def logo_lookup(self, team: dict) -> dict | None:
         """The team's logo card for a team story with no Riot photo of its own: pick_photos puts it before anyone
         the post names in passing (George, 18 Dec 2026, #475). None when the pack has no card for the team."""
-        code = logos.code_of(team)
+        code = logos.code_of(team, desk=self.desk)
         got = logos.choice(self.desk, code) if code else None
         if not got:
             return None
-        return {**got, "why": f"{logos.team_name(code)}'s logo card: no Riot photo of the team itself"}
+        return {**got, "why": f"{logos.team_name(code, self.desk)}'s logo card: no Riot photo of the team itself"}
+
+    def team_logos(self, names: list[str], idx: Any = None) -> list[str]:
+        """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
+        (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick)."""
+        left = lplogos.FETCH_TEAMS - self._logo_teams
+        if left <= 0 or not names:
+            return []
+        try:
+            if self._lp is None:
+                self._lp = lpphotos.Liquipedia()
+            want = lplogos.missing(self.desk, names, idx)[:left]
+            if not want:
+                return []
+            self._logo_teams += len(want)
+            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left)
+        except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
+            return []
 
     def errors(self) -> list[dict]:
         """Liquipedia failures not reported yet, as the tick's error rows."""
@@ -323,6 +341,7 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
+        self.team_logos(lplogos.card_teams(doc, idx), idx)     # before the pick: its logo steps see them
         kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
         if args.get("note"):
             # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
@@ -365,20 +384,22 @@ def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) ->
     from .photojobs import logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
     out = dict(pick)
     cands = list(out.get("candidates") or [])
+    plan = bool(args.get("note"))                       # a no-subject card: the plan's teams keep the arena
     for slot_key, who in (("slot1", args.get("primary")), ("slot2", args.get("second") or args.get("primary"))):
         c = out.get(slot_key)
         if isinstance(c, dict) and str(c.get("card_type") or "") != "stage":
             continue
         other = out.get("slot2" if slot_key == "slot1" else "slot1")
         taken = {option_key(other)}
-        for code in logo_codes(doc, who, idx):
+        for code in logo_codes(doc, "" if plan else who, idx, desk, headline=slot_key == "slot2"):
             if f"logo:{code}" in taken:
                 continue
             got = logos.choice(desk, code)
             if got:
                 if isinstance(c, dict):
                     cands.insert(0, c)                      # the frame stays for New photo
-                out[slot_key] = {**got, "why": f"{logos.team_name(code)}'s logo card instead of an event frame"}
+                out[slot_key] = {**got, "why": f"{logos.team_name(code, desk)}'s logo card instead of an event "
+                                               f"frame"}
                 break
     out["candidates"] = cands
     return out

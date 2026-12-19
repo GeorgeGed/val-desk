@@ -398,13 +398,17 @@ def other_stage(not_id: str, item_key: str, subjects: list[dict] | None = None, 
 
 def team_logo(t: Any, subjects: list[dict], not_key: str = "") -> dict | None:
     """The side's logo card (photos3, round 3): a team with no Riot photo of its player shows its logo in front
-    of the arena (tier-2 teams most of all). None when the team has no card in George's pack."""
+    of the arena (tier-2 teams most of all). A team George's pack has no card for shows its Liquipedia logo card,
+    made once and banked (desk/lplogos.py, photos8). None when neither has one."""
     from . import logos  # noqa: PLC0415
-    for sub in subjects or []:
-        if isinstance(sub, dict) and sub.get("kind") == "team":
-            code = logos.code_of(sub, t.idx)
-            if code and f"logo:{code}" != not_key:
-                return logos.choice(t.desk, code)
+    teams = [sub for sub in subjects or [] if isinstance(sub, dict) and sub.get("kind") == "team"]
+    lane = t.photo_lane() if teams and callable(getattr(t, "photo_lane", None)) else None
+    if lane is not None and callable(getattr(lane, "team_logos", None)):
+        lane.team_logos([str(x.get("name") or x.get("team_code") or "") for x in teams], t.idx)
+    for sub in teams:
+        code = logos.code_of(sub, t.idx, t.desk)
+        if code and f"logo:{code}" != not_key:
+            return logos.choice(t.desk, code)
     return None
 
 

@@ -645,8 +645,9 @@ def image(desk: Desk, path: Any, query: Any = None) -> tuple[tuple[bytes, str] |
                 idx = desk.roster_index()[0]
             except Exception:  # noqa: BLE001 - codes and the pack's own names still resolve
                 idx = None
-            code = logos.code_of(segs[4], idx) if len(segs) == 5 else (logos.code_of(segs[3], idx) or segs[3].upper())
-            data = logos.card_bytes(code or "", "full" if q.get("s") == "full" else "thumb")   # full: 1000x1400
+            code = logos.code_of(segs[4], idx, desk) if len(segs) == 5 else \
+                (logos.code_of(segs[3], idx, desk) or segs[3].upper())
+            data = logos.card_bytes(code or "", "full" if q.get("s") == "full" else "thumb", desk)   # 1000x1400
             return ((data, "image/jpeg"), "") if data else (None, "No logo card for that team.")
         if kind == "plate":
             return None, "Event plates are off in this beta."
