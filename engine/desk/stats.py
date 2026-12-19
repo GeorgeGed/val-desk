@@ -12,7 +12,7 @@ day's last series, and SETTLE has passed. Then, once, a draft:
 
     NEW 🚨: leaf 🇺🇸 is the highest-rated player of the semifinals at Red Bull Home Ground
 
-    keiko 🇬🇧 is second even as Sentinels 🇺🇸 fell to G2 🇺🇸
+    keiko 🇬🇧 is second even as Sentinels 🇺🇸 lost to G2 🇺🇸
 
 with George's three beats (prompts/write-stats-copy.md, 25 Sep 2026): who leads and where, the next name with
 the match behind it ("a close second" under 0.10), and the region line only when the top two share one
@@ -220,7 +220,8 @@ def stats_copy(day: list[dict], board: list[dict], label: str, idx: Any) -> tupl
             line = f"{with_flag(second['name'], flags[1])} is {place}"
             if res and res["me"]["flag"] and res["them"]["flag"]:
                 me, them = said(res["me"]), said(res["them"])
-                line += f" after {me} took down {them}" if res["won"] else f" even as {me} fell to {them}"
+                # his result verbs (copy4, 19 Dec 2026): "took down" and "lost to", never "fell to"
+                line += f" after {me} took down {them}" if res["won"] else f" even as {me} lost to {them}"
             lines.append(line)
     angle = region_line(flags[:2]) if len(tied) < 3 else ""
     if angle:

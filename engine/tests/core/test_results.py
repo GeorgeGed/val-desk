@@ -167,8 +167,8 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
     t, note, pages = tick(rdesk)
     drafts = lane_drafts(rdesk)
     assert [d["caption"] for d in drafts] == [                      # newest first, three a tick
-        "NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸",
-        "NEW 🚨: FNATIC 🇪🇺 take the series 2-0 against LOUD 🇧🇷",
+        "NEW 🚨: G2 🇺🇸 took down Sentinels 🇺🇸 2-1",
+        "NEW 🚨: FNATIC 🇪🇺 took down LOUD 🇧🇷 2-0",
         "NEW 🚨: G2 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵",   # a best-of-one is its map
     ]
     # the 2nd card to come (round 3, contract 7): the SEA Qualifier final, Xipto 3-0 Sharper, both in the 2027 Kickoff field
@@ -180,7 +180,7 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
     assert sf["cards"]["1"] == {"kicker": "RED BULL HOME GROUND", "subject": "G2 ESPORTS", "verdict": "TAKE THE SERIES 2-1"}
     assert sf["cards"]["2"] is None
     # George's "G2" is the copy's only: the result, the subjects and the card keep the roster's "G2 Esports"
-    assert sf["title"] == "G2 take the series 2-1 against Sentinels" and sf["result"]["winner"] == "G2 Esports"
+    assert sf["title"] == "G2 took down Sentinels 2-1" and sf["result"]["winner"] == "G2 Esports"
     assert [s["name"] for s in sf["subjects"] if s["kind"] == "team"] == ["G2 Esports", "Sentinels"]
     # the winners' face first, from their own squad; the losers' second (keiko is new to Sentinels)
     assert sf["slotSubjects"] == {"1": "leaf", "2": "johnqt"}
@@ -237,7 +237,7 @@ def test_the_grand_final_card(rdesk):
     doc = {**final, "stage": "Main Event: Grand Final", "teams": [{**t, "cc": "us"} for t in final["teams"]]}
     idx, _ = rdesk.roster_index()
     assert results.series_copy(doc, idx) == \
-        "NEW 🚨: G2 🇺🇸 win Red Bull Home Ground 🏆\n\nG2 take the grand final 2-1 against Sentinels 🇺🇸"
+        "NEW 🚨: G2 🇺🇸 won Red Bull Home Ground 🏆\n\nG2 took down Sentinels 🇺🇸 2-1 in the grand final"
     assert results.series_card(doc, idx) == {"kicker": "RED BULL HOME GROUND", "subject": "G2 ESPORTS",
                                              "verdict": "WIN THE GRAND FINAL 2-1"}
 
@@ -307,10 +307,10 @@ def test_the_board_queue_posts_a_result_and_a_bad_game(rdesk, clock):
     assert [q["url"] for q in got["queue"]] == [SEN_G2, SEN_G2]
     tick(rdesk)
     res = lane_drafts(rdesk)
-    assert [d["caption"] for d in res] == ["NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"]
+    assert [d["caption"] for d in res] == ["NEW 🚨: G2 🇺🇸 took down Sentinels 🇺🇸 2-1"]
     bad = lane_drafts(rdesk, "stats")
     assert [d["caption"] for d in bad] == \
-        ["NEW 🚨: OXY 🇺🇸 finished on a 0.59 rating as Sentinels 🇺🇸 fell 1-2 to G2 🇺🇸"]
+        ["NEW 🚨: OXY 🇺🇸 finished on a 0.59 rating as Sentinels 🇺🇸 lost 2-1 to G2 🇺🇸"]
     assert bad[0]["cards"]["1"] == {"kicker": "RED BULL HOME GROUND", "subject": "OXY", "verdict": "RATING 0.59"}
     got = board.get(rdesk, "/board/results")
     assert got["queue"] == [] and [r["id"] for r in got["recent"]] == [res[0]["id"]]
@@ -350,7 +350,7 @@ def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch
         return real(t, doc, **kw)
 
     monkeypatch.setattr(results, "make_draft", flaky)
-    sf2 = "NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"
+    sf2 = "NEW 🚨: G2 🇺🇸 took down Sentinels 🇺🇸 2-1"
     t, _, _ = tick(rdesk)
     assert any("firestore blinked" in e["error"] for e in t.errors)
     assert sf2 not in [d["caption"] for d in lane_drafts(rdesk)]

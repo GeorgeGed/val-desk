@@ -8,7 +8,12 @@ Ported from the n8n desk's VAL 30 (valbot-n8n code/matches.js, Brain: match-resu
      PAGES_PER_TICK, never with under MIN_LEFT_S of the tick left);
   3. a card for each map as it ends while the series is live, and one for the series when it ends (the
      deciding map and the series are one card, as VAL 30 wrote it: "... take Lotus 13-3 against Sentinels" then
-     "G2 take the series 2-1", each team by George's name for it (said(): G2, Liquid, Aurora; 19 Dec 2026);
+     "G2 take the series 2-1", each team by George's name for it (said(): G2, Liquid, Aurora; 19 Dec 2026).
+     A map card is live, so it keeps his live posts' present tense ("LOUD take Split 13-7 and go 1-0 up on
+     100 Thieves", 6 Sep). A series is over, so its card says it in the past tense he writes results in:
+     "G2 took down Sentinels 2-1", and for a grand final "FNATIC won Red Bull Home Ground 🏆" then "FNATIC took
+     down G2 3-0 in the grand final" (his "They took down Jinggg's 🇸🇬 All Gamers 🇨🇳 3-2 in the grand final",
+     12 Dec). Plain past tense needs no has/have, which his own posts don't agree on (copy4, 19 Dec 2026);
   4. Liquipedia, through the relay, checks a finished series when it can (desk/liquipedia.py): a
      contradiction holds the card with both scores; silence, or no key, ships it on vlr.gg alone.
 
@@ -260,15 +265,27 @@ def map_copy(doc: dict, m: dict, idx: Any, *, deciding: bool) -> str:
     return first
 
 
+def series_result(mine: int, theirs: int, them: str) -> str:
+    """One side's series, as George writes a result: "took down G2 🇺🇸 2-1", "lost 2-0 to G2 🇺🇸", the higher
+    score first as in his "They lost 2-1 to Karmine Corp 🇪🇺" and "LOST 13-0 to Heretics"; never "fell to",
+    which he doesn't write. A drawn series (a Bo2) "drew 1-1 with"."""
+    hi, lo = max(mine, theirs), min(mine, theirs)
+    if mine > theirs:
+        return f"took down {them} {hi}-{lo}"
+    if mine < theirs:
+        return f"lost {hi}-{lo} to {them}"
+    return f"drew {hi}-{lo} with {them}"
+
+
 def series_copy(doc: dict, idx: Any) -> str:
     k = doc["winner"]
     w, l = _side(doc, k, idx), _side(doc, 1 - k, idx)
     s = doc.get("series") or [0, 0]
     if GRAND_FINAL.search(str(doc.get("stage") or "")):
         ev = short_event(doc.get("event") or "")
-        return (f"NEW 🚨: {said(w)} win {ev} 🏆\n\n"
-                f"{display_team(w['name'])} take the grand final {max(s)}-{min(s)} against {said(l)}")
-    return f"NEW 🚨: {said(w)} take the series {max(s)}-{min(s)} against {said(l)}"
+        return (f"NEW 🚨: {said(w)} won {ev} 🏆\n\n"
+                f"{display_team(w['name'])} took down {said(l)} {max(s)}-{min(s)} in the grand final")
+    return f"NEW 🚨: {said(w)} took down {said(l)} {max(s)}-{min(s)}"
 
 
 def map_card(doc: dict, m: dict, idx: Any) -> dict:
@@ -920,10 +937,8 @@ def _stinker(t: Any, doc: dict, nick: str, budget: dict) -> list[int]:
     me, them = _side(doc, p["team"], idx), _side(doc, 1 - p["team"], idx)
     flag, _ = player_flag(p["name"], p.get("cc") or "", idx, me.get("code") or me.get("name") or "")
     s = doc.get("series") or [0, 0]
-    mine, theirs = s[p["team"]], s[1 - p["team"]]
-    verb = "fell" if mine < theirs else "won"
     caption = (f"NEW 🚨: {with_flag(p['name'], flag)} finished on a {p['rating']:.2f} rating as "
-               f"{said(me)} {verb} {mine}-{theirs} {'to' if verb == 'fell' else 'against'} {said(them)}")
+               f"{said(me)} {series_result(s[p['team']], s[1 - p['team']], said(them))}")
     card = {"kicker": short_event(doc.get("event") or "").upper(), "subject": p["name"].upper(),
             "verdict": f"RATING {p['rating']:.2f}"}
     problem = copy_problem(caption, {p["name"]: flag, me["name"]: me["flag"], them["name"]: them["flag"]})

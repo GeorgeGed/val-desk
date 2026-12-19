@@ -18,18 +18,21 @@ Nothing here has been deployed.
 - vlr.gg is the source. Liquipedia (`engine/desk/liquipedia.py`, through the lp-relay) checks each finished series when it can:
   - a contradiction holds the card with both scores;
   - silence, or no key, ships the card, and the draft's `resultNote` says which it was.
-- The copy is VAL 30's:
+- The copy is VAL 30's, with George's team names (copy3) and his result verbs (copy4, 19 Dec 2026): a map is
+  live, so it keeps the present tense of his live map posts; a series is over, so it is past tense, "took down",
+  and a loss is "lost 2-0 to", the higher score first:
 
 ```
-NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 Esports 🇺🇸                  (a map, live)
-NEW 🚨: G2 Esports 🇺🇸 take Lotus 13-3 against Sentinels 🇺🇸
+NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 🇺🇸                           (a map, live)
+NEW 🚨: G2 🇺🇸 take Lotus 13-3 against Sentinels 🇺🇸
 
-G2 Esports take the series 2-1                                                 (the deciding map)
-NEW 🚨: FNATIC 🇬🇧 take the series 2-0 against LOUD 🇧🇷                         (first seen already over)
-NEW 🚨: G2 Esports 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵                (best of one)
-NEW 🚨: G2 Esports 🇺🇸 win Red Bull Home Ground 🏆
+G2 take the series 2-1                                                         (the deciding map)
+NEW 🚨: FNATIC 🇪🇺 took down LOUD 🇧🇷 2-0                                       (first seen already over)
+NEW 🚨: G2 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵                         (best of one: its map)
+NEW 🚨: G2 🇺🇸 won Red Bull Home Ground 🏆
 
-G2 Esports take the grand final 2-1 against Sentinels 🇺🇸                       (a grand final)
+G2 took down Sentinels 🇺🇸 2-1 in the grand final                               (a grand final)
+NEW 🚨: OXY 🇺🇸 finished on a 0.59 rating as Sentinels 🇺🇸 lost 2-1 to G2 🇺🇸   (a bad game, from the board)
 ```
 
 - Flags come from the roster first, so G2 is always 🇺🇸. Otherwise they come from the country vlr.gg shows.
