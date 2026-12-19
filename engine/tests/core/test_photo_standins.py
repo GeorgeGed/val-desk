@@ -503,7 +503,7 @@ def roster():
 
 
 def test_on_the_19_dec_roster(roster):
-    assert not ph.current_member(roster["NoMan"]), "benched at XLG"
+    assert roster["NoMan"]["team_code"] is None, "benched at XLG, then gone on 16 Dec (Liquipedia): on no team's rows"
     assert ph.current_member(roster["Bati"], staff=True) and ph.current_member(roster["Romanilly"], staff=True), \
         "LOUD's coaches on Liquipedia"
     assert ph.current_member(roster["Jemkin"]), "RRQ's Jemkin (blank status, active on Liquipedia): #544 is unchanged"

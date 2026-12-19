@@ -284,7 +284,7 @@
   "enabled": true,
   "notes": "Player account for chloric (NAVI), from Liquipedia",
   "speaker": "chloric",
-  "speaker_team": null,
+  "speaker_team": "TH",
   "priority": "normal"
  },
  {
@@ -704,7 +704,7 @@
   "enabled": true,
   "notes": "Player account for Kicks (TL), from Liquipedia",
   "speaker": "Kicks",
-  "speaker_team": null,
+  "speaker_team": "TL",
   "priority": "normal"
  },
  {
@@ -1256,7 +1256,7 @@
   "enabled": true,
   "notes": "Player account for Verno (MIBR), from Liquipedia",
   "speaker": "Verno",
-  "speaker_team": "MIBR",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -1916,7 +1916,7 @@
   "enabled": true,
   "notes": "Player account for hiro (NAVI), from Liquipedia",
   "speaker": "hiro",
-  "speaker_team": null,
+  "speaker_team": "TH",
   "priority": "normal"
  },
  {
@@ -2372,7 +2372,7 @@
   "enabled": true,
   "notes": "Player account for NoMan (XLG), from Liquipedia",
   "speaker": "NoMan",
-  "speaker_team": "XLG",
+  "speaker_team": null,
   "priority": "normal"
  },
  {
@@ -2600,7 +2600,7 @@
   "enabled": true,
   "notes": "Player account for Spear (EF), from Liquipedia",
   "speaker": "Spear",
-  "speaker_team": "EF",
+  "speaker_team": null,
   "priority": "normal"
  },
  {

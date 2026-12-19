@@ -744,9 +744,30 @@ class Tick:
         if kind == "riot":
             return news_riot.collect_riot(recs, now=self.now, cursors=cur)
         if kind == "lptransfers":
-            return news_lptransfers.collect_lptransfers(recs, now=self.now, cursors=cur, teams=self.desk.teams,
-                                                        people=self.desk.people)
+            res = news_lptransfers.collect_lptransfers(recs, now=self.now, cursors=cur, teams=self.desk.teams,
+                                                       people=self.desk.people)
+            self.roster_moves(res.get("roster"))
+            return res
         raise ValueError(f"no collector for {kind}")
+
+    def roster_moves(self, page: dict | None) -> None:
+        """A transfers sweep moves the roster rows it names before this tick triages (news/rostermoves.py): the
+        moves are stored (cursors/roster), and the roster index and what hangs on it are built again."""
+        if not page:
+            return
+        try:
+            lines = self.desk.absorb_moves(page)
+        except Exception as exc:  # noqa: BLE001 - the sweep's items still go on; the next sweep stores the moves
+            self.err("roster", exc)
+            return
+        idx = self.desk.roster_index()[0]
+        if idx is not self.idx:                 # the moved rows, and the players' own accounts with them
+            self.idx, self._known, self._official = idx, None, None
+            self.recs = self.desk.source_recs()
+            self.by_key = {r["key"]: r for r in self.recs}
+        if lines:
+            rows = f"{len(lines)} roster row{'' if len(lines) == 1 else 's'}"
+            self.lanes["roster"] = f"Liquipedia transfers moved {rows}: " + "; ".join(lines) + "."
 
     def _collect(self, lane: str, call: Callable[[dict], dict], cursor_doc: str) -> tuple[list[dict], list[dict]]:
         cur = (self.store.get(CURSORS, cursor_doc) or {}).get("cursors") or {}

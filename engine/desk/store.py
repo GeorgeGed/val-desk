@@ -14,7 +14,8 @@ Collections
     ticks       one per tick minute
     errors      one per error row
     lanes       "all": {rows: {lane: {lane, at, note}}}
-    cursors     "x", "rss": the news lanes' opaque cursors
+    cursors     "x", "rss": the news lanes' opaque cursors; "roster": the confirmed Liquipedia moves laid over
+                roster_people.json (news/rostermoves.py, desk/context.py Desk.people)
     counters    "draft", "story", "manual", "feed": {n}
     queue       board work the tick does (compose, redraw, alts, newphoto)
     locks       "tick": {owner, until}
