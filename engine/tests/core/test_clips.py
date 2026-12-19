@@ -386,7 +386,7 @@ def test_no_keys_no_searches(desk, fake, judge, env):
     desk.env["TWITTERAPI_KEY"] = ""
     run_tick(desk)
     assert fake.calls["clip_search"] == []
-    assert lanes(desk)["clips"] == "Off: TWITTERAPI_KEY is not set."
+    assert lanes(desk)["clips"] == "Off: X_BEARER_TOKEN is not set."     # twitterapi.io closed: the X API key is due
 
 
 def test_image_two_goes_to_the_queue_when_the_tick_is_short(clipdesk, fake, monkeypatch):

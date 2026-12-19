@@ -147,7 +147,7 @@ def dayplan(desk: Desk) -> dict:
     at = parse_iso(cached.get("at"))
     posts = cached.get("posts") or []
     if at is None or now - at >= DAYPLAN_TTL:
-        api_key = desk.key("TWITTERAPI_KEY")
+        api_key = desk.x_key()
         if api_key:
             handle = str(desk.settings().get("accountHandle") or "PolymarketVAL")
             try:

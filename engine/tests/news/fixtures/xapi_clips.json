@@ -1,0 +1,111 @@
+{
+ "_about": "X API v2 answers for tests/news/test_xapi.py, built from real posts of 18 Dec 2026 (see the generator note in docs/lanes/intake.md). Field names: 'tweet' answers use the guides' names, 'post' answers the API reference's (OpenAPI 2.175).",
+ "search_page": {
+  "data": [
+   {
+    "id": "2133877107461640260",
+    "text": "ASPAS'S FIRST ACE https://t.co/IToiPSYjvi",
+    "created_at": "2026-12-18T10:48:42.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 3120,
+     "reply_count": 88,
+     "quote_count": 40,
+     "bookmark_count": 3,
+     "impression_count": 51234,
+     "retweet_count": 410
+    },
+    "edit_history_tweet_ids": [
+     "2133877107461640260"
+    ],
+    "author_id": "1060539004402696192",
+    "attachments": {
+     "media_keys": [
+      "13_2133876883683004416"
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "13_2133876883683004416",
+     "type": "video",
+     "duration_ms": 14850,
+     "width": 1280,
+     "height": 720,
+     "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2133876883683004416/img/gVU23rHyJq7SNoGd.jpg",
+     "variants": [
+      {
+       "content_type": "application/x-mpegURL",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/pl/gVU23rHyJq7SNoGd.m3u8"
+      },
+      {
+       "bit_rate": 2176000,
+       "content_type": "video/mp4",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/vid/avc1/1280x720/Qm9vYXN0ZXIxMjM0.mp4?tag=14"
+      },
+      {
+       "bit_rate": 832000,
+       "content_type": "video/mp4",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/vid/avc1/640x360/a2F5bzEyMzQ1Ng.mp4?tag=14"
+      }
+     ]
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133877107461640260",
+   "oldest_id": "2133877107461640260",
+   "result_count": 1
+  }
+ },
+ "users": {
+  "data": [
+   {
+    "id": "1060539004402696192",
+    "name": "FUT Esports",
+    "username": "FUTesportsgg",
+    "public_metrics": {
+     "followers_count": 402118,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   }
+  ]
+ },
+ "views": {
+  "data": [
+   {
+    "id": "2133877107461640260",
+    "text": "ASPAS'S FIRST ACE https://t.co/IToiPSYjvi",
+    "edit_history_tweet_ids": [
+     "2133877107461640260"
+    ],
+    "public_metrics": {
+     "like_count": 5210,
+     "reply_count": 130,
+     "quote_count": 77,
+     "bookmark_count": 3,
+     "impression_count": 96402,
+     "retweet_count": 702
+    }
+   }
+  ],
+  "errors": [
+   {
+    "value": "2133000000000000001",
+    "detail": "Could not find tweet with ids: [2133000000000000001].",
+    "title": "Not Found Error",
+    "resource_type": "tweet",
+    "parameter": "ids",
+    "resource_id": "2133000000000000001",
+    "type": "https://api.x.com/2/problems/resource-not-found"
+   }
+  ]
+ }
+}

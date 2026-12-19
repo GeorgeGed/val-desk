@@ -1,0 +1,900 @@
+{
+ "_about": "X API v2 answers for tests/news/test_xapi.py, built from real posts of 18 Dec 2026 (see the generator note in docs/lanes/intake.md). Field names: 'tweet' answers use the guides' names, 'post' answers the API reference's (OpenAPI 2.175).",
+ "official_page": {
+  "data": [
+   {
+    "id": "2133881394174787913",
+    "text": "See who survives:\n📺 YouTube | https://t.co/5wqIWX410s\n📺 Twitch | https://t.co/6NCTqgZd9F",
+    "created_at": "2026-12-18T11:05:44.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133881394174787913"
+    ],
+    "author_id": "1067405623377739776",
+    "referenced_tweets": [
+     {
+      "type": "replied_to",
+      "id": "2133881100000000000"
+     }
+    ]
+   },
+   {
+    "id": "2133879976688853040",
+    "text": "Got something you've always wanted to ask our RRQ VALORANT team? 👀\n\nDrop your questions by scanning the QR code or clicking the link below! \n\n🔗 https://t.co/pqU1CSUhIY\n\nWe'll select some of them to answer in our upcoming Q&amp;A video.\n\nAsk away, Kingdom! 💛 https://t.co/KeuOCfXEkw",
+    "created_at": "2026-12-18T11:00:06.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133879976688853040"
+    ],
+    "author_id": "731377012585713664",
+    "attachments": {
+     "media_keys": [
+      "3_2133879900000000000"
+     ]
+    }
+   },
+   {
+    "id": "2133714553338728868",
+    "text": "Chegou a hora de cravarmos a nossa vaga pra AMANHÃ NA GRANDE FINAL !! ❤️\n\n🆚 | @LEONESval \n📺 | https://t.co/TehVyuT5Oi\n\nSó dependemos de nós mesmos para classificar, não vamos deixar essa oportunidade escapar. A gente se vê no servidor! 🫡\n\n#ElevateVAL | #RedRebellion https://t.co/QkpdeBVyGk",
+    "created_at": "2026-12-18T00:02:46.000Z",
+    "lang": "pt",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133714553338728868"
+    ],
+    "author_id": "1402744285627924480",
+    "attachments": {
+     "media_keys": [
+      "3_2133714500000000000"
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "3_2133714500000000000",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx3vWjXQAAEnj3.jpg",
+     "width": 1200,
+     "height": 1500
+    },
+    {
+     "media_key": "3_2133879900000000000",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZ0O1uNasAAViop.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133881394174787913",
+   "oldest_id": "2133714553338728868",
+   "result_count": 3
+  }
+ },
+ "others_page1": {
+  "data": [
+   {
+    "id": "2133721410388607009",
+    "text": "Wallahi dream roster",
+    "created_at": "2026-12-18T00:30:01.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133721410388607009"
+    ],
+    "author_id": "1013546742427402240",
+    "referenced_tweets": [
+     {
+      "type": "quoted",
+      "id": "2133714046960472375"
+     }
+    ],
+    "entities": {
+     "urls": [
+      {
+       "start": 0,
+       "end": 23,
+       "url": "https://t.co/h9x5h3tiGR",
+       "expanded_url": "https://x.com/RocketBullets/status/2133714046960472375",
+       "display_url": "x.com/RocketBullets/status/21337"
+      }
+     ]
+    }
+   },
+   {
+    "id": "2133717912989102187",
+    "text": "This guy? https://t.co/h9x5h3tiGR",
+    "created_at": "2026-12-18T00:16:07.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133717912989102187"
+    ],
+    "author_id": "1709348526018736128",
+    "attachments": {
+     "media_keys": [
+      "3_2133717850000000000"
+     ]
+    },
+    "referenced_tweets": [
+     {
+      "type": "quoted",
+      "id": "2133573481497506212"
+     }
+    ],
+    "entities": {
+     "urls": [
+      {
+       "start": 0,
+       "end": 23,
+       "url": "https://t.co/h9x5h3tiGR",
+       "expanded_url": "https://twitter.com/ariiii/status/2133573481497506212",
+       "display_url": "twitter.com/ariiii/status/213357"
+      }
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "3_2133717850000000000",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx9IjHWsAAQj6N.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133721410388607009",
+   "oldest_id": "2133717912989102187",
+   "result_count": 2,
+   "next_token": "b26v89c19zqg8o3fpdy5vqnbkp7ecqz2dk8bu0ee0dm"
+  }
+ },
+ "others_page2": {
+  "data": [
+   {
+    "id": "2133714046960472375",
+    "text": "valyn 🇺🇸 reveals the full LYON 🇲🇽 roster before they left VALORANT\n\nBoni 🇨🇿\nvalyn 🇺🇸\nerde 🇨🇱\nlukxo 🇧🇷\nDarker 🇨🇴 (Potentially)\n\nHow good is this roster? https://t.co/QzKnZF50xc",
+    "created_at": "2026-12-18T00:00:45.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 2210,
+     "reply_count": 61,
+     "quote_count": 33,
+     "bookmark_count": 3,
+     "impression_count": 88213,
+     "retweet_count": 140
+    },
+    "edit_history_tweet_ids": [
+     "2133714046960472375"
+    ],
+    "author_id": "1286388069590568960",
+    "attachments": {
+     "media_keys": [
+      "3_2133713968640716800",
+      "3_2133713972017131520"
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "3_2133713968640716800",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nIVXwAAgtpJ.jpg",
+     "width": 1200,
+     "height": 1500
+    },
+    {
+     "media_key": "3_2133713972017131520",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nUGWMAAdjdm.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133714046960472375",
+   "oldest_id": "2133714046960472375",
+   "result_count": 1
+  }
+ },
+ "quoted_lookup": {
+  "data": [
+   {
+    "id": "2133714046960472375",
+    "text": "valyn 🇺🇸 reveals the full LYON 🇲🇽 roster before they left VALORANT\n\nBoni 🇨🇿\nvalyn 🇺🇸\nerde 🇨🇱\nlukxo 🇧🇷\nDarker 🇨🇴 (Potentially)\n\nHow good is this roster? https://t.co/QzKnZF50xc",
+    "created_at": "2026-12-18T00:00:45.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 2210,
+     "reply_count": 61,
+     "quote_count": 33,
+     "bookmark_count": 3,
+     "impression_count": 88213,
+     "retweet_count": 140
+    },
+    "edit_history_tweet_ids": [
+     "2133714046960472375"
+    ],
+    "author_id": "1286388069590568960",
+    "attachments": {
+     "media_keys": [
+      "3_2133713968640716800",
+      "3_2133713972017131520"
+     ]
+    }
+   },
+   {
+    "id": "2133573481497506212",
+    "text": "[SOURCES] qpert 🇷🇸 is set to join Weibo Gaming as Assistant Coach\n\nRead below on @LionEsportsGG new site 👇\nhttps://t.co/iHz5qd7e2l",
+    "created_at": "2026-12-17T14:42:12.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133573481497506212"
+    ],
+    "author_id": "1172937064540266496",
+    "entities": {
+     "urls": [
+      {
+       "start": 0,
+       "end": 23,
+       "url": "https://t.co/iHz5qd7e2l",
+       "expanded_url": "https://lionesports.gg/qpert-weibo-gaming",
+       "display_url": "lionesports.gg/qpert-weibo-gamin"
+      }
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "3_2133713968640716800",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nIVXwAAgtpJ.jpg",
+     "width": 1200,
+     "height": 1500
+    },
+    {
+     "media_key": "3_2133713972017131520",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nUGWMAAdjdm.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  }
+ },
+ "users_others": {
+  "data": [
+   {
+    "id": "1013546742427402240",
+    "name": "Era",
+    "username": "erafps",
+    "public_metrics": {
+     "followers_count": 61570,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   },
+   {
+    "id": "1709348526018736128",
+    "name": "VCT CN Posting",
+    "username": "VCTCNPosting",
+    "public_metrics": {
+     "followers_count": 9120,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   },
+   {
+    "id": "1286388069590568960",
+    "name": "Rocket Bullets",
+    "username": "RocketBullets",
+    "public_metrics": {
+     "followers_count": 158204,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   },
+   {
+    "id": "1172937064540266496",
+    "name": "ari",
+    "username": "ariiii",
+    "public_metrics": {
+     "followers_count": 20433,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   }
+  ]
+ },
+ "users_official": {
+  "data": [
+   {
+    "id": "1067405623377739776",
+    "name": "VCT Pacific",
+    "username": "vctpacific",
+    "public_metrics": {
+     "followers_count": 389004,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   },
+   {
+    "id": "731377012585713664",
+    "name": "Team RRQ",
+    "username": "teamrrqofficial",
+    "public_metrics": {
+     "followers_count": 1203300,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   },
+   {
+    "id": "1402744285627924480",
+    "name": "Elevate",
+    "username": "ElevateGG_BR",
+    "public_metrics": {
+     "followers_count": 48210,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   }
+  ]
+ },
+ "retweets_page": {
+  "data": [
+   {
+    "id": "2133942891718320179",
+    "text": "RT @notunked: LFT F/A\n\nAfter a successful run with Elevate once again ending up top 2 in Brazil and qualifying to LCQ I am still not u…",
+    "created_at": "2026-12-18T15:10:06.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 0,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 0,
+     "retweet_count": 95
+    },
+    "edit_history_tweet_ids": [
+     "2133942891718320179"
+    ],
+    "author_id": "1286388069590568960",
+    "referenced_tweets": [
+     {
+      "type": "retweeted",
+      "id": "2133940776115527745"
+     }
+    ]
+   },
+   {
+    "id": "2133935604064739646",
+    "text": "RT @FUTesportsgg: ASPAS'S FIRST ACE https://t.co/IToiPSYjvi",
+    "created_at": "2026-12-18T14:41:09.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 0,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 0,
+     "retweet_count": 410
+    },
+    "edit_history_tweet_ids": [
+     "2133935604064739646"
+    ],
+    "author_id": "1286388069590568960",
+    "referenced_tweets": [
+     {
+      "type": "retweeted",
+      "id": "2133877107461640260"
+     }
+    ]
+   }
+  ],
+  "meta": {
+   "newest_id": "2133942891718320179",
+   "oldest_id": "2133935604064739646",
+   "result_count": 2
+  }
+ },
+ "originals_lookup": {
+  "data": [
+   {
+    "id": "2133877107461640260",
+    "text": "ASPAS'S FIRST ACE https://t.co/IToiPSYjvi",
+    "created_at": "2026-12-18T10:48:42.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 3120,
+     "reply_count": 88,
+     "quote_count": 40,
+     "bookmark_count": 3,
+     "impression_count": 51234,
+     "retweet_count": 410
+    },
+    "edit_history_tweet_ids": [
+     "2133877107461640260"
+    ],
+    "author_id": "1060539004402696192",
+    "attachments": {
+     "media_keys": [
+      "13_2133876883683004416"
+     ]
+    }
+   },
+   {
+    "id": "2133940776115527745",
+    "text": "LFT F/A\n\nAfter a successful run with Elevate once again ending up top 2 in Brazil and qualifying to LCQ I am still not under contract so I am open for offers in any region.\n\n- Open to all coaching positions ( AC / HC / Analyst )\n- Open to ALL regions\n- Have both 🇧🇷 Brazil &…",
+    "created_at": "2026-12-18T15:01:42.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133940776115527745"
+    ],
+    "author_id": "1265688240913854464",
+    "attachments": {
+     "media_keys": [
+      "3_2133940700000000000"
+     ]
+    },
+    "note_tweet": {
+     "text": "LFT F/A\n\nAfter a successful run with Elevate once again ending up top 2 in Brazil and qualifying to LCQ I am still not under contract so I am open for offers in any region.\n\n- Open to all coaching positions ( AC / HC / Analyst )\n- Open to ALL regions\n- Have both 🇧🇷 Brazil & 🇪🇺 EU passports\n\n📩For inquiries, DM me or reach out to @999albe or @AFoxxxxxx \nDiscord: notunked\n\nReferences:\n@zapvlr @FLSHgg @FDZSVLR @Vorwenn @celogVAL \n\nGive me a chance, and I won’t disappoint.\n\nRTs and shares are greatly appreciated! ♥️\nVlr & Liquidpedia linked bellow"
+    }
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "13_2133876883683004416",
+     "type": "video",
+     "duration_ms": 14850,
+     "width": 1280,
+     "height": 720,
+     "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2133876883683004416/img/gVU23rHyJq7SNoGd.jpg",
+     "variants": [
+      {
+       "content_type": "application/x-mpegURL",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/pl/gVU23rHyJq7SNoGd.m3u8"
+      },
+      {
+       "bit_rate": 2176000,
+       "content_type": "video/mp4",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/vid/avc1/1280x720/Qm9vYXN0ZXIxMjM0.mp4?tag=14"
+      },
+      {
+       "bit_rate": 832000,
+       "content_type": "video/mp4",
+       "url": "https://video.twimg.com/amplify_video/2133876883683004416/vid/avc1/640x360/a2F5bzEyMzQ1Ng.mp4?tag=14"
+      }
+     ]
+    },
+    {
+     "media_key": "3_2133940700000000000",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZym7DQWwAEVZ6z.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  }
+ },
+ "users_rocketbullets": {
+  "data": [
+   {
+    "id": "1286388069590568960",
+    "name": "Rocket Bullets",
+    "username": "RocketBullets",
+    "public_metrics": {
+     "followers_count": 158204,
+     "following_count": 300,
+     "tweet_count": 9000,
+     "listed_count": 120,
+     "like_count": 4000,
+     "media_count": 800
+    }
+   }
+  ]
+ },
+ "post_scheme_page": {
+  "data": [
+   {
+    "id": "2133721410388607009",
+    "text": "Wallahi dream roster",
+    "created_at": "2026-12-18T00:30:01.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "repost_count": 0
+    },
+    "edit_history_post_ids": [
+     "2133721410388607009"
+    ],
+    "author_id": "1013546742427402240",
+    "referenced_posts": [
+     {
+      "type": "quoted",
+      "id": "2133714046960472375"
+     }
+    ]
+   },
+   {
+    "id": "2133714046960472375",
+    "text": "valyn 🇺🇸 reveals the full LYON 🇲🇽 roster before they left VALORANT\n\nBoni 🇨🇿\nvalyn 🇺🇸\nerde 🇨🇱\nlukxo 🇧🇷\nDarker 🇨🇴 (Potentially)\n\nHow good is this roster? https://t.co/QzKnZF50xc",
+    "created_at": "2026-12-18T00:00:45.000Z",
+    "lang": "en",
+    "possibly_sensitive": false,
+    "public_metrics": {
+     "like_count": 120,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 5000,
+     "repost_count": 0
+    },
+    "edit_history_post_ids": [
+     "2133714046960472375"
+    ],
+    "author_id": "1286388069590568960",
+    "attachments": {
+     "media_keys": [
+      "3_2133713968640716800",
+      "3_2133713972017131520"
+     ]
+    }
+   }
+  ],
+  "includes": {
+   "users": [
+    {
+     "id": "1013546742427402240",
+     "name": "Era",
+     "username": "erafps",
+     "public_metrics": {
+      "followers_count": 61570,
+      "following_count": 300,
+      "tweet_count": 9000,
+      "listed_count": 120,
+      "like_count": 4000,
+      "media_count": 800
+     }
+    },
+    {
+     "id": "1286388069590568960",
+     "name": "Rocket Bullets",
+     "username": "RocketBullets",
+     "public_metrics": {
+      "followers_count": 158204,
+      "following_count": 300,
+      "tweet_count": 9000,
+      "listed_count": 120,
+      "like_count": 4000,
+      "media_count": 800
+     }
+    }
+   ],
+   "posts": [
+    {
+     "id": "2133714046960472375",
+     "text": "valyn 🇺🇸 reveals the full LYON 🇲🇽 roster before they left VALORANT\n\nBoni 🇨🇿\nvalyn 🇺🇸\nerde 🇨🇱\nlukxo 🇧🇷\nDarker 🇨🇴 (Potentially)\n\nHow good is this roster? https://t.co/QzKnZF50xc",
+     "created_at": "2026-12-18T00:00:45.000Z",
+     "lang": "en",
+     "possibly_sensitive": false,
+     "public_metrics": {
+      "like_count": 120,
+      "reply_count": 0,
+      "quote_count": 0,
+      "bookmark_count": 3,
+      "impression_count": 5000,
+      "repost_count": 0
+     },
+     "edit_history_post_ids": [
+      "2133714046960472375"
+     ],
+     "author_id": "1286388069590568960",
+     "attachments": {
+      "media_keys": [
+       "3_2133713968640716800",
+       "3_2133713972017131520"
+      ]
+     }
+    }
+   ],
+   "media": [
+    {
+     "media_key": "3_2133713968640716800",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nIVXwAAgtpJ.jpg",
+     "width": 1200,
+     "height": 1500
+    },
+    {
+     "media_key": "3_2133713972017131520",
+     "type": "photo",
+     "url": "https://pbs.twimg.com/media/HZx5nUGWMAAdjdm.jpg",
+     "width": 1200,
+     "height": 1500
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133721410388607009",
+   "oldest_id": "2133714046960472375",
+   "result_count": 2
+  }
+ },
+ "no_fields_page": {
+  "data": [
+   {
+    "id": "2133721410388607009",
+    "text": "Wallahi dream roster",
+    "edit_history_tweet_ids": [
+     "2133721410388607009"
+    ]
+   },
+   {
+    "id": "2133714046960472375",
+    "text": "valyn 🇺🇸 reveals the full LYON 🇲🇽 roster before they left VALORANT\n\nBoni 🇨🇿\nvalyn 🇺🇸\nerde 🇨🇱\nlukxo 🇧🇷\nDarker 🇨🇴 (Potentially)\n\nHow good is this roster? https://t.co/QzKnZF50xc",
+    "edit_history_tweet_ids": [
+     "2133714046960472375"
+    ]
+   }
+  ],
+  "meta": {
+   "newest_id": "2133721410388607009",
+   "oldest_id": "2133714046960472375",
+   "result_count": 2
+  }
+ },
+ "errors": {
+  "tweet_fields_unknown": {
+   "errors": [
+    {
+     "parameters": {
+      "tweet.fields": [
+       "created_at,lang,attachments"
+      ]
+     },
+     "message": "The query parameter [tweet.fields] is not one of [query,start_time,end_time,since_id,until_id,max_results,next_token,pagination_token,sort_order,expansions,post.fields,media.fields,poll.fields,place.fields,user.fields]"
+    }
+   ],
+   "title": "Invalid Request",
+   "detail": "One or more parameters to your request was invalid.",
+   "type": "https://api.x.com/2/problems/invalid-request"
+  },
+  "author_id_not_a_field": {
+   "errors": [
+    {
+     "parameters": {
+      "post.fields": [
+       "author_id"
+      ]
+     },
+     "message": "The `post.fields` query parameter value [author_id] is not one of [article,article_title,attachments,card_uri,community_id,context_annotations,conversation_id,created_at,entities,geo,id,lang,note_post,possibly_sensitive,public_metrics,text,withheld]"
+    }
+   ],
+   "title": "Invalid Request",
+   "detail": "One or more parameters to your request was invalid.",
+   "type": "https://api.x.com/2/problems/invalid-request"
+  },
+  "bad_operator": {
+   "errors": [
+    {
+     "parameters": {
+      "query": [
+       "(valorant) min_faves:400"
+      ]
+     },
+     "message": "There were errors processing your request: Reference to invalid operator 'min_faves'. (at position 12)"
+    }
+   ],
+   "title": "Invalid Request",
+   "detail": "One or more parameters to your request was invalid.",
+   "type": "https://api.x.com/2/problems/invalid-request"
+  },
+  "unauthorized": {
+   "title": "Unauthorized",
+   "type": "about:blank",
+   "status": 401,
+   "detail": "Unauthorized"
+  },
+  "credits_depleted": {
+   "title": "CreditsDepleted",
+   "type": "https://api.x.com/2/problems/credits-depleted",
+   "status": 402,
+   "detail": "Your enrolled account does not have any credits to fulfill this request.",
+   "billing_url": "https://console.x.com"
+  },
+  "client_forbidden": {
+   "title": "Client Forbidden",
+   "type": "https://api.x.com/2/problems/client-forbidden",
+   "status": 403,
+   "reason": "client-not-enrolled",
+   "detail": "When authenticating requests to the X API v2 endpoints, you must use keys and tokens from an X developer App that is attached to a Project.",
+   "registration_url": "https://developer.x.com/en/docs/projects/overview"
+  },
+  "rate_window": {
+   "title": "Too Many Requests",
+   "type": "about:blank",
+   "status": 429,
+   "detail": "Too Many Requests",
+   "limit_scope": "app",
+   "limit_window": "15m",
+   "limit": 450,
+   "remaining": 0,
+   "reset": 1797608340,
+   "retry_after": 540
+  },
+  "rate_second": {
+   "title": "Too Many Requests",
+   "type": "about:blank",
+   "status": 429,
+   "detail": "Too Many Requests",
+   "limit_scope": "app",
+   "limit_window": "1s",
+   "limit": 10,
+   "remaining": 0,
+   "reset": 1797607801,
+   "retry_after": 2
+  }
+ },
+ "account_page": {
+  "data": [
+   {
+    "id": "2133950011112223334",
+    "text": "FUT just took the map off Aurora 👀 https://t.co/aBcDeFgHiJ",
+    "created_at": "2026-12-18T15:20:00.000Z",
+    "public_metrics": {
+     "like_count": 412,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 18230,
+     "retweet_count": 0
+    },
+    "attachments": {
+     "media_keys": [
+      "13_2133949990000000000"
+     ]
+    },
+    "edit_history_tweet_ids": [
+     "2133950011112223334"
+    ]
+   },
+   {
+    "id": "2133921112223334445",
+    "text": "BREAKING: Kickoff 2027 groups are out",
+    "created_at": "2026-12-18T13:25:31.000Z",
+    "public_metrics": {
+     "like_count": 903,
+     "reply_count": 0,
+     "quote_count": 0,
+     "bookmark_count": 3,
+     "impression_count": 40110,
+     "retweet_count": 0
+    },
+    "edit_history_tweet_ids": [
+     "2133921112223334445"
+    ]
+   }
+  ],
+  "includes": {
+   "media": [
+    {
+     "media_key": "13_2133949990000000000",
+     "type": "video",
+     "duration_ms": 21000,
+     "width": 1920,
+     "height": 1080,
+     "preview_image_url": "https://pbs.twimg.com/amplify_video_thumb/2133949990000000000/img/x1.jpg"
+    }
+   ]
+  },
+  "meta": {
+   "newest_id": "2133950011112223334",
+   "oldest_id": "2133921112223334445",
+   "result_count": 2
+  }
+ }
+}

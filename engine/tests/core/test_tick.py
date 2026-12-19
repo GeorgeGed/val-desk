@@ -123,7 +123,7 @@ def test_missing_keys_turn_lanes_off(desk, fake):
     out = run_tick(desk)
     assert out["ok"] is True and fake.calls["collect_x"] == [] and fake.calls["triage"] == []
     notes = lanes(desk)
-    assert notes["x_full"] == "Off: TWITTERAPI_KEY is not set."
+    assert notes["x_full"] == "Off: X_BEARER_TOKEN is not set."      # with neither key, the X API's is named
     assert notes["triage"] == "Off: ANTHROPIC_API_KEY is not set."
     assert notes["key_twitterapi_key"].startswith("Off")
 

@@ -61,7 +61,8 @@ card updates its draft in place (`rev+1`), unless George edited, moved or schedu
 | `PATH_TOKEN` | `val-desk-mcp-path` | the service refuses to start (needs 24+ characters) |
 | `INGEST_TOKEN` | `val-desk-ingest-token` | tick, ingest and photo routes answer 503 |
 | `ANTHROPIC_API_KEY` | `anthropic-api-key` | triage, drafting, compose, redraw and alts are off |
-| `TWITTERAPI_KEY` | `twitterapi-io-key` | X intake and the day plan are off |
+| `X_BEARER_TOKEN` | `x-api-bearer-token` | X through the official X API is off (intake, clips, day plan; Settings `xProvider`) |
+| `TWITTERAPI_KEY` | `twitterapi-io-key` | X through twitterapi.io is off (closed for good on 19 Dec 2026) |
 | `FLICKR_KEY` | `flickr-api-key` | photo picking and player search are off |
 
 Plain env: `BUCKET=valbot-desk-board` (images; empty means memory, for local runs only) and

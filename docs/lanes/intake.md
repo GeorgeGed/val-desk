@@ -601,3 +601,55 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
     - `tests/news/test_lptransfers.py` (page, back from inactive);
     - `tests/core/test_photo_identity.py` (Sharks's row);
     - `tests/core/test_photo_standins.py` (NoMan's row, in the merge of main e18176b).
+
+## Phase 7: X through the official X API (19 Dec, George: "we are lacking on the amount of news recieving")
+
+- **Why the news dried up.** twitterapi.io closed its API on 19 Dec 2026. Every call has answered 410
+  `service_discontinued` since 07:40 UTC, and the last X item was stored at 08:26. X was about 85% of the desk's
+  intake (455, 535 and 548 X items on 16, 17 and 18 Dec).
+- **The switch** (setting `xProvider`, default `"auto"`):
+  - `"auto"` reads X through the official X API whenever `X_BEARER_TOKEN` is set, and through twitterapi.io only
+    without it. `"xapi"` or `"twitterapi"` chooses one.
+  - The token: Secret Manager `x-api-bearer-token`, env `X_BEARER_TOKEN`. `scripts/deploy.sh` mounts it once the
+    secret exists. The run account needs its own grant, as for every other secret:
+    `gcloud secrets add-iam-policy-binding x-api-bearer-token --project valbot-desk
+    --member=serviceAccount:val-desk-run@valbot-desk.iam.gserviceaccount.com --role=roles/secretmanager.secretAccessor`.
+  - `Desk.x_key(settings)` gives the lanes the key (an `xapi.XApiKey` for the token) and `Desk.x_key_name` names
+    the missing one in the lane notes ("Off: X_BEARER_TOKEN is not set.").
+- **`news/xapi.py`** (new) answers news/x.py's three reads in twitterapi.io's shape, so normalize_x, the clip lane
+  and the day plan are unchanged:
+  - search: `GET /2/tweets/search/recent`. The packed `from:` queries, the RocketBullets/VCTTracker retweet query
+    (`is:retweet`) and the clip searches (`has:video_link`, `min_likes:`) are translated, `since_time` becomes
+    `start_time` (at most 7 days back) and `until_time` becomes `end_time`. Every query fits 512 characters; the
+    seed's 264 handles pack into 12 (twitterapi.io: 11).
+  - one post or many: `GET /2/tweets?ids=`; the clip views read `public_metrics` only.
+  - an account's own posts (the day plan): a search `from:PolymarketVAL -is:reply -is:retweet` in the window.
+  - Quoted and retweeted posts come from one lookup per page, with their media (the photos lane gets official
+    accounts' media keys, photos and video variants). Usernames come from `GET /2/users` once per author, then
+    from the names kept in `cursors/x` (`xapi:users`, up to 4,000).
+- **Cost** (X's pay-per-use price, read 19 Dec: $0.005 a post read, $0.010 a user, each billed once per UTC day):
+  - The meter (`xapi.Ledger`) counts each post and author once per UTC day and the spend rows carry it
+    (purposes `x`, `clips_x`, `clips_views`), so the $20/day cap sees X. The day's ids persist in `cursors/x`
+    (`xapi:billed`), so a restart does not count them twice. X's own bill is the authority; two instances can
+    each count a post once.
+  - Under the X API, queries for non-official handles leave replies out (`-is:reply`, normalize_x drops them
+    anyway), every query leaves retweets out except the aggregators' retweet query, and the safety sweep re-reads
+    today (UTC) only, plus any gap the watermarks show.
+  - Estimate from 16-18 Dec: 700-900 posts read a day, about $3.50-4.50, plus about $1.40 of authors on the first
+    day. Clips perhaps $2-4. With Claude at $5-7 that fits the $20 cap, but less than before.
+- **Field names, the one thing only a live call settles.** X's guides and data dictionary use `tweet.fields`,
+  `author_id`, `referenced_tweets` and `note_tweet`; the API reference (OpenAPI 2.175) and the official XDK name
+  `post.fields`, `referenced_posts` and `note_post`, with `author_id` only as an expansion. `xapi.SCHEMES` tries
+  the guides' names, then the reference's, then the reference's with authors and references as expansions. It
+  moves on after a 400 about those parameters, or a 200 whose posts have no times or authors, and keeps what
+  worked in `cursors/x` (`xapi:scheme`). A 400 is not billed.
+- **Stops.** 401 (token), 402 (credits or spend cap), 403 (app), 410 and a 429 for the 15-minute window stop the
+  sweep at once and keep every watermark; the next sweep reads the gap. A per-second 429 with a Retry-After of
+  10 s or less is tried again in place. twitterapi.io's 410 now reads "twitterapi.io has closed its API (19 Dec
+  2026) — X lane off until the X API token is set".
+- **Tests** (`tests/news/test_xapi.py`, 26): fixtures `xapi_news.json` and `xapi_clips.json` are the desk's real
+  posts of 18 Dec (RocketBullets' LYON roster, erafps quoting it, VCTCNPosting quoting ari's qpert report, RRQ,
+  Elevate, a vctpacific reply, FUT's ace video and unked's long LFT post through RocketBullets' retweets) in the
+  X API's shapes, with made-up user ids, media keys and counts. They are built from the docs: no call to X was
+  possible. `scripts/xapi_canary.py` makes one small read once the token exists (about $0.10-0.30), prints which
+  field names X took, and saves X's answers to replace these fixtures.
