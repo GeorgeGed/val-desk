@@ -1,5 +1,5 @@
 {
- "_about": "X API v2 answers for tests/news/test_xapi.py, built from real posts of 18 Dec 2026 (see the generator note in docs/lanes/intake.md). Field names: 'tweet' answers use the guides' names, 'post' answers the API reference's (OpenAPI 2.175).",
+ "_about": "X API v2 answers for tests/news/test_xapi.py: the desk's real posts of 18 Dec 2026 (their ids and words) in the shapes the X API docs give, with made-up user ids, media keys and counts, except VCT Pacific's user record, which is X's own (19 Dec). Field names: 'tweet' answers use the guides' names, which X took on 19 Dec; 'post' answers use the API reference's (OpenAPI 2.175), the fallback. xapi_live.json holds X's own answers: the same fields, plus entities.mentions and a media_key on each pic.x.com link, which the desk does not read.",
  "official_page": {
   "data": [
    {
@@ -19,7 +19,7 @@
     "edit_history_tweet_ids": [
      "2133881394174787913"
     ],
-    "author_id": "1067405623377739776",
+    "author_id": "1329124077458452480",
     "referenced_tweets": [
      {
       "type": "replied_to",
@@ -386,16 +386,16 @@
  "users_official": {
   "data": [
    {
-    "id": "1067405623377739776",
+    "id": "1329124077458452480",
     "name": "VCT Pacific",
     "username": "vctpacific",
     "public_metrics": {
-     "followers_count": 389004,
-     "following_count": 300,
-     "tweet_count": 9000,
-     "listed_count": 120,
-     "like_count": 4000,
-     "media_count": 800
+     "followers_count": 151723,
+     "following_count": 52,
+     "like_count": 9747,
+     "listed_count": 398,
+     "media_count": 31059,
+     "tweet_count": 42873
     }
    },
    {

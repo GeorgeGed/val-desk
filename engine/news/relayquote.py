@@ -56,6 +56,8 @@ _BREAK = re.compile(r"([.!?…]+)[\"”']?(\s+)(?=[\"“(\[]?[A-Z0-9À-ÖØ-Þ])
 _NOTE = re.compile(r"\[(?:unclear|inaudible|crosstalk|laughs?|\?+)\]", re.I)
 _HANDLE = re.compile(r"@([A-Za-z0-9_]{1,15})")
 _EMOJI = re.compile("[\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF☀-➿️‍\U000E0020-\U000E007F]")
+SOURCE_HOLD = "Name the interview or stream: the post does not say where the quote is from."
+GAP_HOLD = "The relay marks a gap in these words ([unclear]): check the clip before posting."
 
 
 # ── the post's passages ───────────────────────────────────────────────────────
@@ -224,7 +226,7 @@ def source_line(source: str, aggregators: list[str], item: RawItem) -> tuple[str
     if not src and publisher and publisher.lower() not in banned and not is_relay(publisher, aggregators):
         src = "@" + publisher
     if not src:
-        return f"[Source, {day}]", "Name the interview or stream: the post does not say where the quote is from."
+        return f"[Source, {day}]", SOURCE_HOLD
     return f"[{src}, {day}]", ""
 
 
@@ -328,7 +330,7 @@ def build_card(choice: dict[str, Any], *, item: RawItem, verdict: Verdict | None
     src, src_hold = source_line(str(choice.get("source") or ""), aggregators, item)
     holds = [h for h in (hold, src_hold) if h]
     if any(_NOTE.search(s) for s in picked):
-        holds.append("The relay marks a gap in these words ([unclear]): check the clip before posting.")
+        holds.append(GAP_HOLD)
     body = "\n\n".join(picked)
     caption = f"🎙️ {name}{(' ' + topic) if topic else ''}:\n\n\"{body}\"\n\n{src}"
     return {"ok": True, "reason": str(choice.get("reason") or "")[:200], "caption": caption,
@@ -364,3 +366,159 @@ def write_relayed_quote(api_key: str, item: RawItem, verdict: Verdict | None, *,
     card = build_card(choice or {}, item=item, verdict=verdict, lead=lead, ps=ps, idx=idx, aggregators=aggregators)
     card["choice"] = {k: (choice or {}).get(k) for k in ("speaker", "passage", "first", "last", "topic", "source")}
     return card, spend, errors
+
+
+# ── one card per clip (intake phase 8) ────────────────────────────────────────
+# erafps relayed lukxo on canezerra at 22:32 UTC on 17 Dec ("Dude, I hate this guy. Congrats to the team that put him
+# in pro play.", original clip from @LevialorantBR); RocketBullets relayed a longer excerpt of the same clip 42 minutes
+# later, and the desk made two cards of one clip. A relay joins the card of its clip instead: the same speaker within
+# JOIN_HOURS, and the same clip post or video, or SAME_WORDS words in a row that both excerpts have (two relays
+# translate one clip in their own words, but not every word: "I hate this guy. Congrats to the team that put him in"
+# is in both). The card keeps the excerpt the quote rules prefer (better()).
+JOIN_HOURS = 24
+SAME_WORDS = 8
+_STATUS_ID = re.compile(r"https?://(?:www\.)?(?:x|twitter)\.com/(?:i/(?:web/)?|[A-Za-z0-9_]{1,15}/)status/(\d+)", re.I)
+_VIDEO_ID = re.compile(r"/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/(\d+)/")
+_TOKEN = re.compile(r"[a-z0-9]+")
+_SEGMENT_CHARS = 800        # one passage's words (about 140) as the comparison keeps them
+
+
+def word_run(text: Any) -> str:
+    """An excerpt's words for comparing two relays: lower case, apostrophes dropped (I'm and Im are one word)."""
+    return " ".join(_TOKEN.findall(str(text or "").lower().replace("'", "").replace("’", "")))[:_SEGMENT_CHARS]
+
+
+def longest_run(a: str, b: str) -> int:
+    """The most words in a row two excerpts (word_run) share."""
+    xs, ys = a.split(), b.split()
+    best, prev = 0, [0] * (len(ys) + 1)
+    for x in xs:
+        cur = [0] * (len(ys) + 1)
+        for j, y in enumerate(ys, 1):
+            if x == y:
+                cur[j] = prev[j - 1] + 1
+                best = max(best, cur[j])
+        prev = cur
+    return best
+
+
+def clip_refs(item: RawItem) -> list[str]:
+    """What names the clip a post relays: the post, the post it quotes and the X posts it links ("x:<id>"), and the
+    videos it carries ("v:<media id>": a video reshared from another post keeps its id)."""
+    quoted = item.get("quoted") if isinstance(item.get("quoted"), dict) else {}
+    ids = [m.group(1) for u in (item.get("url"), quoted.get("url")) if (m := _STATUS_ID.search(str(u or "")))]
+    ids += _STATUS_ID.findall(own_words(item.get("text") or ""))
+    refs = [f"x:{i}" for i in ids]
+    refs += [f"v:{m.group(1)}" for u in item.get("media") or [] if (m := _VIDEO_ID.search(str(u or "")))]
+    return list(dict.fromkeys(refs))
+
+
+def speaker_key(name: Any, idx: RosterIndex, body: str = "") -> str:
+    """One key per speaker: the roster handle when the roster knows them ("Lukxos" is lukxo), else the name."""
+    person = speaker_row(str(name), idx, body) if str(name or "").strip() else None
+    return re.sub(r"[^a-z0-9]", "", str((person or {}).get("handle") or name or "").lower())
+
+
+def _relays(item: RawItem) -> list[str]:
+    names = (str(item.get(k) or "").lstrip("@").lower() for k in ("author", "via_account"))
+    return [h for h in dict.fromkeys(names) if h]
+
+
+def post_entry(item: RawItem, verdict: Verdict | None, *, idx: RosterIndex) -> dict[str, Any]:
+    """What a relay shows before its card is written: the speaker triage names, the clip, the words of that
+    speaker's passages and `bound`, the most words a card of it could have (its longest such passage)."""
+    own = own_words(item.get("text") or "")
+    speaker = speaker_key((verdict or {}).get("person"), idx, own)
+    _, ps = passages(item.get("text") or "")
+    mine = [" ".join(p["paras"]) for p in ps if not p.get("label") or speaker_key(p["label"], idx, own) == speaker]
+    return {"speaker": speaker, "refs": clip_refs(item), "words": [word_run(p) for p in mine][:3],
+            "bound": max((words(p) for p in mine), default=0), "by": _relays(item),
+            "post": str(item.get("posted_at") or "")}
+
+
+def quote_body(caption: Any) -> str:
+    """The quote of a card's caption: between the byline and the source line."""
+    parts = str(caption or "").split("\n\n")
+    return "\n\n".join(parts[1:-1]) if len(parts) > 2 else str(caption or "")
+
+
+def source_of(caption: Any) -> str:
+    """A card's source line ("[@LevialorantBR, Dec 17]"), the caption's last line."""
+    last = str(caption or "").rstrip().rsplit("\n", 1)[-1].strip()
+    return last if last.startswith("[") and last.endswith("]") else ""
+
+
+def named(source: Any) -> bool:
+    """The source line names where the words are from (not "[Source, Dec 17]")."""
+    return bool(source) and not str(source).startswith("[Source,")
+
+
+def with_source(caption: str, source: str) -> str:
+    """The caption with another source line."""
+    return str(caption).rstrip().rsplit("\n\n", 1)[0] + "\n\n" + source if source_of(caption) else str(caption)
+
+
+def drop_hold(hold: Any, part: str) -> str:
+    return " ".join(str(hold or "").replace(part, " ").split())
+
+
+def card_entry(card: dict[str, Any], item: RawItem, *, idx: RosterIndex) -> dict[str, Any]:
+    """The same for a written card (build_card): the speaker it names, its passage's words, its length, gap and
+    source, and its byline and quote for the same-story check."""
+    _, ps = passages(item.get("text") or "")
+    k = int(card.get("passage") or 0)
+    passage = " ".join(ps[k - 1]["paras"]) if 1 <= k <= len(ps) else ""
+    return {"speaker": speaker_key(card.get("handle"), idx), "refs": clip_refs(item),
+            "words": [word_run(passage)] if passage else [], "n": int(card.get("words") or 0),
+            "gap": GAP_HOLD in str(card.get("hold") or ""), "src": str(card.get("source") or ""),
+            "by": _relays(item), "post": str(item.get("posted_at") or ""),
+            "title": str(card.get("byline") or "")[:140], "text": quote_body(card.get("caption"))[:240]}
+
+
+def _at(when: Any) -> datetime | None:
+    try:
+        d = datetime.fromisoformat(str(when or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def near(new: dict[str, Any], card: dict[str, Any]) -> bool:
+    """The same speaker, posted within JOIN_HOURS of the card's latest relay."""
+    a, b = _at(new.get("post")), _at(card.get("post"))
+    return (bool(new.get("speaker")) and new.get("speaker") == card.get("speaker") and a is not None and b is not None
+            and abs((a - b).total_seconds()) <= JOIN_HOURS * 3600)
+
+
+def same_clip(new: dict[str, Any], card: dict[str, Any], *, words_only: bool = False) -> str:
+    """Why a relay is the clip a card already has, or "" when nothing shows it: the same speaker within JOIN_HOURS,
+    and the same clip post or video, or SAME_WORDS words in a row of the same excerpt. words_only: before the card
+    is written the speaker is triage's guess, so only the words count (a clip can carry two speakers)."""
+    if not near(new, card):
+        return ""
+    shared = [] if words_only else [r for r in new.get("refs") or [] if r in set(card.get("refs") or [])]
+    if shared:
+        return "the same video" if shared[0].startswith("v:") else "the same clip post"
+    run = max((longest_run(a, b) for a in new.get("words") or [] for b in card.get("words") or []), default=0)
+    return f"the same words, {run} in a row" if run >= SAME_WORDS else ""
+
+
+def rank(entry: dict[str, Any]) -> tuple[bool, bool, int]:
+    """The quote rules' order: 35-80 words first (a shorter card is a fallback), then no gap in the words, then
+    the longer quote up to 80 words. The source is not in it: two relays of one clip share the one that names it."""
+    n = int(entry.get("n") or 0)
+    return n >= MIN_WORDS, not entry.get("gap"), min(n, MAX_WORDS)
+
+
+def better(new: dict[str, Any], card: dict[str, Any]) -> bool:
+    return rank(new) > rank(card)
+
+
+def may_beat(probe: dict[str, Any], card: dict[str, Any]) -> bool:
+    """Whether writing a relay's card could beat the clip's card: never when its longest passage is under SHORT_OK
+    words, nor when the card is 35-80 words with no gap and a source and the passage is no longer than its quote."""
+    bound = int(probe.get("bound") or 0)
+    if bound < SHORT_OK:
+        return False
+    whole, clean, n = rank(card)
+    return not (whole and clean and named(card.get("src")) and min(bound, MAX_WORDS) <= n)

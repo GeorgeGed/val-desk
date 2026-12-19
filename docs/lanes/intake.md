@@ -729,3 +729,65 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
       Berke's news card, now his quote card.
     - The two valohabercisi posts read differently between the runs because they shared a triage call with the
       new agent-buffs post: model variance, not the change.
+
+## Phase 8 (19 Dec): official markers, one card per clip, the X switch
+
+- **Official markers in other languages** (`news/_validate.py` `OFFICIAL_MARKERS`; triage and gate 13 use
+  `_OFFICIAL_RELAY`). A line that opens with "[X]" or "X:" for X in OFFICIAL, OFICIAL (Spanish, Portuguese),
+  OFFICIEL (French) or RESMİ (Turkish) marks a news account's relay of an official post: confirmed, so no
+  "reportedly" and no credit.
+  - Examples from 16 Dec: Smurfistcom's "🐴 RESMİ: Team Liquid, VCT 2027 kadrosunu duyurdu." (the phase-7 replay
+    wrote "Team Liquid have reportedly unveiled their roster") and nandoshowww's "🚨OFICIAL: AS 12 EQUIPES QUE VÃO
+    DISPUTAR O KICKOFF AMERICAS 2027".
+  - Turkish writes RESMİ, RESMI, Resmi or resmî. Python's case-insensitive match takes İ, I, i and ı as one letter
+    (JavaScript's would not). The circumflex and a decomposed dot (NFD) are spelled out. A word in a sentence
+    ("ilk resmi maçında", "C'est officiel", "OFICIALMENTE") is no marker.
+  - The 2,525 stored posts of 14-19 Dec held no other label form: news accounts post in English, Portuguese,
+    Turkish, Japanese, French and Spanish, and the 51 Japanese ones use no 【公式】 label.
+- **One card per clip** (`desk/relayquotes.py`; `news/relayquote.py` `same_clip`, `better`, `may_beat`). On 17 Dec
+  erafps relayed lukxo on canezerra at 22:32 UTC (15 words, "original clip from @LevialorantBR"). RocketBullets
+  relayed a longer excerpt of the same clip 42 minutes later, and the phase-7 replay made two cards of it.
+  - A relay joins the card of its clip: the same speaker (the roster handle) within 24 hours, and the same clip post
+    (`x:<id>`, quoted or linked) or video (`v:<media id>`, kept when X reshares it), or 8 words in a row that both
+    excerpts have. The two lukxo relays share 12: "I hate this guy. Congrats to the team that put him in".
+  - When nothing shows it but the speaker has a card that day, the desk's same-story check (`news/samestory.py`, one
+    haiku call over at most 5 of the speaker's cards) decides. Its prompt is not changed.
+  - The card keeps the excerpt the quote rules prefer: 35-80 words first, then no [unclear] gap, then the longer quote
+    up to 80 words. A tie keeps the card's own words. The text only changes while George has not touched the card,
+    and a card that can be posted never turns into a held one. A relay that names no source takes the clip's.
+  - Before the writer is asked: a relay whose longest passage cannot beat a card that is complete (35-80 words, no
+    gap, a source) joins it with no model call.
+  - `cache/quoterecent` lists the relayed-quote cards of the last 48 hours. After a deploy it is built again from the
+    drafts.
+  - Replay of the 11 quote posts of 16-18 Dec: main 5800f2b made 8 quote cards (2 held), lukxo's clip twice (#6 erafps,
+    15 words; #7 RocketBullets, 43 words). This branch makes 7: one lukxo card with RocketBullets' 43 words and
+    erafps, LevialorantBR and RocketBullets as sources. The other six are unchanged. Spend: $0.08 new on the before
+    run, $0 after (cached), and the join made no model call.
+- **The X switch** (George's token, 19 Dec). When the runbook was written it had already run: secret
+  `x-api-bearer-token` version 1 (16:05 UTC), the run account's grant on it, `X_BEARER_TOKEN` mounted from revision
+  00041-2fj (16:09), `newsCatchupUntil` 2026-12-20T16:10:00Z, and `cursors/x` `xapi:scheme` "tweet".
+  - The sequence, for a new token or a rebuild: read the state (`gcloud secrets versions list` and
+    `get-iam-policy` on the secret, the service's secret env); grant the run account
+    `roles/secretmanager.secretAccessor` on the secret (Phase 7 above); `bash scripts/deploy.sh` from the checkout
+    being shipped; the canary with the token on stdin; then the catch-up, its time computed when it is set:
+    `UNTIL="$(date -u -v+24H '+%Y-%m-%dT%H:%M:%SZ')"` and `board_post /board/settings {"newsCatchupUntil": "<UNTIL>"}`.
+    Check the X lane note on `/board/health`, new lane-x items and `spend/<day>.by.x`.
+  - To stop X at once: `{"xProvider": "twitterapi"}` (twitterapi.io answers 410, which nobody bills). `"auto"`
+    turns it back on.
+  - The first read cost about $4.40, between 16:10 and 16:28 UTC: up to 24 hours back for each handle, 591 posts
+    and 143 authors. After that it ran at about $0.15 an hour (16:28-16:42 UTC), all of it new posts in the news
+    sweeps; the clip lanes billed nothing new in that time.
+- **X's own answers as fixtures** (`tests/news/fixtures/xapi_live.json`): the canary's search page (VCT Pacific's
+  birthday photos and Karonvlrt's clip) and its `/2/users` answer, unedited.
+  - A test runs them through the fast sweep. The desk asks with the field names X took, and keeps the posts, the
+    photos, the video thumbnail, the author (151,723 followers) and the $0.02 bill exactly as the canary counted
+    them.
+  - The first sweep test takes its field names from that answer. VCT Pacific's user record in `xapi_news.json` is
+    now X's own.
+  - The rest is still built from the docs (replies, quotes, retweets, long posts, the clip lane, the fallback names,
+    errors), because the canary's two posts had none of those.
+  - X's own answers also carry `entities.mentions`, a `media_key` on each pic.x.com link and the
+    `x-rate-limit-limit`/`-remaining`/`-reset` headers. The desk reads none of them.
+  - Open: no real 429 has been seen yet. A 429 is read by its Retry-After header or the body's `retry_after`, which
+    come from the docs, not from `x-rate-limit-reset`. Without either it waits 1, 2 and 4 s, then stops the sweep
+    and keeps every watermark.
