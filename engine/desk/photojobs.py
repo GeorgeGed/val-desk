@@ -169,18 +169,26 @@ def excluded_ids(doc: dict) -> set[str]:
     return out
 
 
+def second_stand_in(c: dict, slot: dict | None) -> bool:
+    """Someone standing in for the card's subject beside another stand-in in the other image (news.photos lists a
+    pick's stand-ins as "crew"): one stand-in per card (19 Dec 2026, #533: LOUD's coaches Bati and Romanilly)."""
+    if not slot or str(c.get("card_type") or "") == "stage" or str(slot.get("cardType") or "") == "stage":
+        return False
+    crew = {str(x).strip().lower() for x in c.get("crew") or []}
+    return str(c.get("subject") or "").strip().lower() in crew and \
+        str(slot.get("subject") or "").strip().lower() in crew
+
+
 def same_shoot(c: dict, slot: dict | None) -> bool:
     """The same subject from the same shoot as the other image: not a second picture (photos lane). Nor is any
     photo of someone the post only names in passing (news.photos marks it "passing") beside that person
-    (George, 18 Dec 2026, #475: Kicks in both images), nor someone standing in for the card's subject beside
-    another stand-in (news.photos lists them as "crew"; 19 Dec 2026, #533: LOUD's coaches Bati and Romanilly)."""
+    (George, 18 Dec 2026, #475: Kicks in both images), nor a second stand-in (second_stand_in)."""
     if not slot or str(c.get("card_type") or "") == "stage" or str(slot.get("cardType") or "") == "stage":
         return False
     shoot, subject = str(c.get("shoot") or ""), str(c.get("subject") or "").strip().lower()
     if c.get("passing") and subject and subject == str(slot.get("subject") or "").strip().lower():
         return True
-    crew = {str(x).strip().lower() for x in c.get("crew") or []}
-    if subject in crew and str(slot.get("subject") or "").strip().lower() in crew:
+    if second_stand_in(c, slot):
         return True
     return bool(shoot) and shoot == str(slot.get("shoot") or "") and \
         subject == str(slot.get("subject") or "").strip().lower()

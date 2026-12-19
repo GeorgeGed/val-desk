@@ -50,7 +50,7 @@ from .drafts import (GENERIC_MARKET, desk_lane, find_stories, get_draft, get_ext
                      mutate_draft, new_draft, new_ids, put_draft, put_story, set_extras, source_entry)
 from .ops import Meter, key_lane_notes, new_id, record_errors, set_lanes
 from .photojobs import (assign, event_fallback, excluded_ids, lean_choice, log_gap, put_stand_ins, ready_slot,
-                        recent_uses, record_use, same_shoot, stand_ins)
+                        recent_uses, record_use, same_shoot, second_stand_in, stand_ins)
 from .photopick import PhotoLane, apply_fields, due_retries, frame_ids, retry_fields, upgrades
 from .settings import desk_config
 from .store import CURSORS, ERRORS, ITEMS, QUEUE, SOURCES, STORIES, TICKS, acquire_lock, release_lock
@@ -597,6 +597,8 @@ class Tick:
                 continue
             if performer and not stats_lane.own_photo(c):
                 continue                                    # a performer card is the player's own photo
+            if second_stand_in(c, other):
+                continue                                    # one stand-in per card: an event frame before a second
             cid = str(c.get("flickr_id") or c.get("key") or c.get("url") or "")
             if not cid or cid in skip or cid in seen:
                 continue
@@ -1527,6 +1529,11 @@ class Tick:
                 continue
             if isinstance(cur, dict) and cur.get("photoSetBy") == "george":
                 continue                                    # ROUND3 contract 2: George set it by hand
+            if force and slot_no == "1" and isinstance(pick.get("slot2"), dict) and isinstance(other, dict) and \
+                    other.get("photoSetBy") != "george" and str(other.get("src") or "") not in ("user", "quote"):
+                # Forced, the card is picked from scratch: image 1 goes with the image 2 the fresh pick puts in next,
+                # not the one it replaces (19 Dec 2026, #533: a stand-in left in image 2 put the arena in image 1).
+                other = pick["slot2"]
             want = pick.get("slot1" if slot_no == "1" or clip else "slot2")
             ok = (lambda c: isinstance(c, dict)) if force else (lambda c, cur=cur: upgrades(cur, c))
             first = [want] if isinstance(want, dict) else []
