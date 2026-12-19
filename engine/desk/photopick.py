@@ -33,12 +33,13 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
-from . import alternatives, bank, logos, lplogos
+from . import alternatives, bank, logos, lplogos, vlrlogos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
 
 AVOID_DAYS = 3                 # desk/feed.py: the board shows drafts of the last 3 days
+CLIPS_LANE = "clips"           # desk/clips.py LANE (clips imports this module)
 LP_CACHE_DAYS = lpphotos.CACHE_DAYS
 RETRY_AFTER = timedelta(minutes=6)  # Flickr's pause after a 429 is five minutes (news/photos.py)
 RETRY_MAX = 3                  # a draft's photos are picked again at most three times
@@ -234,6 +235,9 @@ class PhotoLane:
         self._lp: lpphotos.Liquipedia | None = None
         self._errors_seen = 0
         self._logo_teams = 0            # teams asked of Liquipedia for a logo card this tick (desk/lplogos.py)
+        self._vlr: vlrlogos.Client | None = None
+        self._vlr_teams = 0             # and of vlr.gg, the next fallback (desk/vlrlogos.py)
+        self._vlr_seen = 0
 
     # ── the visible desk ─────────────────────────────────────────────────────
     def visible(self) -> set[str]:
@@ -286,31 +290,49 @@ class PhotoLane:
             return None
         return {**got, "why": f"{logos.team_name(code, self.desk)}'s logo card: no Riot photo of the team itself"}
 
-    def team_logos(self, names: list[str], idx: Any = None, league: str = "") -> list[str]:
+    def team_logos(self, names: list[str], idx: Any = None, league: str = "", match: Any = "") -> list[str]:
         """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
         (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick). `league` is the
-        card's VCT league, so a page with the same name in another league's region is never taken for them."""
+        card's VCT league, so a page with the same name in another league's region is never taken for them.
+        Then, for the teams Liquipedia has none for, their vlr.gg logo by the team id the results lane stored
+        (desk/vlrlogos.py): at most vlrlogos.FETCH_TEAMS teams a tick. `match` is a result card's vlr.gg match."""
+        made: list[str] = []
         left = lplogos.FETCH_TEAMS - self._logo_teams
-        if left <= 0 or not names:
-            return []
-        try:
-            if self._lp is None:
-                self._lp = lpphotos.Liquipedia()
-            want = lplogos.missing(self.desk, names, idx)[:left]
-            if not want:
-                return []
-            self._logo_teams += len(want)
-            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
-        except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
-            return []
+        if left > 0 and names:
+            try:
+                want = lplogos.missing(self.desk, names, idx)[:left]
+                if want:
+                    if self._lp is None:
+                        self._lp = lpphotos.Liquipedia()
+                    self._logo_teams += len(want)
+                    made += lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
+            except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
+                pass
+        left = vlrlogos.FETCH_TEAMS - self._vlr_teams
+        if left > 0 and names:
+            try:
+                want = vlrlogos.missing(self.desk, names, idx)[:left]
+                if want:
+                    if self._vlr is None:
+                        self._vlr = vlrlogos.Client()
+                    self._vlr_teams += len(want)
+                    made += vlrlogos.ensure(self.desk, want, client=self._vlr, idx=idx, match=match, limit=left)
+            except Exception:  # noqa: BLE001
+                pass
+        return made
 
     def errors(self) -> list[dict]:
-        """Liquipedia failures not reported yet, as the tick's error rows."""
-        if self._lp is None:
-            return []
-        new = self._lp.errors[self._errors_seen:]
-        self._errors_seen = len(self._lp.errors)
-        return [{"source": "liquipedia", "error": e} for e in new]
+        """Liquipedia and vlr.gg failures not reported yet, as the tick's error rows."""
+        out: list[dict] = []
+        if self._lp is not None:
+            new = self._lp.errors[self._errors_seen:]
+            self._errors_seen = len(self._lp.errors)
+            out += [{"source": "liquipedia", "error": e} for e in new]
+        if self._vlr is not None:
+            new = self._vlr.errors[self._vlr_seen:]
+            self._vlr_seen = len(self._vlr.errors)
+            out += [{"source": "vlr", "error": e} for e in new]
+        return out
 
     # ── the call ─────────────────────────────────────────────────────────────
     def kwargs(self, fn: Callable[..., Any], doc: dict, copy: dict | None = None,
@@ -342,7 +364,8 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
-        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx))   # before the pick
+        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx),     # before the pick
+                        match=(doc.get("result") or {}).get("vlrId") if isinstance(doc.get("result"), dict) else "")
         kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
         if args.get("note"):
             # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
@@ -395,7 +418,12 @@ def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) ->
     out = dict(pick)
     cands = list(out.get("candidates") or [])
     plan = bool(args.get("note"))                       # a no-subject card: the plan's teams keep the arena
-    for slot_key, who in (("slot1", args.get("primary")), ("slot2", args.get("second") or args.get("primary"))):
+    second = args.get("second")
+    if second and str(doc.get("lane") or "") == CLIPS_LANE and ":" not in str(second):
+        # A clip's second subject is its team (desk/clips.py _subject_names): #472 "rinsat puts up a big round for
+        # Kryon Esports" has no roster subjects, and its team's banked card was read as a person's name (photos9).
+        second = f"team:{second}"
+    for slot_key, who in (("slot1", args.get("primary")), ("slot2", second or args.get("primary"))):
         c = out.get(slot_key)
         if isinstance(c, dict) and str(c.get("card_type") or "") != "stage":
             continue

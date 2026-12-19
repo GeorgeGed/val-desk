@@ -20,6 +20,8 @@ the pack's way: its current mark from Liquipedia, centred on a solid ground the 
   where        everywhere a pack card goes (desk/logos.py hands out "LP-<SLUG>" codes for banked teams): a results
                slot, a team story's own picture, a one-person story under the logo switch, image 2 beside a
                player's only photo, the stand-in while a photo downloads, and the board's photo picker.
+  then         a team Liquipedia has no logo for gets its vlr.gg one, by the team id the results lane stored
+               (desk/vlrlogos.py, photos9): the same card, banked here with src "vlr".
 """
 from __future__ import annotations
 
@@ -143,9 +145,12 @@ def choice(desk: Desk, code: Any) -> dict | None:
         return None
     name = str(row.get("team") or name_of(code))
     _names[code] = name
+    page = str(row.get("page") or "")
+    if row.get("src") != "vlr":                     # a vlr.gg card (desk/vlrlogos.py) keeps its team page's URL
+        page = f"https://liquipedia.net/valorant/{page.replace(' ', '_')}"
     return {"src": "logo", "key": f"logo:{code}", "subject": f"team:{name.lower()}", "title": f"{name} logo",
             "event": "", "card_type": "logo", "gcs_key": row["full"], "gcs_thumb": row["thumb"], "url": "",
-            "thumb": "", "page": f"https://liquipedia.net/valorant/{str(row.get('page') or '').replace(' ', '_')}"}
+            "thumb": "", "page": page}
 
 
 # ── which teams a card needs ──────────────────────────────────────────────────
