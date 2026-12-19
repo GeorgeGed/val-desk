@@ -29,8 +29,8 @@ def rebuilt(tmp_path: Path) -> Path:
     return out
 
 
-def test_only_g2_and_elevate_have_a_call():
-    assert news_roster.TEAM_FLAG_CALLS == {"G2": "🇺🇸", "ELV": "🇧🇷"}
+def test_only_georges_calls_are_set():
+    assert news_roster.TEAM_FLAG_CALLS == {"G2": "🇺🇸", "ELV": "🇧🇷", "FNC": "🇪🇺", "TL": "🇪🇺"}
     data = {r["code"]: r["flag"] for r in json.loads((DATA_DIR / "roster_teams.json").read_text("utf-8"))}
     assert data["ELV"] == "🇧🇷" and data["G2"] == "🇺🇸"
 

@@ -39,8 +39,9 @@ def _index(rows: list[dict[str, Any]], fields: list[str], list_field: str) -> tu
 # Liquipedia |location=, docs/lanes/roster2.md), so a rebuild of the roster from Liquipedia writes the org's flag back:
 # these are applied wherever the roster is read (build_roster_index, Desk.teams), so it can't undo them. G2 is 🇺🇸,
 # not the Berlin org's 🇩🇪 (9 Oct 2026: "use the united states logo for g2"). Elevate is 🇧🇷 as on vlr.gg and
-# RocketBullets, not the org's 🇺🇸 (18 Dec 2026). Ask George before adding a team.
-TEAM_FLAG_CALLS = {"G2": "🇺🇸", "ELV": "🇧🇷"}
+# RocketBullets, not the org's 🇺🇸 (18 Dec 2026). FNATIC and Team Liquid are 🇪🇺 as he posts them, not the orgs'
+# 🇬🇧 and 🇳🇱 (19 Dec 2026: "yes switch both to euro flags"). Ask George before adding a team.
+TEAM_FLAG_CALLS = {"G2": "🇺🇸", "ELV": "🇧🇷", "FNC": "🇪🇺", "TL": "🇪🇺"}
 
 
 def flag_calls(teams: list[dict[str, Any]]) -> list[dict[str, Any]]:
