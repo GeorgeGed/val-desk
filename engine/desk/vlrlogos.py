@@ -13,8 +13,8 @@ into the same card (lplogos.render: the mark centred on the ground it reads on, 
   how often    once per team: the card goes to the bucket (logo/vlr-<slug>-<v>-{full,thumb}.jpg) and its row to
                cache/lplogos beside the Liquipedia cards (src "vlr"), so desk/logos.py hands out its "LP-<SLUG>"
                code like theirs. Its page is looked at again after lplogos.KEEP_DAYS (a new logo replaces the card;
-               a Liquipedia page found meanwhile replaces it too). A team with no stored id or no logo is remembered
-               lplogos.MISS_DAYS. A failed request remembers nothing.
+               a Liquipedia page found meanwhile replaces it too). A team with no stored id, no logo or no team page
+               (vlr.gg's 404) is remembered lplogos.MISS_DAYS. Any other failed request remembers nothing.
   how politely the results lane's way (desk/vlr.py): its User-Agent, vlr.GAP_S between requests and before the first
                (the lane may just have asked), a page and an image for at most FETCH_TEAMS teams a tick.
 """
@@ -64,8 +64,10 @@ class Client:
         self.gap_s = gap_s
         self.timeout = timeout
         self._last: float | None = None
+        self.status = 0                  # the last answer's HTTP status (0: none)
 
     def _fetch(self, url: str, accept: str) -> Any:
+        self.status = 0
         if self.left <= 0 or (not self._injected and vlr.offline()):
             return None
         wait = self.gap_s if self._last is None else self.gap_s - (time.monotonic() - self._last)
@@ -75,7 +77,7 @@ class Client:
         self.calls += 1
         try:
             r = self._get(url, headers={"User-Agent": vlr.UA, "Accept": accept}, timeout=self.timeout)
-            status = int(getattr(r, "status_code", 0) or 0)
+            status = self.status = int(getattr(r, "status_code", 0) or 0)
         except requests.RequestException as exc:
             self.errors.append(f"{url}: {type(exc).__name__}")
             return None
@@ -255,7 +257,9 @@ def _one(desk: Desk, n: str, tid: str, why: str, client: Client) -> str | None:
         return lplogos.code_for_slug(twin)
     body = client.page(f"/team/{tid}")
     if body is None:
-        return None                                     # nothing remembered: asked again next time
+        if client.status == 404:                        # vlr.gg has no such team page: an answer, not a failure
+            _note(desk, n, vlr="no vlr.gg team page", vlrId=tid)
+        return None                                     # anything else: nothing remembered, asked again next time
     logo, page_name = parse_team(body)
     if not logo:
         _note(desk, n, vlr="no logo of its own on its vlr.gg page", vlrId=tid)

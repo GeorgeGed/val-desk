@@ -210,8 +210,8 @@ def test_no_post_image_on_a_results_or_stats_card(desk, clock, monkeypatch, fetc
 def test_no_post_image_on_a_card_that_states_a_score(desk, clock, fetched, faces, field, words):
     # Coordinator, 19 Dec 2026: "a wrong scoreline isn't" acceptable; losing #421's and #460's photos is.
     clock.t = NOW
-    fields = {"title": "LEONES reach the LCQ final", "photoSubject": "LEONES", "caption": "NEW 🚨: LEONES reach the LCQ final",
-              "subjects": [{"kind": "team", "name": "LEONES"}]}
+    fields = {"title": "LEONES reach the LCQ final", "photoSubject": "LEONES",
+              "caption": "NEW 🚨: LEONES reach the LCQ final", "subjects": [{"kind": "team", "name": "LEONES"}]}
     fields[field] = words
     doc = make_draft(desk, **fields)
     set_extras(desk, doc["id"], {"item": item("valesportsbr")})

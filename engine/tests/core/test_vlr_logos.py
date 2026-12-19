@@ -199,6 +199,13 @@ def test_a_failed_request_remembers_nothing(lcq):
     assert vlrlogos.missing(lcq, ["LEONES"]) == ["LEONES"]              # asked again next time
 
 
+def test_a_team_page_vlr_does_not_have_is_remembered_a_week(lcq):
+    liquipedia_says_no(lcq, "LEONES")
+    fake = FakeVlr(pages={})
+    assert vlrlogos.ensure(lcq, ["LEONES"], client=fake.client()) == []
+    assert lplogos.bank(lcq)["leones"]["vlr"] == "no vlr.gg team page" and vlrlogos.missing(lcq, ["LEONES"]) == []
+
+
 def test_one_card_a_team_whatever_name_the_card_uses(desk):
     stored(desk, "801738", ("Sharper Esports", "623", ""), ("Kryon Esports", "21594", "Kryon"))
     liquipedia_says_no(desk, "Kryon Esports", "Kryon")
