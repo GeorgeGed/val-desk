@@ -5,9 +5,11 @@ utilize those logos." A logo card is local bytes, so it can fill a slot the mome
 own picture on a team story, as image 2 when a player has only one good photo, as the stand-in while a Riot photo
 is still downloading, and as an option in the board's photo picker.
 
-engine/assets/logos/manifest.json maps each card to its roster_teams.json code (tools/import_logos.py). A team
-without a card has no logo: none is ever drawn. The bytes go to the bucket once per card version
-(logo/<CODE>-<hash>-{full,thumb}.jpg) so a draft slot can point at them like any other photo.
+engine/assets/logos/manifest.json maps each card to its roster_teams.json code (tools/import_logos.py). The bytes
+go to the bucket once per card version (logo/<CODE>-<hash>-{full,thumb}.jpg) so a draft slot can point at them like
+any other photo. A team the pack has no card for gets one made from its Liquipedia logo the pack's way
+(desk/lplogos.py, photos8): given a desk, code_of hands out its "LP-<SLUG>" code once it is banked, and every
+function here takes that code like a pack code.
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ from typing import Any
 
 from PIL import Image
 
+from . import lplogos
 from .context import Desk
 from .store import CACHE
 
@@ -58,16 +61,17 @@ def field_codes() -> list[str]:
     return list(manifest())
 
 
-def code_of(team: Any, idx: Any = None) -> str | None:
+def code_of(team: Any, idx: Any = None, desk: Desk | None = None) -> str | None:
     """The logo code for a team: a code, a name, a "team:<name>" subject or a {code, name} row. None when the team
-    has no card."""
+    has no card. With a desk, a team the pack lacks gets its banked Liquipedia card's "LP-<SLUG>" code."""
     from news.roster import find_team  # noqa: PLC0415 - news imports stay out of module load
+    names: list[str] = []
     if isinstance(team, dict):
         for k in ("code", "team_code"):
             c = str(team.get(k) or "").upper()
             if c in manifest():
                 return c
-        team = team.get("name") or ""
+        team = team.get("name") or team.get("code") or team.get("team_code") or ""
     text = str(team or "").strip()
     if text.lower().startswith("team:"):
         text = text[5:].strip()
@@ -75,6 +79,8 @@ def code_of(team: Any, idx: Any = None) -> str | None:
         return None
     if text.upper() in manifest():
         return text.upper()
+    if lplogos.is_code(text):
+        return text.upper() if lplogos.keys(desk, text) else None
     if idx is not None:
         try:
             row = find_team(text, idx)
@@ -83,20 +89,32 @@ def code_of(team: Any, idx: Any = None) -> str | None:
         code = str((row or {}).get("code") or "").upper()
         if code in manifest():
             return code
+        if row and row.get("name"):
+            names.append(str(row["name"]))
     low = text.lower()
     for code, row in manifest().items():
         if low in (str(row.get("name") or "").lower(), str(row.get("card") or "").lower()):
             return code
+    if desk is not None:
+        for name in [*names, text]:
+            got = lplogos.code_for(desk, name)
+            if got:
+                return got
     return None
 
 
-def team_name(code: str) -> str:
+def team_name(code: str, desk: Desk | None = None) -> str:
+    if lplogos.is_code(code):
+        return lplogos.name_of(code, desk)
     row = manifest().get(str(code or "").upper()) or {}
     return str(row.get("name") or code)
 
 
-def card_bytes(code: str, kind: str = "full") -> bytes | None:
-    """The card's JPEG: full (1000x1400) from the pack, thumb (360x504) made once per process."""
+def card_bytes(code: str, kind: str = "full", desk: Desk | None = None) -> bytes | None:
+    """The card's JPEG: full (1000x1400) from the pack, thumb (360x504) made once per process; a Liquipedia card's
+    from the bucket (it needs the desk)."""
+    if lplogos.is_code(code):
+        return lplogos.card_bytes(desk, code, kind)
     row = manifest().get(str(code or "").upper())
     if not row:
         return None
@@ -127,6 +145,8 @@ def _version(code: str) -> str:
 def keys(desk: Desk, code: str) -> dict | None:
     """{"full": key, "thumb": key} in the bucket for this card, put there on first use."""
     code = str(code or "").upper()
+    if lplogos.is_code(code):
+        return lplogos.keys(desk, code)
     if code not in manifest():
         return None
     v = _version(code)
@@ -151,6 +171,8 @@ def keys(desk: Desk, code: str) -> dict | None:
 def choice(desk: Desk, code: str) -> dict | None:
     """A photo choice for photojobs.ready_slot: the logo card with its bytes already in the bucket."""
     code = str(code or "").upper()
+    if lplogos.is_code(code):
+        return lplogos.choice(desk, code)
     k = keys(desk, code)
     if not k:
         return None
@@ -159,7 +181,7 @@ def choice(desk: Desk, code: str) -> dict | None:
             "event": "", "card_type": "logo", "gcs_key": k["full"], "gcs_thumb": k["thumb"], "url": "", "thumb": ""}
 
 
-def info(code: str) -> dict:
+def info(code: str, desk: Desk | None = None) -> dict:
     """photoInfo for a logo slot (ROUND3 contract 1)."""
-    name = team_name(code)
+    name = team_name(code, desk)
     return {"kind": "logo", "caption": "", "credit": f"Logo · {name}", "check": "logo", "subject": f"team:{name}"}

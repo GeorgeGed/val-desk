@@ -33,7 +33,7 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
-from . import bank, logos
+from . import alternatives, bank, logos, lplogos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
@@ -181,14 +181,20 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
     """A pick made again replaces only what stood in for Flickr while it was paused: an empty slot, the arena,
     a trophy lift from the moments table, or a Liquipedia photo (by a Riot photo only). An arena or event frame
     only ever fills an empty slot: every card ends with two photos (George, 14 Dec 2026; drafts 181 and 182
-    kept an empty image 2 through the re-pick because this refused every arena frame). A Riot photo George or
-    the first pick chose stays."""
+    kept an empty image 2 through the re-pick because this refused every arena frame). A logo card fills an
+    empty slot or takes an arena's or an event art's place, never a photo's. A Riot photo George or the first
+    pick chose stays."""
     if not isinstance(choice, dict):
         return False
     if isinstance(slot, dict) and slot.get("photoSetBy") == "george":
         return False                                # ROUND3 contract 2: George set this slot by hand
-    if str(choice.get("card_type") or "") in ("stage", "logo") or str(choice.get("src") or "") == "logo":
+    if str(choice.get("card_type") or "") == "stage":
         return empty_slot(slot)
+    if str(choice.get("card_type") or "") == "logo" or str(choice.get("src") or "") == "logo":
+        # George, 19 Dec 2026: "yes switch it to logo - the arena shots suck". The order in desk/alternatives.py
+        # puts the team's logo before the event's art, and both before an arena.
+        return empty_slot(slot) or str(slot.get("src") or "") in ("stock", "art") or \
+            str(slot.get("cardType") or "") == "stage"
     if empty_slot(slot):
         return True
     if str(slot.get("src") or "") == "logo":
@@ -197,6 +203,10 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
         return str(choice.get("src") or "flickr") == "flickr" and not choice.get("passing")
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True
+    if str(slot.get("src") or "") == "art":
+        # An event's own art is the last thing before an arena (desk/alternatives.py): a photo or an official
+        # post's own image found later takes its place (a logo card does too, above), a frame never does.
+        return str(choice.get("src") or "flickr") in ("flickr", "post") and not choice.get("passing")
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
         return True
     return str(slot.get("src") or "") == "liquipedia" and str(choice.get("src") or "flickr") == "flickr"
@@ -223,6 +233,7 @@ class PhotoLane:
         self._visible: set[str] | None = None
         self._lp: lpphotos.Liquipedia | None = None
         self._errors_seen = 0
+        self._logo_teams = 0            # teams asked of Liquipedia for a logo card this tick (desk/lplogos.py)
 
     # ── the visible desk ─────────────────────────────────────────────────────
     def visible(self) -> set[str]:
@@ -269,11 +280,29 @@ class PhotoLane:
     def logo_lookup(self, team: dict) -> dict | None:
         """The team's logo card for a team story with no Riot photo of its own: pick_photos puts it before anyone
         the post names in passing (George, 18 Dec 2026, #475). None when the pack has no card for the team."""
-        code = logos.code_of(team)
+        code = logos.code_of(team, desk=self.desk)
         got = logos.choice(self.desk, code) if code else None
         if not got:
             return None
-        return {**got, "why": f"{logos.team_name(code)}'s logo card: no Riot photo of the team itself"}
+        return {**got, "why": f"{logos.team_name(code, self.desk)}'s logo card: no Riot photo of the team itself"}
+
+    def team_logos(self, names: list[str], idx: Any = None, league: str = "") -> list[str]:
+        """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
+        (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick). `league` is the
+        card's VCT league, so a page with the same name in another league's region is never taken for them."""
+        left = lplogos.FETCH_TEAMS - self._logo_teams
+        if left <= 0 or not names:
+            return []
+        try:
+            if self._lp is None:
+                self._lp = lpphotos.Liquipedia()
+            want = lplogos.missing(self.desk, names, idx)[:left]
+            if not want:
+                return []
+            self._logo_teams += len(want)
+            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
+        except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
+            return []
 
     def errors(self) -> list[dict]:
         """Liquipedia failures not reported yet, as the tick's error rows."""
@@ -313,6 +342,7 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
+        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx))   # before the pick
         kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
         if args.get("note"):
             # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
@@ -324,35 +354,63 @@ class PhotoLane:
         pick = dict(pick or {})
         if args.get("note"):
             pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
+        # Before any arena or event frame (George, 19 Dec 2026: "the arena shots suck we need alternatives"):
+        # the person's own banked photo and the official post's own image, then the logo cards, then the event's
+        # own art (desk/alternatives.py). Each step that fails leaves the pick as it was.
+        try:
+            pick = alternatives.before_logos(self.desk, doc, pick, args, item, uses)
+        except Exception:  # noqa: BLE001 - the plain pick still stands
+            pass
         try:
             pick = logos_for_arenas(self.desk, doc, pick, args, idx)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from .photojobs import card_region  # noqa: PLC0415 - photojobs imports this module's neighbours
+            pick = alternatives.after_logos(self.desk, doc, pick, alternatives.art_texts(doc, copy, item),
+                                            card_region(doc, idx), self.now)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             pick = prefer_banked(self.desk, pick, self.uses)
-        except Exception:  # noqa: BLE001 - the plain pick still stands
+        except Exception:  # noqa: BLE001
             pass
         return pick, spend, errors
 
 
 # ── round 3: logo cards and the bank ──────────────────────────────────────────
+def _card_league(doc: dict, idx: Any) -> str:
+    """The card's VCT league for its Liquipedia lookups ("" when its teams and words name none)."""
+    from .photojobs import card_region  # noqa: PLC0415 - photojobs imports this module's neighbours
+    try:
+        return card_region(doc, idx)
+    except Exception:  # noqa: BLE001 - a lookup with no league still checks the page's name
+        return ""
+
+
 def logos_for_arenas(desk: Desk, doc: dict, pick: dict, args: dict, idx: Any) -> dict:
     """The team's logo card instead of a generic arena or event frame on a team story, and as image 2 when a
     player has only one good photo (George, 18 Dec 2026). A team without a card in the pack keeps the frame."""
-    from .photojobs import logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
+    from .photojobs import _own_image, logo_codes, option_key  # noqa: PLC0415 - photojobs imports this module's neighbours
     out = dict(pick)
     cands = list(out.get("candidates") or [])
+    plan = bool(args.get("note"))                       # a no-subject card: the plan's teams keep the arena
     for slot_key, who in (("slot1", args.get("primary")), ("slot2", args.get("second") or args.get("primary"))):
         c = out.get(slot_key)
         if isinstance(c, dict) and str(c.get("card_type") or "") != "stage":
             continue
         other = out.get("slot2" if slot_key == "slot1" else "slot1")
         taken = {option_key(other)}
-        for code in logo_codes(doc, who, idx):
+        headline = slot_key == "slot2" and _own_image(out.get("slot1"))    # never an opponent's logo alone
+        for code in logo_codes(doc, "" if plan else who, idx, desk, headline=headline):
             if f"logo:{code}" in taken:
                 continue
             got = logos.choice(desk, code)
             if got:
                 if isinstance(c, dict):
                     cands.insert(0, c)                      # the frame stays for New photo
-                out[slot_key] = {**got, "why": f"{logos.team_name(code)}'s logo card instead of an event frame"}
+                out[slot_key] = {**got, "why": f"{logos.team_name(code, desk)}'s logo card instead of an event "
+                                               f"frame"}
                 break
     out["candidates"] = cands
     return out
