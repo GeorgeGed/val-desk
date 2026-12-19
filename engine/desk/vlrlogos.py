@@ -17,6 +17,9 @@ into the same card (lplogos.render: the mark centred on the ground it reads on, 
                (vlr.gg's 404) is remembered lplogos.MISS_DAYS. Any other failed request remembers nothing.
   how politely the results lane's way (desk/vlr.py): its User-Agent, vlr.GAP_S between requests and before the first
                (the lane may just have asked), a page and an image for at most FETCH_TEAMS teams a tick.
+  Liquipedia out  a team Liquipedia gave no answer for this tick (paused after a refusal, refused, failed: photos11,
+               19 Dec 2026, when one 429 left #498 and #499 on arenas) is asked here too, vlr.gg being another host.
+               Its row says so (lpPending), so Liquipedia is asked again when it answers, and its answer wins.
 """
 from __future__ import annotations
 
@@ -173,12 +176,13 @@ def parse_team(body: str) -> tuple[str, str]:
 
 
 # ── which teams, and the bank ─────────────────────────────────────────────────
-def missing(desk: Desk, names: list[str], idx: Any = None) -> list[str]:
-    """The names Liquipedia has said no to (their lplogos row says why) with no fresh vlr.gg answer, and the vlr.gg
-    cards due another look, one per team, in order. A team Liquipedia was not asked about yet waits for it."""
+def missing(desk: Desk, names: list[str], idx: Any = None, waiting: dict[str, str] | None = None) -> list[str]:
+    """The names Liquipedia has said no to (their lplogos row says why) or gave no answer for (`waiting`, {slug: why}
+    for this tick; lpPending on a row from an earlier one) with no fresh vlr.gg answer, and the vlr.gg cards due
+    another look, one per team, in order. A team Liquipedia was not asked about yet, while it answers, waits for it."""
     from . import logos  # noqa: PLC0415 - logos reads lplogos
 
-    rows, now, out, seen = lplogos.bank(desk), desk.now(), [], set()
+    rows, now, out, seen, waiting = lplogos.bank(desk), desk.now(), [], set(), waiting or {}
     for n in names:
         s = lplogos.slug(n)
         if len(s) < 2 or s in seen:
@@ -190,26 +194,33 @@ def missing(desk: Desk, names: list[str], idx: Any = None) -> list[str]:
         except Exception:  # noqa: BLE001
             continue
         row = rows.get(s)
-        if not isinstance(row, dict) or row.get("same") or row.get("pack"):
+        if not isinstance(row, dict):
+            if s in waiting:
+                out.append(n)                               # Liquipedia is out: vlr.gg first
+            continue
+        if row.get("same") or row.get("pack"):
             continue
         age = lplogos._age_days(row.get("vlrAt"), now)
         if row.get("full"):
             if row.get("src") == "vlr" and age >= lplogos.KEEP_DAYS:
                 out.append(n)                               # the team may have a new logo
-        elif row.get("none") and age >= lplogos.MISS_DAYS:
+        elif (row.get("none") or row.get("lpPending") or s in waiting) and age >= lplogos.MISS_DAYS:
             out.append(n)
     return out
 
 
-def _note(desk: Desk, name: str, **fields: Any) -> None:
-    """vlr.gg's answer on the team's row, the rest of the row kept (Liquipedia's reason, a card it has)."""
+def _note(desk: Desk, name: str, pending: dict | None = None, **fields: Any) -> None:
+    """vlr.gg's answer on the team's row, the rest of the row kept (Liquipedia's reason, a card it has). A team
+    Liquipedia gave no answer for (`pending`: {"lpPending": why}) gets a row for it."""
     s, now = lplogos.slug(name), iso(desk.now())
 
     def fn(cur: dict | None) -> dict | None:
         doc = dict(cur or {})
         if not isinstance(doc.get(s), dict):
-            return None
-        doc[s] = {**doc[s], **fields, "vlrAt": now}
+            if not pending:
+                return None
+            doc[s] = {"team": name}
+        doc[s] = {**doc[s], **(pending or {}), **fields, "vlrAt": now}
         return doc
     try:
         desk.store.mutate(CACHE, lplogos.LP_DOC, fn)
@@ -218,51 +229,58 @@ def _note(desk: Desk, name: str, **fields: Any) -> None:
 
 
 def ensure(desk: Desk, names: list[str], client: Client | None = None, idx: Any = None, match: Any = "",
-           limit: int = FETCH_TEAMS) -> list[str]:
-    """Bank vlr.gg logo cards for up to `limit` of the named teams Liquipedia has none for: the codes made (or kept).
-    `match` is the card's vlr.gg match id when it is a result. Never raises."""
+           limit: int = FETCH_TEAMS, waiting: dict[str, str] | None = None) -> list[str]:
+    """Bank vlr.gg logo cards for up to `limit` of the named teams Liquipedia has none for, or gave no answer for
+    (`waiting`, {slug: why}): the codes made (or kept). `match` is the card's vlr.gg match id when it is a result.
+    Never raises: trouble lands in the client's errors."""
+    client = client if client is not None else Client()
     try:
-        want = missing(desk, names, idx)[:max(0, int(limit))]
+        want = missing(desk, names, idx, waiting)[:max(0, int(limit))]
         if not want:
             return []
         ids, why = team_ids(desk, want, idx, match)
-    except Exception:  # noqa: BLE001 - the arena still stands
+    except Exception as exc:  # noqa: BLE001 - the arena still stands
+        client.errors.append(f"vlr.gg logos: {type(exc).__name__}: {str(exc)[:120]}")
         return []
-    client = client if client is not None else Client()
     made: list[str] = []
     for n in want:
         try:
-            code = _one(desk, n, ids.get(n, ""), why.get(n, ""), client)
-        except Exception:  # noqa: BLE001 - one team's trouble is not the next one's
+            code = _one(desk, n, ids.get(n, ""), why.get(n, ""), client, (waiting or {}).get(lplogos.slug(n), ""))
+        except Exception as exc:  # noqa: BLE001 - one team's trouble is not the next one's
+            client.errors.append(f"vlr.gg logo for {n}: {type(exc).__name__}: {str(exc)[:120]}")
             code = None
         if code:
             made.append(code)
     return made
 
 
-def _one(desk: Desk, n: str, tid: str, why: str, client: Client) -> str | None:
+def _one(desk: Desk, n: str, tid: str, why: str, client: Client, waiting: str = "") -> str | None:
     s = lplogos.slug(n)
     rows = lplogos.bank(desk)
     row = rows.get(s) if isinstance(rows.get(s), dict) else {}
+    # Liquipedia has not answered for this team (`waiting` says why, or the row already does): the row says so, and
+    # lplogos.missing asks Liquipedia again, whose own answer replaces the card or confirms it.
+    said = bool(row.get("none") or row.get("lp") or row.get("checked"))
+    pend = {} if said else {"lpPending": str(row.get("lpPending") or waiting or "Liquipedia has not answered")}
     if not tid and row.get("src") == "vlr" and _ID.match(str(row.get("vlrId") or "")):
         tid = str(row["vlrId"])                         # its card's own id: the team's, however long since it played
     if not tid:
-        _note(desk, n, vlr=why or "no vlr.gg team id")
+        _note(desk, n, pend, vlr=why or "no vlr.gg team id")
         return None
     twin = next((k for k, r in rows.items() if k != s and isinstance(r, dict) and r.get("src") == "vlr"
                  and str(r.get("vlrId") or "") == tid and r.get("full")), "")
     if twin and not row.get("full"):                    # one card a team, whatever name the card uses
         lplogos._remember(desk, n, row={"src": "vlr", "vlrId": tid, "page": team_url(tid), "same": twin,
-                                        "vlrAt": iso(desk.now())})
+                                        "vlrAt": iso(desk.now()), **pend})
         return lplogos.code_for_slug(twin)
     body = client.page(f"/team/{tid}")
     if body is None:
         if client.status == 404:                        # vlr.gg has no such team page: an answer, not a failure
-            _note(desk, n, vlr="no vlr.gg team page", vlrId=tid)
+            _note(desk, n, pend, vlr="no vlr.gg team page", vlrId=tid)
         return None                                     # anything else: nothing remembered, asked again next time
     logo, page_name = parse_team(body)
     if not logo:
-        _note(desk, n, vlr="no logo of its own on its vlr.gg page", vlrId=tid)
+        _note(desk, n, pend, vlr="no logo of its own on its vlr.gg page", vlrId=tid)
         return None
     if row.get("full") and row.get("src") == "vlr" and str(row.get("url") or "") == logo:
         _note(desk, n, vlrName=page_name)               # the same logo: the card stands
@@ -282,5 +300,5 @@ def _one(desk: Desk, n: str, tid: str, why: str, client: Client) -> str | None:
     lplogos._remember(desk, n, row={"src": "vlr", "vlrId": tid, "vlrName": page_name, "page": team_url(tid),
                                     "file": logo.rsplit("/", 1)[-1], "url": logo, "variant": "",
                                     "ground": list(ground), "v": v, "vlrAt": iso(desk.now()),
-                                    "lp": str(row.get("none") or row.get("lp") or ""), **k})
+                                    "lp": str(row.get("none") or row.get("lp") or ""), **pend, **k})
     return lplogos.code_for_slug(s)

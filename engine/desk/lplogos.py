@@ -21,7 +21,10 @@ the pack's way: its current mark from Liquipedia, centred on a solid ground the 
                slot, a team story's own picture, a one-person story under the logo switch, image 2 beside a
                player's only photo, the stand-in while a photo downloads, and the board's photo picker.
   then         a team Liquipedia has no logo for gets its vlr.gg one, by the team id the results lane stored
-               (desk/vlrlogos.py, photos9): the same card, banked here with src "vlr".
+               (desk/vlrlogos.py, photos9): the same card, banked here with src "vlr". So does a team Liquipedia gave
+               no answer for (photos11: paused after a 429, refused or failed; Cloud Run's address is refused often):
+               its row carries lpPending, the reason, and is due here at once, so Liquipedia's own answer, when it
+               comes, replaces the card or confirms it, as the KEEP_DAYS re-look does.
 """
 from __future__ import annotations
 
@@ -203,7 +206,8 @@ def card_teams(doc: dict, idx: Any = None) -> list[str]:
 
 
 def missing(desk: Desk, names: list[str], idx: Any = None) -> list[str]:
-    """The names with no card in George's pack and no fresh row in the bank, one per team, in order."""
+    """The names with no card in George's pack and no fresh row in the bank, one per team, in order. A row
+    Liquipedia has not answered for yet (lpPending: a vlr.gg card or answer made while it was out) is never fresh."""
     from . import logos  # noqa: PLC0415 - logos reads this module
 
     rows, now, out, seen = bank(desk), desk.now(), [], set()
@@ -218,7 +222,7 @@ def missing(desk: Desk, names: list[str], idx: Any = None) -> list[str]:
         except Exception:  # noqa: BLE001
             continue
         row = rows.get(s)
-        if isinstance(row, dict):
+        if isinstance(row, dict) and not row.get("lpPending"):
             age = _age_days(row.get("at"), now)
             have = bool(row.get("full")) or bool(row.get("same") or row.get("pack")) and bool(_resolve(desk, s))
             if have and age < KEEP_DAYS or not have and not (row.get("same") or row.get("pack")) and \
@@ -507,7 +511,12 @@ def ensure(desk: Desk, names: list[str], client: Any = None, idx: Any = None, li
     return made
 
 
+VLR_FIELDS = ("vlr", "vlrId", "vlrAt", "vlrName")      # vlr.gg's own answer on a row (desk/vlrlogos.py)
+
+
 def _remember(desk: Desk, name: str, row: dict | None = None, none: str = "", page: str = "") -> None:
+    """A team's row: `row` as given (a card, or an alias), else Liquipedia's `none`, its reason for no card. Liquipedia's
+    answer clears lpPending; vlr.gg's card or alias, or its own answer, stays beside it."""
     s, now = slug(name), iso(desk.now())
 
     def fn(cur: dict | None) -> dict:
@@ -515,10 +524,13 @@ def _remember(desk: Desk, name: str, row: dict | None = None, none: str = "", pa
         old = doc.get(s) if isinstance(doc.get(s), dict) else {}
         if row:
             doc[s] = {**row, "team": name, "at": now}
-        elif old.get("full"):
-            doc[s] = {**old, "at": now, "checked": none}    # a logo it had stays until a better answer
+        elif old.get("full") or old.get("src") == "vlr" and old.get("same"):
+            kept = {k: v for k, v in old.items() if k != "lpPending"}
+            doc[s] = {**kept, "at": now, "checked": none,     # a logo it had stays until a better answer
+                      **({"lp": none} if old.get("src") == "vlr" else {})}
         else:
-            doc[s] = {"team": name, "none": none, "page": page, "at": now}
+            doc[s] = {**{k: old[k] for k in VLR_FIELDS if k in old}, "team": name, "none": none, "page": page,
+                      "at": now}
         return doc
     try:
         desk.store.mutate(CACHE, LP_DOC, fn)
