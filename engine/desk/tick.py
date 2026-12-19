@@ -609,8 +609,10 @@ class Tick:
                 continue
             seen.add(cid)
             pool.append(c)
-        # Never the other image's subject from the same shoot while anything else is left.
-        pool.sort(key=lambda c: same_shoot(c, other))
+        # Never the other image's subject from the same shoot while anything else is left, and an arena or event
+        # frame last (photos10): a clip's image 2 is the pick's first image, the player's, which is a frame when
+        # only the team's logo card passed (#472, Kryon Esports).
+        pool.sort(key=lambda c: (alternatives.is_frame(c), same_shoot(c, other)))
         if str(doc.get("lane") or "") == results_lane.LANE and per_slot and (not pool or alternatives.is_frame(pool[0])):
             # A result slot's side shows its logo card, then the event's own art, before an arena, as the card's
             # first pick does (results.two_photos; photos8, George 19 Dec 2026). lane.pick does this for the rest.

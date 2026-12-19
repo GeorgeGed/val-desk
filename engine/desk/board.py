@@ -471,17 +471,23 @@ def upload_photo(desk: Desk, draft_id: int, slot: str, body: Any) -> dict:
 
 
 def new_photo(desk: Desk, draft_id: int, slot: str) -> dict:
+    """The next stored candidate, else a fresh look by the tick (Tick.do_newphoto). While the tick can look (a
+    subject and a Flickr key), a stored arena or event frame is passed over: older cards' lists are mostly
+    arenas, stored before the logo cards (pack, Liquipedia, vlr.gg), posts and event art came first (photos8-9),
+    and the fresh look tries those before it settles for a frame (coordinator, 19 Dec 2026: New photo on #498's
+    Kryon slot put up another arena)."""
     doc = _need(desk, draft_id)
-    nxt = next_candidate(desk, doc, slot)
+    who = (doc.get("slotSubjects") or {}).get(slot) or (doc.get("secondSubject") if slot == "2" else "") \
+        or doc.get("photoSubject") or ""
+    look = bool(who) and bool(desk.key("FLICKR_KEY"))
+    nxt = next_candidate(desk, doc, slot, frames=not look)
     if nxt:
         new = assign(desk, draft_id, slot, nxt)
         record_use(desk, nxt, "story second" if slot == "2" else "story", doc.get("subjects") or [], desk.now(),
                    draft=draft_id)
         waiting = bool(slot_wants(((new or {}).get("photos") or {}).get(slot)))
         return {"ok": True, "pending": waiting}
-    who = (doc.get("slotSubjects") or {}).get(slot) or (doc.get("secondSubject") if slot == "2" else "") \
-        or doc.get("photoSubject") or ""
-    if not who or not desk.key("FLICKR_KEY"):
+    if not look:
         msg = f"No unused photos of {who} left." if who else "No unused photos left."
         mutate_draft(desk, draft_id, lambda d: {**d, "imgMsg": msg})
         raise BoardError(msg + " Pick one in Change image.")
