@@ -113,8 +113,35 @@ def test_different_teams_and_regions_still_split():
     v = {"kind": "SIGNING", "subjects": [{"kind": "person", "name": "baha"}, {"kind": "team", "name": "Fire Flux"}]}
     assert splits.focus_of(v, people=["dRKY"]) == {"kind": "SIGNING", "team": "Fire Flux", "people": ["baha", "dRKY"]}
     assert splits.focus_of(v) == {"kind": "SIGNING", "person": "baha", "team": "Fire Flux"}
+    # One card per other team, whatever the kinds: Rob Moore's words and a report about Sentinels are one card.
+    assert [(c["team"], c["people"]) for c in splits.group(
+        [other(kind="STATEMENT", person="Rob Moore", team="Sentinels"), other(kind="REPORT", team="Sentinels")],
+        kind="SIGNING", person="Boaster", team="FNATIC")[0]] == [("Sentinels", ["Rob Moore"])]
     assert [splits.direction(k) for k in ("SIGNING", "EXTENSION", "BENCH", "NEGOTIATION", "REPORT")] == [
         "in", "stay", "out", "", ""]
+
+
+def test_every_story_about_the_post_s_own_team_is_its_one_card():
+    """Not only roster moves: the lineup a qualification post lists (19 Dec, #538-#543), a team's players inducted
+    into a hall of fame together (16 Dec, #354-#357), a team's coach's words (17 Dec, #461-#462) and a stand-in's
+    story at the team the post is about (18 Dec, #531) each made a card per person. They join the post's story."""
+    lineup = [other(kind="REPORT", person=p, team="Gaming", region="china", action=f"qualified for VCT China as {p}")
+              for p in ("Juicy", "Yanggg", "5CM", "koalanoob", "S1Mon")]
+    assert splits.group(lineup, kind="REPORT", person=None, team="Gaming") == (
+        [], ["Juicy", "Yanggg", "5CM", "koalanoob", "S1Mon"])
+    inducted = [other(kind="REPORT", person=p, team="Nongshim RedForce") for p in ("Francis", "Ivy", "UdoTan")]
+    assert splits.group(inducted, kind="REPORT", person=None, team="Nongshim RedForce") == (
+        [], ["Francis", "Ivy", "UdoTan"])
+    same = lambda a, b: {a, b} <= {"SEN", "Sentinels"} or a == b                # noqa: E731 - the desk's same_org
+    assert splits.group([other(kind="STATEMENT", person="marteen", team="SEN")], kind="STATEMENT", person="valyn",
+                        team="Sentinels", same=same) == ([], ["marteen"])
+    assert splits.group([other(kind="STANDIN", person="Saadhak", team="YFP")], kind="REPORT", person="flyuh",
+                        team="YFP") == ([], ["Saadhak"])
+    # A person with no team named is the post's team's, whatever the kind; with no team at all, a card of its own.
+    assert splits.group([other(kind="STATEMENT", person="x1", team=None)], kind="REPORT", person=None,
+                        team="YFP") == ([], ["x1"])
+    assert [c["people"] for c in splits.group([other(kind="STATEMENT", person="x1", team=None)], kind="REPORT",
+                                              person=None, team=None)[0]] == [["x1"]]
 
 
 def test_child_items_and_verdicts():
@@ -160,3 +187,12 @@ def test_the_same_story_check_asks_haiku_once_and_trusts_only_a_listed_card(monk
     focused = dict(post, focus={"kind": "SIGNING", "person": "xavi8k", "team": "RRQ"})
     assert samestory.post_payload(focused, v)["focus"] == {"kind": "SIGNING", "person": "xavi8k", "team": "RRQ"}
     assert json.dumps(samestory.TOOL["input_schema"])
+
+
+def test_the_writer_is_told_what_a_card_s_people_are():
+    """One team's roster moves keep PEOPLE_NOTE; a lineup, inductees or a player a GM talks about is the post's one
+    story (news/draft.py STORY_PEOPLE_NOTE), never "one team's moves"."""
+    from news import draft
+    assert draft.people_note({"kind": "REPORT"}) == draft.people_note({"kind": "STATEMENT"}) == draft.STORY_PEOPLE_NOTE
+    assert draft.people_note({"kind": "SIGNING"}) == draft.people_note({"kind": "COACH_CHANGE"}) == draft.PEOPLE_NOTE
+    assert draft.people_note(None) == draft.STORY_PEOPLE_NOTE and "one team's moves" not in draft.STORY_PEOPLE_NOTE
