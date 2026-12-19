@@ -111,10 +111,12 @@ def test_fast_sweep_reads_the_x_api_in_the_desks_own_shape(monkeypatch):
     assert rrq["url"] == "https://x.com/teamrrqofficial/status/2133879976688853040"
     assert rrq["posted_at"] == "2026-12-18T11:00:06.000Z" and rrq["lang"] == "en"
     cn = by["x:2133717912989102187"]
+    article = "https://lionesports.com/article/qpert-is-set-to-join-weibo-gaming-as-assistant-coach"
+    ari = NEWS["quoted_lookup"]["data"][1]["text"].replace("https://t.co/iHz5qd7e2l", article)
     assert cn["quoted"] == {"author": "ariiii", "url": "https://x.com/ariiii/status/2133573481497506212",
-                            "text": NEWS["quoted_lookup"]["data"][1]["text"], "at": "2026-12-17T14:42:12.000Z"}
-    assert "\n\nQuoting @ariiii on 2026-12-17 (https://x.com/ariiii/status/2133573481497506212): [SOURCES] qpert" \
-        in cn["text"]
+                            "text": ari, "at": "2026-12-17T14:42:12.000Z"}      # its link written out (phase 9)
+    assert cn["text"].startswith("This guy? https://twitter.com/ariiii/status/2133573481497506212\n\nQuoting @ariiii "
+                                 "on 2026-12-17 (https://x.com/ariiii/status/2133573481497506212): [SOURCES] qpert")
     era = by["x:2133721410388607009"]
     assert era["quoted"]["author"] == "RocketBullets"
     assert era["media"] == ["https://pbs.twimg.com/media/HZx5nIVXwAAgtpJ.jpg?name=large",
@@ -157,7 +159,10 @@ def test_x_s_own_answers_come_through_the_sweep_as_the_canary_read_them(monkeypa
     bday, clip = by["x:2134317850534044015"], by["x:2134289559144038832"]
     assert bday["author"] == "vctpacific" and bday["url"] == "https://x.com/vctpacific/status/2134317850534044015"
     assert bday["posted_at"] == "2026-12-19T16:00:03.000Z" and bday["lang"] == "en"
-    assert bday["text"] == search["body"]["data"][0]["text"]                  # X's own t.co link stays in the text
+    assert bday["text"] == ("Pacific’s resident dancer gets a birthday shoutout 🕺 Happy birthday, "
+                            "@Akame_o3!")                                      # the photos' link X adds is out
+    assert search["body"]["data"][0]["text"].endswith("@Akame_o3! https://t.co/N7JxFL1x3c")
+    assert clip["text"] == "@Karonvlrt took on the entire site by himself 😮\u200d💨"     # and the video's
     assert bday["media"] == ["https://pbs.twimg.com/media/HZ6DmL2aEAAuELc.jpg?name=large",
                              "https://pbs.twimg.com/media/HZ6DmvAaUAEe4_M.jpg?name=large"]
     assert clip["media"] == ["https://pbs.twimg.com/amplify_video_thumb/2134289151336034305/img/KW9ohbK4NsNXLa9w.jpg"]
@@ -409,7 +414,8 @@ def test_account_posts_leave_out_replies_and_retweets_in_the_query(monkeypatch):
     posts, spend, errors = x.account_posts(KEY, "@PolymarketVAL", hours=30, now=NOW)
     p = rec.calls[0]["params"]
     assert p["query"] == "from:PolymarketVAL -is:reply -is:retweet" and p["max_results"] == 20
-    assert p["start_time"] == "2026-12-17T09:30:00Z" and p["tweet.fields"] == "attachments,created_at,public_metrics"
+    assert p["start_time"] == "2026-12-17T09:30:00Z"
+    assert p["tweet.fields"] == "attachments,created_at,entities,public_metrics"      # his posts' links (phase 9)
     assert [(q["id"], q["media"], q["views"]) for q in posts] == [("2133950011112223334", "video", 18230),
                                                                   ("2133921112223334445", "none", 40110)]
     assert errors == [] and spend == [{"purpose": "x", "usd": 0.01, "n": 1}]

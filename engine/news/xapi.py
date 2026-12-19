@@ -87,6 +87,11 @@ _REWRITES = ((re.compile(r"(?<![\w-])filter:nativeretweets\b"), "is:retweet"),
 _HAS_RT_WORD = re.compile(r"(?<![\w:])-?is:retweet\b")
 _RT_TEXT = re.compile(r"^RT @([A-Za-z0-9_]{1,15}):")
 _STATUS_URL = re.compile(r"^https?://(?:x|twitter)\.com/([A-Za-z0-9_]{1,15})/status/(\d+)(/(?:video|photo)/\d+)?")
+_TCO = re.compile(r"https?://t\.co/[A-Za-z0-9]+")
+_TCO_IN_TEXT = re.compile(r"([ \t]*)(https?://t\.co/[A-Za-z0-9]+)")
+_PIC_LINK = re.compile(r"^(?:https?://)?pic\.(?:x|twitter)\.com/", re.I)
+_MEDIA_URL = re.compile(r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/[A-Za-z0-9_]{1,15}/status/\d+"
+                        r"/(?:photo|video)/\d+")
 _HANDLE = re.compile(r"[A-Za-z0-9_]{1,15}")
 _FROM = re.compile(r"(?<![\w-])from:([A-Za-z0-9_]{1,15})\b")
 
@@ -280,12 +285,14 @@ def translate(query: Any, query_type: Any, now_s: int) -> tuple[str, dict[str, A
 
 def fields(scheme: dict[str, Any], purpose: str = "full", nested: bool = False) -> dict[str, str]:
     """The field and expansion parameters of one read. purpose: "full" (news and clips), "account" (an account's
-    own posts: times, counts, media), "counts" (clip views). nested: also the posts the read posts point at."""
+    own posts: times, counts, media, links), "counts" (clip views). nested: also the posts the read posts point at.
+    A field costs nothing: X bills each post and user an answer returns, whatever fields it carries (the canary of
+    19 Dec asked for entities and the rest and was billed $0.005 a post and $0.010 a user)."""
     if purpose == "counts":
         return {scheme["fields"]: "public_metrics"}
-    if purpose == "account":
-        return {scheme["fields"]: "attachments,created_at,public_metrics", "expansions": "attachments.media_keys",
-                "media.fields": MEDIA_FIELDS}
+    if purpose == "account":                 # entities: the links in George's posts written out (phase 9)
+        return {scheme["fields"]: "attachments,created_at,entities,public_metrics",
+                "expansions": "attachments.media_keys", "media.fields": MEDIA_FIELDS}
     out = {scheme["fields"]: ",".join(POST_FIELDS + tuple(scheme["extra"])),
            "expansions": scheme["expand"] + ("," + scheme["nested"] if nested and scheme["nested"] else ""),
            "media.fields": MEDIA_FIELDS}
@@ -467,6 +474,48 @@ def _handle(p: dict[str, Any], author: str = "") -> str:
     return str(who.get("username") or p.get("username") or author or "")
 
 
+def _media_link(u: dict[str, Any]) -> bool:
+    """A link X adds for photos or a video, the post's own or another post's it shows again: it carries a
+    media_key, reads pic.x.com, or points at .../photo/N or .../video/N."""
+    return bool(u.get("media_key") or _PIC_LINK.match(str(u.get("display_url") or ""))
+                or _MEDIA_URL.match(str(u.get("expanded_url") or "")))
+
+
+def expand_links(text: str, *entities: Any) -> str:
+    """The post's words with each t.co link written out as the address X gives for it (entities.urls expanded_url),
+    in place, and the links X adds for photos and videos taken out: the media come with the post (intake phase 9).
+    entities: the entities objects whose urls cover the text (a long post's note first, then the post's own). A t.co
+    link X gives no address for stays as it is, and so does a post with no words but its photos' link (its quote
+    still reads as a quote: "\\n\\nQuoting @..." follows the post's own words)."""
+    swap: dict[str, str] = {}
+    for ents in entities:
+        for u in (ents.get("urls") if isinstance(ents, dict) else None) or []:
+            short = str(u.get("url") or "") if isinstance(u, dict) else ""
+            if short in swap or not _TCO.fullmatch(short):
+                continue
+            if _media_link(u):
+                swap[short] = ""
+            elif u.get("expanded_url"):
+                swap[short] = str(u["expanded_url"])
+    if not swap:
+        return text
+    dropped = []
+
+    def one(m: re.Match[str]) -> str:
+        new = swap.get(m.group(2))
+        if new is None:
+            return m.group(0)
+        if not new:
+            dropped.append(m.group(2))
+            return ""
+        return m.group(1) + new
+
+    out = _TCO_IN_TEXT.sub(one, text)
+    if not dropped:
+        return out
+    return out.strip() or text
+
+
 def _legacy(p: dict[str, Any], media: dict[str, dict[str, Any]], refs: dict[str, dict[str, Any]], depth: int = 0,
             author: str = "") -> dict[str, Any]:
     """One X API post as twitterapi.io gave it: author.userName, createdAt, isReply, counts, extendedEntities.media,
@@ -475,7 +524,9 @@ def _legacy(p: dict[str, Any], media: dict[str, dict[str, Any]], refs: dict[str,
     handle = _handle(p, author)
     who = NAMES.get(p.get("author_id")) or {}
     note = p.get("note_post") or p.get("note_tweet")
-    text = html.unescape(str((note.get("text") if isinstance(note, dict) else "") or p.get("text") or ""))
+    long = str((note.get("text") if isinstance(note, dict) else "") or "")
+    text = expand_links(html.unescape(long or str(p.get("text") or "")),
+                        note.get("entities") if long and isinstance(note, dict) else None, p.get("entities"))
     kinds = dict(_refs(p))
     pm = p.get("public_metrics") if isinstance(p.get("public_metrics"), dict) else {}
     src = _source_of(p)
