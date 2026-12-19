@@ -402,3 +402,25 @@ def test_new_photo_on_a_result_slot_looks_only_at_that_slots_own_side(desk, cloc
     t.idx, t._uses = None, []
     t.do_newphoto({"draftId": doc["id"], "slot": "2"})
     assert [x["name"] for x in seen["subjects"]] == ["Serial", "CGN Esports"] and seen["primary"] == "Serial"
+
+
+def test_new_photo_on_a_result_slot_takes_its_sides_logo_before_the_art(desk, clock, monkeypatch):
+    # #500 "LEONES take the series 2-0 against Elevate": Elevate's slot gets ELV from George's pack, as the first
+    # pick would have (results.two_photos), and the event's art only when the other image already shows that logo.
+    from desk.tick import Tick
+    clock.t = NOW
+    subjects = [{"kind": "team", "name": "LEONES"}, {"kind": "team", "name": "Elevate", "team_code": "ELV"}]
+    monkeypatch.setattr(ph, "pick_photos", lambda api_key, **kw: ({"slot1": dict(ARENA), "slot2": None,
+                                                                    "candidates": []}, [], []))
+    for other, want in ((None, "logo:ELV"), ({"src": "logo", "cardType": "logo", "key": "logo:ELV",
+                                              "has": {"full": True}, "keys": {"full": "logo/ELV.jpg"}},
+                                             "art:VCT27-AMER-LCQ")):
+        doc = make_draft(desk, lane="results", title="LEONES take the series 2-0 against Elevate",
+                         photoSubject="LEONES", secondSubject="Elevate", slotSubjects={"1": "LEONES", "2": "Elevate"},
+                         subjects=subjects, photos={"1": other} if other else {},
+                         result={"winner": "LEONES", "loser": "Elevate",
+                                 "event": "VCT 2027: America Kickoff - Last Chance Qualifier"})
+        t = Tick(desk, NOW)
+        t.idx, t._uses = None, []
+        t.do_newphoto({"draftId": doc["id"], "slot": "2"})
+        assert get_draft(desk, doc["id"])["photos"]["2"]["key"] == want

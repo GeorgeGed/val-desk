@@ -610,15 +610,19 @@ class Tick:
             pool.append(c)
         # Never the other image's subject from the same shoot while anything else is left.
         pool.sort(key=lambda c: same_shoot(c, other))
-        if per_slot and not performer and (not pool or alternatives.is_frame(pool[0])):
-            # The event's own art before an arena (photos8, George 19 Dec 2026): lane.pick does this for the rest.
+        if str(doc.get("lane") or "") == results_lane.LANE and per_slot and (not pool or alternatives.is_frame(pool[0])):
+            # A result slot's side shows its logo card, then the event's own art, before an arena, as the card's
+            # first pick does (results.two_photos; photos8, George 19 Dec 2026). lane.pick does this for the rest.
             try:
-                art = alternatives.for_empty_slot(self.desk, doc, slot, self.idx, phase="after",
-                                                  region=card_region(doc, self.idx))
+                stand = results_lane.team_logo(self, results_lane.side_subjects(doc, slot),
+                                               str((other or {}).get("key") or ""))
+                if not stand or str(stand.get("key") or "") in skip:
+                    stand = alternatives.for_empty_slot(self.desk, doc, slot, self.idx, phase="after",
+                                                        region=card_region(doc, self.idx))
             except Exception:  # noqa: BLE001 - the frame still fills the slot
-                art = None
-            if art and str(art.get("key") or "") not in skip:
-                pool.insert(0, art)
+                stand = None
+            if stand and str(stand.get("key") or "") not in skip:
+                pool.insert(0, stand)
         if pool:
             assign(self.desk, doc["id"], slot, pool[0])
             rest = [lean_choice(c) for c in pool[1:41]]
