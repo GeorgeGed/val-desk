@@ -57,3 +57,32 @@ def test_the_event_gate_reads_the_handle_too():
     # check_event's own gate, for a team whose account the desk's official accounts do not list
     assert team_named(NOVA_523, "Nova Esports", {})
     assert not team_named(NOVA_523.replace("@NovaEsportsTeam", "@NovaEsportsFans"), "Nova Esports", {})
+
+
+G2_287 = "🥈 @sato_pequeno termina como vice-campeão do Red Bull Home Ground 2026 com a @G2VALORANT https://t.co/x"
+
+
+def test_an_account_the_desk_gives_the_team_names_it():
+    """Draft 287 (THESPIKEBR): "com a @G2VALORANT". check_event took the handle from the desk's own accounts table
+    (official_accounts), but resolve's roster gate did not read the table and held it as "team G2 Esports is not
+    named in the post". A handle with the team's short name ("G2" + VALORANT) can't be told from one that only
+    shares a word (@NovaGG) by spelling, so the table decides."""
+    idx = build_roster_index([{"handle": "sato", "flag": "🇧🇷", "flag_verified": True, "team_code": "G2"}],
+                             [{"code": "G2", "name": "G2 Esports", "aliases": ["G2"], "flag": "🇺🇸"},
+                              *[dict(t) for t in TEAMS]])
+    ev = {"is_news": True, "kind": "REPORT", "team": "G2 Esports", "person": "sato", "action": "runner-up",
+          "certainty": "reported", "evidence_quote": "vice-campeão"}
+    table = {"g2valorant": {"kind": "team", "team": "G2", "person": None, "names": ["G2", "G2 Esports"]},
+             "novagg": {"kind": "person", "team": "NOVA", "person": "someone", "names": []}}
+
+    def run(body, accounts):
+        return resolve(dict(ev), body=body, idx=idx, certainty="reported", tier=None, lane="x",
+                       source_key="x:THESPIKEBR", author="THESPIKEBR", speaker_team=None, credited=[],
+                       background_names=[], official_accounts=accounts)["reason"]
+
+    assert run(G2_287, None) == "team G2 Esports is not named in the post"          # as before, with no table
+    assert run(G2_287, table) is None
+    nova = {**ev, "team": "Nova Esports", "person": None}
+    assert resolve(nova, body="Congrats @NovaGG", idx=idx, certainty="reported", tier=None, lane="x",
+                   source_key="x:a", author="a", speaker_team=None, credited=[], background_names=[],
+                   official_accounts=table)["reason"] == "team Nova Esports is not named in the post"   # a person's account

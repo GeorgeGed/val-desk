@@ -101,7 +101,8 @@ def attribution_for(*, certainty: str, tier: str | None, credited: list[str], la
 def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: str, tier: str | None,
             lane: str | None, source_key: str | None, author: str | None, speaker_team: str | None,
             credited: list[str], background_names: list[str],
-            style: str = ATTRIBUTION_STYLE, aggregators: Iterable[str] | None = None) -> dict[str, Any]:
+            style: str = ATTRIBUTION_STYLE, aggregators: Iterable[str] | None = None,
+            official_accounts: dict[str, dict] | None = None) -> dict[str, Any]:
     ev = dict(ev_in or {})
     out: dict[str, Any] = {"outcome": "continue", "reason": None, "event": ev, "names_with_flags": [],
                            "extra_names_with_flags": [], "opener": "", "attribution_line": "",
@@ -137,11 +138,15 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
             if not t.get("flag"):
                 return gate("hold", f"team {t.get('name')} has no flag in roster_teams")
             # its own X handle names it too: the roster's name, alone or with a common word around it
-            # (@NovaEsportsTeam, draft 523), or an alias alone (an alias with a word around it may be someone else)
+            # (@NovaEsportsTeam, draft 523), or an alias alone (an alias with a word around it may be someone else),
+            # or an account the desk's own table gives this team, as check_event reads it (@G2VALORANT, draft 287)
             handles = post_handles(body)
+            own = [(official_accounts or {}).get(h.lower()) or {} for h in handles]
             mentioned = (any(n and has_word(body, n, norm_flags) for n in [t.get("name"), t.get("code"), *(t.get("aliases") or [])])
                          or any(handle_names(h, t.get("name")) for h in handles)
-                         or any(handle_names(h, a, affixes=False) for h in handles for a in t.get("aliases") or [] if a))
+                         or any(handle_names(h, a, affixes=False) for h in handles for a in t.get("aliases") or [] if a)
+                         or any(a.get("kind") == "team" and str(a.get("team") or "").upper() == str(t.get("code") or "").upper()
+                                for a in own if t.get("code")))
             speakers_team = bool(speaker_team) and norm_flags(speaker_team) == norm_flags(t.get("code"))
             if not mentioned and not speakers_team:
                 return gate("reject", f"team {t.get('name')} is not named in the post")

@@ -251,7 +251,8 @@ def gate_event(ev: dict[str, Any], item: RawItem, *, idx: RosterIndex, cfg: Desk
     if not hold:
         res = resolve(ev2, body=text, idx=idx, certainty=certainty, tier=tier, lane=lane, source_key=source_key,
                       author=author, speaker_team=speaker_team, credited=credited,
-                      background_names=chk.get("background_names") or [], aggregators=aggregators)
+                      background_names=chk.get("background_names") or [], aggregators=aggregators,
+                      official_accounts=cfg.get("official_accounts") or None)
         if res["outcome"] != "continue":
             hold = res["reason"]
         else:
