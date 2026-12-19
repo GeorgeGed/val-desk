@@ -326,6 +326,15 @@ def display_team(name: Any) -> str:
     return TEAM_DISPLAY.get(n, n)
 
 
+def possessive(name: Any, flag: Any = "") -> str:
+    """A name's possessive as George writes it, the flag after the apostrophe: "Neon's 🇦🇷", "Jinggg's 🇸🇬 All
+    Gamers", "Derke's 🇫🇮 team" (11 of his posts to 1), and a bare apostrophe after a final s: "Sentinels' 🇺🇸 new
+    team", "100 Thieves' current roster", "Riot Games' record" (every one of his, never "Sentinels's")."""
+    n, f = str(name or "").strip(), str(flag or "").strip()
+    mark = "'" if n[-1:] in ("s", "S") else "'s"
+    return f"{n}{mark} {f}" if f else f"{n}{mark}"
+
+
 def display_names(names: Iterable[str] | None) -> list[str]:
     """names_with_flags as George writes them: "Team Liquid 🇳🇱" -> "Liquid 🇳🇱"; people and other teams as given."""
     out: list[str] = []

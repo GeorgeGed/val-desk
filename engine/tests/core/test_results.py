@@ -167,9 +167,9 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
     t, note, pages = tick(rdesk)
     drafts = lane_drafts(rdesk)
     assert [d["caption"] for d in drafts] == [                      # newest first, three a tick
-        "NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸",
+        "NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸",
         "NEW 🚨: FNATIC 🇬🇧 take the series 2-0 against LOUD 🇧🇷",
-        "NEW 🚨: G2 Esports 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵",   # a best-of-one is its map
+        "NEW 🚨: G2 🇺🇸 take Haven 13-4 against ZETA DIVISION 🇯🇵",   # a best-of-one is its map
     ]
     # the 2nd card to come (round 3, contract 7): the SEA Qualifier final, Xipto 3-0 Sharper, both in the 2027 Kickoff field
     assert "3 new cards" in note and "2 finished, card to come" in note
@@ -179,6 +179,9 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
     assert sf["sources"] == [{"who": "vlr.gg", "lane": "vlr", "url": SEN_G2, "aggregator": False}]
     assert sf["cards"]["1"] == {"kicker": "RED BULL HOME GROUND", "subject": "G2 ESPORTS", "verdict": "TAKE THE SERIES 2-1"}
     assert sf["cards"]["2"] is None
+    # George's "G2" is the copy's only: the result, the subjects and the card keep the roster's "G2 Esports"
+    assert sf["title"] == "G2 take the series 2-1 against Sentinels" and sf["result"]["winner"] == "G2 Esports"
+    assert [s["name"] for s in sf["subjects"] if s["kind"] == "team"] == ["G2 Esports", "Sentinels"]
     # the winners' face first, from their own squad; the losers' second (keiko is new to Sentinels)
     assert sf["slotSubjects"] == {"1": "leaf", "2": "johnqt"}
     assert sf["photos"]["1"]["subject"] == "leaf" and sf["photos"]["2"]["subject"] == "johnqt"
@@ -189,7 +192,7 @@ def test_first_pass_catches_up_on_the_last_day_with_series_cards(rdesk):
                                        "verdict": "TAKE HAVEN 13-4"}
     _, note2, _ = tick(rdesk)
     after = lane_drafts(rdesk)
-    assert len(after) == 4 and after[3]["caption"] == "NEW 🚨: LOUD 🇧🇷 take Summit 13-9 against ENVY 🇺🇸"
+    assert len(after) == 4 and after[3]["caption"] == "NEW 🚨: LOUD 🇧🇷 take Summit 13-9 against Envy 🇺🇸"
     _, note3, p3 = tick(rdesk)
     assert len(lane_drafts(rdesk)) == 4 and "0 new cards" in note3
     assert not any(vlr.match_id_of(u) for u in p3.asked)          # nothing left to read
@@ -210,8 +213,8 @@ def test_a_series_seen_live_gets_a_card_per_map_then_the_deciding_map(rdesk, mon
     monkeypatch.setattr(vlr, "parse_match", lambda html, mid, url: copy.deepcopy(state["doc"]))
     tick(rdesk)
     caps = [d["caption"] for d in lane_drafts(rdesk)]
-    assert caps == ["NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 Esports 🇺🇸",
-                    "NEW 🚨: G2 Esports 🇺🇸 take Summit 13-7 against Sentinels 🇺🇸"]
+    assert caps == ["NEW 🚨: Sentinels 🇺🇸 take Bind 13-10 against G2 🇺🇸",
+                    "NEW 🚨: G2 🇺🇸 take Summit 13-7 against Sentinels 🇺🇸"]
     cards = [d["cards"]["1"] for d in lane_drafts(rdesk)]
     assert cards[0] == {"kicker": "MAP 1", "subject": "SENTINELS", "verdict": "TAKE BIND 13-10"}
     # nothing new while the list's map count stands still and the page was read moments ago
@@ -223,7 +226,7 @@ def test_a_series_seen_live_gets_a_card_per_map_then_the_deciding_map(rdesk, mon
     state["rows"], state["doc"] = [], final
     tick(rdesk)
     caps = [d["caption"] for d in lane_drafts(rdesk)]
-    assert caps[-1] == "NEW 🚨: G2 Esports 🇺🇸 take Lotus 13-3 against Sentinels 🇺🇸\n\nG2 Esports take the series 2-1"
+    assert caps[-1] == "NEW 🚨: G2 🇺🇸 take Lotus 13-3 against Sentinels 🇺🇸\n\nG2 take the series 2-1"
     assert len(caps) == 3
     tick(rdesk)
     assert len(lane_drafts(rdesk)) == 3
@@ -234,7 +237,7 @@ def test_the_grand_final_card(rdesk):
     doc = {**final, "stage": "Main Event: Grand Final", "teams": [{**t, "cc": "us"} for t in final["teams"]]}
     idx, _ = rdesk.roster_index()
     assert results.series_copy(doc, idx) == \
-        "NEW 🚨: G2 Esports 🇺🇸 win Red Bull Home Ground 🏆\n\nG2 Esports take the grand final 2-1 against Sentinels 🇺🇸"
+        "NEW 🚨: G2 🇺🇸 win Red Bull Home Ground 🏆\n\nG2 take the grand final 2-1 against Sentinels 🇺🇸"
     assert results.series_card(doc, idx) == {"kicker": "RED BULL HOME GROUND", "subject": "G2 ESPORTS",
                                              "verdict": "WIN THE GRAND FINAL 2-1"}
 
@@ -304,10 +307,10 @@ def test_the_board_queue_posts_a_result_and_a_bad_game(rdesk, clock):
     assert [q["url"] for q in got["queue"]] == [SEN_G2, SEN_G2]
     tick(rdesk)
     res = lane_drafts(rdesk)
-    assert [d["caption"] for d in res] == ["NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"]
+    assert [d["caption"] for d in res] == ["NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"]
     bad = lane_drafts(rdesk, "stats")
     assert [d["caption"] for d in bad] == \
-        ["NEW 🚨: OXY 🇺🇸 finished on a 0.59 rating as Sentinels 🇺🇸 fell 1-2 to G2 Esports 🇺🇸"]
+        ["NEW 🚨: OXY 🇺🇸 finished on a 0.59 rating as Sentinels 🇺🇸 fell 1-2 to G2 🇺🇸"]
     assert bad[0]["cards"]["1"] == {"kicker": "RED BULL HOME GROUND", "subject": "OXY", "verdict": "RATING 0.59"}
     got = board.get(rdesk, "/board/results")
     assert got["queue"] == [] and [r["id"] for r in got["recent"]] == [res[0]["id"]]
@@ -347,7 +350,7 @@ def test_a_failed_write_gives_the_card_back_for_the_next_tick(rdesk, monkeypatch
         return real(t, doc, **kw)
 
     monkeypatch.setattr(results, "make_draft", flaky)
-    sf2 = "NEW 🚨: G2 Esports 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"
+    sf2 = "NEW 🚨: G2 🇺🇸 take the series 2-1 against Sentinels 🇺🇸"
     t, _, _ = tick(rdesk)
     assert any("firestore blinked" in e["error"] for e in t.errors)
     assert sf2 not in [d["caption"] for d in lane_drafts(rdesk)]

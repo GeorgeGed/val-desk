@@ -52,7 +52,7 @@ def test_a_rebuilt_roster_cannot_undo_the_calls(tmp_path):
     assert results.series_copy(doc, idx).endswith("against Elevate 🇧🇷")
     assert results.team_flag("Elevate", "us", idx) == "🇧🇷" and results.team_flag("G2 Esports", "de", idx) == "🇺🇸"
     # birthdays read the team rows themselves
-    assert birthdays.copy_line("someone", "🇧🇷", 21, teams["ELV"]) == "🎂 Elevate 🇧🇷's someone 🇧🇷 turns 21 today"
+    assert birthdays.copy_line("someone", "🇧🇷", 21, teams["ELV"]) == "🎂 Elevate's 🇧🇷 someone 🇧🇷 turns 21 today"
 
 
 def test_the_calls_never_change_the_rows_given():

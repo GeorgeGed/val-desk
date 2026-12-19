@@ -8,7 +8,7 @@ Ported from the n8n desk's VAL 30 (valbot-n8n code/matches.js, Brain: match-resu
      PAGES_PER_TICK, never with under MIN_LEFT_S of the tick left);
   3. a card for each map as it ends while the series is live, and one for the series when it ends (the
      deciding map and the series are one card, as VAL 30 wrote it: "... take Lotus 13-3 against Sentinels" then
-     "G2 Esports take the series 2-1");
+     "G2 take the series 2-1", each team by George's name for it (said(): G2, Liquid, Aurora; 19 Dec 2026);
   4. Liquipedia, through the relay, checks a finished series when it can (desk/liquipedia.py): a
      contradiction holds the card with both scores; silence, or no key, ships it on vlr.gg alone.
 
@@ -40,6 +40,7 @@ from typing import Any, Callable
 
 from news import field as news_field
 from news import photos as news_photos
+from news.copycheck import display_team
 from news.prefilter import gc_name
 from news.roster import find_person, find_team, is_partner, team_codes
 
@@ -103,6 +104,13 @@ def team_flag(name: str, cc: str, idx: Any) -> str:
 
 def with_flag(name: str, flag: str) -> str:
     return f"{name} {flag}" if flag else name
+
+
+def said(side: dict) -> str:
+    """A series side as George writes it in a post: his name for the team (news/copycheck.py TEAM_DISPLAY: "G2 🇺🇸",
+    "Liquid", "Aurora", "Envy") with the roster's flag. Only the copy: cards, photos, subjects, holds and matching
+    keep the roster's name ("G2 Esports")."""
+    return with_flag(display_team(side["name"]), side["flag"])
 
 
 def player_flag(handle: str, cc: str, idx: Any, team: Any = "") -> tuple[str, str]:
@@ -244,10 +252,10 @@ def _side(doc: dict, k: int, idx: Any) -> dict:
 def map_copy(doc: dict, m: dict, idx: Any, *, deciding: bool) -> str:
     w, l = _side(doc, m["winner"], idx), _side(doc, 1 - m["winner"], idx)
     high, low = max(m["scores"]), min(m["scores"])
-    first = f"NEW 🚨: {with_flag(w['name'], w['flag'])} take {m['map']} {high}-{low} against {with_flag(l['name'], l['flag'])}"
+    first = f"NEW 🚨: {said(w)} take {m['map']} {high}-{low} against {said(l)}"
     if deciding and int(doc.get("bo") or 0) > 1 and doc.get("series"):
         s = doc["series"]
-        return first + f"\n\n{w['name']} take the series {max(s)}-{min(s)}"
+        return first + f"\n\n{display_team(w['name'])} take the series {max(s)}-{min(s)}"
     return first
 
 
@@ -257,9 +265,9 @@ def series_copy(doc: dict, idx: Any) -> str:
     s = doc.get("series") or [0, 0]
     if GRAND_FINAL.search(str(doc.get("stage") or "")):
         ev = short_event(doc.get("event") or "")
-        return (f"NEW 🚨: {with_flag(w['name'], w['flag'])} win {ev} 🏆\n\n"
-                f"{w['name']} take the grand final {max(s)}-{min(s)} against {with_flag(l['name'], l['flag'])}")
-    return f"NEW 🚨: {with_flag(w['name'], w['flag'])} take the series {max(s)}-{min(s)} against {with_flag(l['name'], l['flag'])}"
+        return (f"NEW 🚨: {said(w)} win {ev} 🏆\n\n"
+                f"{display_team(w['name'])} take the grand final {max(s)}-{min(s)} against {said(l)}")
+    return f"NEW 🚨: {said(w)} take the series {max(s)}-{min(s)} against {said(l)}"
 
 
 def map_card(doc: dict, m: dict, idx: Any) -> dict:
@@ -857,8 +865,7 @@ def _stinker(t: Any, doc: dict, nick: str, budget: dict) -> list[int]:
     mine, theirs = s[p["team"]], s[1 - p["team"]]
     verb = "fell" if mine < theirs else "won"
     caption = (f"NEW 🚨: {with_flag(p['name'], flag)} finished on a {p['rating']:.2f} rating as "
-               f"{with_flag(me['name'], me['flag'])} {verb} {mine}-{theirs} "
-               f"{'to' if verb == 'fell' else 'against'} {with_flag(them['name'], them['flag'])}")
+               f"{said(me)} {verb} {mine}-{theirs} {'to' if verb == 'fell' else 'against'} {said(them)}")
     card = {"kicker": short_event(doc.get("event") or "").upper(), "subject": p["name"].upper(),
             "verdict": f"RATING {p['rating']:.2f}"}
     problem = copy_problem(caption, {p["name"]: flag, me["name"]: me["flag"], them["name"]: them["flag"]})
