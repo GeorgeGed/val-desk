@@ -9,7 +9,7 @@ Returns a plain dict instead of an n8n item:
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Iterable
 
 from ._text import has_word, norm_flags
 from .roster import SECOND_SIDE, find_person, find_team, split_team_tag, stand_in_team, written_flag
@@ -57,11 +57,41 @@ def with_opener(caption: str, opener: str = "NEW 🚨:") -> str:
     return opener + " " + text[m.end():]
 
 
+# Accounts that relay what teams, Riot and reporters announced: George posts their news without their credit
+# (19 Dec 2026, his @PolymarketVAL posts against the drafts he copied: RocketBullets kept 1 of 18, VCTTracker,
+# VALO2ASIA, VCTatualizado and 20shwn 0 of 19; where they named the reporter, he credited the reporter). The
+# setting trustedAggregators adds to these.
+RELAY_ACCOUNTS = ("RocketBullets", "VCTTracker", "VALO2ASIA", "VCTatualizado", "20shwn")
+
+
+def is_relay(handle: Any, aggregators: Iterable[str] | None = None) -> bool:
+    """The account relays other people's news (RELAY_ACCOUNTS or the setting trustedAggregators)."""
+    h = str(handle or "").strip().lstrip("@").lower()
+    return bool(h) and h in {str(a).strip().lstrip("@").lower() for a in (*RELAY_ACCOUNTS, *(aggregators or ()))}
+
+
 def attribution_for(*, certainty: str, tier: str | None, credited: list[str], lane: str | None,
-                    source_key: str | None, author: str | None, style: str = ATTRIBUTION_STYLE) -> str:
+                    source_key: str | None, author: str | None, style: str = ATTRIBUTION_STYLE,
+                    kind: str | None = None, is_leak: bool = False,
+                    aggregators: Iterable[str] | None = None) -> str:
+    """The credit line the tweet ends with, or "" for none.
+
+    With `kind` given, George's own rules from his posts (19 Dec 2026) apply on top:
+      - confirmed news is stated as fact and carries no credit (he dropped it 18 times of 18), except what
+        someone said on the record (STATEMENT), where the interview or stream is credited;
+      - Riot's own game news (GAME_UPDATE that is not a leak) carries none (dropped 6 of 7); a leak keeps its leaker;
+      - a relay account is never the source: its credit goes, and the reporter it names is credited instead."""
     credited = [c for c in credited or [] if c]
     if certainty != "reported" and (tier == "official" or not tier):
         return ""
+    if kind is not None:
+        if kind == "GAME_UPDATE" and not is_leak:
+            return ""
+        if certainty == "confirmed" and kind != "STATEMENT":
+            return ""
+        credited = [c for c in credited if not is_relay(c, aggregators)]
+        if not credited and is_relay(author, aggregators):
+            return ""
     if credited:
         return "[" + (" & " if len(credited) == 2 else ", ").join(credited) + "]"
     if lane and lane != "x":
@@ -75,7 +105,7 @@ def attribution_for(*, certainty: str, tier: str | None, credited: list[str], la
 def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: str, tier: str | None,
             lane: str | None, source_key: str | None, author: str | None, speaker_team: str | None,
             credited: list[str], background_names: list[str],
-            style: str = ATTRIBUTION_STYLE) -> dict[str, Any]:
+            style: str = ATTRIBUTION_STYLE, aggregators: Iterable[str] | None = None) -> dict[str, Any]:
     ev = dict(ev_in or {})
     out: dict[str, Any] = {"outcome": "continue", "reason": None, "event": ev, "names_with_flags": [],
                            "extra_names_with_flags": [], "opener": "", "attribution_line": "",
@@ -219,5 +249,7 @@ def resolve(ev_in: dict[str, Any], *, body: str, idx: RosterIndex, certainty: st
 
     out["opener"] = opener_for(str(ev.get("kind") or ""), certainty, bool(ev.get("is_leak")))
     out["attribution_line"] = attribution_for(certainty=certainty, tier=tier, credited=credited, lane=lane,
-                                              source_key=source_key, author=author, style=style)
+                                              source_key=source_key, author=author, style=style,
+                                              kind=str(ev.get("kind") or ""), is_leak=bool(ev.get("is_leak")),
+                                              aggregators=aggregators)
     return out

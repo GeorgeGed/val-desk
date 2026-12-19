@@ -37,6 +37,8 @@ EVIDENCE = "Please welcome Mike “pho” Panza as RRQ VALORANT's new Assistant 
 LIVE_COPY = ("SOURCES 🚨: Rex Regum Qeon 🇮🇩 have reportedly appointed pho 🇺🇸 as their new assistant coach for 2027.\n\n"
              "He is reportedly one of four changes at the Indonesian side.\n\n[@teamrrqofficial]")
 FIXED_COPY = "NEW 🚨: Rex Regum Qeon 🇮🇩 have appointed pho 🇺🇸 as their new assistant coach for 2027.\n\n[@teamrrqofficial]"
+# George posts a confirmed story as fact, with no credit line and no full stop on the headline (19 Dec 2026).
+HOUSE_COPY = "NEW 🚨: Rex Regum Qeon 🇮🇩 have appointed pho 🇺🇸 as their new assistant coach for 2027"
 
 
 def recs() -> list[dict]:
@@ -149,9 +151,10 @@ def test_the_live_redraw_comes_back_new_and_confirmed(monkeypatch, seed_idx):
     assert told["event"]["certainty"] == "confirmed" and told["opener"] == "NEW 🚨:"
     assert "confirmed story is worded as reported" in told["problems"]
     assert copy["hold_reason"] == "", copy["checks"]
-    assert copy["caption"] == FIXED_COPY and "reportedly" not in copy["caption"]
+    assert copy["caption"] == HOUSE_COPY and "reportedly" not in copy["caption"]
+    assert "credit line [@teamrrqofficial] removed" in copy["checks"]
     assert copy["certainty"] == "confirmed" and copy["label"] == "OFFICIAL"
-    assert copy["source_reply"] == "[@teamrrqofficial]"
+    assert copy["source_reply"] == ""
 
 
 # ── two people with one name (14 Dec replay: "Autumn 🇰🇷 ... arrived from GE") ──

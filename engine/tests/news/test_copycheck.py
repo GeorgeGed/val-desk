@@ -53,7 +53,7 @@ def test_unverified_flags_and_unknown_teams_hold(n8n_idx):
 
 def test_good_copy_passes(n8n_idx):
     c = ready(n8n_idx, "FNATIC: " + VEQAJ_POST, VEQAJ_EVENT)
-    assert copy(c, GOOD) == (GOOD, [], [])
+    assert copy(c, GOOD) == (GOOD[:-1], [], [])          # George's headlines carry no full stop (19 Dec 2026)
     assert check_card("OFFICIAL", "VEQAJ", "MOVES TO INACTIVE ROSTER", certainty="confirmed", kind="INACTIVE",
                       expected_subject="Veqaj") == []
 
@@ -124,7 +124,7 @@ def test_a_retired_opener_is_swapped_for_new_and_noted(n8n_idx):
     """Round 2, contract 1: "NEW 🚨:" for every card, "LEAK 🚨:" for a datamined leak, nothing else."""
     ev = {**VEQAJ_EVENT, "kind": "DEPARTURE", "certainty": "reported", "evidence_quote": "FNATIC decided to not continue with Veqaj"}
     c = ready(n8n_idx, "[LEAK] FNATIC decided to not continue with Veqaj", ev, "trusted_report", "valohabercisi")
-    body = "FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷.\n\n[@valohabercisi]"
+    body = "FNATIC 🇪🇺 are reportedly set to part ways with Veqaj 🇫🇷\n\n[@valohabercisi]"
     for old in ("SOURCES 🚨:", "BREAKING 🚨:", "REPORT 🚨:"):
         fixed, notes, problems = copy(c, f"{old} {body}")
         assert fixed == f"NEW 🚨: {body}" and problems == []

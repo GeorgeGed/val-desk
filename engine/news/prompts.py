@@ -161,6 +161,36 @@ DESK_EDITS: dict[str, list[tuple[str, str]]] = {
          '- Start with the exact opener given in the input `opener` field: "NEW 🚨:" for every story, '
          '"LEAK 🚨:" only for a datamined game leak. Never open with SOURCES, REPORT, BREAKING, OFFICIAL or '
          'any other word, whatever the source post opens with.'),
+        # George's own wording (19 Dec 2026), from his last month of @PolymarketVAL posts against the drafts he
+        # copied: he cut a two-sentence first paragraph into a one-sentence headline 44 times of 45, dropped the
+        # headline's full stop 34 times, cut "reportedly says" to "said" every time, turned rosters into lists.
+        ('- Two or three short sentences. State the event plainly, then, when `background` is given, add that '
+         'context in your own words: how they joined, what happened to the roster, when a contract ends, who else '
+         'is involved. A tweet that is only the headline is too thin.',
+         '- The first line is the headline: one short sentence that states the event, with no full stop at the end. '
+         'Then, when `background` is given, one or two short lines that add that context in your own words: how '
+         'they joined, what happened to the roster, when a contract ends, who else is involved. Every line is one '
+         'sentence, with a blank line between lines. With background, a tweet that is only the headline is too '
+         'thin. Keep every line short: say each fact once, in as few words as it needs.'),
+        ('("The tryout is reported by the source." is exactly the sentence not to write).',
+         '("The tryout is reported by the source." is exactly the sentence not to write). Never add a line that '
+         'only restates the headline or describes the news instead of adding a fact ("That gives the team a squad '
+         'of six players.", "It is presented as a fresh look for a new era.").\n'
+         '- Write money and big counts short: $96M, $1.2B, 2.5M accounts, 10.2M peak viewers. Kickoff is one '
+         'word (never Kick-off).'),
+        ('- Reported events must read as reported: use "reportedly" or "according to reports". Confirmed events '
+         'state it as fact.',
+         '- Reported events must read as reported: say "reportedly" once, in the headline, or "is set to" or "is '
+         'expected to" when the post says so. Never hedge the same report a second time, and never open a line '
+         'with "According to reports". Confirmed events state it as fact. What someone said on the record (an '
+         'interview, a stream, a podcast, their own post) is a fact about what they said: write "says" or "said", '
+         'never "reportedly says".'),
+        ('- Mention each name once.',
+         '- Mention each name once in the sentences.\n'
+         '- When the post gives a whole lineup (four or more players), list it after the sentences: one name per '
+         'line, each with its flag exactly as given, with no bullets, no numbers and no blank lines between the '
+         'names. The list may repeat a name the headline gives. Coaches go in a second block after a blank line, '
+         'each with their role, for example "bonkar 🇸🇪 Head Coach".'),
     ],
 }
 
@@ -605,6 +635,7 @@ DRAFT_BRIDGE = """# How the two parts fit together in this call
 - A pro player's or staff member's own post saying what is wrong with how Riot, a league or an event organiser treats players (prize money or pay after costs, travel, hotels, bootcamps, visas, schedules, servers, conditions) is a REPORT about that person (person = the speaker, action = what they say is wrong, naming the event or Riot), never interview_without_event or question_or_speculation, even when it is worded as an opinion or a hope. A post that quotes a report and adds the player's own reaction to it reports both. A complaint that names nothing wrong is still not news.
 - `focus`, when given: the post carries more than one story and the desk makes one card per story. This call writes only the story in `focus` (its kind, person, team or region, and what happened). Part 1's main fields describe that story, more_events is [], and the tweet, the card, the title and the headline are about that story alone. Never mention the post's other stories: they get cards of their own.
 - Never name Reddit, a subreddit (r/...), the VLR forum or "a forum post" in the tweet, the card, the title or the headline, even when the post came from there: the desk credits the source the post links, through `attribution_line`, or nobody.
+- `source_role` "relay", when given: the post is from an account that passes on what teams, Riot, leagues and reporters announced, and it is never the story's source (its credit is never given). When it passes on news that is public and done (a team's own announcement, a result, a qualification, an award, a record, a published schedule or draw), write that news as fact, without "reportedly". When it passes on a reporter's scoop, put the reporter it names in credited_sources and word the tweet as reported.
 - Use the given `opener` and `attribution_line` exactly. When your event names someone missing from `names_with_flags`, write that name exactly as the post writes it, with the flag only if the post writes one beside it; the desk adds flags from its roster and never guesses one.
 - `editor_note`, when given, is the editor's instruction for this draft: follow it within the rules above. `previous` is the earlier draft; do not repeat what the note asks to change.
 
