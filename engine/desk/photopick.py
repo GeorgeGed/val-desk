@@ -33,7 +33,7 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
-from . import alternatives, bank, logos, lplogos
+from . import alternatives, bank, logos, lplogos, vlrlogos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
@@ -234,6 +234,9 @@ class PhotoLane:
         self._lp: lpphotos.Liquipedia | None = None
         self._errors_seen = 0
         self._logo_teams = 0            # teams asked of Liquipedia for a logo card this tick (desk/lplogos.py)
+        self._vlr: vlrlogos.Client | None = None
+        self._vlr_teams = 0             # and of vlr.gg, the next fallback (desk/vlrlogos.py)
+        self._vlr_seen = 0
 
     # ── the visible desk ─────────────────────────────────────────────────────
     def visible(self) -> set[str]:
@@ -286,31 +289,49 @@ class PhotoLane:
             return None
         return {**got, "why": f"{logos.team_name(code, self.desk)}'s logo card: no Riot photo of the team itself"}
 
-    def team_logos(self, names: list[str], idx: Any = None, league: str = "") -> list[str]:
+    def team_logos(self, names: list[str], idx: Any = None, league: str = "", match: Any = "") -> list[str]:
         """Liquipedia logo cards for the named teams George's pack has no card for, made once each and banked
         (desk/lplogos.py): at most lplogos.FETCH_TEAMS new teams for this lane (one tick). `league` is the
-        card's VCT league, so a page with the same name in another league's region is never taken for them."""
+        card's VCT league, so a page with the same name in another league's region is never taken for them.
+        Then, for the teams Liquipedia has none for, their vlr.gg logo by the team id the results lane stored
+        (desk/vlrlogos.py): at most vlrlogos.FETCH_TEAMS teams a tick. `match` is a result card's vlr.gg match."""
+        made: list[str] = []
         left = lplogos.FETCH_TEAMS - self._logo_teams
-        if left <= 0 or not names:
-            return []
-        try:
-            if self._lp is None:
-                self._lp = lpphotos.Liquipedia()
-            want = lplogos.missing(self.desk, names, idx)[:left]
-            if not want:
-                return []
-            self._logo_teams += len(want)
-            return lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
-        except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
-            return []
+        if left > 0 and names:
+            try:
+                want = lplogos.missing(self.desk, names, idx)[:left]
+                if want:
+                    if self._lp is None:
+                        self._lp = lpphotos.Liquipedia()
+                    self._logo_teams += len(want)
+                    made += lplogos.ensure(self.desk, want, client=self._lp, idx=idx, limit=left, league=league)
+            except Exception:  # noqa: BLE001 - the pack's cards and the arena still stand
+                pass
+        left = vlrlogos.FETCH_TEAMS - self._vlr_teams
+        if left > 0 and names:
+            try:
+                want = vlrlogos.missing(self.desk, names, idx)[:left]
+                if want:
+                    if self._vlr is None:
+                        self._vlr = vlrlogos.Client()
+                    self._vlr_teams += len(want)
+                    made += vlrlogos.ensure(self.desk, want, client=self._vlr, idx=idx, match=match, limit=left)
+            except Exception:  # noqa: BLE001
+                pass
+        return made
 
     def errors(self) -> list[dict]:
-        """Liquipedia failures not reported yet, as the tick's error rows."""
-        if self._lp is None:
-            return []
-        new = self._lp.errors[self._errors_seen:]
-        self._errors_seen = len(self._lp.errors)
-        return [{"source": "liquipedia", "error": e} for e in new]
+        """Liquipedia and vlr.gg failures not reported yet, as the tick's error rows."""
+        out: list[dict] = []
+        if self._lp is not None:
+            new = self._lp.errors[self._errors_seen:]
+            self._errors_seen = len(self._lp.errors)
+            out += [{"source": "liquipedia", "error": e} for e in new]
+        if self._vlr is not None:
+            new = self._vlr.errors[self._vlr_seen:]
+            self._vlr_seen = len(self._vlr.errors)
+            out += [{"source": "vlr", "error": e} for e in new]
+        return out
 
     # ── the call ─────────────────────────────────────────────────────────────
     def kwargs(self, fn: Callable[..., Any], doc: dict, copy: dict | None = None,
@@ -342,7 +363,8 @@ class PhotoLane:
              idx: Any, own: bool = False) -> tuple[dict, list, list]:
         """news.photos.pick_photos for this draft, with everything the lane knows."""
         args = self.story_args(doc, copy, item, idx)
-        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx))   # before the pick
+        self.team_logos(lplogos.card_teams(doc, idx), idx, _card_league(doc, idx),     # before the pick
+                        match=(doc.get("result") or {}).get("vlrId") if isinstance(doc.get("result"), dict) else "")
         kwargs = self.kwargs(news_photos.pick_photos, doc, copy, item, own=own)
         if args.get("note"):
             # A team the no-subject plan chose keeps the arena: a wrong team's logo is worse than a neutral arena
