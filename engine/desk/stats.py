@@ -255,8 +255,10 @@ def performer_cards(board: list[dict]) -> tuple[dict, dict | None]:
 
 
 def own_photo(c: dict | None) -> bool:
-    """A photo of the player themself: a performer card is never drawn on the arena or a team shot."""
-    return bool(c) and str(c.get("src") or "flickr") == "flickr" and c.get("card_type") not in ("stage", "group")
+    """A photo of the player themself: a performer card is never drawn on the arena, a team shot or a teammate or
+    coach standing in for them (news.photos marks a stand-in's choice "crew"; George, 30 Sep)."""
+    return bool(c) and str(c.get("src") or "flickr") == "flickr" and c.get("card_type") not in ("stage", "group") \
+        and not c.get("crew")
 
 
 def performer_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str) -> dict:

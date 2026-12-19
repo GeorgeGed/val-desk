@@ -5,8 +5,8 @@ press conference naming Kushy, crazyguy and coach Ewok (all gone) and the old li
 joined on 12 Dec 2026. #533, the São Paulo Kickoff bracket, showed LOUD at Champions Shanghai (erde's back in
 frame) and "Loud erde, Davih and lukxo" (August 2026): erde and lukxo have played for LEVIATÁN since 26 Nov, and
 LOUD's new players since 4 Dec. The rule now (news/photos.py): no team frame or trophy lift from before the
-team's current lineup (lineup_since), none naming someone who has left it (left_the_team), and a teammate
-standing in for the team never fills both images.
+team's current lineup (lineup_since), none naming someone who has left it (left_the_team), and one person
+standing in for the team per card, never in both images (tests/core/test_photo_standins.py).
 
 Captions are Riot's own, read from the cards on 19 Dec 2026, unless marked as made up."""
 from __future__ import annotations
@@ -240,8 +240,9 @@ def test_533_a_lift_of_a_lineup_that_is_gone_does_not_stand_in_for_the_team(monk
     assert not ids & {"55596867021", "55498979331"}
     assert "LOUD's trophy lifts predate its current lineup (artzin joined on 2026-12-04), so they were not used" \
         in got["notes"]
-    # Its players stand in, DaviH and tkzin both on LOUD now; a stand-in never fills both images.
-    assert {got["slot1"]["subject"], got["slot2"]["subject"]} == {"davih", "tkzin"}
+    # Its players stand in, DaviH and tkzin both on LOUD now, one per card: image 2 is an event frame (19 Dec 2026:
+    # the live re-pick gave coach Bati and Romanilly together).
+    assert got["slot1"]["subject"] in ("davih", "tkzin") and got["slot2"]["card_type"] == "stage"
 
 
 def test_a_story_about_the_games_history_still_gets_the_lift(monkeypatch, idx):

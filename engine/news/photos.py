@@ -58,6 +58,14 @@ SHORT_HANDLE = 3            # handles this short are searched by tag, never by t
 REUSE_COOLDOWN_S = 12 * 3600   # a shoot shown this recently goes behind every older one (Quote Desk rotation)
 BACKGROUND_MAX = 5          # people a subjectless story names, searched in turn
 PLAYER_ROLES = ("player", "inactive", "sub", "stand-in", "substitute")
+# Who may stand in for a card's subject, by George's 14 Dec chain (teammates, then coaches and org staff), current
+# only (19 Dec 2026, current_member): a player or sub not benched, a coach or staff member not marked inactive.
+STANDIN_ROLES = ("player", "sub", "stand-in", "substitute")
+STAFF_ROLES = re.compile(r"coach|manager|analyst|owner|staff|ceo|founder")
+# A story about one person with no usable photo of them. False, George's 14 Dec chain: their team's frame, else
+# its logo card, beside one current teammate or staff member. True: the logo card and an event frame, nobody
+# else's face (19 Dec 2026, #514 "Sharks has left Xi Lai Gaming" showed his teammate NoMan). George's call.
+ONE_PERSON_NO_PHOTO_LOGO_ONLY = False
 
 _sleep = time.sleep
 
@@ -1272,6 +1280,18 @@ def lineup_since(team: dict[str, Any] | None, idx: RosterIndex) -> tuple[str, st
     return best
 
 
+def current_member(row: dict[str, Any] | None, staff: bool = False) -> bool:
+    """A roster row of someone with its team now, who may stand in for a card's subject: a player or sub who is not
+    benched (staff=False), or a coach or other staff member not marked inactive (staff=True). 19 Dec 2026: #514,
+    "Sharks has left Xi Lai Gaming", showed NoMan, benched. A blank squad status counts: Liquipedia has RRQ's
+    Jemkin, xffero and monyet active and LOUD's coaches Romanilly and Bati, and the roster leaves theirs blank."""
+    row = row or {}
+    if str(row.get("squad_status") or "").strip().lower() == "inactive":
+        return False
+    role = str(row.get("role") or "").strip().lower()
+    return bool(STAFF_ROLES.search(role)) if staff else role in STANDIN_ROLES
+
+
 def left_the_team(raw_description: Any, team: dict[str, Any] | None, idx: RosterIndex) -> str:
     """Someone Riot's caption names whom the roster now has on another team or on none: the frame shows a lineup
     that is gone (19 Dec 2026: #533's "Loud erde, Davih and lukxo", erde and lukxo LEVIATÁN's since 26 Nov; #544's
@@ -1578,10 +1598,12 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     Image 1, first that exists: the person alone (Riot caption or their only roster tag; current team and
     this season first), their own VALORANT Liquipedia photo, a team frame naming them, their team's own
     shot; for a story with no person: the team's shots that show faces, then the people the story names
-    (`background` too) in turn, their Liquipedia photos, iconic trophy lifts the story fits (`text`), and
-    only then the arena. Image 2: another shoot of the same subject (another day, never the same burst),
-    the `second` subject, the story's team, the people it names, Liquipedia, a moment, and last a
-    different arena frame. Nothing in `avoid` (photo ids and URLs already on the visible desk) is used.
+    (`background` too) in turn, their Liquipedia photos, iconic trophy lifts the story fits (`text`), the
+    team's current players and then its current coaches and staff standing in, and only then the arena.
+    Image 2: another shoot of the same subject (another day, never the same burst), the `second` subject,
+    the story's team, the people it names, a current teammate, then a current coach or staff member standing
+    in (George's 14 Dec chain), Liquipedia, a moment, and last a different arena frame. Nothing in `avoid`
+    (photo ids and URLs already on the visible desk) is used.
     Every Flickr search counts against max_searches (a refused set is asked once more); `lp_lookup(people,
     team)` is called at most once, only when Flickr has nothing for the people concerned.
 
@@ -1589,8 +1611,11 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     (`logo_lookup(team)`, None when the pack has no card for it), and only then the people the post names
     in passing; image 2 then goes on to the `second` subject before them (George, 18 Dec 2026, #475). A team
     without a logo card keeps the order above. Someone the post only names in passing (not the card's own
-    subject, not the `second` subject) never fills both images, nor does a player or coach from the roster
-    standing in for a team with no photo of its own."""
+    subject, not the `second` subject) never fills both images. A stand-in is current (current_member: never a
+    benched player or former staff), seen in the team's colours in the last 18 months (tier 1), and one per card:
+    never in both images, never beside another stand-in (19 Dec 2026: #514 showed NoMan, benched, for Xi Lai
+    Gaming; #533 showed LOUD's coaches Bati and Romanilly together). ONE_PERSON_NO_PHOTO_LOGO_ONLY keeps a story
+    about one person with no usable photo of them to their team's logo card and an event frame."""
     idx = _ensure(idx)
     history = recent_history(uses, now)
     story = story_people(subjects, primary, idx, background=background)
@@ -1703,23 +1728,30 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         return out
 
     def roster_people(team: dict[str, Any] | None, staff: bool) -> list[dict[str, Any]]:
-        """The team's players (staff=False) or its coaches and other staff (staff=True), from the roster,
-        never the story's own person or the people it names: image 2's next steps (George, 14 Dec 2026)."""
+        """The team's current players (staff=False) or its current coaches and other staff (staff=True), from the
+        roster (current_member), never the story's own person, its second subject or the people it names: image
+        2's next steps (George, 14 Dec 2026)."""
         code = str((team or {}).get("code") or "").upper()
         if not code:
             return []
-        taken = {str(p.get("handle") or "").lower() for p in [story.person, *named_people, *story.background] if p}
+        taken = {str(p.get("handle") or "").lower() for p in [story.person, other.person if other else None,
+                                                              *named_people, *story.background] if p}
         out: list[dict[str, Any]] = []
         for row in idx.get("people") or []:
             handle = str(row.get("handle") or "")
-            role = str(row.get("role") or "").strip().lower()
             if str(row.get("team_code") or "").upper() != code or not handle or handle.lower() in taken:
                 continue
-            player = role in PLAYER_ROLES
-            if player == staff or (staff and not re.search(r"coach|manager|analyst|owner|staff|ceo|founder", role)):
-                continue
-            out.append(_person_of(handle, None, idx))
+            if current_member(row, staff):
+                out.append(_person_of(handle, None, idx))
         return out[:8]
+
+    crew_subjects = {norm(p.get("handle")) for p in roster_people(story.team, False) + roster_people(story.team, True)
+                     if p.get("handle")}
+
+    def standin_shots(staff: bool) -> list[PhotoChoice]:
+        """Photos of the team's current players or staff standing in, only in the team's colours and recent (tier
+        1): never in an old team's shirt or a lineup that is gone."""
+        return [c for c in people_shots(roster_people(story.team, staff)) if c.get("tier") == 1]
 
     lifts_noted: set[str] = set()
 
@@ -1746,12 +1778,17 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             return lifts
         return [] if story.person or named_people else pick_moments(text, item_key)
 
+    # The switch: a story about one person with no usable photo of them shows nobody else (seconds below).
+    logo_only = ONE_PERSON_NO_PHOTO_LOGO_ONLY and orig_person is not None
+
     # 2. Image 1's pool, best first.
     if story.person:
         solo = [c for c in real if not c.get("card_type")]
         shots = [c for c in real if c.get("card_type") == "group"]
         lp = liquipedia([story.person]) if not [c for c in solo if not avoided(c)] else []
-        own = team_shots(story.team) if not [c for c in solo + lp + shots if not avoided(c)] else []
+        # Nothing of the person: their team's own frame (George's chain), unless the switch keeps the card to the
+        # team's logo (desk/photopick.py logos_for_arenas turns the arena into it) and an event frame.
+        own = team_shots(story.team) if not logo_only and not [c for c in solo + lp + shots if not avoided(c)] else []
         pool = solo + lp + shots + own
     elif team_logo is not None:
         # The team's own pictures first (frames on the desk already, then its own trophy lifts), then its logo
@@ -1764,14 +1801,14 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         named = people_shots(named_people) if not free_group else []
         lp = liquipedia(named_people) if not free_group and len([c for c in named if not avoided(c)]) < 2 else []
         lifts = moments() if not [c for c in free_group + named + lp if not avoided(c)] else []
-        # Nothing of the team itself: its players, then its coaches and staff, before any arena.
-        crew = (people_shots(roster_people(story.team, staff=False) + roster_people(story.team, staff=True))
+        # Nothing of the team itself: its current players, then its current coaches and staff, before any arena.
+        crew = (standin_shots(staff=False) + standin_shots(staff=True)
                 if not [c for c in free_group + named + lp + lifts if not avoided(c)] else [])
-        # A stand-in from the roster is no more the card's subject than someone the post names in passing, so
-        # never in both images either (19 Dec 2026: with LOUD's old-lineup frames gone, #533's Kickoff bracket
-        # would have shown DaviH twice).
-        passing |= {norm(c.get("subject")) for c in crew if c.get("subject")}
         pool = group + named + lp + lifts + crew
+    # A stand-in from the roster is no more the card's subject than someone the post names in passing, so never
+    # in both images either (19 Dec 2026: with LOUD's old-lineup frames gone, #533's Kickoff bracket would have
+    # shown DaviH twice), and two stand-ins never fill the two images (differs).
+    passing |= crew_subjects
     ranked = rotate_photos(pool, history, lambda c: c.get("subject") or story.subject, now)
     rotated = [c for c in ranked if not avoided(c)]
     # Event frames serve every story that has nothing else (event_rows): its own league's arena first, then
@@ -1805,6 +1842,9 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         same_subject = norm(c.get("subject")) == norm(slot1.get("subject"))
         if same_subject and norm(slot1.get("subject")) in passing and c.get("card_type") not in ("stage", "logo"):
             return False        # someone the post only names in passing never fills both images (#475: Kicks twice)
+        if norm(c.get("subject")) in crew_subjects and norm(slot1.get("subject")) in crew_subjects and \
+                c.get("card_type") not in ("stage", "logo"):
+            return False        # one stand-in per card, never a second beside the first (#533: Bati, Romanilly)
         if c.get("src") == "liquipedia" and same_subject:
             # Liquipedia's editors upload Riot's own frames: the person's file is another picture only when
             # its name places it in another year than image 1.
@@ -1813,7 +1853,17 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             return bool(years) and day.isdigit() and day not in years and slot1.get("src") != "liquipedia"
         return not same_subject or shoot_key(c) != shoot_key(slot1) or c.get("card_type") == "stage"
 
+    def shows_person(c: PhotoChoice | None) -> bool:
+        """The choice is the story's own person: their photo, their Liquipedia file or a team frame naming them."""
+        return bool(c) and c.get("card_type") not in ("stage", "logo") and norm(c.get("subject")) == norm(story.subject)
+
     def seconds():
+        if logo_only and not shows_person(slot1):
+            # ONE_PERSON_NO_PHOTO_LOGO_ONLY: no usable photo of the story's own person, so their team's logo goes on
+            # image 1 (logos_for_arenas) and an event frame on image 2, nobody else's face (#514).
+            yield [c for c in stage_free if shoot_key(c) != shoot_key(slot1)]
+            yield stage_free
+            return
         if str((slot1 or {}).get("card_type") or "") != "logo":
             # A logo card has no other shoot: image 2 goes on to the second subject, then the people the post names.
             yield line_up_second_photos(rotated or ranked, slot1, 8, history, story.subject)
@@ -1833,8 +1883,9 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             yield people_shots(story.background)
         else:
             yield people_shots([p for p in named_people if p["handle"].lower() != story.subject])
-        yield people_shots(roster_people(story.team, staff=False))        # teammates (George's step 2)
-        yield people_shots(roster_people(story.team, staff=True))         # coaches and org people (step 3)
+        # One stand-in, current only: a teammate (George's step 2), then a coach or org staff member (step 3).
+        yield standin_shots(staff=False)
+        yield standin_shots(staff=True)
         people = ([story.person] if story.person else []) + ([other.person] if other and other.person else []) + \
             (story.background if had_person else named_people)
         yield liquipedia(people)
@@ -1871,16 +1922,22 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         if k and k not in seen:
             seen.add(k)
             rest.append(c)
-    if not orig_person:
-        # A story with no person of its own: its choices of someone the post only names in passing say so, so a
-        # pick made again (desk/photopick.upgrades, photojobs.same_shoot) never puts that person in both images
-        # nor over the team's logo card.
-        def mark(c: PhotoChoice | None) -> PhotoChoice | None:
-            if c is None or norm(c.get("subject")) not in passing or c.get("card_type") in ("stage", "logo"):
-                return c
+    # A stand-in's choice says so ("passing") and names every stand-in of this pick ("crew"), on any story, and so
+    # does a choice of someone a story with no person of its own names only in passing: a pick made again
+    # (desk/photopick.upgrades, photojobs.same_shoot) or New photo never puts that person in both images, nor over
+    # the team's logo card, nor a second stand-in beside the first.
+    everyone_standing_in = sorted(crew_subjects)
+
+    def mark(c: PhotoChoice | None) -> PhotoChoice | None:
+        if c is None or c.get("card_type") in ("stage", "logo"):
+            return c
+        if norm(c.get("subject")) in crew_subjects:
+            return {**c, "passing": True, "crew": everyone_standing_in}  # type: ignore[typeddict-unknown-key]
+        if not orig_person and norm(c.get("subject")) in passing:
             return {**c, "passing": True}  # type: ignore[typeddict-unknown-key]
-        slot1, slot2 = mark(slot1), mark(slot2)
-        rest = [mark(c) or c for c in rest]
+        return c
+    slot1, slot2 = mark(slot1), mark(slot2)
+    rest = [mark(c) or c for c in rest]
     pick: PhotoPick = {"slot1": slot1, "slot2": slot2, "candidates": rest, "notes": notes}
     pick["why"] = why  # type: ignore[typeddict-unknown-key]
     # Flickr asked for a pause during this pick: the desk asks again later (desk/photopick.py retry_fields).
