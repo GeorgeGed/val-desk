@@ -163,7 +163,7 @@ class Tick:
 
     # ── helpers ───────────────────────────────────────────────────────────
     def cfg(self) -> dict:
-        return desk_config(self.settings, self.meter.spent)
+        return desk_config(self.settings, self.meter.spent, self.now)
 
     def time_left(self) -> float:
         return SOFT_DEADLINE_S - (time.monotonic() - self.t0)

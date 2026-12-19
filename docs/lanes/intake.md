@@ -653,3 +653,9 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   X API's shapes, with made-up user ids, media keys and counts. They are built from the docs: no call to X was
   possible. `scripts/xapi_canary.py` makes one small read once the token exists (about $0.10-0.30), prints which
   field names X took, and saves X's answers to replace these fixtures.
+- **Catch-up** (setting `newsCatchupUntil`, a UTC time, `""` off). Until then, news up to 24 h old is drafted
+  whatever `newsMaxAgeHours` says (never less than it), then `newsMaxAgeHours` alone again, with no second
+  change needed. The first sweep on the X API reads each handle back to its last good read, up to 24 h; with the
+  12 h limit, most of the outage's posts would be skipped as stale. Set it to the switch's deploy time plus 24 h:
+  `board_post /board/settings {"newsCatchupUntil": "2026-12-20T18:00:00Z"}`; `""` ends it early. A time more than
+  7 days ahead is refused. `desk_config` takes the tick's time for it (`desk/tick.py` 166).
