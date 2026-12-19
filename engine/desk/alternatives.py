@@ -57,6 +57,11 @@ POST_FACES = 2                          # photographed faces a post image needs:
 POST_FACE_PX = 40                       # each this wide or more on the 1000 px card the image is fitted into
 POST_SKIN = 0.5                         # and at least half its middle skin-toned: drawn agents in grey or white are not
 NO_POST_LANES = ("results", "stats")    # those cards take their score from vlr.gg, never from a post's graphic
+# A card that states a score never takes a post's image either (coordinator, 19 Dec 2026: "a wrong scoreline isn't"
+# acceptable): #465 said LEONES beat ELEVATE 2-0 beside @valesportsbr's "VITÓRIA" graphic reading YFP 1-2 LEO.
+_SCORE = re.compile(r"(?<![\w.,:/$€£#])\d{1,2}\s?[-–—]\s?\d{1,2}(?![\w:/%])")
+_MONTH_BEFORE = re.compile(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*$", re.I)
+_MONTH_AFTER = re.compile(r"^\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.I)
 POST_VERDICTS = "postfaces"             # cache/postfaces: {"<post id>-<n>": {"faces", "ok", "at"}}, kept VERDICT_DAYS
 VERDICT_DAYS = 30
 _lock = threading.Lock()
@@ -156,9 +161,24 @@ def fit_card(data: bytes) -> tuple[bytes, bytes]:
     return _encode(bg, SIZE), _encode(bg, THUMB)
 
 
+def states_score(*texts: Any) -> bool:
+    """A score in the words ("beat BBL 2-0", "take Lotus 13-6"); a date range ("14-16 January") is not one."""
+    for t in texts:
+        t = str(t or "")
+        for m in _SCORE.finditer(t):
+            if not (_MONTH_BEFORE.search(t[max(0, m.start() - 12):m.start()]) or
+                    _MONTH_AFTER.match(t[m.end():m.end() + 6])):
+                return True
+    return False
+
+
 def posts_allowed(doc: dict | None) -> bool:
-    """A post's image may stand in on this card: never on a results or stats card."""
-    return str((doc or {}).get("lane") or "") not in NO_POST_LANES
+    """A post's image may stand in on this card: never on a results or stats card, and never on one whose title,
+    headline or copy states a score, since the post's graphic may show another (#465)."""
+    doc = doc or {}
+    if str(doc.get("lane") or "") in NO_POST_LANES:
+        return False
+    return not states_score(doc.get("title"), doc.get("headline"), doc.get("caption"))
 
 
 def post_faces(data: bytes) -> int | None:

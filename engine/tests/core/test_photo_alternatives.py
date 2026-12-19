@@ -202,6 +202,39 @@ def test_no_post_image_on_a_results_or_stats_card(desk, clock, monkeypatch, fetc
     assert fetched == []
 
 
+@pytest.mark.parametrize("field, words", [
+    ("headline", "LEONES beat ELEVATE 2-0 and advance to the LCQ final."),     # #465, beside "YFP 1-2 LEO"
+    ("title", "YFP win their series 2-1 and reach the final"),                 # #460
+    ("caption", "NEW 🚨: LEONES reach the LCQ final\n\nSummit: LEO 13-10\nLotus: LEO 13-8"),
+])
+def test_no_post_image_on_a_card_that_states_a_score(desk, clock, fetched, faces, field, words):
+    # Coordinator, 19 Dec 2026: "a wrong scoreline isn't" acceptable; losing #421's and #460's photos is.
+    clock.t = NOW
+    fields = {"title": "LEONES reach the LCQ final", "photoSubject": "LEONES", "caption": "NEW 🚨: LEONES reach the LCQ final",
+              "subjects": [{"kind": "team", "name": "LEONES"}]}
+    fields[field] = words
+    doc = make_draft(desk, **fields)
+    set_extras(desk, doc["id"], {"item": item("valesportsbr")})
+    doc = get_draft(desk, doc["id"])
+    assert not alternatives.posts_allowed(doc)
+    got = alternatives.before_logos(desk, doc, {"slot1": dict(ARENA), "slot2": dict(ARENA2)},
+                                    {"primary": "team:LEONES"}, item("valesportsbr"))
+    assert (got["slot1"]["key"], got["slot2"]["key"]) == ("stage-1", "stage-2")
+    assert alternatives.for_empty_slot(desk, doc, "2", phase="before") is None
+    assert not [o for o in photooptions.alternative_options(desk, doc, None) if o["key"].startswith("post:")]
+    assert photooptions._find_choice(desk, doc, "post:2134000000000000533-0") is None
+    assert fetched == []
+
+
+@pytest.mark.parametrize("words, score", [
+    ("Kickoff runs 14-16 January", False), ("Kickoff runs Jan 14-16", False), ("the 2026-27 season", False),
+    ("a $1-2M buyout", False), ("rating 1.25-1.10", False), ("VCT shares record $96M with teams in 2026", False),
+    ("Gentle Mates beat BBL 2-0, face Liquid next", True), ("take Lotus 13-6.", True), ("won 2–1", True),
+])
+def test_what_counts_as_a_score(words, score):
+    assert alternatives.states_score(words) is score
+
+
 @pytest.mark.parametrize("art", [True, False])
 def test_an_aggregators_post_keeps_its_image_off_and_the_event_art_or_the_arena_stands_in(desk, monkeypatch, fetched,
                                                                                         art):
