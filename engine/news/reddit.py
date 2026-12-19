@@ -7,8 +7,16 @@ Two routes, chosen by a source row's "route" (default "arctic"):
   and the lane rests until then. Each run asks for r/ValorantCompetitive's posts of the last REREAD_HOURS
   (scores grow there: the archive refreshes them a few hours in) and r/VALORANT's since the last read, 25 a
   page (it refuses 100 when busy), reaching back FIRST_HOURS (or the desk's newsMaxAgeHours, if less) after a gap.
+  The re-read runs back from the newest post the archive has given (cursor reddit:newest:<sub>), so after a stall
+  the first read reaches back newsMaxAgeHours and no further.
   Reddit itself refuses the desk from Cloud Run, from the relay (Cloudflare) and from the Mac (14 Dec), so
   this is the route that works without a Reddit account.
+  19 Dec 2026 (intake phase 10): the archive has taken in nothing since 17 Dec 18:10 UTC, for all of Reddit
+  (AskReddit's newest post too; its maintainer on GitHub issue 99: Reddit started blocking it). No other route
+  without an account answers: PullPush's newest posts are from 13 Oct 2026, and Reddit's JSON and RSS listings
+  refuse anonymous readers from the Mac and the relay (403, 429, an empty 404 feed, a login redirect; the same from
+  Google's servers on 18 Dec). The archive stays the route, read every run, so Reddit comes back with it; until
+  then the lane note says how long it has been.
 - "reddit": Reddit's own JSON listings (www.reddit.com/r/<sub>/<listing>.json), through the relay when it is
   on, directly otherwise. Kept for the day Reddit lets the desk in: Reddit's OAuth API (a registered app)
   answers the same listings, so only the base URL and a token would change. Reddit's refusal is a 403/429 or
@@ -67,6 +75,7 @@ BUSY_GRACE_MIN = 30
 # request for it, older than STALE_HOURS means the archive has stopped: an error row, once an hour (reddit:stale_noted).
 STALE_HOURS = 3
 STALE_NOTE_MIN = 60
+NEWEST_KEY = "reddit:newest:"   # + subreddit (lower case): the newest post the archive has given for it (ISO)
 REREAD_HOURS = 6                # each run re-reads this much, so a post's score can pass the bar
 FIRST_HOURS = 24                # with no read yet, or after a longer gap
 
@@ -101,6 +110,27 @@ def arctic_url(sub: str, after: datetime, before: int | None = None, limit: int 
 
 def _sleep(s: float) -> None:
     time.sleep(s)
+
+
+def _when(cursors: dict[str, str], key: str) -> datetime | None:
+    """A cursor's ISO time, None when it is not set or not a time."""
+    raw = (cursors or {}).get(key)
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _raise_newest(cursors: dict[str, str], sub: str, when: datetime) -> datetime:
+    """Move the subreddit's newest-post cursor on to `when` (never back): the newest post the archive has given."""
+    key = NEWEST_KEY + str(sub).lower()
+    have = _when(cursors, key)
+    if have is None or when > have:
+        cursors[key] = iso(when)
+        return when
+    return have
 
 
 def _refused(r: requests.Response) -> str:
@@ -216,12 +246,13 @@ def _read_arctic(src: SourceRec, rules: dict[str, Any], now: datetime, cursors: 
     """Arctic Shift, newest first, from the window start: (posts, seconds to rest after a 429, error)."""
     sub = str(src["handle"])
     floor = now - timedelta(hours=min(FIRST_HOURS, max_age_hours))
-    try:
-        last = datetime.fromisoformat(str(cursors.get(f"reddit:read:{sub.lower()}")).replace("Z", "+00:00"))
-    except ValueError:
-        last = None
+    last = _when(cursors, f"reddit:read:{sub.lower()}")
     reread = timedelta(hours=float(rules.get("reread_hours", REREAD_HOURS)))
-    start = max(floor, last - reread) if last else floor
+    # From the newest post the archive has given, or the last read if that is earlier. While the archive takes in
+    # nothing (17 Dec 18:10 UTC on) each read moves the last read on and finds nothing; the newest post stays, so the
+    # window stays at the floor (newsMaxAgeHours) and the first read after the archive comes back reaches that far.
+    marks = [t for t in (last, _when(cursors, NEWEST_KEY + sub.lower())) if t is not None]
+    start = max(floor, min(marks) - reread) if marks else floor
     posts: list[dict] = []
     before: int | None = None
     tries = 0
@@ -278,23 +309,32 @@ def newest_post_at(sub: str, timeout: float) -> datetime | None:
         return None
 
 
-def _stale_check(result: CollectResult, sub: str, now: datetime, timeout: float, seen: float | None) -> None:
-    """`seen`: the newest post this run's read gave for the subreddit (None: the read gave none, so ask)."""
-    newest = datetime.fromtimestamp(seen, timezone.utc) if seen else None
+def _stale_check(result: CollectResult, sub: str, now: datetime, timeout: float, seen: float | None,
+                 asked: bool = False) -> None:
+    """`seen`: the newest post this run's read gave for the subreddit (None: the read gave none). A stopped archive
+    is the lane's note every run (phase 10) and an error row once an hour; with nothing read, the archive is asked
+    for its newest post once an hour (it may be taking in older posts again), unless this run asked already."""
+    newest = (datetime.fromtimestamp(seen, timezone.utc) if seen
+              else _when(result["cursors"], NEWEST_KEY + sub.lower()))
     if newest is not None and now - newest <= timedelta(hours=STALE_HOURS):
         return
     noted = str(result["cursors"].get("reddit:stale_noted") or "")
-    if noted and noted > iso(now - timedelta(minutes=STALE_NOTE_MIN)):
-        return
-    if newest is None:
+    due = not (noted and noted > iso(now - timedelta(minutes=STALE_NOTE_MIN)))
+    if due and not seen and not asked:
         _sleep(ARCTIC_GAP_S)
-        newest = newest_post_at(sub, timeout)
+        got = newest_post_at(sub, timeout)
+        if got is not None:
+            newest = _raise_newest(result["cursors"], sub, got)
     if newest is None or now - newest <= timedelta(hours=STALE_HOURS):
         return
     hours = int((now - newest).total_seconds() // 3600)
+    since = f"since {newest.strftime('%d %b %H:%M')} UTC ({hours} h, newest r/{sub} post)"
+    note = f"No Reddit news: Arctic Shift has taken in no Reddit post {since}."
+    result["note"] = note                   # type: ignore[typeddict-unknown-key]   the lane's note (desk/tick.py)
+    if not due:
+        return
     result["errors"].append({"source": "reddit", "error": (
-        f"Arctic Shift has taken in no Reddit post since {newest.strftime('%d %b %H:%M')} UTC ({hours} h, newest "
-        f"r/{sub} post): Reddit news is not reaching the desk")})
+        f"Arctic Shift has taken in no Reddit post {since}: Reddit news is not reaching the desk")})
     result["cursors"]["reddit:stale_noted"] = iso(now)
 
 
@@ -347,7 +387,10 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
             asked += 1
             if not error and not rest_s:
                 times = [float(p.get("created_utc") or 0) for p in posts if isinstance(p, dict)]
-                newest_read[str(src["handle"])] = max(times) if times and max(times) > 0 else None
+                top = max(times) if times and max(times) > 0 else None
+                newest_read[str(src["handle"])] = top
+                if top:
+                    _raise_newest(result["cursors"], str(src["handle"]), datetime.fromtimestamp(top, timezone.utc))
         if refused:
             until = now + timedelta(seconds=rest_s)
             stat["error"] = f"{refused}; resting until {iso(until)[11:16]} UTC"
@@ -381,7 +424,15 @@ def collect_reddit(sources: list[SourceRec], *, now: datetime, cursors: dict[str
                                         "ok": False, "at": at, "items": 0,
                                         "error": "Arctic Shift was busy; read next run"})
             break
+    probed: set[str] = set()
+    for handle, top in newest_read.items():           # a read with no post and no newest yet: ask for it, once
+        if top is None and _when(result["cursors"], NEWEST_KEY + handle.lower()) is None:
+            _sleep(ARCTIC_GAP_S)
+            got = newest_post_at(handle, timeout)
+            probed.add(handle)
+            if got is not None:
+                _raise_newest(result["cursors"], handle, got)
     if newest_read:
         busiest = next((h for h in newest_read if h.lower() == "valorant"), next(iter(newest_read)))
-        _stale_check(result, busiest, now, timeout, newest_read[busiest])
+        _stale_check(result, busiest, now, timeout, newest_read[busiest], asked=busiest in probed)
     return result

@@ -867,3 +867,60 @@ retweet originals from before 14 Dec 11:36 have no production row, so they count
   step), 806-807 (a lane's own note); `desk/context.py` 16, 107-133 (`x_key` cap, `sync_x_bill`); `desk/board.py`
   14, 153-154, 158 (the day plan); `desk/clips.py` 1156-1159 (paused); `desk/settings.py` 112-116, 139, 141;
   `news/x.py` 64-66, 471-472, 486, 489, 567-570.
+
+## Phase 10 (19 Dec): why Reddit stopped, and the clips judge's token budget
+
+- **Cause: Arctic Shift stopped taking in posts, for all of Reddit.** Our query is right: it returns every post up
+  to the stop.
+  - Newest posts at 20:30 UTC on 19 Dec: r/VALORANT 17 Dec 18:04:53, r/ValorantCompetitive 17:52:55, AskReddit
+    18:10:06 (taken in at 18:10:12), r/news 18:09:34, r/funny 18:04:48. Comments stop at the same time.
+  - Its maintainer on GitHub (ArthurHeitmann/arctic_shift issue 99), 18 Dec 00:18 UTC: Reddit "started blocking
+    something". At 12:34 he could not say yet; it "might take a couple of days".
+  - The desk had been saying so every hour since 18 Dec.
+- **No route without an account answers** (19 Dec, 20:30-20:45 UTC, plain reads with the desk's User-Agent):
+  - Arctic Shift's other endpoints read the same archive.
+  - PullPush: its newest posts are from 13 Oct 2026; r/ValorantCompetitive timed out.
+  - Reddit from the Mac:
+    - `new.json` gave a 403 block page and api.reddit.com a 403.
+    - `new/.rss` gave an empty 404 feed, then a 429.
+    - old.reddit's RSS redirected to login.
+  - Reddit through the relay: `new.json` gave a 429, and every RSS shape gave an empty 404 feed (hot, new, `.rss`
+    with no slash, search, the front page).
+  - From Google's servers: the same, on 18 Dec (phase 2).
+  - Left alone by the rules: an account, an OAuth app (new requests closed 31 Oct), a login, payment, and any
+    disguise. Paid Reddit data vendors exist (ScrapeCreators and anyapi through Firecrawl, for example).
+  - Arctic Shift stays the route. It is read every run, so Reddit comes back with it.
+- **What changed** (`news/reddit.py`):
+  - The re-read runs from the newest post the archive has given (cursor `reddit:newest:<sub>`). It used to run from
+    the last read, and every empty read moved that on: on the archive's return it would have read 6 h back
+    (r/ValorantCompetitive) and 15 min (r/VALORANT). Now, while the archive is stopped, the window stays at
+    newsMaxAgeHours (12 h).
+  - When the archive returns, the first read reaches back 12 h and no further, so posts it takes in late (a backfill
+    of 17-19 Dec) stay out. In normal running the window is as before, from the newest post instead of the read
+    (a few minutes earlier).
+  - The lane note says it on every run instead of "0 items from 2 checks": "No Reddit news: Arctic Shift has taken
+    in no Reddit post since 17 Dec 18:04 UTC (50 h, newest r/VALORANT post)." The error row stays hourly.
+  - A subreddit whose newest post is not known yet is asked for it once: two requests on the first run after the
+    deploy. While the archive is stopped it is asked again once an hour.
+- **Reddit on 14-17 Dec** (production items, read-only):
+  - 58 items: 24, 9, 16 and 9 a day. 14 Dec holds the route's first read (9 at 03:22); 17 Dec stops at 18:04.
+  - Outcomes: 1 card (Bstrdd stays with MIBR GC, Game Changers, which George now leaves out), 2 that joined cards
+    already made, 24 leads (Skipped), 16 rejected, 15 skipped.
+  - The leads and the card hold 22 stories, leaving out TESFED (out by George's call) and one unclear post.
+    - 17 also reached the board from X, the feeds or Liquipedia within a day; those lanes had them first 14 times.
+    - 5 came only through Reddit, and all stayed leads: TalkEsport on Fnatic's sale, on its crowd investors and
+      on the Pacific qualifier's hardware rule; Fnatic's own ownership post; the Pacific LCQ brackets.
+  - Expected now: none a day until the archive takes in posts again. Then about 10-15 a day, as before, plus a
+    one-time catch-up of at most 12 h.
+- **Clips judge** (`desk/clips.py`):
+  - Six answers stopped at max_tokens on 18-19 Dec: one clip at 720 five times (16:40 UTC on 19 Dec among them),
+    and two clips at 1040 once. No batch of three or more ever stopped.
+  - `JUDGE_TOKENS` (400, 320) is now (1200, 320) through `judge_tokens(n)`: 1520 for one clip, 1840 for two, 5040
+    for twelve, at most 8000.
+  - A lone clip that still stops is asked once more at twice the room (3040). Both answers are paid for, and the
+    first stays an error row; a second stop leaves the clip waiting for the next run.
+  - Production keeps only daily totals: $0.007-0.012 a clip judged on 14-19 Dec.
+- Tests:
+  - `tests/news/test_reddit.py`: the stall and the return (19 Dec's cursors, a backfill from 18 Dec kept out);
+    three tests now also hold the newest-post cursor.
+  - `tests/core/test_clips.py`: the budget sizes, and a lone clip cut once and twice.

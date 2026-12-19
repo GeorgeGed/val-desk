@@ -211,12 +211,14 @@ def test_arctic_reads_a_day_then_six_hours(monkeypatch, no_sleep):
     assert len(out["items"]) == 13 and [s["items"] for s in out["stats"]] == [13, 0]
     assert all(s["ok"] and s["error"] is None for s in out["stats"]) and out["errors"] == []
     assert out["cursors"] == {"reddit:read:valorantcompetitive": "2026-12-14T02:37:30.000Z",
-                              "reddit:read:valorant": "2026-12-14T02:37:30.000Z"}
+                              "reddit:newest:valorantcompetitive": "2026-12-14T02:04:35.000Z",
+                              "reddit:read:valorant": "2026-12-14T02:37:30.000Z",
+                              "reddit:newest:valorant": "2026-12-14T02:33:45.000Z"}
     later = datetime(2026, 12, 14, 2, 42, 30, tzinfo=timezone.utc)
     reddit.collect_reddit([AVC, AVAL], now=later, cursors=out["cursors"])
-    assert [c["url"] for c in net.calls[-2:]] == [                 # 6 h back where scores grow, 15 min for flairs
-        reddit.arctic_url("ValorantCompetitive", datetime(2026, 12, 13, 20, 37, 30, tzinfo=timezone.utc)),
-        reddit.arctic_url("VALORANT", datetime(2026, 12, 14, 2, 22, 30, tzinfo=timezone.utc))]
+    assert [c["url"] for c in net.calls[-2:]] == [     # from each one's newest post: 6 h back where scores grow,
+        reddit.arctic_url("ValorantCompetitive", datetime(2026, 12, 13, 20, 4, 35, tzinfo=timezone.utc)),
+        reddit.arctic_url("VALORANT", datetime(2026, 12, 14, 2, 18, 45, tzinfo=timezone.utc))]   # 15 min for flairs
 
 
 def test_a_full_page_reads_the_next_older_one(monkeypatch, no_sleep):
@@ -293,7 +295,8 @@ def test_an_archive_error_keeps_the_window_for_the_next_run(monkeypatch, no_slee
     out = reddit.collect_reddit([AVC, AVAL], now=DEC14, cursors={})
     assert out["stats"][0]["error"] == "Arctic Shift: HTTP 400: Timeout. Maybe slow down a bit"
     assert out["stats"][1]["ok"] and "reddit:pause_until" not in out["cursors"]
-    assert out["cursors"] == {"reddit:read:valorant": "2026-12-14T02:37:30.000Z"}
+    assert out["cursors"] == {"reddit:read:valorant": "2026-12-14T02:37:30.000Z",
+                              "reddit:newest:valorant": "2026-12-14T02:33:45.000Z"}
     assert out["errors"] == [{"source": "reddit:ValorantCompetitive",
                               "error": "Arctic Shift: HTTP 400: Timeout. Maybe slow down a bit"}]
 
@@ -315,10 +318,75 @@ def test_an_archive_that_stopped_taking_in_posts_is_an_error_once_an_hour(monkey
     assert out["errors"] == [{"source": "reddit", "error": "Arctic Shift has taken in no Reddit post since 17 Dec "
                                                            "18:04 UTC (18 h, newest r/VALORANT post): Reddit news is "
                                                            "not reaching the desk"}]
-    assert sum("after=" not in c["url"] for c in net.calls) == 1
+    # Phase 10: each subreddit's newest post is asked for once (two reads gave none) and kept; the stop is the lane's
+    # note on every run, and an error row once an hour.
+    assert sum("after=" not in c["url"] for c in net.calls) == 2
+    assert out["cursors"]["reddit:newest:valorant"] == out["cursors"]["reddit:newest:valorantcompetitive"] \
+        == "2026-12-17T18:04:00.000Z"
+    note = ("No Reddit news: Arctic Shift has taken in no Reddit post since 17 Dec 18:04 UTC (18 h, newest r/VALORANT "
+            "post).")
+    assert out["note"] == note
     again = reddit.collect_reddit([AVC, AVAL], now=now.replace(minute=54), cursors=out["cursors"])
-    assert again["errors"] == [] and sum("after=" not in c["url"] for c in net.calls) == 1
+    assert again["errors"] == [] and sum("after=" not in c["url"] for c in net.calls) == 2
+    assert again["note"] == note
     # A fresh archive with a quiet window says nothing.
     newest = int(datetime(2026, 12, 18, 12, 30, tzinfo=timezone.utc).timestamp())
     fresh = reddit.collect_reddit([AVC, AVAL], now=now, cursors={})
-    assert fresh["errors"] == []
+    assert fresh["errors"] == [] and "note" not in fresh
+
+
+def test_after_the_stall_the_first_read_reaches_back_news_max_age_hours_and_no_further(monkeypatch, no_sleep):
+    # Phase 10, 19 Dec 2026: the archive has taken in nothing since 17 Dec 18:10 UTC. Each empty read moved the last
+    # read on, so on the archive's return r/ValorantCompetitive would have been read 6 h back and r/VALORANT 15 min.
+    # Now the window runs from the newest post the archive has given: newsMaxAgeHours (12 h) while it is stopped,
+    # and what it takes in late (a backfill) counts only from there.
+    from urllib.parse import parse_qs, urlsplit
+
+    def at(*a):
+        return int(datetime(*a, tzinfo=timezone.utc).timestamp())
+    kept = [p for p in ARCTIC_VC["data"] if reddit.keep_post(p, official_only=False)[0]]
+    before_stall = {**kept[0], "created_utc": at(2026, 12, 17, 17, 52, 55)}
+    held = {"ValorantCompetitive": [before_stall],
+            "VALORANT": [{**ARCTIC_VAL["data"][0], "created_utc": at(2026, 12, 17, 18, 4, 53)}]}
+
+    def archive(c):
+        q = {k: v[0] for k, v in parse_qs(urlsplit(c["url"]).query).items()}
+        posts = sorted(held[q["subreddit"]], key=lambda p: -p["created_utc"])
+        if "after" in q:
+            after = datetime.fromisoformat(q["after"].replace("Z", "+00:00")).timestamp()
+            posts = [p for p in posts if p["created_utc"] > after]
+        if "before" in q:
+            posts = [p for p in posts if p["created_utc"] < int(q["before"])]
+        return arctic({"data": posts[:int(q["limit"])]})
+    net = Recorder(archive)
+    monkeypatch.setattr(requests, "get", net)
+    cursors = {"reddit:read:valorantcompetitive": "2026-12-19T20:20:00.000Z", "reddit:read:valorant":
+               "2026-12-19T20:20:00.000Z", "reddit:stale_noted": "2026-12-19T20:05:00.000Z"}   # production, 20:27
+    out = reddit.collect_reddit([AVC, AVAL], now=datetime(2026, 12, 19, 20, 27, tzinfo=timezone.utc),
+                                cursors=cursors, max_age_hours=12)
+    assert out["items"] == [] and out["errors"] == []                    # the hour's error row is already there
+    assert out["note"] == ("No Reddit news: Arctic Shift has taken in no Reddit post since 17 Dec 18:04 UTC (50 h, "
+                           "newest r/VALORANT post).")
+    assert out["cursors"]["reddit:newest:valorantcompetitive"] == "2026-12-17T17:52:55.000Z"
+    assert sum("after=" not in c["url"] for c in net.calls) == 2          # each one's newest, asked once
+    still = reddit.collect_reddit([AVC, AVAL], now=datetime(2026, 12, 19, 20, 37, tzinfo=timezone.utc),
+                                  cursors=out["cursors"], max_age_hours=12)
+    assert [c["url"] for c in net.calls[-2:]] == [                       # both at the floor, no more asking
+        reddit.arctic_url("ValorantCompetitive", datetime(2026, 12, 19, 8, 37, tzinfo=timezone.utc)),
+        reddit.arctic_url("VALORANT", datetime(2026, 12, 19, 8, 37, tzinfo=timezone.utc))]
+    assert still["note"] == out["note"]
+    # 21:00: the archive is back and catching up. A post from 18 Dec 15:00 (30 h) stays out; one from 10:00 (11 h,
+    # before the old 6 h re-read) and one from 20:30 come in.
+    late = [{**kept[1], "created_utc": at(2026, 12, 18, 15, 0)}, {**kept[2], "created_utc": at(2026, 12, 19, 10, 0)},
+            {**kept[3], "created_utc": at(2026, 12, 19, 20, 30)}]
+    held["ValorantCompetitive"] += late
+    held["VALORANT"].append({**ARCTIC_VAL["data"][1], "created_utc": at(2026, 12, 19, 20, 45)})
+    back = reddit.collect_reddit([AVC, AVAL], now=datetime(2026, 12, 19, 21, 0, tzinfo=timezone.utc),
+                                 cursors=still["cursors"], max_age_hours=12)
+    assert [i["key"] for i in back["items"]] == [f"reddit:{kept[3]['id']}", f"reddit:{kept[2]['id']}"]
+    assert "note" not in back and back["errors"] == []
+    assert back["cursors"]["reddit:newest:valorantcompetitive"] == "2026-12-19T20:30:00.000Z"
+    reddit.collect_reddit([AVC, AVAL], now=datetime(2026, 12, 19, 21, 5, tzinfo=timezone.utc),
+                          cursors=back["cursors"], max_age_hours=12)
+    assert net.calls[-2]["url"] == reddit.arctic_url(                    # and the usual 6 h re-read again
+        "ValorantCompetitive", datetime(2026, 12, 19, 14, 30, tzinfo=timezone.utc))

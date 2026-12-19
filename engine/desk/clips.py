@@ -139,7 +139,12 @@ HTTP_TIMEOUT = (5.0, 30.0)
 UA = "Mozilla/5.0 (compatible; val-desk-clips/1.0)"
 MAX_QUERY_CHARS = 480                 # the API refuses queries over 512 characters
 FRAME_PX = 1024                       # the judge sees each video's poster frame at most this wide
-JUDGE_TOKENS = (400, 320)             # the judge's max_tokens: base + per clip (Sonnet 5.5 may write text first)
+# The judge's max_tokens: base + per clip (judge_tokens). 400 + 320 cut six answers on 18-19 Dec, all small batches:
+# one clip at 720 (five times, 16:40 UTC 19 Dec among them), two at 1040; three or more clips never. What Sonnet 5.5
+# writes before its call does not shrink with the batch, so the base carries it (intake phase 10). A lone clip that is
+# still cut is asked once more with twice the room, up to JUDGE_TOKENS_MAX.
+JUDGE_TOKENS = (1200, 320)
+JUDGE_TOKENS_MAX = 8000
 FRAME_WORKERS = 6
 MAX_POSTER_BYTES = 4 * 1024 * 1024
 
@@ -801,20 +806,26 @@ def judge_content(rows: list[dict], cands: list[dict], posters: dict[str, bytes]
     return [head, *blocks]
 
 
+def judge_tokens(n: int) -> int:
+    """max_tokens for a batch of n clips: JUDGE_TOKENS' base and n per-clip shares, at most JUDGE_TOKENS_MAX."""
+    return min(JUDGE_TOKENS_MAX, JUDGE_TOKENS[0] + JUDGE_TOKENS[1] * max(1, int(n)))
+
+
 def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
           posters: dict[str, bytes] | None = None, now: datetime | None = None,
-          moments: bool = False) -> tuple[dict[str, dict], list, list]:
+          moments: bool = False, tokens: int | None = None) -> tuple[dict[str, dict], list, list]:
     """{tweetId: verdict} for the clips Claude answered for, spend rows, error rows.
     posters {url: bytes}: frames already downloaded; the rest are fetched here and added to it.
-    moments: keep walkouts, celebrations and reactions too (the clipMoments setting); off, they are rejected."""
+    moments: keep walkouts, celebrations and reactions too (the clipMoments setting); off, they are rejected.
+    tokens: max_tokens for this call (judge_tokens of the batch when None)."""
     posters = {} if posters is None else posters
     fetch_posters(cands, posters)
     rows = [judge_input(i + 1, c, mentions) for i, c in enumerate(cands)]
     user = judge_content(rows, cands, posters, now)
+    limit = int(tokens or judge_tokens(len(cands)))
     try:
         ans, meta = news_claude.call_tool(api_key, model=model, system=judge_system(moments), user=user,
-                                          tool=JUDGE_TOOL, max_tokens=JUDGE_TOKENS[0] + JUDGE_TOKENS[1] * len(cands),
-                                          timeout=120.0)
+                                          tool=JUDGE_TOOL, max_tokens=limit, timeout=120.0)
     except news_claude.ClaudeError as exc:
         paid = getattr(exc, "meta", None) or {}           # a cut-off answer is still billed
         spend = [{"purpose": "clips", "usd": float(paid.get("usd") or 0.0), "n": len(cands)}] if paid else []
@@ -828,6 +839,10 @@ def judge(api_key: str, model: str, cands: list[dict], mentions: dict[str, str],
                 spend += more
                 error += errs
             return out, spend, error
+        if "max_tokens" in str(exc) and tokens is None and limit < JUDGE_TOKENS_MAX:   # one clip: once more, room
+            got, more, errs = judge(api_key, model, cands, mentions, posters, now, moments,   # to finish its verdict
+                                    tokens=min(JUDGE_TOKENS_MAX, 2 * limit))
+            return got, spend + more, error + errs
         return {}, spend, error
     spend = [{"purpose": "clips", "usd": float(meta.get("usd") or 0.0), "n": len(cands)}]
     out = {}

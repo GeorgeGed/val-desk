@@ -744,6 +744,48 @@ def test_a_cut_off_judge_answer_is_paid_for_and_split_in_two(clipdesk, fake, jud
     assert any("max_tokens" in r["error"] for r in clipdesk.store.query(ERRORS))
 
 
+def test_the_judge_budget_is_sized_to_the_batch():
+    # 18-19 Dec: six answers cut at 400 + 320 a clip, all of one or two clips (720 and 1040); three or more never.
+    assert [desk_clips.judge_tokens(n) for n in (1, 2, 3, 12)] == [1520, 1840, 2160, 5040]
+    assert desk_clips.judge_tokens(0) == 1520 and desk_clips.judge_tokens(100) == desk_clips.JUDGE_TOKENS_MAX
+
+
+def _cut(limits: list[int], answer=None, cuts: int = 1):
+    """A call_tool that stops at max_tokens for the first `cuts` calls (billed $0.03 each), then answers."""
+    def call(api_key, **kw):
+        limits.append(kw["max_tokens"])
+        if len(limits) <= cuts:
+            err = news.claude.ClaudeError(f"Claude stopped at max_tokens ({kw['max_tokens']}) before finishing "
+                                          "the clip_verdicts call")
+            err.meta = {"usd": 0.03}
+            raise err
+        return answer(api_key, **kw)
+    return call
+
+
+def test_a_lone_clip_cut_off_is_asked_once_more_with_twice_the_room(clipdesk, fake, judge, monkeypatch):
+    # 19 Dec 16:40 UTC: "Claude stopped at max_tokens (720) before finishing the clip_verdicts call", one clip.
+    limits: list[int] = []
+    monkeypatch.setattr(news.claude, "call_tool", _cut(limits, judge))
+    fake.clip_tweets = [MARTEEN]
+    run_tick(clipdesk)
+    assert limits == [1520, 3040] and len(clip_drafts(clipdesk)) == 1
+    spent = {r["purpose"]: r for r in spend_rows_today(clipdesk)}
+    assert spent["clips"]["usd"] == pytest.approx(0.03 + 0.02)            # the cut-off answer is paid for too
+    assert [r["error"] for r in clipdesk.store.query(ERRORS) if r["source"] == "clips_claude"] == [
+        "clip judge: Claude stopped at max_tokens (1520) before finishing the clip_verdicts call"]
+
+
+def test_a_lone_clip_cut_off_twice_waits_for_the_next_run(clipdesk, fake, judge, monkeypatch):
+    limits: list[int] = []
+    monkeypatch.setattr(news.claude, "call_tool", _cut(limits, judge, cuts=9))
+    fake.clip_tweets = [MARTEEN]
+    run_tick(clipdesk)
+    assert limits == [1520, 3040] and clip_drafts(clipdesk) == []             # asked twice, never a third time
+    assert sorted(r["error"] for r in clipdesk.store.query(ERRORS) if r["source"] == "clips_claude") == [
+        f"clip judge: Claude stopped at max_tokens ({n}) before finishing the clip_verdicts call" for n in (1520, 3040)]
+
+
 def test_the_clips_tab_feed_serves_clip_drafts_only(clipdesk):
     from tests.core.conftest import make_draft
     news = make_draft(clipdesk)
