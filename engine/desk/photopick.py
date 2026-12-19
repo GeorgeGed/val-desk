@@ -181,14 +181,20 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
     """A pick made again replaces only what stood in for Flickr while it was paused: an empty slot, the arena,
     a trophy lift from the moments table, or a Liquipedia photo (by a Riot photo only). An arena or event frame
     only ever fills an empty slot: every card ends with two photos (George, 14 Dec 2026; drafts 181 and 182
-    kept an empty image 2 through the re-pick because this refused every arena frame). A Riot photo George or
-    the first pick chose stays."""
+    kept an empty image 2 through the re-pick because this refused every arena frame). A logo card fills an
+    empty slot or takes an arena's or an event art's place, never a photo's. A Riot photo George or the first
+    pick chose stays."""
     if not isinstance(choice, dict):
         return False
     if isinstance(slot, dict) and slot.get("photoSetBy") == "george":
         return False                                # ROUND3 contract 2: George set this slot by hand
-    if str(choice.get("card_type") or "") in ("stage", "logo") or str(choice.get("src") or "") == "logo":
+    if str(choice.get("card_type") or "") == "stage":
         return empty_slot(slot)
+    if str(choice.get("card_type") or "") == "logo" or str(choice.get("src") or "") == "logo":
+        # George, 19 Dec 2026: "yes switch it to logo - the arena shots suck". The order in desk/alternatives.py
+        # puts the team's logo before the event's art, and both before an arena.
+        return empty_slot(slot) or str(slot.get("src") or "") in ("stock", "art") or \
+            str(slot.get("cardType") or "") == "stage"
     if empty_slot(slot):
         return True
     if str(slot.get("src") or "") == "logo":
@@ -199,7 +205,7 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
         return True
     if str(slot.get("src") or "") == "art":
         # An event's own art is the last thing before an arena (desk/alternatives.py): a photo or an official
-        # post's own image found later takes its place, a logo card or a frame never does.
+        # post's own image found later takes its place (a logo card does too, above), a frame never does.
         return str(choice.get("src") or "flickr") in ("flickr", "post") and not choice.get("passing")
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
         return True
