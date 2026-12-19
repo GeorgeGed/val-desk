@@ -194,28 +194,35 @@ def same_shoot(c: dict, slot: dict | None) -> bool:
         subject == str(slot.get("subject") or "").strip().lower()
 
 
-def next_candidate(desk: Desk, doc: dict, slot: str | None = None) -> dict | None:
+def next_candidate(desk: Desk, doc: dict, slot: str | None = None, frames: bool = True) -> dict | None:
     """The best stored candidate not yet shown, used or refused for this draft; it leaves the list.
     Drafts whose two slots show two different people (results, stats) keep one list per slot
     (draftx.slotCandidates), so slot 2 never falls back to slot 1's person. Otherwise, with `slot`,
-    never the other image's subject from the same shoot (those stay for later)."""
+    never the other image's subject from the same shoot (those stay for later). `frames=False` passes over
+    the arena and event frames, which stay in the list: a list stored by an older picker is mostly arenas,
+    and a fresh look (the tick's New photo) comes first (board.new_photo, photos10)."""
+    from . import alternatives  # noqa: PLC0415 - alternatives reads this module's helpers
+
+    def servable(c: dict) -> bool:
+        return frames or not alternatives.is_frame(c)
     extras = get_extras(desk, doc["id"])
     per_slot = extras.get("slotCandidates") if isinstance(extras.get("slotCandidates"), dict) else None
     if per_slot is not None and slot in ("1", "2"):
         cands = [c for c in (per_slot.get(slot) or []) if isinstance(c, dict)]
         skip = excluded_ids(doc)
-        for i, c in enumerate(cands):
-            if choice_id(c) and choice_id(c) not in skip:
-                set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: cands[i + 1:]}})
+        fresh = [c for c in cands if choice_id(c) and choice_id(c) not in skip]
+        for c in fresh:
+            if servable(c):
+                set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: [k for k in fresh if k is not c]}})
                 return c
-        if cands:
-            set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: []}})
+        if len(fresh) != len(cands):
+            set_extras(desk, doc["id"], {"slotCandidates": {**per_slot, slot: fresh}})
         return None
     cands = [c for c in (extras.get("candidates") or []) if isinstance(c, dict)]
     skip = excluded_ids(doc)
     other = ((doc.get("photos") or {}).get("2" if str(slot) == "1" else "1") or None) if slot in ("1", "2") else None
     for i, c in enumerate(cands):
-        if choice_id(c) and choice_id(c) not in skip and not same_shoot(c, other):
+        if choice_id(c) and choice_id(c) not in skip and not same_shoot(c, other) and servable(c):
             left = [k for j, k in enumerate(cands) if j != i and choice_id(k) and choice_id(k) not in skip]
             set_extras(desk, doc["id"], {"candidates": left})
             return c
