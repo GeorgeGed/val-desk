@@ -23,7 +23,8 @@ from pathlib import Path
 import pytest
 import requests
 
-from desk import logos, photojobs, photopick
+from desk import photojobs, photopick, stats
+from desk import logos
 from desk.drafts import get_draft, set_extras
 from news import photos as ph
 from news.photos import pick_photos as real_pick_photos       # bound before tests/core's fake replaces it
@@ -369,6 +370,12 @@ def test_new_photo_never_puts_a_second_stand_in_beside_the_first(desk):
                      photos={"1": _slot(BATI_LIFT, "bati"), "2": _arena()})
     set_extras(desk, doc["id"], {"candidates": [tk, arena]})
     assert photojobs.next_candidate(desk, get_draft(desk, doc["id"]), "2")["key"] == "stage-1"
+
+
+def test_a_performer_card_never_shows_a_stand_in(monkeypatch, idx):
+    # A stats performer card is the player's own photo or it is held (George, 30 Sep): never a teammate.
+    got = pick(monkeypatch, idx, XLG_TEAM + [SHARKS], second="")
+    assert stats.own_photo(got["slot1"]) and not stats.own_photo(got["slot2"])
 
 
 # ── who is current ────────────────────────────────────────────────────────────
