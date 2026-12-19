@@ -738,9 +738,11 @@ def _event_stand_in(desk: Desk, doc: dict, slot_no: str, avoid: set[str], idx: A
 def stand_ins(desk: Desk, doc: dict, choices: dict, idx: Any = None) -> dict:
     """{slot: {full, thumb, key, info}} for each chosen photo whose own bytes are not on hand: the slot subject's
     team logo card, else another team's on the card, else an event frame already in the bucket. Never what the
-    other image shows or stands in with. Computed outside the draft's transaction; put_stand_ins applies it."""
+    other image shows or stands in with. Computed outside the draft's transaction; put_stand_ins applies it.
+    A chosen photo's banked crop is looked at for a face here (bank.View(check=True)), outside the transaction,
+    so the ready_slot inside it never stores one that fails (19 Dec 2026, #546)."""
     idx = _roster_idx(desk, idx)
-    view = bank.View(desk)
+    view = bank.View(desk, check=True)
     photos = doc.get("photos") or {}
     out: dict[str, dict] = {}
     for slot_no in ("1", "2"):
@@ -796,7 +798,7 @@ def sweep_stand_ins(desk: Desk, idx: Any = None, limit: int = JOB_LIMIT) -> tupl
     except Exception:  # noqa: BLE001 - the next tick sweeps again
         return 0, 0
     waiting.sort(key=lambda d: to_int(d.get("id"), 0), reverse=True)
-    view = bank.View(desk)
+    view = bank.View(desk, check=True)      # a banked crop is looked at for a face before it fills a slot
     idx = _roster_idx(desk, idx)
     from_bank = put = 0
     for doc in waiting[:limit]:

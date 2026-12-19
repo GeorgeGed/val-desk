@@ -370,8 +370,10 @@ def _used(uses: list[dict] | None) -> tuple[set[str], set[tuple[str, str]]]:
 def prefer_banked(desk: Desk, pick: dict, uses: list[dict] | None = None) -> dict:
     """Banked photos win the pick (photos lane, round 3): a slot's photo that is not banked gives way to the first
     banked candidate of the same subject, kind of crop and tier, which the rules and rotation already allowed and
-    which is not the other image's photo or shoot. The card is then stored with its bytes."""
-    view = bank.View(desk)
+    which is not the other image's photo or shoot. The card is then stored with its bytes. A one-person crop is
+    looked at for a face before it is used (bank.View(check=True)): one that fails is never stored on a card,
+    and the slot's own photo then downloads through the face rails like any other."""
+    view = bank.View(desk, check=True)
     used_keys, used_shoots = _used(uses)
     out = dict(pick)
     cands = [c for c in out.get("candidates") or [] if isinstance(c, dict)]

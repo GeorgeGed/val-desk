@@ -32,7 +32,7 @@ import requests
 
 from ._jsre import js, js_escape
 from ._util import iso, parse_when, scrub
-from .moments import pick_moments, team_moments
+from .moments import ICONIC, pick_moments, team_moments
 from .roster import _ensure, find_person, find_team, team_codes
 from .types import ErrorRow, PhotoChoice, PhotoPick, PhotoUse, RosterIndex, SpendRow, StockPhoto, Subject
 
@@ -1236,8 +1236,69 @@ def search_texts(person: dict[str, Any] | None, team: dict[str, Any] | None, nam
     return out
 
 
+def _people_by_key(idx: RosterIndex) -> dict[str, list[dict[str, Any]]]:
+    """Roster people by every handle_key form of their handle and aliases (team names left out)."""
+    got = idx.get("_photo_people_by_key")
+    if got is None:
+        teams = {handle_key(n) for t in idx.get("teams") or [] for n in [t.get("name"), t.get("code"),
+                                                                        *(t.get("aliases") or [])] if n}
+        got = {}
+        for p in idx.get("people") or []:
+            for n in {handle_key(x) for x in [p.get("handle"), *(p.get("aliases") or [])] if x}:
+                if n and n not in teams:
+                    got.setdefault(n, []).append(p)
+        idx["_photo_people_by_key"] = got
+    return got
+
+
+def lineup_since(team: dict[str, Any] | None, idx: RosterIndex) -> tuple[str, str]:
+    """(the day the team's current lineup came together, who joined that day): the newest `joined` among its active
+    players on the roster; ("", "") when the roster has no join date for any of them. A team frame from before
+    that day shows a lineup that is gone (19 Dec 2026: #544 "won their debut match with the new roster" showed RRQ
+    at Champions Paris 2025; xavi8k joined on 12 Dec 2026). Coaches and staff do not count: they are rarely in
+    the frame."""
+    code = str((team or {}).get("code") or "").upper()
+    best = ("", "")
+    if not code:
+        return best
+    for p in idx.get("people") or []:
+        if str(p.get("team_code") or "").upper() != code or str(p.get("role") or "").strip().lower() != "player":
+            continue
+        if str(p.get("squad_status") or "").strip().lower() == "inactive":
+            continue
+        day = str(p.get("joined") or "")[:10]
+        if day > best[0]:
+            best = (day, str(p.get("handle") or ""))
+    return best
+
+
+def left_the_team(raw_description: Any, team: dict[str, Any] | None, idx: RosterIndex) -> str:
+    """Someone Riot's caption names whom the roster now has on another team or on none: the frame shows a lineup
+    that is gone (19 Dec 2026: #533's "Loud erde, Davih and lukxo", erde and lukxo LEVIATÁN's since 26 Nov; #544's
+    "Monyet, Xffero, Kushy, crazyguy, Jemkin, and coach Ewok of Rex Regum Qeon"). A name the roster does not know
+    proves nothing; a name it gives to several people counts as ours when any of them is on the team. Returns the
+    handle, or ""."""
+    code = str((team or {}).get("code") or "").upper()
+    if not code:
+        return ""
+    by_key = _people_by_key(idx)
+    for entry in caption_cast(raw_description, idx):
+        if entry["keys"] & _GROUP_KEYS:
+            continue
+        rows = [p for k in entry["keys"] for p in by_key.get(k, [])]
+        if rows and not any(str(p.get("team_code") or "").upper() == code for p in rows):
+            return str(rows[0].get("handle") or "")
+    return ""
+
+
 def _team_photos(photos: list[_Photo], team: dict[str, Any] | None, idx: RosterIndex, now: datetime,
-                 max_age_months: float, max_attempts: int, subject: str) -> list[PhotoChoice]:
+                 max_age_months: float, max_attempts: int, subject: str,
+                 notes: list[str] | None = None, person: dict[str, Any] | None = None) -> list[PhotoChoice]:
+    """The team's own Riot frames, best first. A frame stands for the team as it is now (19 Dec 2026): none from
+    before its current lineup (lineup_since), none whose caption names someone who has left it (left_the_team).
+    A frame whose caption names `person` (a person story's own player, build_candidates) shows that player, in
+    whatever lineup they were in that day: team_fits judged that day already, so these two rules leave it be
+    ("FNATIC set to part ways with Veqaj" may show Veqaj with his FNATIC teammates)."""
     if not team:
         return []
     teams, people = idx.get("teams") or [], idx.get("people") or []
@@ -1259,6 +1320,9 @@ def _team_photos(photos: list[_Photo], team: dict[str, Any] | None, idx: RosterI
         return mentions_another_side(x.tags, other, x.caption) and not own_side_leads(x.caption, own, other)
 
     names = team_names + [a for a in team.get("aliases") or [] if a and len(str(a)) >= 2]
+    since, newest = lineup_since(team, idx)
+    before: list[_Photo] = []
+    gone: list[str] = []
     keep: list[tuple[_Photo, int, bool]] = []
     for x in photos:
         if not (recent(x) and names_team(x)) or CROWD.search(x.caption) or names_another(x):
@@ -1271,7 +1335,24 @@ def _team_photos(photos: list[_Photo], team: dict[str, Any] | None, idx: RosterI
         verb = team_verb_rank(x.raw_description)
         if verb is None:        # walking on or off, leaving, a huddle: backs to camera
             continue
+        # The team as it is now (19 Dec 2026, #544 and #533): never a frame from before its current lineup, nor
+        # one whose caption names someone who has since left it.
+        shows_person = person is not None and caption_person(x.raw_description, person, idx)[0] is not None
+        day = caption_day(x.raw_description) or (x.taken.strftime("%Y-%m-%d") if x.taken else "")
+        if since and day and day < since and not shows_person:
+            before.append(x)
+            continue
+        who = "" if shows_person else left_the_team(x.raw_description, team, idx)
+        if who:
+            gone.append(who)
+            continue
         keep.append((x, verb, bool(opens_re.search(x.description)) or whole_team(x.raw_description, names)))
+    if notes is not None and before:
+        notes.append(f"{len(before)} Riot frame{'s' if len(before) != 1 else ''} of {team['name']} predate its "
+                     f"current lineup ({newest} joined on {since}), so {'they were' if len(before) != 1 else 'it was'} "
+                     f"not used")
+    if notes is not None and gone:
+        notes.append(f"a {team['name']} frame names {gone[0]}, who has left the team, so it was not used")
     keep.sort(key=lambda t: (0 if t[2] else 1, -_season(t[0]), t[1], 0 if t[0].width > t[0].height else 1,
                              -_taken_ts(t[0])))
     out = []
@@ -1395,7 +1476,8 @@ def build_candidates(responses: list[dict[str, Any]], story: _Story, idx: Roster
     photos = _collect(responses, exclude_game_changers)
     person, team, subject = story.person, story.team, story.subject
     if not person:
-        return _team_photos(photos, team, idx, now, max_age_months, max_attempts, subject) + [stage_photo(item_key, subject)], notes
+        return _team_photos(photos, team, idx, now, max_age_months, max_attempts, subject, notes) + \
+            [stage_photo(item_key, subject)], notes
     failed = sum(1 for r in responses or [] if r and r.get("stat") and r.get("stat") != "ok")
     if failed:
         notes.append(f"Flickr refused {failed} of {len(responses)} lookups, so a photo of {person['handle']} "
@@ -1412,7 +1494,7 @@ def build_candidates(responses: list[dict[str, Any]], story: _Story, idx: Roster
         return entry is not None and team_fits(person, entry, day)
 
     by_id = {x.id: x for x in photos}
-    shots = [c for c in _team_photos(photos, team, idx, now, max_age_months, max_attempts, subject)
+    shots = [c for c in _team_photos(photos, team, idx, now, max_age_months, max_attempts, subject, person=person)
              if c["flickr_id"] not in ids and frame_names_person(by_id[c["flickr_id"]])]
     return found[:max_attempts] + shots[:min(6, max_attempts)] + [stage_photo(item_key, subject)], notes
 
@@ -1507,7 +1589,8 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
     (`logo_lookup(team)`, None when the pack has no card for it), and only then the people the post names
     in passing; image 2 then goes on to the `second` subject before them (George, 18 Dec 2026, #475). A team
     without a logo card keeps the order above. Someone the post only names in passing (not the card's own
-    subject, not the `second` subject) never fills both images."""
+    subject, not the `second` subject) never fills both images, nor does a player or coach from the roster
+    standing in for a team with no photo of its own."""
     idx = _ensure(idx)
     history = recent_history(uses, now)
     story = story_people(subjects, primary, idx, background=background)
@@ -1638,13 +1721,29 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
             out.append(_person_of(handle, None, idx))
         return out[:8]
 
+    lifts_noted: set[str] = set()
+
     def moments(team: dict[str, Any] | None = None) -> list[PhotoChoice]:
-        """A team's own trophy lifts; for a story with no one in it, the iconic moments it fits."""
+        """A team's own trophy lifts; for a story with no one in it, the iconic moments it fits. A lift shows the
+        lineup that won it, so one from before the team's current lineup (lineup_since) is only for a story
+        about the game's history (moments.ICONIC). 19 Dec 2026: with LOUD's frames gone, #533's Kickoff bracket
+        got LOUD's 2022 Champions lift, a team whose five players all joined since."""
         team = team or story.team
         if team:
             subject = "team:" + str(team["name"]).lower()
-            return [{**m, "subject": subject} for m in team_moments([team["name"], team.get("code"),
-                                                                     *(team.get("aliases") or [])])]
+            lifts = [{**m, "subject": subject} for m in team_moments([team["name"], team.get("code"),
+                                                                      *(team.get("aliases") or [])])]
+            since, newest = lineup_since(team, idx)
+            old = [m for m in lifts if since and str(m.get("taken_at") or "")[:10] < since]
+            if old and not ICONIC.search(str(text or "")):
+                if team["name"] not in lifts_noted:
+                    lifts_noted.add(team["name"])
+                    n = len(old)
+                    notes.append(f"{team['name']}'s trophy lift{'s' if n != 1 else ''} predate{'' if n != 1 else 's'} "
+                                 f"its current lineup ({newest} joined on {since}), so "
+                                 f"{'they were' if n != 1 else 'it was'} not used")
+                lifts = [m for m in lifts if m not in old]
+            return lifts
         return [] if story.person or named_people else pick_moments(text, item_key)
 
     # 2. Image 1's pool, best first.
@@ -1668,6 +1767,10 @@ def pick_photos(api_key: str, *, subjects: list[Subject], primary: str, second: 
         # Nothing of the team itself: its players, then its coaches and staff, before any arena.
         crew = (people_shots(roster_people(story.team, staff=False) + roster_people(story.team, staff=True))
                 if not [c for c in free_group + named + lp + lifts if not avoided(c)] else [])
+        # A stand-in from the roster is no more the card's subject than someone the post names in passing, so
+        # never in both images either (19 Dec 2026: with LOUD's old-lineup frames gone, #533's Kickoff bracket
+        # would have shown DaviH twice).
+        passing |= {norm(c.get("subject")) for c in crew if c.get("subject")}
         pool = group + named + lp + lifts + crew
     ranked = rotate_photos(pool, history, lambda c: c.get("subject") or story.subject, now)
     rotated = [c for c in ranked if not avoided(c)]
