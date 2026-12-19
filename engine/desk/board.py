@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from news import x as news_x
+from news import xapi as news_xapi
 from news._resolve import RETIRED_OPENER, with_opener
 
 from . import clips as desk_clips
@@ -149,9 +150,12 @@ def dayplan(desk: Desk) -> dict:
     if at is None or now - at >= DAYPLAN_TTL:
         api_key = desk.x_key()
         if api_key:
+            desk.sync_x_bill()                   # the day's X bill from every instance: dedupe and the spend guard
+        if api_key and not news_xapi.paused_for(api_key):     # paused: the plan keeps the posts it has
             handle = str(desk.settings().get("accountHandle") or "PolymarketVAL")
             try:
                 got, spend, errors = news_x.account_posts(api_key, handle, hours=30, now=now)
+                desk.sync_x_bill(force=False)
                 add_spend(desk, spend, now)
                 record_errors(desk, errors, now)
                 posts = [{"at": str(p.get("at") or ""), "text": str(p.get("text") or "")[:300],

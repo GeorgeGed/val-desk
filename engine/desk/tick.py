@@ -228,6 +228,7 @@ class Tick:
         self.idx, problem = self.desk.roster_index()
         if problem:
             self.err("roster", problem)
+        self.desk.sync_x_bill()                  # the day's X bill from every instance (cursors/xbill), before X reads
         self.step("queue", self.process_queue)
         self.step("results", self.results)
         self.step("stats", self.stats)
@@ -252,6 +253,7 @@ class Tick:
             self.lanes[name] = f"Failed: {self.err(name, exc)}"
         finally:
             self.meter.flush()
+            self.desk.sync_x_bill(force=False)   # what this step billed on X, kept for every instance
             self.step_ms[name] = int((time.monotonic() - started) * 1000)
 
     def finish(self) -> None:
@@ -838,6 +840,8 @@ class Tick:
         stats = [s for s in res.get("stats") or [] if isinstance(s, dict) and s.get("key")]
         bad = sum(1 for s in stats if not s.get("ok", True))
         self.lanes[lane] = f"{len(items)} items from {len(stats)} checks" + (f", {bad} failed" if bad else "") + "."
+        if res.get("note"):                      # a lane that read nothing on purpose (the X spend guard) says why
+            self.lanes[lane] = str(res["note"])
         return items, stats
 
     def _store_items(self, items: list[dict], stats: list[dict]) -> None:

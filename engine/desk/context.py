@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+from news import xapi
 from news.xapi import XApiKey
 
 from . import settings as desk_settings
@@ -103,11 +104,32 @@ class Desk:
         return "X_BEARER_TOKEN"
 
     def x_key(self, settings: dict[str, Any] | None = None) -> str:
-        """The key news/x.py and desk/clips.py read X with: an XApiKey for the X API (news/xapi.py), the plain key
-        for twitterapi.io, "" when the chosen one is not set."""
+        """The key news/x.py and desk/clips.py read X with: an XApiKey for the X API (news/xapi.py), carrying
+        Settings xDailyCapUsd (the spend guard), the plain key for twitterapi.io, "" when the chosen one is not set."""
+        settings = settings if settings is not None else self.settings()
         name = self.x_key_name(settings)
         value = self.key(name)
-        return (XApiKey(value) if name == "X_BEARER_TOKEN" else value) if value else ""
+        if not value:
+            return ""
+        if name != "X_BEARER_TOKEN":
+            return value
+        cap = settings.get("xDailyCapUsd")
+        return XApiKey(value, cap_usd=float(cap) if isinstance(cap, (int, float)) and not isinstance(cap, bool)
+                       else xapi.DAILY_CAP_USD)
+
+    def sync_x_bill(self, force: bool = True) -> dict[str, Any]:
+        """Share the day's X bill with every instance (intake phase 9): lay the ids cursors/xbill keeps under this
+        process's (news/xapi.py LEDGER) and store the ones it lacks, in one transaction. force=False does nothing
+        unless LEDGER has gained ids since the last sync (the tick calls it after every step). Returns the day's
+        bill as this process now knows it. Never raises: a failed sync is tried again at the next call."""
+        if force or xapi.bill_changed():
+            mark = xapi.LEDGER.grew
+            try:
+                self.store.mutate(CURSORS, xapi.BILL_DOC, xapi.merge_bill)
+                xapi.bill_synced(mark)
+            except Exception:  # noqa: BLE001 - the next step's sync tries again; the ledger stays in memory
+                pass
+        return xapi.LEDGER.today()
 
     # ── bundled data ──────────────────────────────────────────────────────
     def _json(self, name: str) -> Any:

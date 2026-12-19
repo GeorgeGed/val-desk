@@ -22,11 +22,20 @@ for the life of the process (cursors/x "xapi:scheme" keeps it over a restart).
 
 Billing (docs.x.com/x-api/getting-started/pricing and /fundamentals/post-cap, read 19 Dec 2026): "charged per
 resource returned in the response", $0.005 a post and $0.010 a user, each "deduplicated within a 24-hour UTC day
-window"; a failed request is not billed. Ledger counts the same way, across the news and clips lanes of the process
-(cursors/x "xapi:billed" carries it over a restart); the spend rows carry its figure. Usernames the desk has looked
-up are kept for good (cursors/x "xapi:users"), so an author is paid for once. Limits (rate-limits page, 19 Dec
-2026): recent search 450 requests per 15 min per app, 10-100 posts a page, 512-character queries (self-serve);
-GET /2/tweets 3,500 and GET /2/users 300 per 15 min; a 429 says when its window resets.
+window"; a failed request is not billed. Ledger counts the same way for every X reader of the process (the news and
+clips lanes, a pasted link, a Reddit lead's linked post, the day plan); the spend rows carry its figure. Since intake
+phase 9 every instance keeps the day's ids in one doc, cursors/xbill, merged in a transaction (merge_bill: the tick
+after each step, the day plan around its read), so a restart or a second instance no longer forgets what X billed.
+Usernames the desk has looked up are kept for good (cursors/x "xapi:users"), so an author is paid for once.
+
+Spend guard (phase 9): an XApiKey carries Settings xDailyCapUsd (default $8). Once the day's bill reaches it, get()
+reads nothing (paused: a 402 whose sentence says so) until 00:00 UTC, when the bill starts again at $0. Claude's
+lanes are not touched; the desk's whole-day cap (capUsd) stays as it is.
+
+Limits (rate-limits page, 19 Dec 2026): recent search 450 requests per 15 min per app, 10-100 posts a page,
+512-character queries (self-serve); GET /2/tweets 3,500 and GET /2/users 300 per 15 min. A 429 says when its window
+resets in the x-rate-limit-reset header (unix s; X sends it on every answer): a reset within RETRY_AFTER_MAX_S is
+waited for, a later one stops the sweep at once with its watermarks kept.
 """
 from __future__ import annotations
 
@@ -59,6 +68,10 @@ LOOKBACK_MAX_S = 7 * 86400 - 600    # recent search reaches back 7 days
 END_LAG_S = 15                  # end_time must be at least 10 s before the request
 RATE_WAITS = (1, 2, 4)          # a 429 that clears within seconds is tried again, as news.x does
 RETRY_AFTER_MAX_S = 10.0        # a longer wait (the 15 min window is used up) is answered at once: the sweep stops
+RESET_MARGIN_S = 1.0            # on top of a wait until x-rate-limit-reset (whole seconds; a clock a little behind X's)
+DAILY_CAP_USD = 8.0             # Settings xDailyCapUsd's default (desk/settings.py)
+PAUSED = "X reads paused"       # how the spend guard's sentence starts (news/x.py passes it on as it is)
+BILL_DOC = "xbill"              # cursors/xbill: the day's billed ids, shared by every instance (desk/context.py)
 NAMES_MAX = 4000
 MEDIA_FIELDS = "duration_ms,height,preview_image_url,url,variants,width"
 USER_FIELDS = "name,public_metrics,username"
@@ -87,6 +100,11 @@ _REWRITES = ((re.compile(r"(?<![\w-])filter:nativeretweets\b"), "is:retweet"),
 _HAS_RT_WORD = re.compile(r"(?<![\w:])-?is:retweet\b")
 _RT_TEXT = re.compile(r"^RT @([A-Za-z0-9_]{1,15}):")
 _STATUS_URL = re.compile(r"^https?://(?:x|twitter)\.com/([A-Za-z0-9_]{1,15})/status/(\d+)(/(?:video|photo)/\d+)?")
+_TCO = re.compile(r"https?://t\.co/[A-Za-z0-9]+")
+_TCO_IN_TEXT = re.compile(r"([ \t]*)(https?://t\.co/[A-Za-z0-9]+)")
+_PIC_LINK = re.compile(r"^(?:https?://)?pic\.(?:x|twitter)\.com/", re.I)
+_MEDIA_URL = re.compile(r"^https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/[A-Za-z0-9_]{1,15}/status/\d+"
+                        r"/(?:photo|video)/\d+")
 _HANDLE = re.compile(r"[A-Za-z0-9_]{1,15}")
 _FROM = re.compile(r"(?<![\w-])from:([A-Za-z0-9_]{1,15})\b")
 
@@ -95,9 +113,16 @@ _now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)   # noqa: E731
 
 class XApiKey(str):
     """A bearer token for api.x.com. news/x.py and desk/clips.py hand the key they are given to news.x._get, which
-    sends an XApiKey's reads here and any other key's to twitterapi.io."""
+    sends an XApiKey's reads here and any other key's to twitterapi.io. cap_usd: Settings xDailyCapUsd (None: no
+    guard), the most the day's X bill may reach before reads pause."""
 
     provider = "xapi"
+    cap_usd: float | None = None
+
+    def __new__(cls, value: str, cap_usd: float | None = None) -> "XApiKey":
+        key = super().__new__(cls, value)
+        key.cap_usd = cap_usd
+        return key
 
 
 # ── what the desk has met and what X has billed today ──────────────────────────
@@ -155,18 +180,37 @@ def _b36(n: Any) -> str:
             return out
 
 
+def _day(now: datetime) -> str:
+    return now.astimezone(timezone.utc).date().isoformat()
+
+
+def _usd(posts: int, users: int) -> float:
+    return round(posts * USD_PER_POST + users * USD_PER_USER, 6)
+
+
+def _parse_bill(raw: Any) -> tuple[str, set[str], set[str]]:
+    """("day", posts, users) of a dump ("day|p,p|u,u"); ("", set(), set()) for anything else."""
+    parts = str(raw or "").split("|")
+    if len(parts) != 3 or not parts[0]:
+        return "", set(), set()
+    return parts[0], {p for p in parts[1].split(",") if p}, {u for u in parts[2].split(",") if u}
+
+
 class Ledger:
-    """The posts and users X has billed this UTC day (each once a day): charge() returns what an answer added."""
+    """The posts and users X has billed this UTC day (each once a day): charge() returns what an answer added.
+    The day only moves forward (a tick that started before midnight reads after it). grew counts the times the
+    sets gained an id, so a sync after a step that read nothing writes nothing."""
 
     def __init__(self) -> None:
         self.day = ""
         self.posts: set[str] = set()
         self.users: set[str] = set()
+        self.grew = 0
         self._lock = threading.Lock()
 
     def _roll(self, now: datetime) -> None:
-        day = now.astimezone(timezone.utc).date().isoformat()
-        if day != self.day:
+        day = _day(now)
+        if day > self.day:
             self.day, self.posts, self.users = day, set(), set()
 
     def charge(self, now: datetime, posts: Iterable[Any], users: Iterable[Any] = ()) -> tuple[int, int, float]:
@@ -177,15 +221,30 @@ class Ledger:
             new_u = {_b36(u) for u in users if str(u).isdigit()} - self.users
             self.posts |= new_p
             self.users |= new_u
-        return len(new_p), len(new_u), round(len(new_p) * USD_PER_POST + len(new_u) * USD_PER_USER, 6)
+            self.grew += bool(new_p or new_u)
+        return len(new_p), len(new_u), _usd(len(new_p), len(new_u))
 
-    def load(self, raw: Any, now: datetime) -> None:
-        parts = str(raw or "").split("|")
+    def load(self, raw: Any, now: datetime) -> int:
+        """Lay a dump of this UTC day under what the ledger holds (another day's adds nothing): the ids it added."""
+        day, posts, users = _parse_bill(raw)
         with self._lock:
             self._roll(now)
-            if len(parts) == 3 and parts[0] == self.day:
-                self.posts |= {p for p in parts[1].split(",") if p}
-                self.users |= {u for u in parts[2].split(",") if u}
+            if day != self.day:
+                return 0
+            new_p, new_u = posts - self.posts, users - self.users
+            self.posts |= new_p
+            self.users |= new_u
+            self.grew += bool(new_p or new_u)
+            return len(new_p) + len(new_u)
+
+    def missing_from(self, raw: Any) -> bool:
+        """This ledger holds ids of its day that the dump lacks (or the dump is of another day and the ledger is
+        not empty)."""
+        day, posts, users = _parse_bill(raw)
+        with self._lock:
+            if not (self.posts or self.users):
+                return False
+            return day != self.day or bool(self.posts - posts or self.users - users)
 
     def dump(self) -> str:
         with self._lock:
@@ -194,11 +253,18 @@ class Ledger:
     def today(self) -> dict[str, Any]:
         with self._lock:
             return {"day": self.day, "posts": len(self.posts), "users": len(self.users),
-                    "usd": round(len(self.posts) * USD_PER_POST + len(self.users) * USD_PER_USER, 4)}
+                    "usd": round(_usd(len(self.posts), len(self.users)), 4)}
+
+    def spent(self, now: datetime) -> float:
+        """What X has billed in the UTC day of now, as far as this process knows; $0 once a new day has begun."""
+        with self._lock:
+            if _day(now) != self.day:
+                return 0.0
+            return round(_usd(len(self.posts), len(self.users)), 4)
 
     def clear(self) -> None:
         with self._lock:
-            self.day, self.posts, self.users = "", set(), set()
+            self.day, self.posts, self.users, self.grew = "", set(), set(), 0
 
 
 NAMES = Names()
@@ -209,7 +275,9 @@ STATE_SCHEME = "xapi:scheme"
 
 
 def restore(cursors: dict[str, Any], now: datetime) -> None:
-    """Lay what cursors/x kept (usernames, today's bill, the field names that work) under what this process knows."""
+    """Lay what cursors/x kept (usernames, the field names that work) under what this process knows. Its
+    "xapi:billed" (the day's bill before phase 9 moved it to cursors/xbill) is read once more, the day phase 9 is
+    deployed, and then dropped by save()."""
     cur = cursors or {}
     NAMES.load(cur.get(STATE_USERS))
     LEDGER.load(cur.get(STATE_BILLED), now)
@@ -222,7 +290,7 @@ def restore(cursors: dict[str, Any], now: datetime) -> None:
 
 def save(cursors: dict[str, Any]) -> None:
     cursors[STATE_USERS] = NAMES.dump()
-    cursors[STATE_BILLED] = LEDGER.dump()
+    cursors.pop(STATE_BILLED, None)              # the bill lives in cursors/xbill (merge_bill), for every instance
     cursors[STATE_SCHEME] = SCHEMES[_scheme["i"]]["name"]
 
 
@@ -232,6 +300,56 @@ def reset() -> None:
     LEDGER.clear()
     _scheme.clear()
     _scheme["i"] = 0
+    _synced["grew"] = 0
+
+
+# ── the day's bill across instances, and the spend guard ──────────────────────
+_synced: dict[str, int] = {"grew": 0}       # LEDGER.grew when this process last synced cursors/xbill
+
+
+def merge_bill(cur: dict[str, Any] | None, now: datetime | None = None) -> dict[str, Any] | None:
+    """One transaction's work on cursors/xbill (Store.mutate; it may run again on contention): lay the day's ids the
+    doc keeps under LEDGER's, and give back the doc to write when this process billed ids it lacks, else None (no
+    write). A doc of an earlier UTC day adds nothing and is replaced by today's. now: the clock's time (a tick's
+    start can be the day before its reads)."""
+    now = now or _now()
+    stored = (cur or {}).get("billed")
+    LEDGER.load(stored, now)
+    if not LEDGER.missing_from(stored):
+        return None
+    at = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return {"billed": LEDGER.dump(), **LEDGER.today(), "at": at}
+
+
+def bill_changed() -> bool:
+    """LEDGER has gained ids since the last sync of cursors/xbill (bill_synced)."""
+    return LEDGER.grew != _synced["grew"]
+
+
+def bill_synced(mark: int) -> None:
+    """A sync stored or found everything LEDGER held when its grew was mark."""
+    _synced["grew"] = mark
+
+
+def paused(cap_usd: Any, now: datetime | None = None) -> str:
+    """The spend guard's sentence once the X bill of the UTC day has reached cap_usd (Settings xDailyCapUsd), else
+    "". None never pauses; 0 pauses every read. At 00:00 UTC the day's bill starts again at $0, and reads with it."""
+    if cap_usd is None or isinstance(cap_usd, bool):
+        return ""
+    try:
+        cap = float(cap_usd)
+    except (TypeError, ValueError):
+        return ""
+    spent = LEDGER.spent(now or _now())
+    if spent < cap:
+        return ""
+    return (f"{PAUSED}: X's bill today (UTC) is ${spent:.2f}, at the xDailyCapUsd cap of ${cap:.2f}; "
+            "X reads resume at 00:00 UTC")
+
+
+def paused_for(api_key: Any) -> str:
+    """paused() for the cap an XApiKey carries; "" for any other key."""
+    return paused(api_key.cap_usd) if isinstance(api_key, XApiKey) else ""
 
 
 def usd_of(data: Any) -> float | None:
@@ -280,12 +398,14 @@ def translate(query: Any, query_type: Any, now_s: int) -> tuple[str, dict[str, A
 
 def fields(scheme: dict[str, Any], purpose: str = "full", nested: bool = False) -> dict[str, str]:
     """The field and expansion parameters of one read. purpose: "full" (news and clips), "account" (an account's
-    own posts: times, counts, media), "counts" (clip views). nested: also the posts the read posts point at."""
+    own posts: times, counts, media, links), "counts" (clip views). nested: also the posts the read posts point at.
+    A field costs nothing: X bills each post and user an answer returns, whatever fields it carries (the canary of
+    19 Dec asked for entities and the rest and was billed $0.005 a post and $0.010 a user)."""
     if purpose == "counts":
         return {scheme["fields"]: "public_metrics"}
-    if purpose == "account":
-        return {scheme["fields"]: "attachments,created_at,public_metrics", "expansions": "attachments.media_keys",
-                "media.fields": MEDIA_FIELDS}
+    if purpose == "account":                 # entities: the links in George's posts written out (phase 9)
+        return {scheme["fields"]: "attachments,created_at,entities,public_metrics",
+                "expansions": "attachments.media_keys", "media.fields": MEDIA_FIELDS}
     out = {scheme["fields"]: ",".join(POST_FIELDS + tuple(scheme["extra"])),
            "expansions": scheme["expand"] + ("," + scheme["nested"] if nested and scheme["nested"] else ""),
            "media.fields": MEDIA_FIELDS}
@@ -309,8 +429,9 @@ def _json(r: Any) -> Any:
         return None
 
 
-def _problem(status: int, body: Any, text: str) -> str:
-    """One sentence from an RFC 7807 answer (title, the first error's message or the detail, when a 429 resets)."""
+def _problem(status: int, body: Any, text: str, reset: int | None = None) -> str:
+    """One sentence from an RFC 7807 answer (title, the first error's message or the detail, when a 429 resets:
+    reset, the x-rate-limit-reset header, else the body's)."""
     b = body if isinstance(body, dict) else {}
     title = str(b.get("title") or "").strip()
     errs = b.get("errors") if isinstance(b.get("errors"), list) else []
@@ -318,21 +439,35 @@ def _problem(status: int, body: Any, text: str) -> str:
     words = " ".join(w for w in (title, (first or str(b.get("detail") or "")).strip()[:200]) if w)
     words = words or str(text or "")[:160]
     if status == 429:
-        reset = _int(b.get("reset"))
+        reset = reset or _int(b.get("reset"))
         if reset:
             words += f" (resets at {datetime.fromtimestamp(reset, tz=timezone.utc):%H:%M} UTC)"
     return f"X API HTTP {status} {words}".strip()
 
 
-def _retry_after(r: Any, body: Any) -> float | None:
+def _header(r: Any, name: str) -> Any:
+    """A response header, whatever its case (requests' headers ignore case; a plain dict does not)."""
     headers = getattr(r, "headers", None) or {}
-    raw = headers.get("Retry-After") or headers.get("retry-after")
+    got = headers.get(name)
+    if got is None and hasattr(headers, "items"):
+        got = next((v for k, v in headers.items() if str(k).lower() == name.lower()), None)
+    return got
+
+
+def _retry_after(r: Any, body: Any) -> float | None:
+    """Seconds to wait before a 429 is tried again: its Retry-After, the body's retry_after, else until X's
+    x-rate-limit-reset (unix s) and RESET_MARGIN_S more. None when X gives none of them."""
+    raw = _header(r, "Retry-After")
     if raw is None and isinstance(body, dict):
         raw = body.get("retry_after")
     try:
         return max(0.0, float(raw))
     except (TypeError, ValueError):
+        pass
+    reset = _int(_header(r, "x-rate-limit-reset"))
+    if reset is None:
         return None
+    return max(0.0, reset - _now().timestamp()) + RESET_MARGIN_S
 
 
 def _about_fields(body: Any, err: str) -> bool:
@@ -358,8 +493,10 @@ class _Http:
         self.token, self.timeout, self.waits_503, self.pace, self.sleep = token, timeout, waits_503, pace, sleep
 
     def call(self, url: str, params: dict[str, Any]) -> tuple[int | None, Any, str]:
-        """(status, json, error). A 429 that clears within RETRY_AFTER_MAX_S is tried again after its Retry-After (1,
-        2, 4 s without one); a 503 after each of waits_503. Never another 4xx, and never a key in the error."""
+        """(status, json, error). A 429 that clears within RETRY_AFTER_MAX_S is tried again after its Retry-After or
+        at its x-rate-limit-reset (_retry_after; 1, 2, 4 s without either), up to three times; one that clears later
+        is answered at once. A 503 is tried after each of waits_503. Never another 4xx, and never a key in the
+        error."""
         waits, rate_waits = list(self.waits_503), list(RATE_WAITS)
         while True:
             self.pace()
@@ -371,7 +508,8 @@ class _Http:
             body = _json(r)
             if r.status_code == 200:
                 return (200, body, "") if isinstance(body, dict) else (200, None, "X API answer was not JSON")
-            err = scrub(_problem(r.status_code, body, getattr(r, "text", "")), self.token)
+            reset = _int(_header(r, "x-rate-limit-reset")) if r.status_code == 429 else None
+            err = scrub(_problem(r.status_code, body, getattr(r, "text", ""), reset), self.token)
             if r.status_code == 429 and rate_waits:
                 wait = _retry_after(r, body)
                 default = rate_waits.pop(0)
@@ -467,6 +605,48 @@ def _handle(p: dict[str, Any], author: str = "") -> str:
     return str(who.get("username") or p.get("username") or author or "")
 
 
+def _media_link(u: dict[str, Any]) -> bool:
+    """A link X adds for photos or a video, the post's own or another post's it shows again: it carries a
+    media_key, reads pic.x.com, or points at .../photo/N or .../video/N."""
+    return bool(u.get("media_key") or _PIC_LINK.match(str(u.get("display_url") or ""))
+                or _MEDIA_URL.match(str(u.get("expanded_url") or "")))
+
+
+def expand_links(text: str, *entities: Any) -> str:
+    """The post's words with each t.co link written out as the address X gives for it (entities.urls expanded_url),
+    in place, and the links X adds for photos and videos taken out: the media come with the post (intake phase 9).
+    entities: the entities objects whose urls cover the text (a long post's note first, then the post's own). A t.co
+    link X gives no address for stays as it is, and so does a post with no words but its photos' link (its quote
+    still reads as a quote: "\\n\\nQuoting @..." follows the post's own words)."""
+    swap: dict[str, str] = {}
+    for ents in entities:
+        for u in (ents.get("urls") if isinstance(ents, dict) else None) or []:
+            short = str(u.get("url") or "") if isinstance(u, dict) else ""
+            if short in swap or not _TCO.fullmatch(short):
+                continue
+            if _media_link(u):
+                swap[short] = ""
+            elif u.get("expanded_url"):
+                swap[short] = str(u["expanded_url"])
+    if not swap:
+        return text
+    dropped = []
+
+    def one(m: re.Match[str]) -> str:
+        new = swap.get(m.group(2))
+        if new is None:
+            return m.group(0)
+        if not new:
+            dropped.append(m.group(2))
+            return ""
+        return m.group(1) + new
+
+    out = _TCO_IN_TEXT.sub(one, text)
+    if not dropped:
+        return out
+    return out.strip() or text
+
+
 def _legacy(p: dict[str, Any], media: dict[str, dict[str, Any]], refs: dict[str, dict[str, Any]], depth: int = 0,
             author: str = "") -> dict[str, Any]:
     """One X API post as twitterapi.io gave it: author.userName, createdAt, isReply, counts, extendedEntities.media,
@@ -475,7 +655,9 @@ def _legacy(p: dict[str, Any], media: dict[str, dict[str, Any]], refs: dict[str,
     handle = _handle(p, author)
     who = NAMES.get(p.get("author_id")) or {}
     note = p.get("note_post") or p.get("note_tweet")
-    text = html.unescape(str((note.get("text") if isinstance(note, dict) else "") or p.get("text") or ""))
+    long = str((note.get("text") if isinstance(note, dict) else "") or "")
+    text = expand_links(html.unescape(long or str(p.get("text") or "")),
+                        note.get("entities") if long and isinstance(note, dict) else None, p.get("entities"))
     kinds = dict(_refs(p))
     pm = p.get("public_metrics") if isinstance(p.get("public_metrics"), dict) else {}
     src = _source_of(p)
@@ -631,13 +813,18 @@ def _search(http: _Http, params: dict[str, Any], purpose: str = "full", author: 
 
 
 def get(kind: str, token: str, params: dict[str, Any], timeout: float, *, waits_503: tuple[float, ...] = (5, 10),
-        pace: Callable[[], None] | None = None, sleep: Callable[[float], None] | None = None
-        ) -> tuple[int | None, Any, str]:
+        pace: Callable[[], None] | None = None, sleep: Callable[[float], None] | None = None,
+        cap_usd: float | None = None) -> tuple[int | None, Any, str]:
     """(status, json in twitterapi.io's shape, error) for one of news.x's reads:
     "search"       {query, queryType, cursor} as twitterapi.io's advanced search takes them
     "tweets"       {tweet_ids: "1,2,3"}; "_light": counts only (the clip views: no quoted posts, no usernames)
     "last_tweets"  {userName, count, "_since": unix s}: the account's own posts, newest first, no replies or retweets
-    An error answer's json is X's problem body; a failed full read's is {"_usd": what it billed}."""
+    An error answer's json is X's problem body; a failed full read's is {"_usd": what it billed}. cap_usd: the
+    spend guard (Settings xDailyCapUsd): once the day's bill has reached it, nothing is read and the answer is a 402
+    whose sentence starts with PAUSED."""
+    stop = paused(cap_usd)
+    if stop:
+        return 402, None, stop
     http = _Http(token, timeout, waits_503, pace or (lambda: None), sleep or time.sleep)
     if kind == "search":
         return _search(http, params)
