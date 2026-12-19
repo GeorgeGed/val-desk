@@ -2067,7 +2067,7 @@
  },
  {
   "handle": "Kicks",
-  "team_code": null,
+  "team_code": "TL",
   "role": "player",
   "flag": "🇪🇪",
   "flag_verified": true,
@@ -2075,8 +2075,9 @@
   "real_name": "Kimmie Laasner",
   "twitter": "KicksVAL",
   "liquipedia_page": "Kicks",
-  "squad_status": null,
-  "birthdate": "2005-09-17T23:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "2005-09-17T23:00:00.000Z",
+  "joined": "2026-12-16"
  },
  {
   "handle": "Killua",
@@ -3828,7 +3829,7 @@
  },
  {
   "handle": "Spear",
-  "team_code": "EF",
+  "team_code": null,
   "role": "player",
   "flag": "🇹🇷",
   "flag_verified": true,
@@ -3836,7 +3837,7 @@
   "real_name": "Arda Burak Kartal",
   "twitter": "spearvl",
   "liquipedia_page": "Spear",
-  "squad_status": "inactive",
+  "squad_status": null,
   "birthdate": "2007-03-29T23:00:00.000Z"
  },
  {
@@ -4273,7 +4274,7 @@
  },
  {
   "handle": "Verno",
-  "team_code": "MIBR",
+  "team_code": null,
   "role": "player",
   "flag": "🇺🇸",
   "flag_verified": true,
@@ -4281,7 +4282,7 @@
   "real_name": "Andrew Maust",
   "twitter": "VernoFPS",
   "liquipedia_page": "Verno",
-  "squad_status": "inactive",
+  "squad_status": null,
   "birthdate": "2006-04-26T23:00:00.000Z"
  },
  {
@@ -5338,7 +5339,7 @@
  },
  {
   "handle": "chloric",
-  "team_code": null,
+  "team_code": "TH",
   "role": "player",
   "flag": "🇺🇸",
   "flag_verified": true,
@@ -5346,8 +5347,9 @@
   "real_name": "Caide Heaton",
   "twitter": "Chloricc",
   "liquipedia_page": "Chloric",
-  "squad_status": null,
-  "birthdate": "2002-04-23T23:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "2002-04-23T23:00:00.000Z",
+  "joined": "2026-12-17"
  },
  {
   "handle": "coconut",
@@ -5806,7 +5808,7 @@
  },
  {
   "handle": "hiro",
-  "team_code": null,
+  "team_code": "TH",
   "role": "player",
   "flag": "🇳🇱",
   "flag_verified": true,
@@ -5814,8 +5816,9 @@
   "real_name": "Emirhan Kat",
   "twitter": "hiroaims",
   "liquipedia_page": "Hiro",
-  "squad_status": null,
-  "birthdate": "2006-03-10T00:00:00.000Z"
+  "squad_status": "active",
+  "birthdate": "2006-03-10T00:00:00.000Z",
+  "joined": "2026-12-17"
  },
  {
   "handle": "hvoya",
@@ -6367,7 +6370,8 @@
   "twitter": "nAts__ss",
   "liquipedia_page": "NAts",
   "squad_status": "active",
-  "birthdate": "2002-06-30T23:00:00.000Z"
+  "birthdate": "2002-06-30T23:00:00.000Z",
+  "joined": "2026-12-16"
  },
  {
   "handle": "naTz",
@@ -8634,7 +8638,7 @@
  },
  {
   "handle": "windett",
-  "team_code": "GS",
+  "team_code": null,
   "role": "player",
   "flag": "🇹🇷",
   "flag_verified": true,
@@ -8642,9 +8646,8 @@
   "real_name": "Ardıç Göksu Güner",
   "twitter": null,
   "liquipedia_page": null,
-  "squad_status": "active",
-  "birthdate": null,
-  "joined": "2024-11-12"
+  "squad_status": null,
+  "birthdate": null
  },
  {
   "handle": "WerlasS",
@@ -9728,6 +9731,34 @@
   "real_name": "Liu Shiji",
   "twitter": null,
   "liquipedia_page": "Century",
+  "squad_status": "active",
+  "birthdate": null,
+  "joined": "2026-12-17"
+ },
+ {
+  "handle": "Kachoww",
+  "team_code": "TL",
+  "role": "player",
+  "flag": "🇹🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Samet Arıcı",
+  "twitter": "Kachowwvl",
+  "liquipedia_page": "Kachoww",
+  "squad_status": "active",
+  "birthdate": null,
+  "joined": "2026-12-16"
+ },
+ {
+  "handle": "Jamelinho213",
+  "team_code": "TH",
+  "role": "player",
+  "flag": "🇫🇷",
+  "flag_verified": true,
+  "aliases": [],
+  "real_name": "Ryad Bentot",
+  "twitter": "Jamelinho213",
+  "liquipedia_page": "Jamelinho213",
   "squad_status": "active",
   "birthdate": null,
   "joined": "2026-12-17"
