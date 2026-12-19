@@ -418,6 +418,29 @@ def event_art(t: Any, event: str, not_key: str = "") -> dict | None:
     return alternatives.art_choice(t.desk, row["key"])
 
 
+def side_subjects(doc: dict, slot: Any) -> list[dict]:
+    """One slot's side of a result or stats card, as its first pick saw it (two_photos): the slot's own person and
+    their team, never the other side's. New photo with every subject on the card put Team Liquid's kamo in #509's
+    CGN slot, and with Liquipedia RNTX's Hoax in #498's Kryon slot (photos8 replay, 19 Dec 2026)."""
+    slot = str(slot)
+    who = str((doc.get("slotSubjects") or {}).get(slot) or "").strip().lower()
+    subs = [x for x in doc.get("subjects") or [] if isinstance(x, dict)]
+    me = next((x for x in subs if x.get("kind") == "person" and who and
+               who in (str(x.get("handle") or "").lower(), str(x.get("name") or "").lower())), None)
+    code = str((me or {}).get("team_code") or "").upper()
+    side = str((doc.get("result") or {}).get("winner" if slot == "1" else "loser") or "").strip().lower()
+    out = []
+    for x in subs:
+        if x is me:
+            out.append(x)
+        elif x.get("kind") == "team":
+            name = str(x.get("name") or "").strip().lower()
+            if me is None and name == who or code and str(x.get("team_code") or "").upper() == code or \
+                    not code and side and name == side:
+                out.append(x)
+    return out
+
+
 def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str,
                lane: str, event: str = "") -> dict:
     """Slot 1 for the first subject, slot 2 for the second, never the same picture twice. A side with no Riot

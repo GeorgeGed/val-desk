@@ -574,7 +574,7 @@ class Tick:
             # A result card may show the player's Liquipedia photo; a stats card keeps to Riot's (photos8).
             lp = accepted(news_photos.pick_photos, {"lp_lookup": lane.lp_lookup}) \
                 if str(doc.get("lane") or "") == results_lane.LANE else {}
-            pick, spend, errors = news_photos.pick_photos(api_key, subjects=doc.get("subjects") or [],
+            pick, spend, errors = news_photos.pick_photos(api_key, subjects=results_lane.side_subjects(doc, slot),
                                                           primary=per_slot or doc.get("photoSubject") or "",
                                                           second="" if per_slot else doc.get("secondSubject") or "",
                                                           uses=self.uses(), now=self.now, idx=self.idx,

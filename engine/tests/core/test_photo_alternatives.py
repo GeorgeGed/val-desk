@@ -375,3 +375,30 @@ def test_new_photo_on_a_result_card_takes_the_events_art_before_the_arena(desk, 
     t.do_newphoto({"draftId": doc["id"], "slot": "2"})
     assert get_draft(desk, doc["id"])["photos"]["2"]["key"] == "art:VCT27-AMER-LCQ"
     assert "lp_lookup" in seen                                       # and Liquipedia was asked for the player
+
+
+def test_new_photo_on_a_result_slot_looks_only_at_that_slots_own_side(desk, clock, monkeypatch):
+    # #509 "Team Liquid take the series 2-0 against CGN Esports": New photo on Serial's slot gave TL's kamo.
+    from desk.tick import Tick
+    clock.t = NOW
+    subjects = [{"kind": "person", "handle": "GSR", "name": "GSR", "team_code": "TL", "verified": True},
+                {"kind": "person", "handle": "Serial", "name": "Serial", "team_code": "CGN", "verified": False},
+                {"kind": "team", "name": "Team Liquid", "team_code": "TL"},
+                {"kind": "team", "name": "CGN Esports", "team_code": "CGN"}]
+    doc = make_draft(desk, lane="results", title="Team Liquid take the series 2-0 against CGN Esports",
+                     photoSubject="GSR", secondSubject="Serial", slotSubjects={"1": "GSR", "2": "Serial"},
+                     subjects=subjects, result={"winner": "Team Liquid", "loser": "CGN Esports", "event": ""})
+    assert [x["name"] for x in results.side_subjects(doc, "2")] == ["Serial", "CGN Esports"]
+    assert [x["name"] for x in results.side_subjects(doc, "1")] == ["GSR", "Team Liquid"]
+    teams_only = {**doc, "slotSubjects": {"1": "Team Liquid", "2": "CGN Esports"}}
+    assert [x["name"] for x in results.side_subjects(teams_only, "2")] == ["CGN Esports"]
+    seen = {}
+
+    def fake_pick(api_key, **kw):
+        seen.update(kw)
+        return {"slot1": None, "slot2": None, "candidates": []}, [], []
+    monkeypatch.setattr(ph, "pick_photos", fake_pick)
+    t = Tick(desk, NOW)
+    t.idx, t._uses = None, []
+    t.do_newphoto({"draftId": doc["id"], "slot": "2"})
+    assert [x["name"] for x in seen["subjects"]] == ["Serial", "CGN Esports"] and seen["primary"] == "Serial"
