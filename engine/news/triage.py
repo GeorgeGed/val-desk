@@ -25,7 +25,7 @@ import re
 from typing import Any
 
 from ._jsre import js
-from ._text import has_word
+from ._text import has_word, norm_flags
 from ._validate import (PERSON_KINDS, QUOTE_LINE, TEAM_KINDS, _NEWS_SITE, _OFFICIAL_RELAY, _X_STATUS, account_is_about,
                         clean_name, handle_of)
 from .claude import ClaudeError, call_tool
@@ -33,7 +33,7 @@ from . import field as news_field
 from .prefilter import GAME_CHANGERS_OUT, game_changers, gc_name, grievance, split_title
 from .prompts import NEWS_CATEGORIES, TRIAGE_TOOL, triage_system
 from . import splits
-from .roster import find_person, find_team, resolve_subjects, team_names_of
+from .roster import find_person, find_team, raw_words, resolve_subjects, team_names_of
 from .types import DeskConfig, ErrorRow, RawItem, RosterIndex, SourceRec, SpendRow, Subject, Verdict
 
 BATCH = 15
@@ -318,6 +318,47 @@ def fallback_title(verdict: dict[str, Any] | None, item: RawItem, limit: int = 1
     return (f"Post by @{who.lstrip('@')}" if who and item.get("lane") == "x" else f"Post by {who}" if who else "Post")[:limit]
 
 
+def _is_run_of(small: list[str], big: list[str]) -> bool:
+    return len(big) > len(small) and any(big[i:i + len(small)] == small for i in range(len(big) - len(small) + 1))
+
+
+def full_team_name(name: Any, text: str, idx: RosterIndex) -> str | None:
+    """The team as the post names it, when the model gave part of its name. 19 Dec, #540, #541 and #543:
+    "ANY QUESTIONS GAMING 🇨🇳 HAVE QUALIFIED FOR VCT CN" came back from triage as team "Gaming", and the cards said
+    "Gaming 🇨🇳 have reportedly qualified". A name the roster does not know becomes the roster team whose name or
+    alias holds it as a run of words, when that is exactly one team and the post writes it in full. Any other name
+    stays as it is: the main story and the other stories about its team keep one name, so they stay one card
+    (news/splits.py group)."""
+    n = clean_name(name)
+    if not n or find_team(n, idx):
+        return n
+    words = raw_words(n)
+    hits: dict[str, dict[str, Any]] = {}
+    for t in idx.get("teams") or []:
+        if any(_is_run_of(words, raw_words(full)) and has_word(text, full, norm_flags) for full in team_names_of(t)):
+            hits[str(t.get("code") or t.get("name"))] = t
+    return str(next(iter(hits.values())).get("name") or n) if len(hits) == 1 else n
+
+
+def _full_names(raw: dict[str, Any], text: str, idx: RosterIndex) -> dict[str, Any]:
+    """The model's verdict with every team it cut short written out (full_team_name): its team, its other
+    stories' teams, and that team in its headline, unless the headline already names it in full."""
+    out = dict(raw)
+    team = clean_name(raw.get("team"))
+    full = full_team_name(team, text, idx)
+    if full != team:
+        out["team"] = full
+        head = str(raw.get("headline") or "")
+        names = team_names_of(find_team(full, idx)) if full else []
+        if team and full and not any(has_word(head, n, norm_flags) for n in names or [full]):
+            out["headline"] = re.sub(r"(?<![^\W_])" + re.escape(team) + r"(?![^\W_])", lambda _: full, head,
+                                     count=1, flags=re.I)
+    if isinstance(raw.get("other_stories"), list):
+        out["other_stories"] = [{**o, "team": full_team_name(o["team"], text, idx)}
+                                if isinstance(o, dict) and o.get("team") else o for o in raw["other_stories"]]
+    return out
+
+
 def first_in_a_match(text: str) -> bool:
     """A post that presents a match as a first, a debut, a streak or a record, and is not a seed, a table, a
     qualification or a title (those are news for every team)."""
@@ -395,6 +436,7 @@ def finish_verdict(raw: dict[str, Any], item: RawItem, src: SourceRec | None, id
     """The model's verdict plus the deterministic rules."""
     title, body = split_title(item)
     text = "\n".join([title or "", body])
+    raw = _full_names(raw, text, idx)
     tier = (src or {}).get("tier")
     kind = str(raw.get("kind") or "NONE")
     certainty = str(raw.get("certainty") or "reported")
