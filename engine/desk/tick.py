@@ -753,7 +753,11 @@ class Tick:
         moves are stored (cursors/roster), and the roster index and what hangs on it are built again."""
         if not page:
             return
-        lines = self.desk.absorb_moves(page)
+        try:
+            lines = self.desk.absorb_moves(page)
+        except Exception as exc:  # noqa: BLE001 - the sweep's items still go on; the next sweep stores the moves
+            self.err("roster", exc)
+            return
         idx = self.desk.roster_index()[0]
         if idx is not self.idx:                 # the moved rows, and the players' own accounts with them
             self.idx, self._known, self._official = idx, None, None

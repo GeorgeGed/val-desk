@@ -14,7 +14,7 @@ from desk import board
 from desk import context as desk_context
 from desk.context import ROSTER_DOC, Desk
 from desk.images import MemoryImages
-from desk.store import CURSORS, MemoryStore
+from desk.store import CURSORS, ITEMS, MemoryStore
 from desk.tick import run_tick
 from news import rostermoves
 from news.roster import find_person
@@ -78,6 +78,28 @@ def test_the_sweep_that_reads_a_move_moves_the_row(desk, fake, clock, relay_on, 
     assert desk.store.get(CURSORS, ROSTER_DOC) == doc
 
 
+def test_a_failed_write_keeps_the_sweeps_items(desk, fake, clock, relay_on, monkeypatch):
+    def collect(sources, *, now, cursors, teams, people, timeout=25.0):
+        out = fake.collect_lptransfers(sources, now=now, cursors=cursors, teams=teams, people=people)
+        out["roster"] = rostermoves.from_page([ROW], teams=teams, people=people)
+        return out
+
+    def down(*_a, **_k):
+        raise RuntimeError("Firestore is unavailable")
+
+    move = {"key": "lptransfers:abc", "lane": "lptransfers", "source_key": "lptransfers:portal",
+            "author": "Liquipedia", "url": "https://x.com/GentleMates/status/1",
+            "posted_at": "2026-12-13T11:00:00.000Z", "text": "Boaster 🇬🇧 has left Gentle Mates on 13 December 2026."}
+    fake.source_items["lptransfers"] = [move]
+    monkeypatch.setattr(news.lptransfers, "collect_lptransfers", collect)
+    monkeypatch.setattr(desk, "absorb_moves", down)
+    run_tick(desk)
+    assert desk.store.get(ITEMS, "lptransfers:abc")                 # the move is still news
+    assert boaster(desk.people)["team_code"] == "M8"                 # and the next sweep moves the row
+    assert any(e["source"] == "roster" and "Firestore is unavailable" in e["error"]
+               for e in board.get(desk, "/board/health")["errors"])
+
+
 def test_a_second_instance_catches_up_within_five_minutes(desk, monkeypatch):
     other = Desk(desk.store, MemoryImages(), {}, clock=desk.now)
     assert boaster(other.people)["team_code"] == "M8"           # it read cursors/roster: nothing stored yet
@@ -114,6 +136,17 @@ def test_no_stored_moves_keeps_a_test_index():
     marker = {"people": [], "teams": []}
     d._idx = marker                                  # tests hand the desk an index of their own
     assert d.roster_index() == (marker, None) and d.people == d._json("roster_people.json")
+
+
+def test_a_hand_edited_doc_keeps_the_moves_it_can_read():
+    d = Desk.memory()
+    [mv] = rostermoves.from_page([ROW], teams=d.teams, people=d._json("roster_people.json"))["moves"]
+    d.store.set(CURSORS, ROSTER_DOC, {"moves": ["Boaster left", {"date": "2026-12-13"}, None, mv]})
+    assert boaster(d.people)["team_code"] is None and len(d.roster_changes()) == 1
+    assert d.absorb_moves({"moves": [mv], "window": "2026-12-13"}) == []      # the next sweep reads it too
+    later = {**mv, "date": "2026-12-14", "key": "m-later"}
+    assert d.absorb_moves({"moves": [later, mv], "window": "2026-12-13"}) == []   # and writes it clean
+    assert [m["key"] for m in d.store.get(CURSORS, ROSTER_DOC)["moves"]] == [mv["key"], "m-later"]
 
 
 def test_a_failed_read_keeps_the_bundle_and_says_so():

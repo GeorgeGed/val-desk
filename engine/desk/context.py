@@ -32,6 +32,12 @@ ROSTER_DOC = "roster"           # cursors/roster: {moves, at}, the confirmed Liq
 ROSTER_TTL_S = 300.0            # how stale another instance's copy of the moves may get before it reads them again
 
 
+def _readable(doc: dict | None) -> list[dict]:
+    """cursors/roster's moves that apply can read. Only absorb_moves writes the doc, but a hand edit there must not
+    take the roster (and every tick) down with it."""
+    return [m for m in (doc or {}).get("moves") or [] if isinstance(m, dict) and m.get("key") and m.get("person")]
+
+
 class Desk:
     def __init__(self, store: Store, images: Images, env: dict[str, str] | None = None,
                  data_dir: Path | str | None = None, clock: Callable[[], datetime] | None = None) -> None:
@@ -109,11 +115,11 @@ class Desk:
             _ = self.people
             return list(self._data.get("people:changes") or [])
 
-    def _read_moves(self, force: bool = False) -> None:
-        """Read cursors/roster again when ROSTER_TTL_S has passed (or when forced); new moves rebuild the people
-        list and the roster index. A failed read keeps the moves already in use."""
+    def _read_moves(self) -> None:
+        """Read cursors/roster again once ROSTER_TTL_S has passed; new moves rebuild the people list and the
+        roster index. A failed read keeps the moves already in use."""
         t = time.monotonic()
-        if not force and self._moves_read is not None and t - self._moves_read < ROSTER_TTL_S:
+        if self._moves_read is not None and t - self._moves_read < ROSTER_TTL_S:
             return
         self._moves_read = t
         try:
@@ -122,7 +128,7 @@ class Desk:
             self._moves_error = self.error_text(exc)
             return
         self._moves_error = None
-        self._use_moves(list(doc.get("moves") or []))
+        self._use_moves(_readable(doc))
 
     def _use_moves(self, moves: list[dict]) -> None:
         from news import rostermoves
@@ -145,7 +151,7 @@ class Desk:
 
         def fn(cur: dict | None) -> dict | None:
             nonlocal before
-            before = list((cur or {}).get("moves") or [])
+            before = _readable(cur)
             moves = rostermoves.reconcile(before, page.get("moves") or [], str(page.get("window") or ""))
             if rostermoves.version(moves) == rostermoves.version(before):
                 return None                     # nothing new: no write
@@ -154,7 +160,7 @@ class Desk:
         doc = self.store.mutate(CURSORS, ROSTER_DOC, fn) or {}
         with self._lock:
             self._moves_read = time.monotonic()
-            self._use_moves(list(doc.get("moves") or []))
+            self._use_moves(_readable(doc))
             after = self.roster_changes()
         bundle = self._json("roster_people.json")
         old = {c["text"] for c in rostermoves.apply(bundle, self.teams, before)[1]}
