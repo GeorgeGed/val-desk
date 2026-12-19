@@ -350,7 +350,9 @@ def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(des
                      secondSubject="", subjects=LOUD_SUBJECTS, photos={"1": _slot(DAVIH[0], "davih"), "2": _arena()})
     t._pick_again(get_draft(desk, doc["id"]), force=False)
     got = get_draft(desk, doc["id"])["photos"]
-    assert got["1"]["flickrId"] == "55551775956" and got["2"]["flickrId"] == "55347802", "Bati never joins DaviH"
+    # Bati never joins DaviH. Since photos8 the arena gives way to the São Paulo Kickoff's own art (the card names
+    # the Kickoff, LOUD plays in the Americas), never to a second stand-in.
+    assert got["1"]["flickrId"] == "55551775956" and got["2"]["key"] == "art:VCT27-AMER-KO", "Bati never joins DaviH"
 
 
 def test_a_pick_made_again_never_puts_a_second_teammate_over_the_logo(desk, monkeypatch, idx, old_chain):
@@ -392,6 +394,11 @@ def stand_in(row: dict, subject: str) -> dict:
             "crew": ["artzin", "bati", "davih", "romanilly", "tkzin"]}
 
 
+def no_one(slot: dict | None, key: str = "cardType") -> bool:
+    """Nobody in it: the event's own art (photos8: the card names the São Paulo Kickoff) or an arena frame."""
+    return isinstance(slot, dict) and slot.get(key) in ("stage", "art")
+
+
 def test_a_forced_re_pick_drops_both_stand_ins_and_picks_the_card_from_scratch(desk, monkeypatch, idx):
     # #533 as the live re-pick left it: coach Bati and Romanilly, two stand-ins.
     monkeypatch.setattr(logos, "manifest", lambda: {})                 # LOUD came from the no-subject plan: no logo
@@ -399,8 +406,8 @@ def test_a_forced_re_pick_drops_both_stand_ins_and_picks_the_card_from_scratch(d
     doc = loud_card(desk, {"1": _slot(BATI_LIFT, "bati"), "2": _slot(ROMANILLY, "romanilly")})
     pick, changed = t._pick_again(get_draft(desk, doc["id"]), force=True)
     got = get_draft(desk, doc["id"])["photos"]
-    assert pick["slot1"]["crew"] and pick["slot2"]["card_type"] == "stage"
-    assert (got["1"]["flickrId"], got["2"]["flickrId"]) == (pick["slot1"]["flickr_id"], pick["slot2"]["flickr_id"]), \
+    assert pick["slot1"]["crew"] and no_one(pick["slot2"], "card_type")
+    assert (got["1"]["flickrId"], got["2"]["key"]) == (pick["slot1"]["flickr_id"], pick["slot2"]["key"]), \
         "the fresh pick as it is: one stand-in on image 1, never the arena because Romanilly was still on image 2"
     assert changed == 2
 
@@ -412,8 +419,8 @@ def test_a_forced_re_pick_turns_an_arena_first_card_the_right_way_round(desk, mo
     doc = loud_card(desk, {"1": _arena(), "2": _slot(DAVIH[0], "davih")})
     pick, _changed = t._pick_again(get_draft(desk, doc["id"]), force=True)
     got = get_draft(desk, doc["id"])["photos"]
-    assert got["1"]["subject"] == pick["slot1"]["subject"] and got["1"]["cardType"] != "stage"
-    assert got["2"]["cardType"] == "stage"
+    assert got["1"]["subject"] == pick["slot1"]["subject"] and not no_one(got["1"])
+    assert no_one(got["2"])
 
 
 def test_a_forced_re_pick_keeps_georges_own_picks(desk, monkeypatch, idx):
@@ -424,12 +431,12 @@ def test_a_forced_re_pick_keeps_georges_own_picks(desk, monkeypatch, idx):
     t._pick_again(get_draft(desk, doc["id"]), force=True)
     got = get_draft(desk, doc["id"])["photos"]
     assert got["1"]["flickrId"] == "55596950678" and got["1"]["photoSetBy"] == "george"
-    assert got["2"]["cardType"] == "stage", "Romanilly goes: never a second stand-in beside George's Bati"
+    assert no_one(got["2"]), "Romanilly goes: never a second stand-in beside George's Bati"
     # His pick on image 2 stays too, and image 1 is never a second stand-in beside it.
     doc = loud_card(desk, {"1": _slot(DAVIH[0], "davih"), "2": {**_slot(ROMANILLY, "romanilly"), "photoSetBy": "george"}})
     t._pick_again(get_draft(desk, doc["id"]), force=True)
     got = get_draft(desk, doc["id"])["photos"]
-    assert got["2"]["flickrId"] == "55494725188" and got["1"]["cardType"] == "stage"
+    assert got["2"]["flickrId"] == "55494725188" and no_one(got["1"])
 
 
 def test_a_forced_re_pick_of_514_is_xlgs_logo_and_a_current_teammate(desk, monkeypatch, idx, old_chain):
@@ -454,7 +461,7 @@ def test_the_queued_new_photo_refuses_a_second_stand_in(desk, monkeypatch, idx):
     monkeypatch.setattr(t.photo_lane(), "pick", lambda *a, **k: (only, [], []))
     t.do_newphoto({"draftId": doc["id"], "slot": "2"})
     got = get_draft(desk, doc["id"])["photos"]
-    assert got["2"]["cardType"] == "stage" and got["2"]["flickrId"] != "55347802", "another event frame"
+    assert no_one(got["2"]) and got["2"]["key"] != "stage-2", "the Kickoff's own art, or another event frame"
     assert got["1"]["flickrId"] == "55551775956"
 
 

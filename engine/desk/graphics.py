@@ -508,8 +508,8 @@ def compose_slot(desk: Any, draft_id: int, slot_no: str, fonts: Fonts | None = N
         return f"card photo {clean_full} is missing from the bucket"
     if (slot.get("cardType") == "stage" or slot.get("src") == "stock") and "textTop" not in spec:
         spec = {**spec, "textTop": 0.60}       # compact-card.js buildStageHtml: the arena card sets type at 60%
-    if slot.get("src") == "logo" and "textTop" not in spec:
-        spec = {**spec, "textTop": 0.68}       # photos3 round 3: the type sits under a logo card's mark
+    if slot.get("src") in ("logo", "art") and "textTop" not in spec:
+        spec = {**spec, "textTop": 0.68}       # photos3 round 3: the type sits under a logo card's (or event art's) mark
     try:
         f = fonts or bundled_fonts()
         full, thumb = render(got[0], spec, f)

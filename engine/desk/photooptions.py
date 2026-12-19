@@ -37,7 +37,7 @@ from typing import Any
 from news import photos as news_photos
 from news import roster as news_roster
 
-from . import bank, logos, photoinfo, previews
+from . import alternatives, bank, logos, photoinfo, previews
 from . import images as img
 from .context import Desk
 from .drafts import get_draft, get_extras, mutate_draft, needs_photos, served_key, set_extras
@@ -265,6 +265,24 @@ def event_rows(desk: Desk, doc: dict, idx: Any) -> list[dict]:
     return rows
 
 
+def alternative_options(desk: Desk, doc: dict, idx: Any) -> list[dict]:
+    """The official post's own images (stored on first view) and the event's own art (desk/alternatives.py)."""
+    out: list[dict] = []
+    ex = get_extras(desk, doc["id"]) or {}
+    item = ex.get("item") if isinstance(ex.get("item"), dict) else None
+    author, urls = alternatives.post_media(item)
+    for n in range(min(len(urls), 2)):        # fetched once and stored: two at most per panel
+        got = alternatives.post_choice(desk, item, n, str(doc.get("photoSubject") or ""))
+        if got:
+            out.append(_option(got, str(doc.get("photoSubject") or "")))
+    row = alternatives.art_for(alternatives.art_texts(doc, ex.get("copy"), item, ex), card_region(doc, idx), desk.now())
+    if row and alternatives.art_bytes(row["key"], "thumb"):
+        name = str(row.get("name") or row["key"])
+        out.append({"key": f"art:{row['key']}", "kind": "event", "subject": f"event:{name}", "label": name[:120],
+                    "caption": "", "credit": f"Liquipedia · {name}"[:160], "check": "event"})
+    return out
+
+
 # ── what can be shown ─────────────────────────────────────────────────────────
 def _on_card(doc: dict) -> set[str]:
     """Option keys of this card's own photos with bytes: /board/opt64 serves them from the card (optslots)."""
@@ -374,6 +392,7 @@ def options(desk: Desk, draft_id: int) -> dict:
             if not _has_bytes(c, set(), on_card):
                 waiting.append(previews.entry(_key_of(c), c))
         out += group
+    out += alternative_options(desk, doc, idx)
     for r in _showable(event_rows(desk, doc, idx), set(), refused, set(), on_card)[:EVENT_MAX]:
         out.append(_option(r, ""))
         if not r.get("cached"):
@@ -432,6 +451,12 @@ def option_bytes(desk: Desk, key: str, thumb: bool) -> tuple[tuple[bytes, str] |
     if kind == "lp":
         got = _slot_photo(desk, str(key), want) or desk.images.get(previews.preview_key(str(key)))
         return (got, "") if got else (None, "Liquipedia photos show once they are in a slot.")
+    if kind == "art":
+        data = alternatives.art_bytes(safe_id(rest), want)
+        return ((data, "image/jpeg"), "") if data else (None, NO_PHOTO)
+    if kind == "post":
+        got = alternatives.post_bytes(desk, rest, want)
+        return (got, "") if got else (None, "This post image is not stored yet.")
     return None, UNKNOWN
 
 
@@ -507,6 +532,14 @@ def _find_choice(desk: Desk, doc: dict, key: str) -> dict | None:
     if kind == "event":
         p = stage_photo(safe_id(rest))
         return {**p, "src": "stock"} if p else None
+    if kind == "art":
+        return alternatives.art_choice(desk, safe_id(rest))
+    if kind == "post":
+        item = (get_extras(desk, doc["id"]) or {}).get("item")
+        pid, _, n = rest.rpartition("-")
+        if not isinstance(item, dict) or not n.isdigit() or alternatives.post_id(item) != safe_id(pid, 40):
+            return None
+        return alternatives.post_choice(desk, item, int(n), str(doc.get("photoSubject") or ""))
     idx = _idx(desk)
     people, teams = card_subjects(doc, idx)
     view = bank.View(desk)

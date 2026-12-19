@@ -647,9 +647,13 @@ def logo_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None) -> dict 
 
 
 def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: bool = True) -> dict | None:
-    """What fills an empty slot: the team's logo card first (logo_fallback, round 3), else an event frame: never
-    one this card shows, refused or already showed, another shoot than the other image while one is left; its
-    league's arena first, then recent VCT events."""
+    """What fills an empty slot: the person's own banked photo or the official post's own image, then the team's
+    logo card (logo_fallback, round 3), then the event's own art (desk/alternatives.py, George 19 Dec 2026: "the
+    arena shots suck we need alternatives"), and only then an event frame: never one this card shows, refused or
+    already showed, another shoot than the other image while one is left; its league's arena first, then recent
+    VCT events."""
+    from . import alternatives  # noqa: PLC0415 - alternatives reads this module's helpers
+
     photos = doc.get("photos") or {}
     other = photos.get("2" if str(slot_no) == "1" else "1") or None
     if idx is None:
@@ -657,6 +661,12 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: b
             idx = desk.roster_index()[0]        # built once per process: the teams' own leagues
         except Exception:  # noqa: BLE001 - the flags still name a league
             idx = None
+    try:
+        got = alternatives.for_empty_slot(desk, doc, slot_no, idx, phase="before")
+    except Exception:  # noqa: BLE001 - the logo card or an event frame still fills the slot
+        got = None
+    if got:
+        return got
     if logo:
         try:
             got = logo_fallback(desk, doc, slot_no, idx)
@@ -664,6 +674,12 @@ def event_fallback(desk: Desk, doc: dict, slot_no: str, idx: Any = None, logo: b
             got = None
         if got:
             return got
+    try:
+        got = alternatives.for_empty_slot(desk, doc, slot_no, idx, phase="after", region=card_region(doc, idx))
+    except Exception:  # noqa: BLE001
+        got = None
+    if got:
+        return got
     skip = excluded_ids(doc)
     for k in ("flickrId", "url", "key"):
         if isinstance(other, dict) and other.get(k):

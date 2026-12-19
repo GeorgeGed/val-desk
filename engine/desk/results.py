@@ -50,6 +50,7 @@ from .liquipedia import Client as LpClient
 from .liquipedia import compare as lp_compare
 from .liquipedia import find as lp_find
 from .photojobs import get_draft, lean_choice, put_stand_ins, ready_slot, record_use, stage_photos, stand_ins, use_subject
+from .photopick import accepted
 from .store import CURSORS, DRAFTS
 from .util import iso, parse_iso
 
@@ -341,14 +342,21 @@ def team_subject(team: dict) -> dict:
     return {"kind": "team", "name": team["name"], "team_code": team.get("code") or None, "flag": team.get("flag") or None}
 
 
-def pick_for(t: Any, subjects: list[dict], primary: str, item_key: str) -> tuple[dict | None, list[dict], list[str]]:
-    """(best choice, other candidates, notes) for one person, by the news desk's rules and rotation."""
+def pick_for(t: Any, subjects: list[dict], primary: str, item_key: str,
+             lp: bool = False) -> tuple[dict | None, list[dict], list[str]]:
+    """(best choice, other candidates, notes) for one person, by the news desk's rules and rotation. `lp`: a result
+    card may show the player's Liquipedia photo (a stats card keeps to Riot's photos, George 30 Sep)."""
     api_key = t.desk.key("FLICKR_KEY")
     if not api_key:
         return None, [], ["FLICKR_KEY is not set"]
     try:
+        # A player with no Riot photo may have a Liquipedia one (photos8, George 19 Dec 2026: "the arena shots
+        # suck"): the news lane's lookup, with its cache and the shared pace (news/lpphotos.py).
+        lane = t.photo_lane() if lp and callable(getattr(t, "photo_lane", None)) else None
+        extra = accepted(news_photos.pick_photos, {"lp_lookup": lane.lp_lookup}) if lane is not None else {}
         pick, spend, errors = news_photos.pick_photos(api_key, subjects=subjects, primary=primary, second="",
-                                                      uses=t.uses(), now=t.now, idx=t.idx, item_key=item_key)
+                                                      uses=t.uses(), now=t.now, idx=t.idx, item_key=item_key,
+                                                      **extra)
         t.absorb(spend, errors)
     except Exception as exc:  # noqa: BLE001 - a card without a photo still lands; New photo can try again
         return None, [], [t.err("photos", exc)]
@@ -400,21 +408,38 @@ def team_logo(t: Any, subjects: list[dict], not_key: str = "") -> dict | None:
     return None
 
 
+def event_art(t: Any, event: str, not_key: str = "") -> dict | None:
+    """The event's own art card (desk/alternatives.py) for a result from it, before any arena: vlr.gg's event name
+    says which ("VCT 2027: America Kickoff - Last Chance Qualifier"). None when the pack has no card for it."""
+    from . import alternatives  # noqa: PLC0415
+    row = alternatives.art_for([event], "", t.now) if event else None
+    if not row or f"art:{row['key']}" == not_key:
+        return None
+    return alternatives.art_choice(t.desk, row["key"])
+
+
 def two_photos(t: Any, first: tuple[list[dict], str], second: tuple[list[dict], str], item_key: str,
-               lane: str) -> dict:
+               lane: str, event: str = "") -> dict:
     """Slot 1 for the first subject, slot 2 for the second, never the same picture twice. A side with no Riot
-    photo of its player shows its team's logo card before any arena (photos3, round 3)."""
-    c1, rest1, notes1 = pick_for(t, first[0], first[1], item_key + ":1")
-    c2, rest2, notes2 = pick_for(t, second[0], second[1], item_key + ":2") if second[1] else (None, [], [])
+    photo of its player shows its team's logo card before any arena (photos3, round 3), then the event's own art
+    (photos8, George 19 Dec 2026: "the arena shots suck we need alternatives")."""
+    lp = lane == "result"
+    c1, rest1, notes1 = pick_for(t, first[0], first[1], item_key + ":1", lp)
+    c2, rest2, notes2 = pick_for(t, second[0], second[1], item_key + ":2", lp) if second[1] else (None, [], [])
     if c1 is None or c1.get("card_type") == "stage":
         c1 = team_logo(t, first[0]) or c1
+    if c1 is None or c1.get("card_type") == "stage":
+        c1 = event_art(t, event) or c1
     if c2 is not None and _cid(c2) == _cid(c1):
         c2 = next((c for c in rest2 if _cid(c) != _cid(c1)), None)
     if c2 is not None and c2.get("card_type") == "stage" or c2 is None and second[0]:
         c2 = team_logo(t, second[0], str((c1 or {}).get("key") or "")) or c2
     if c2 is None:
-        c2 = next((c for c in rest1 if _cid(c) != _cid(c1) and c.get("card_type") != "stage"), None) \
-            or other_stage(_cid(c1), item_key, list(first[0]) + list(second[0]), t.idx, str((c1 or {}).get("shoot") or ""))
+        c2 = next((c for c in rest1 if _cid(c) != _cid(c1) and c.get("card_type") != "stage"), None)
+    if c2 is None or c2.get("card_type") == "stage":
+        c2 = event_art(t, event, str((c1 or {}).get("key") or "")) or c2
+    if c2 is None:
+        c2 = other_stage(_cid(c1), item_key, list(first[0]) + list(second[0]), t.idx, str((c1 or {}).get("shoot") or ""))
     _remember(t, c1, lane, first[0])
     _remember(t, c2, lane + " second", second[0] or first[0])
     return {"1": c1, "2": c2, "cands": {"1": [lean_choice(c) for c in rest1][:30],
@@ -504,7 +529,8 @@ def make_draft(t: Any, doc: dict, *, key: str, caption: str, card: dict, winner_
     put_draft(t.desk, new, {"copy": {"caption": caption, "card": card}, "item": {"url": doc["url"]},
                             "verdict": None, "candidates": []})
     picked = two_photos(t, (sw + [team_subject(w)], sw[0]["name"] if sw else w["name"]),
-                        (sl + [team_subject(l)], sl[0]["name"] if sl else ""), f"vlr:{doc['id']}:{key}", "result")
+                        (sl + [team_subject(l)], sl[0]["name"] if sl else ""), f"vlr:{doc['id']}:{key}", "result",
+                        event=str(doc.get("event") or ""))
     attach_photos(t, draft_id, picked)
     return draft_id
 

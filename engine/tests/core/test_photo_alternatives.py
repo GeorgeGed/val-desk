@@ -1,0 +1,317 @@
+"""What stands in before an arena or event frame (George, 19 Dec 2026: "yes switch it to logo - the arena shots suck
+we need alternatives").
+
+In the 72 hours to 19 Dec 2026 14:14 UTC, 90 slots on 65 of 180 cards were an arena or event frame. The order now
+(desk/alternatives.py): (a) the official post's own image, (b) the person's own banked photos, (c) a team's logo
+card, (d) team photos (news.photos), (e) the event's own art from its Liquipedia page, and only then the arena.
+
+The posts are the cards' own, as the X sweep stored them on 16-19 Dec 2026: #533 @valesportsbr's São Paulo Kickoff
+bracket, #423 @JDGaming's League of Legends roster post, #460 @valesportsbr's "VITÓRIA" for YFP, #466 @VCTatualizado's
+(an aggregator's) graphic of Elevate's exit, #489 @LiquidValorant's video. Banked photos and roster rows are made up
+unless marked."""
+from __future__ import annotations
+
+import io
+import json
+from datetime import datetime, timezone
+
+import pytest
+from PIL import Image
+
+from desk import alternatives, bank, facecrop, logos, photoinfo, photojobs, photooptions, photopick, results
+from desk.drafts import get_draft, get_extras, set_extras
+from news import photos as ph
+from tests.core.conftest import make_draft
+
+NOW = datetime(2026, 12, 19, 14, 14, tzinfo=timezone.utc)
+MEDIA = "https://pbs.twimg.com/media/HZ2_8dgWsAAt_f9.jpg?name=large"
+ARENA = {"src": "stock", "key": "stage-1", "card_type": "stage", "flickr_id": "900", "label": "Champions stage",
+         "url": "https://live.staticflickr.com/65535/900_k.jpg"}
+ARENA2 = {"src": "stock", "key": "stage-2", "card_type": "stage", "flickr_id": "901", "label": "Masters London",
+          "url": "https://live.staticflickr.com/65535/901_k.jpg"}
+
+
+def png(w: int, h: int, color=(200, 30, 60)) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def item(author: str, *, media=(MEDIA,), text="O chaveamento do #VCTAmericas São Paulo Kickoff", quoted=None,
+         key="x:2134000000000000533", retweet=False) -> dict:
+    return {"key": key, "lane": "x", "author": author, "url": f"https://x.com/{author}/status/{key[2:]}",
+            "text": text, "media": list(media), "quoted": quoted, "is_retweet": retweet}
+
+
+@pytest.fixture
+def fetched(monkeypatch):
+    got: list[str] = []
+
+    def fetch(url):
+        got.append(url)
+        return png(2048, 1152)          # #533's bracket is 2048x1152
+    monkeypatch.setattr(alternatives, "fetch_image", fetch)
+    return got
+
+
+# ── (a) whose post image may stand in ─────────────────────────────────────────
+def test_an_official_accounts_own_post_image_counts():
+    assert alternatives.post_media(item("valesportsbr")) == ("valesportsbr", [MEDIA])
+
+
+def test_an_aggregators_or_news_accounts_image_never_does():
+    # #466: @VCTatualizado's graphic of Elevate's exit carries its own brand (sources.json: trusted_report).
+    assert alternatives.post_media(item("VCTatualizado")) == ("", [])
+    assert alternatives.post_media(item("Sheep_VALORANT")) == ("", [])
+
+
+def test_a_multi_game_orgs_post_counts_only_when_it_names_valorant():
+    # #423: JDG's League of Legends roster post (sources.json: JDGaming, official, filter valorant).
+    lol = item("JDGaming", text="【JDG LoL Roster Update】 Xiaoxu re-signed", key="x:2133700000000000423")
+    assert alternatives.post_media(lol) == ("", [])
+    val = dict(lol, text="【JDG VALORANT Roster Update】")
+    assert alternatives.post_media(val)[0] == "JDGaming"
+
+
+def test_a_retweet_a_videos_frame_or_a_quoted_unofficial_post_never_counts():
+    assert alternatives.post_media(item("valesportsbr", retweet=True)) == ("", [])
+    # #489: @LiquidValorant's post was a video; its frame is not an image of the post's own.
+    thumb = "https://pbs.twimg.com/amplify_video_thumb/2133/img/QgJ5KZUMHSFgRmTi.jpg"
+    assert alternatives.post_media(item("LiquidValorant", media=[thumb])) == ("LiquidValorant", [])
+    # tweet_media merges a quoted post's media into the post's own: an aggregator's quoted post rules it out.
+    quoting = item("valesportsbr", quoted={"author": "VCTatualizado", "url": "", "text": "", "at": None})
+    assert alternatives.post_media(quoting) == ("", [])
+    assert alternatives.post_media(item("valesportsbr", quoted={"author": "vctpacific"}))[0] == "valesportsbr"
+
+
+def test_a_post_image_is_fitted_whole_into_the_slot():
+    full, thumb = alternatives.fit_card(png(2048, 1152, (250, 120, 0)))
+    big, small = Image.open(io.BytesIO(full)), Image.open(io.BytesIO(thumb))
+    assert big.size == (1000, 1400) and small.size == (360, 504)
+    # 2048x1152 fitted to 1000 wide is 562 tall, in the middle; above and below is a darker blur of it.
+    mid, top = big.getpixel((500, 700)), big.getpixel((500, 100))
+    assert mid[0] > 230 and top[0] < 150
+    with pytest.raises(ValueError):
+        alternatives.fit_card(png(320, 240))
+
+
+# ── the order on a pick ───────────────────────────────────────────────────────
+def lane_pick(desk, monkeypatch, doc, pick, it, copy=None):
+    monkeypatch.setattr(ph, "pick_photos", lambda *a, **k: (json.loads(json.dumps(pick)), [], []))
+    lane = photopick.PhotoLane(desk, NOW, [])
+    got, _, _ = lane.pick("key", doc, copy, it, uses=[], idx=None)
+    return got
+
+
+def test_533_the_bracket_leads_and_the_plans_pick_goes_second(desk, monkeypatch, fetched):
+    # #533 had no subject of its own: the plan chose LOUD, whose coach Bati's trophy lift was image 1 and the
+    # Masters London arena image 2. The bracket is the story.
+    doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
+    monkeypatch.setattr(photopick.eventteams, "plan", lambda *a, **k: {
+        "subjects": [{"kind": "team", "name": "LOUD", "team_code": "LOUD"}], "primary": "team:LOUD", "second": "",
+        "note": "no subject of its own: LOUD from the bracket"})
+    bati = {"src": "flickr", "flickr_id": "55100000001", "subject": "Bati", "card_type": "solo", "title": "Bati"}
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": bati, "slot2": ARENA2, "candidates": []},
+                    item("valesportsbr"))
+    assert got["slot1"]["src"] == "post" and got["slot1"]["key"] == "post:2134000000000000533-0"
+    assert got["slot2"]["flickr_id"] == "55100000001"
+    assert got["candidates"][0]["key"] == "stage-2"                  # the arena stays for New photo
+    assert desk.images.get(got["slot1"]["gcs_key"]) and fetched == [MEDIA]
+
+
+def test_an_aggregators_post_keeps_its_image_off_and_the_event_art_stands_in(desk, monkeypatch, fetched):
+    # #466 "Elevate eliminated from the LCQ" from @VCTatualizado: no logo card for Elevate in this test's pack.
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    doc = make_draft(desk, title="Elevate eliminated from the VCT Americas LCQ", photoSubject="Elevate",
+                     subjects=[{"kind": "team", "name": "Elevate", "team_code": "ELV"}])
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": ARENA, "slot2": ARENA2, "candidates": []},
+                    item("VCTatualizado", text="Elevate está eliminada do LCQ"))
+    assert got["slot1"]["src"] == "art" and got["slot1"]["key"] == "art:VCT27-AMER-LCQ"
+    assert got["slot2"]["card_type"] == "stage"                      # one art per card: the arena is last
+    assert fetched == []
+
+
+def test_the_post_image_comes_before_the_teams_logo_and_the_art(desk, monkeypatch, fetched):
+    # #460: YFP beat LEONES in the LCQ, @valesportsbr's "VITÓRIA": YFP's photo is image 1, image 2 was an arena.
+    doc = make_draft(desk, title="YFP reach the Americas Kickoff LCQ final", photoSubject="YFP",
+                     subjects=[{"kind": "team", "name": "YFP", "team_code": "YFP"}])
+    yfp = {"src": "flickr", "flickr_id": "55200000001", "subject": "team:YFP", "card_type": "group"}
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": yfp, "slot2": ARENA, "candidates": []},
+                    item("valesportsbr", key="x:2133900000000000460", text="VITÓRIA! YFP 2-1 LEO #VCTAmericas LCQ"))
+    assert got["slot2"]["src"] == "post"
+
+
+def test_with_no_post_image_the_logo_then_the_art_fill_the_frames(desk, monkeypatch, fetched):
+    if not logos.code_of("YFP"):
+        pytest.skip("YFP has no card in the pack")
+    doc = make_draft(desk, title="YFP win the VCT Americas Kickoff LCQ", photoSubject="YFP",
+                     subjects=[{"kind": "team", "name": "YFP", "team_code": "YFP"}])
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": ARENA, "slot2": ARENA2, "candidates": []},
+                    item("VCTatualizado"))
+    assert got["slot1"]["key"] == "logo:YFP" and got["slot2"]["key"] == "art:VCT27-AMER-LCQ"
+
+
+def test_nothing_of_the_storys_own_leaves_the_arena_last(desk, monkeypatch, fetched):
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    doc = make_draft(desk, title="Riot bans 2.5M VALORANT accounts", photoSubject="", subjects=[])
+    monkeypatch.setattr(photopick.eventteams, "plan", lambda *a, **k: None)
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": ARENA, "slot2": ARENA2, "candidates": []},
+                    item("valohabercisi", text="Riot 2.5M hesap yasakladı"))
+    assert (got["slot1"]["key"], got["slot2"]["key"]) == ("stage-1", "stage-2")
+
+
+# ── (b) the person's own banked photos ────────────────────────────────────────
+def banked(desk, handle, pid, shoot, card_type="solo"):
+    key = f"bank/{pid}-full.jpg"
+    desk.images.put(key, png(1000, 1400), "image/jpeg")
+    desk.store.set(bank.BANK, bank.doc_id(handle), {"subject": handle.lower(), "name": handle, "kind": "person",
+                                                     "photos": [{"flickr_id": pid, "fullKey": key, "thumbKey": key,
+                                                                 "card_type": card_type, "shoot": shoot, "tier": 2,
+                                                                 "rails": facecrop.RAILS, "subject": handle}]})
+
+
+SHARKS = [{"kind": "person", "name": "Sharks", "handle": "Sharks", "team_code": "XLG", "verified": True}]
+
+
+def test_a_one_person_storys_banked_photo_leads_and_the_logo_goes_second(desk, monkeypatch, fetched):
+    # The switch gave #514 "Sharks has left Xi Lai Gaming" XLG's logo and an arena. A banked photo of Sharks
+    # (an older shoot, another team: allowed for a person story) is him; the logo moves to image 2.
+    banked(desk, "Sharks", "55300000001", "valorantesports:2025-06-10")
+    doc = make_draft(desk, title="Sharks has left Xi Lai Gaming", photoSubject="Sharks", subjects=SHARKS)
+    logo = {"src": "logo", "key": "logo:XLG", "card_type": "logo", "subject": "team:xi lai gaming"}
+    got = lane_pick(desk, monkeypatch, doc, {"slot1": logo, "slot2": ARENA, "candidates": []},
+                    item("XLGesports", text="Farewell Sharks"))
+    assert got["slot1"]["flickr_id"] == "55300000001" and got["slot1"]["gcs_key"] == "bank/55300000001-full.jpg"
+    assert got["slot2"]["key"] == "logo:XLG"
+
+
+def test_a_banked_photo_the_rotation_used_or_of_an_unverified_name_never_stands_in(desk, monkeypatch, fetched):
+    banked(desk, "Sharks", "55300000001", "valorantesports:2025-06-10")
+    used = [{"subject": "sharks", "photo_key": "55300000001", "shoot": "valorantesports:2025-06-10"}]
+    doc = make_draft(desk, title="Sharks has left Xi Lai Gaming", photoSubject="Sharks", subjects=SHARKS)
+    assert alternatives.own_photo(desk, doc, "Sharks", used, None) is None
+    unverified = make_draft(desk, title="Sharks has left Xi Lai Gaming", photoSubject="Sharks",
+                            subjects=[{**SHARKS[0], "verified": False}])
+    assert alternatives.own_photo(desk, unverified, "Sharks", [], None) is None
+    banked(desk, "Sharks", "55300000002", "valorantesports:2025-06-11", card_type="group")
+    assert alternatives.own_photo(desk, doc, "Sharks", [], None) is None     # a group crop is not him alone
+
+
+# ── (e) the event's own art ───────────────────────────────────────────────────
+def test_the_art_names_its_own_event_and_league_while_it_is_on():
+    assert alternatives.art_for(["YFP face LEO for the last Americas Kickoff spot in the LCQ"], "", NOW)["key"] == \
+        "VCT27-AMER-LCQ"
+    assert alternatives.art_for(["VCT 2027: Pacific Kickoff - Last Chance"], "", NOW)["key"] == "VCT27-PAC-LCQ"
+    assert alternatives.art_for(["VCT 2027: America Kickoff - Last Chance Qualifier"], "", NOW)["key"] == \
+        "VCT27-AMER-LCQ"                                             # vlr.gg's own spelling of the event
+    assert alternatives.art_for(["9z qualify for Kickoff Americas 2027"], "", NOW)["key"] == "VCT27-AMER-KO"
+    assert alternatives.art_for(["They reached the LCQ final"], "pacific", NOW)["key"] == "VCT27-PAC-LCQ"
+    assert alternatives.art_for(["They reached the LCQ final"], "", NOW) is None       # no league, no art
+    assert alternatives.art_for(["Project Blender 2026 quarter final"], "", NOW) is None
+    later = datetime(2027, 2, 1, tzinfo=timezone.utc)
+    assert alternatives.art_for(["the Americas LCQ"], "", later) is None              # the LCQ is over
+
+
+def test_every_card_in_the_event_pack_is_there_with_its_source():
+    rows = alternatives.art_rows()
+    assert {r["key"] for r in rows} >= {"VCT27-AMER-LCQ", "VCT27-PAC-LCQ", "VCT27-AMER-KO", "VCT27"}
+    for r in rows:
+        with Image.open(alternatives.ART_DIR / r["file"]) as im:
+            assert im.size == (1000, 1400), r["key"]
+        assert r["page"] and r["lpFile"] and r["url"].startswith("https://liquipedia.net/") and r["until"]
+
+
+def test_a_result_from_the_lcq_shows_its_art_before_any_arena(desk, monkeypatch):
+    class T:
+        def __init__(self):
+            self.desk, self.now, self.idx = desk, NOW, None
+
+    monkeypatch.setattr(results, "pick_for", lambda t, subjects, primary, key, lp=False: (None, [], []))
+    monkeypatch.setattr(results, "team_logo", lambda t, subjects, not_key="": None)
+    monkeypatch.setattr(results, "_remember", lambda *a, **k: None)
+    picked = results.two_photos(T(), ([{"kind": "team", "name": "LEONES"}], "LEONES"),
+                                ([{"kind": "team", "name": "Elevate"}], "Elevate"), "vlr:799043:s", "result",
+                                event="VCT 2027: America Kickoff - Last Chance Qualifier")
+    assert picked["1"]["key"] == "art:VCT27-AMER-LCQ"
+    assert picked["2"]["key"] != "art:VCT27-AMER-LCQ"                 # one art per card, then the arena
+
+
+def test_the_results_lane_asks_liquipedia_like_the_news_lane(desk, monkeypatch):
+    seen = {}
+
+    def fake_pick(api_key, **kw):
+        seen.update(kw)
+        return {"slot1": None, "candidates": []}, [], []
+    monkeypatch.setattr(ph, "pick_photos", fake_pick)
+
+    class T:
+        desk, now, idx = None, NOW, None
+
+        def __init__(self, d):
+            self.desk = d
+            self.lane = photopick.PhotoLane(d, NOW, [])
+
+        def photo_lane(self):
+            return self.lane
+
+        def uses(self):
+            return []
+
+        def absorb(self, spend, errors):
+            pass
+
+    monkeypatch.setattr(desk, "key", lambda name: "k")
+    t = T(desk)
+    results.pick_for(t, [{"kind": "person", "name": "Rinan"}], "Rinan", "vlr:1:1", lp=True)
+    assert seen["lp_lookup"] == t.lane.lp_lookup
+    seen.clear()
+    results.pick_for(t, [{"kind": "person", "name": "Rinan"}], "Rinan", "vlr:1:1")     # a stats card: Riot only
+    assert "lp_lookup" not in seen
+
+
+# ── an empty slot, the page and a pick made again ─────────────────────────────
+def test_an_empty_slot_takes_the_post_image_then_the_logo_then_the_art(desk, clock, monkeypatch, fetched):
+    clock.t = NOW
+    monkeypatch.setattr(logos, "manifest", lambda: {})
+    doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
+    set_extras(desk, doc["id"], {"item": item("valesportsbr")})
+    got = photojobs.event_fallback(desk, get_draft(desk, doc["id"]), "2")
+    assert got["src"] == "post"
+    set_extras(desk, doc["id"], {"item": item("VCTatualizado")})
+    got = photojobs.event_fallback(desk, get_draft(desk, doc["id"]), "2")
+    assert got["key"] == "art:VCT27-AMER-KO"
+
+
+def test_the_page_reads_the_new_kinds():
+    post = {"src": "post", "key": "post:2134000000000000533-0", "owner": "valesportsbr", "title": "@valesportsbr"}
+    art = {"src": "art", "key": "art:VCT27-AMER-LCQ", "event": "VCT 2027: Americas Kickoff - Last Chance Qualifier"}
+    assert photoinfo.derive(post)["credit"] == "Official post · @valesportsbr"
+    assert photoinfo.derive(post)["check"] == "post" and photoinfo.derive(art)["kind"] == "event"
+    assert photoinfo.option_key(post) == "post:2134000000000000533-0" and photoinfo.option_key(art) == \
+        "art:VCT27-AMER-LCQ"
+
+
+def test_george_can_pick_the_art_or_the_post_image_from_the_panel(desk, clock, monkeypatch, fetched):
+    clock.t = NOW
+    doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
+    set_extras(desk, doc["id"], {"item": item("valesportsbr")})
+    keys = [o["key"] for o in photooptions.alternative_options(desk, get_draft(desk, doc["id"]), None)]
+    assert keys == ["post:2134000000000000533-0", "art:VCT27-AMER-KO"]
+    got, _ = photooptions.option_bytes(desk, "art:VCT27-AMER-KO", thumb=True)
+    assert Image.open(io.BytesIO(got[0])).size == (360, 504)
+    got, _ = photooptions.option_bytes(desk, "post:2134000000000000533-0", thumb=False)
+    assert Image.open(io.BytesIO(got[0])).size == (1000, 1400)
+    assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "post:2134000000000000533-0")["src"] == "post"
+    assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "art:VCT27-PAC-LCQ")["src"] == "art"
+
+
+def test_a_pick_made_again_puts_a_photo_over_the_art_never_a_logo_or_a_frame():
+    art = {"src": "art", "cardType": "art", "key": "art:VCT27-AMER-LCQ", "has": {"full": True},
+           "keys": {"full": "art/VCT27-AMER-LCQ-0123456789-full.jpg"}}
+    assert photopick.upgrades(art, {"src": "flickr", "flickr_id": "1"})
+    assert photopick.upgrades(art, {"src": "post", "card_type": "post", "key": "post:1-0"})
+    assert not photopick.upgrades(art, {"src": "logo", "card_type": "logo", "key": "logo:YFP"})
+    assert not photopick.upgrades(art, dict(ARENA))
+    assert not photopick.upgrades(art, {"src": "flickr", "flickr_id": "1", "passing": True})
+    assert photopick.upgrades({"src": "stock", "cardType": "stage", "key": "stage-1", "flickrId": "900"},
+                              {"src": "art", "card_type": "art", "key": "art:VCT27-AMER-LCQ"})

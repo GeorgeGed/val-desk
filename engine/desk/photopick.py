@@ -33,7 +33,7 @@ from news import eventteams, lpphotos
 from news.moments import _MOMENTS
 from news import photos as news_photos
 
-from . import bank, logos
+from . import alternatives, bank, logos
 from .context import Desk
 from .store import CACHE, DRAFTS
 from .util import iso, parse_iso
@@ -197,6 +197,10 @@ def upgrades(slot: dict | None, choice: dict | None) -> bool:
         return str(choice.get("src") or "flickr") == "flickr" and not choice.get("passing")
     if str(slot.get("src") or "") == "stock" or str(slot.get("cardType") or "") == "stage":
         return True
+    if str(slot.get("src") or "") == "art":
+        # An event's own art is the last thing before an arena (desk/alternatives.py): a photo or an official
+        # post's own image found later takes its place, a logo card or a frame never does.
+        return str(choice.get("src") or "flickr") in ("flickr", "post") and not choice.get("passing")
     if str(slot.get("flickrId") or "") in MOMENT_IDS:
         return True
     return str(slot.get("src") or "") == "liquipedia" and str(choice.get("src") or "flickr") == "flickr"
@@ -324,10 +328,26 @@ class PhotoLane:
         pick = dict(pick or {})
         if args.get("note"):
             pick["notes"] = [args["note"]] + list(pick.get("notes") or [])
+        # Before any arena or event frame (George, 19 Dec 2026: "the arena shots suck we need alternatives"):
+        # the person's own banked photo and the official post's own image, then the logo cards, then the event's
+        # own art (desk/alternatives.py). Each step that fails leaves the pick as it was.
+        try:
+            pick = alternatives.before_logos(self.desk, doc, pick, args, item, uses)
+        except Exception:  # noqa: BLE001 - the plain pick still stands
+            pass
         try:
             pick = logos_for_arenas(self.desk, doc, pick, args, idx)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            from .photojobs import card_region  # noqa: PLC0415 - photojobs imports this module's neighbours
+            pick = alternatives.after_logos(self.desk, doc, pick, alternatives.art_texts(doc, copy, item),
+                                            card_region(doc, idx), self.now)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             pick = prefer_banked(self.desk, pick, self.uses)
-        except Exception:  # noqa: BLE001 - the plain pick still stands
+        except Exception:  # noqa: BLE001
             pass
         return pick, spend, errors
 

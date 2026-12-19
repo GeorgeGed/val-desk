@@ -2,8 +2,9 @@
 
 Every stored slot carries {kind, caption, credit, check, subject}; board_draft and /board/feed rows carry them per
 slot as photoInfo. kind is "photo" | "logo" | "event"; check is how the desk knows who is in it: "face" (matched to
-the person's reference face, desk/facematch.py), "caption" (Riot's caption and the identity rules), "logo" or
-"event". A slot whose own photo is still downloading shows a stand-in (a logo card or an event frame, contract 2);
+the person's reference face, desk/facematch.py), "caption" (Riot's caption and the identity rules), "logo",
+"event", or "post" (an official account's own post image, desk/alternatives.py; the page shows no badge for it
+until it learns the word). An event's own art is kind "event", check "event". A slot whose own photo is still downloading shows a stand-in (a logo card or an event frame, contract 2);
 its info then describes the stand-in, since that is what is on screen.
 
 Slots stored before round 3 have none of these fields: info() derives them from the fields they do have.
@@ -16,7 +17,7 @@ from typing import Any
 
 INFO_KEYS = ("kind", "caption", "credit", "check", "subject")
 KINDS = ("photo", "logo", "event")
-CHECKS = ("face", "caption", "logo", "event")
+CHECKS = ("face", "caption", "logo", "event", "post")   # post: an official account's own post image (photos8)
 LEAN_CAPTION = 120             # board rows: the page's card list (desk/feed.py BUDGET_BYTES)
 _ISO_DAY = re.compile(r"\s*·\s*(\d{4}-\d{2}-\d{2})\s*$")
 
@@ -69,6 +70,14 @@ def derive(slot: dict) -> dict:
         name = subject[5:] if subject.lower().startswith("team:") else (title[:-5] if title.endswith(" logo") else title)
         return {"kind": "logo", "caption": "", "credit": f"Logo · {name}".strip(), "check": "logo",
                 "subject": subject or (f"team:{name}" if name else "")}
+    if src == "post":                   # desk/alternatives.py (a): an official account's own post image
+        who = str(slot.get("owner") or title).lstrip("@")
+        return {"kind": "photo", "caption": "", "credit": f"Official post · @{who}" if who else "Official post",
+                "check": "post", "subject": subject}
+    if src == "art":                    # desk/alternatives.py (e): the event's own art from its Liquipedia page
+        name = event or title
+        return {"kind": "event", "caption": "", "credit": f"Liquipedia · {name}".strip(" ·")[:160], "check": "event",
+                "subject": subject}
     if src == "stock" or card_type == "stage":
         label = str(slot.get("label") or "") or _event_credit(event, title) or "VALORANT event"
         return {"kind": "event", "caption": str(slot.get("caption") or ""), "credit": f"Riot Flickr · {label}",
@@ -139,7 +148,7 @@ def stamp(slot: dict | None, choice: dict | None = None) -> dict | None:
 
 def shown_key(slot: dict | None) -> str:
     """The photo-option key (contract 3) of what a slot shows: "logo:<CODE>", "event:<key>", "flickr:<id>",
-    "lp:<file>", or "" for an upload or a clip's frame."""
+    "lp:<file>", "post:<tweet id>-<n>", "art:<KEY>", or "" for an upload or a clip's frame."""
     if not isinstance(slot, dict):
         return ""
     if not (slot.get("has") or {}).get("full") and slot.get("prevKey"):
@@ -155,6 +164,8 @@ def option_key(c: dict | None) -> str:
     key = str(c.get("key") or "")
     if src == "logo" or key.startswith("logo:"):
         return key if key.startswith("logo:") else f"logo:{key}"
+    if src in ("post", "art") or key.startswith(("post:", "art:")):
+        return key if key.startswith(("post:", "art:")) else ""
     if src == "stock" or str(c.get("cardType") or c.get("card_type") or "") == "stage":
         return f"event:{_safe(key)}" if key else ""
     if src == "liquipedia":
