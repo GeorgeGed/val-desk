@@ -267,16 +267,18 @@ def event_rows(desk: Desk, doc: dict, idx: Any) -> list[dict]:
 
 
 def alternative_options(desk: Desk, doc: dict, idx: Any) -> list[dict]:
-    """The official post's own images (stored on first view) and the event's own art (desk/alternatives.py)."""
+    """The official post's own images (stored on first view; photographs of people only, never on a results or
+    stats card) and the event's own art while EVENT_ART_FRAMES is on (desk/alternatives.py)."""
     out: list[dict] = []
     ex = get_extras(desk, doc["id"]) or {}
     item = ex.get("item") if isinstance(ex.get("item"), dict) else None
-    author, urls = alternatives.post_media(item)
+    author, urls = alternatives.post_media(item) if alternatives.posts_allowed(doc) else ("", [])
     for n in range(min(len(urls), 2)):        # fetched once and stored: two at most per panel
         got = alternatives.post_choice(desk, item, n, str(doc.get("photoSubject") or ""))
         if got:
             out.append(_option(got, str(doc.get("photoSubject") or "")))
-    row = alternatives.art_for(alternatives.art_texts(doc, ex.get("copy"), item, ex), card_region(doc, idx), desk.now())
+    row = alternatives.art_for(alternatives.art_texts(doc, ex.get("copy"), item, ex), card_region(doc, idx),
+                               desk.now()) if alternatives.art_on() else None
     if row and alternatives.art_bytes(row["key"], "thumb"):
         name = str(row.get("name") or row["key"])
         out.append({"key": f"art:{row['key']}", "kind": "event", "subject": f"event:{name}", "label": name[:120],
@@ -536,6 +538,8 @@ def _find_choice(desk: Desk, doc: dict, key: str) -> dict | None:
     if kind == "art":
         return alternatives.art_choice(desk, safe_id(rest))
     if kind == "post":
+        if not alternatives.posts_allowed(doc):
+            return None
         item = (get_extras(desk, doc["id"]) or {}).get("item")
         pid, _, n = rest.rpartition("-")
         if not isinstance(item, dict) or not n.isdigit() or alternatives.post_id(item) != safe_id(pid, 40):

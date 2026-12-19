@@ -4,6 +4,8 @@ we need alternatives").
 In the 72 hours to 19 Dec 2026 14:14 UTC, 90 slots on 65 of 180 cards were an arena or event frame. The order now
 (desk/alternatives.py): (a) the official post's own image, (b) the person's own banked photos, (c) a team's logo
 card, (d) team photos (news.photos), (e) the event's own art from its Liquipedia page, and only then the arena.
+(a) counts only a photograph of people (two faces or more) and never on a results or stats card; (e) is behind
+news.photos.EVENT_ART_FRAMES, off (George, 20 Sep 2026: "never a plain graphic").
 
 The posts are the cards' own, as the X sweep stored them on 16-19 Dec 2026: #533 @valesportsbr's São Paulo Kickoff
 bracket, #423 @JDGaming's League of Legends roster post, #460 @valesportsbr's "VITÓRIA" for YFP, #466 @VCTatualizado's
@@ -41,6 +43,23 @@ def item(author: str, *, media=(MEDIA,), text="O chaveamento do #VCTAmericas Sã
          key="x:2134000000000000533", retweet=False) -> dict:
     return {"key": key, "lane": "x", "author": author, "url": f"https://x.com/{author}/status/{key[2:]}",
             "text": text, "media": list(media), "quoted": quoted, "is_retweet": retweet}
+
+
+@pytest.fixture
+def art_on(monkeypatch):
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", True)
+
+
+@pytest.fixture
+def faces(monkeypatch):
+    """The photographed faces YuNet would count in a post image (OpenCV is not here): a team photo unless set."""
+    seen = {"n": 5, "looked": 0}
+
+    def count(data):
+        seen["looked"] += 1
+        return seen["n"]
+    monkeypatch.setattr(alternatives, "post_faces", count)
+    return seen
 
 
 @pytest.fixture
@@ -103,12 +122,13 @@ def lane_pick(desk, monkeypatch, doc, pick, it, copy=None):
     return got
 
 
-def test_533_the_bracket_leads_and_the_plans_pick_goes_second(desk, monkeypatch, fetched):
-    # #533 had no subject of its own: the plan chose LOUD, whose coach Bati's trophy lift was image 1 and the
-    # Masters London arena image 2. The bracket is the story.
+def test_a_no_subject_cards_official_team_photo_leads_and_the_plans_pick_goes_second(desk, monkeypatch, fetched,
+                                                                                      faces):
+    # A card with no subject of its own (#533's shape: the plan chose LOUD, coach Bati's trophy lift was image 1
+    # and the Masters London arena image 2) whose official post is a photograph of the team.
     doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
     monkeypatch.setattr(photopick.eventteams, "plan", lambda *a, **k: {
-        "subjects": [{"kind": "team", "name": "LOUD", "team_code": "LOUD"}], "primary": "team:LOUD", "second": "",
+        "subjects": [{"kind": "team", "name": "LOUD", "team_code": "LOUD"}], "primary": "LOUD", "second": "",
         "note": "no subject of its own: LOUD from the bracket"})
     bati = {"src": "flickr", "flickr_id": "55100000001", "subject": "Bati", "card_type": "solo", "title": "Bati"}
     got = lane_pick(desk, monkeypatch, doc, {"slot1": bati, "slot2": ARENA2, "candidates": []},
@@ -119,19 +139,88 @@ def test_533_the_bracket_leads_and_the_plans_pick_goes_second(desk, monkeypatch,
     assert desk.images.get(got["slot1"]["gcs_key"]) and fetched == [MEDIA]
 
 
-def test_an_aggregators_post_keeps_its_image_off_and_the_event_art_stands_in(desk, monkeypatch, fetched):
+def test_533s_bracket_has_no_face_so_it_never_stands_in_and_is_fetched_once(desk, monkeypatch, fetched, faces):
+    # #533's own post was @valesportsbr's São Paulo Kickoff bracket: a graphic with no face in it.
+    faces["n"] = 0
+    doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
+    monkeypatch.setattr(photopick.eventteams, "plan", lambda *a, **k: {
+        "subjects": [{"kind": "team", "name": "LOUD", "team_code": "LOUD"}], "primary": "LOUD", "second": "",
+        "note": "no subject of its own: LOUD from the bracket"})
+    bati = {"src": "flickr", "flickr_id": "55100000001", "subject": "Bati", "card_type": "solo", "title": "Bati"}
+    for _ in range(2):
+        got = lane_pick(desk, monkeypatch, doc, {"slot1": bati, "slot2": ARENA2, "candidates": []},
+                        item("valesportsbr"))
+        assert got["slot1"]["flickr_id"] == "55100000001" and got["slot2"]["key"] == "stage-2"
+    assert fetched == [MEDIA] and faces["looked"] == 1                # refused once, remembered
+    assert not desk.images.exists(alternatives.post_keys("2134000000000000533", 0)["full"])
+
+
+@pytest.mark.parametrize("n, shown", [(None, False), (0, False), (1, False), (2, True), (7, True)])
+def test_a_post_image_needs_two_photographed_faces(desk, monkeypatch, fetched, faces, n, shown):
+    # One face cannot be told from a drawn agent: YuNet read #422's Chamber ("TODAY'S MATCHES", @vctpacific) at
+    # 0.92. Two or more are a photo of people (#421 9z "CAMPEONES": 7, #460 YFP "VITÓRIA": 5).
+    faces["n"] = n
+    got = alternatives.post_choice(desk, item("valesportsbr"), 0)
+    assert (got is not None) == shown
+    again = alternatives.post_choice(desk, item("valesportsbr"), 0)
+    assert (again is not None) == shown
+    assert len(fetched) == (2 if n is None else 1)                   # nothing looked: tried again, never remembered
+
+
+def test_post_faces_counts_only_faces_wide_enough_and_skin_toned(monkeypatch):
+    # A 2000x1000 post fitted into the 1000x1400 card is halved: an 80 px face is 40 px on the card.
+    im = Image.new("RGB", (2000, 1000), (40, 40, 60))
+    for x, color in ((100, (224, 172, 140)), (500, (150, 150, 150)), (900, (120, 80, 60)), (1300, (224, 172, 140))):
+        im.paste(color, (x, 300, x + 200, 500))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    seen = [facecrop.Face(x=100, y=300, w=200, h=200, score=0.92, eyes_y=360),     # skin
+            facecrop.Face(x=500, y=300, w=200, h=200, score=0.92, eyes_y=360),     # grey: a drawn agent in grey
+            facecrop.Face(x=900, y=300, w=200, h=200, score=0.91, eyes_y=360),     # darker skin
+            facecrop.Face(x=1300, y=300, w=70, h=70, score=0.93, eyes_y=320)]      # 35 px on the card
+    monkeypatch.setattr(facecrop, "detect", lambda image: seen)
+    assert alternatives.post_faces(buf.getvalue()) == 2
+    monkeypatch.setattr(facecrop, "detect", lambda image: None)
+    assert alternatives.post_faces(buf.getvalue()) is None           # no detector: refused, never shown blind
+    assert alternatives.post_faces(b"not an image") is None
+
+
+def test_no_post_image_on_a_results_or_stats_card(desk, clock, monkeypatch, fetched, faces):
+    # Those cards take their score from vlr.gg; #465's "VITÓRIA" graphic showed 1-2 for a 2-0.
+    clock.t = NOW
+    for lane in ("results", "stats"):
+        doc = make_draft(desk, lane=lane, title="YFP take the series 2-1 against LEONES", photoSubject="YFP",
+                         subjects=[{"kind": "team", "name": "YFP", "team_code": "YFP"}])
+        set_extras(desk, doc["id"], {"item": item("valesportsbr")})
+        doc = get_draft(desk, doc["id"])
+        got = alternatives.before_logos(desk, doc, {"slot1": dict(ARENA), "slot2": dict(ARENA2)},
+                                        {"primary": "team:YFP"}, item("valesportsbr"))
+        assert (got["slot1"]["key"], got["slot2"]["key"]) == ("stage-1", "stage-2")
+        assert alternatives.for_empty_slot(desk, doc, "2", phase="before") is None
+        assert not [o for o in photooptions.alternative_options(desk, doc, None) if o["key"].startswith("post:")]
+        assert photooptions._find_choice(desk, doc, "post:2134000000000000533-0") is None
+    assert fetched == []
+
+
+@pytest.mark.parametrize("art", [True, False])
+def test_an_aggregators_post_keeps_its_image_off_and_the_event_art_or_the_arena_stands_in(desk, monkeypatch, fetched,
+                                                                                        art):
     # #466 "Elevate eliminated from the LCQ" from @VCTatualizado: no logo card for Elevate in this test's pack.
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", art)
     monkeypatch.setattr(logos, "manifest", lambda: {})
     doc = make_draft(desk, title="Elevate eliminated from the VCT Americas LCQ", photoSubject="Elevate",
                      subjects=[{"kind": "team", "name": "Elevate", "team_code": "ELV"}])
     got = lane_pick(desk, monkeypatch, doc, {"slot1": ARENA, "slot2": ARENA2, "candidates": []},
                     item("VCTatualizado", text="Elevate está eliminada do LCQ"))
-    assert got["slot1"]["src"] == "art" and got["slot1"]["key"] == "art:VCT27-AMER-LCQ"
+    if art:
+        assert got["slot1"]["src"] == "art" and got["slot1"]["key"] == "art:VCT27-AMER-LCQ"
+    else:
+        assert got["slot1"]["key"] == "stage-1"                      # the switch off: the arena stays
     assert got["slot2"]["card_type"] == "stage"                      # one art per card: the arena is last
     assert fetched == []
 
 
-def test_the_post_image_comes_before_the_teams_logo_and_the_art(desk, monkeypatch, fetched):
+def test_the_post_image_comes_before_the_teams_logo_and_the_art(desk, monkeypatch, fetched, faces):
     # #460: YFP beat LEONES in the LCQ, @valesportsbr's "VITÓRIA": YFP's photo is image 1, image 2 was an arena.
     doc = make_draft(desk, title="YFP reach the Americas Kickoff LCQ final", photoSubject="YFP",
                      subjects=[{"kind": "team", "name": "YFP", "team_code": "YFP"}])
@@ -141,14 +230,16 @@ def test_the_post_image_comes_before_the_teams_logo_and_the_art(desk, monkeypatc
     assert got["slot2"]["src"] == "post"
 
 
-def test_with_no_post_image_the_logo_then_the_art_fill_the_frames(desk, monkeypatch, fetched):
+@pytest.mark.parametrize("art", [True, False])
+def test_with_no_post_image_the_logo_then_the_art_or_the_arena_fill_the_frames(desk, monkeypatch, fetched, art):
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", art)
     if not logos.code_of("YFP"):
         pytest.skip("YFP has no card in the pack")
     doc = make_draft(desk, title="YFP win the VCT Americas Kickoff LCQ", photoSubject="YFP",
                      subjects=[{"kind": "team", "name": "YFP", "team_code": "YFP"}])
     got = lane_pick(desk, monkeypatch, doc, {"slot1": ARENA, "slot2": ARENA2, "candidates": []},
                     item("VCTatualizado"))
-    assert got["slot1"]["key"] == "logo:YFP" and got["slot2"]["key"] == "art:VCT27-AMER-LCQ"
+    assert got["slot1"]["key"] == "logo:YFP" and got["slot2"]["key"] == ("art:VCT27-AMER-LCQ" if art else "stage-2")
 
 
 def test_nothing_of_the_storys_own_leaves_the_arena_last(desk, monkeypatch, fetched):
@@ -212,7 +303,7 @@ def test_the_art_names_its_own_event_and_league_while_it_is_on():
     assert alternatives.art_for(["the Americas LCQ"], "", later) is None              # the LCQ is over
 
 
-def test_a_card_with_no_league_in_the_roster_or_its_words_takes_its_teams_or_its_league_accounts(desk):
+def test_a_card_with_no_league_in_the_roster_or_its_words_takes_its_teams_or_its_league_accounts(desk, art_on):
     # #468 "LEONES se clasifica a la final del LCQ": LEONES has no roster row, the Kickoff field has them in Americas.
     leones = {"subjects": [{"kind": "team", "name": "Leones"}], "photoSubject": "", "secondSubject": ""}
     assert alternatives.card_league(leones) == "americas"
@@ -238,7 +329,10 @@ def test_every_card_in_the_event_pack_is_there_with_its_source():
         assert r["page"] and r["lpFile"] and r["url"].startswith("https://liquipedia.net/") and r["until"]
 
 
-def test_a_result_from_the_lcq_shows_its_art_before_any_arena(desk, monkeypatch):
+@pytest.mark.parametrize("art", [True, False])
+def test_a_result_from_the_lcq_shows_its_art_before_any_arena_while_the_switch_is_on(desk, monkeypatch, art):
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", art)
+
     class T:
         def __init__(self):
             self.desk, self.now, self.idx = desk, NOW, None
@@ -249,8 +343,11 @@ def test_a_result_from_the_lcq_shows_its_art_before_any_arena(desk, monkeypatch)
     picked = results.two_photos(T(), ([{"kind": "team", "name": "LEONES"}], "LEONES"),
                                 ([{"kind": "team", "name": "Elevate"}], "Elevate"), "vlr:799043:s", "result",
                                 event="VCT 2027: America Kickoff - Last Chance Qualifier")
-    assert picked["1"]["key"] == "art:VCT27-AMER-LCQ"
-    assert picked["2"]["key"] != "art:VCT27-AMER-LCQ"                 # one art per card, then the arena
+    if art:
+        assert picked["1"]["key"] == "art:VCT27-AMER-LCQ"
+        assert picked["2"]["key"] != "art:VCT27-AMER-LCQ"             # one art per card, then the arena
+    else:
+        assert not [s for s in ("1", "2") if str((picked[s] or {}).get("src")) == "art"]
 
 
 def test_the_results_lane_asks_liquipedia_like_the_news_lane(desk, monkeypatch):
@@ -287,7 +384,8 @@ def test_the_results_lane_asks_liquipedia_like_the_news_lane(desk, monkeypatch):
 
 
 # ── an empty slot, the page and a pick made again ─────────────────────────────
-def test_an_empty_slot_takes_the_post_image_then_the_logo_then_the_art(desk, clock, monkeypatch, fetched):
+def test_an_empty_slot_takes_the_post_image_then_the_logo_then_the_art(desk, clock, monkeypatch, fetched, faces,
+                                                                      art_on):
     clock.t = NOW
     monkeypatch.setattr(logos, "manifest", lambda: {})
     doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
@@ -297,6 +395,9 @@ def test_an_empty_slot_takes_the_post_image_then_the_logo_then_the_art(desk, clo
     set_extras(desk, doc["id"], {"item": item("VCTatualizado")})
     got = photojobs.event_fallback(desk, get_draft(desk, doc["id"]), "2")
     assert got["key"] == "art:VCT27-AMER-KO"
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", False)
+    got = photojobs.event_fallback(desk, get_draft(desk, doc["id"]), "2")
+    assert str((got or {}).get("src")) != "art"                      # the switch off: an event frame, if any
 
 
 def test_the_page_reads_the_new_kinds():
@@ -308,7 +409,7 @@ def test_the_page_reads_the_new_kinds():
         "art:VCT27-AMER-LCQ"
 
 
-def test_george_can_pick_the_art_or_the_post_image_from_the_panel(desk, clock, monkeypatch, fetched):
+def test_george_can_pick_the_art_or_the_post_image_from_the_panel(desk, clock, monkeypatch, fetched, faces, art_on):
     clock.t = NOW
     doc = make_draft(desk, title="VCT Americas São Paulo Kickoff bracket revealed", photoSubject="", subjects=[])
     set_extras(desk, doc["id"], {"item": item("valesportsbr")})
@@ -320,6 +421,19 @@ def test_george_can_pick_the_art_or_the_post_image_from_the_panel(desk, clock, m
     assert Image.open(io.BytesIO(got[0])).size == (1000, 1400)
     assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "post:2134000000000000533-0")["src"] == "post"
     assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "art:VCT27-PAC-LCQ")["src"] == "art"
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", False)
+    keys = [o["key"] for o in photooptions.alternative_options(desk, get_draft(desk, doc["id"]), None)]
+    assert keys == ["post:2134000000000000533-0"]                    # no art option while the switch is off
+    assert photooptions._find_choice(desk, get_draft(desk, doc["id"]), "art:VCT27-PAC-LCQ") is None
+
+
+def test_the_event_art_switch_is_off(desk):
+    # George, 20 Sep 2026: "never a plain graphic". A KICKOFF or LCQ mark on dark navy is one.
+    assert ph.EVENT_ART_FRAMES is False
+    assert alternatives.art_choice(desk, "VCT27-AMER-LCQ") is None
+    frames = {"slot1": dict(ARENA), "slot2": dict(ARENA2), "candidates": []}
+    leones = {"id": 468, "subjects": [{"kind": "team", "name": "Leones"}]}
+    assert alternatives.after_logos(desk, leones, frames, ["LEONES se clasifica a la final del LCQ"], "", NOW) == frames
 
 
 def test_a_pick_made_again_puts_a_photo_or_a_logo_over_the_art_and_a_logo_over_the_arena():
@@ -352,10 +466,13 @@ def test_a_clips_one_photo_is_the_logo_before_the_art_and_the_art_before_the_are
     assert clips.clip_photo([dict(ARENA)])["key"] == "stage-1" and clips.clip_photo([]) is None
 
 
-def test_new_photo_on_a_result_card_takes_the_events_art_before_the_arena(desk, clock, monkeypatch):
+@pytest.mark.parametrize("art", [True, False])
+def test_new_photo_on_a_result_card_takes_the_events_art_before_the_arena_while_the_switch_is_on(desk, clock,
+                                                                                               monkeypatch, art):
     # #500 "LEONES take the series 2-0 against Elevate": no Riot photo of Elevate's player, an arena in image 2.
     from desk.tick import Tick
     clock.t = NOW
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", art)
     monkeypatch.setattr(logos, "manifest", lambda: {})
     arena = {"src": "stock", "cardType": "stage", "flickrId": "900", "key": "stage-1", "subject": "", "v": 1,
              "url": ARENA["url"], "thumb": "", "has": {"full": True, "thumb": True},
@@ -373,7 +490,8 @@ def test_new_photo_on_a_result_card_takes_the_events_art_before_the_arena(desk, 
     t = Tick(desk, NOW)
     t.idx, t._uses = None, []
     t.do_newphoto({"draftId": doc["id"], "slot": "2"})
-    assert get_draft(desk, doc["id"])["photos"]["2"]["key"] == "art:VCT27-AMER-LCQ"
+    shown = get_draft(desk, doc["id"])["photos"]["2"]
+    assert shown["key"] == "art:VCT27-AMER-LCQ" if art else str(shown.get("src")) != "art"
     assert "lp_lookup" in seen                                       # and Liquipedia was asked for the player
 
 
@@ -404,7 +522,7 @@ def test_new_photo_on_a_result_slot_looks_only_at_that_slots_own_side(desk, cloc
     assert [x["name"] for x in seen["subjects"]] == ["Serial", "CGN Esports"] and seen["primary"] == "Serial"
 
 
-def test_new_photo_on_a_result_slot_takes_its_sides_logo_before_the_art(desk, clock, monkeypatch):
+def test_new_photo_on_a_result_slot_takes_its_sides_logo_before_the_art(desk, clock, monkeypatch, art_on):
     # #500 "LEONES take the series 2-0 against Elevate": Elevate's slot gets ELV from George's pack, as the first
     # pick would have (results.two_photos), and the event's art only when the other image already shows that logo.
     from desk.tick import Tick

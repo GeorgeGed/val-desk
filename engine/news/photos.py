@@ -67,6 +67,10 @@ STAFF_ROLES = re.compile(r"coach|manager|analyst|owner|staff|ceo|founder")
 # else's face (19 Dec 2026, #514 "Sharks has left Xi Lai Gaming" showed his teammate NoMan). On since George,
 # 19 Dec 2026: "yes switch it to logo - the arena shots suck we need alternatives".
 ONE_PERSON_NO_PHOTO_LOGO_ONLY = True
+# An event's own art card (its Liquipedia event page's mark on a dark ground, desk/alternatives.py (e)) in place of
+# an arena frame. Off: George, 20 Sep 2026: "never a plain graphic", and a KICKOFF or LCQ mark on dark navy is
+# one. While it is off the arena stays the last resort (coordinator, photos8, 19 Dec 2026).
+EVENT_ART_FRAMES = False
 
 _sleep = time.sleep
 

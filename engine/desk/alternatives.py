@@ -5,7 +5,11 @@ A slot the pick left on an arena or event frame (card_type "stage", src "stock")
       a league or an event (data/sources.json tier "official"). Never an aggregator's or a news account's, whose
       images carry other brands' graphics and watermarks; never a retweet, a video's frame, or media merged from a
       quoted post that is not official; a multi-game org's post only when it names VALORANT or the VCT (#423 was
-      JDG's League of Legends roster post). One per card.
+      JDG's League of Legends roster post). One per card, and only a photograph of people: two or more faces
+      YuNet finds (desk/facecrop.py), each POST_FACE_PX wide on the card and skin-toned, so a bracket, a schedule,
+      a logo graphic or a drawn agent never stands in (YuNet reads a drawn Chamber at 0.92, the same as a face,
+      and one face cannot be told from a drawing). Never on a results or stats card: those take their score from
+      vlr.gg, and a post's graphic can show another (#465's "1-2").
   (b) the person's own photos: their banked Riot photos (desk/bank.py), any team or year, face-checked one-person
       crops only, never one the rotation or the other image already used. A person story that only had their
       team's logo card gets their face first and the logo second.
@@ -13,7 +17,8 @@ A slot the pick left on an arena or event frame (card_type "stage", src "stock")
   (d) team photos and the trophy lifts the lineup rule allows: news.photos.pick_photos already puts them before
       any frame (the one-person switch keeps everyone but the subject off that card).
   (e) the event's own art: its Liquipedia event page's logo as a card (assets/events/manifest.json), for a story
-      that names the event (or a result from it), while the event is on.
+      that names the event (or a result from it), while the event is on. Behind news.photos.EVENT_ART_FRAMES, off:
+      George, 20 Sep 2026, "never a plain graphic"; while it is off the arena follows the logo cards.
 Only then the arena frame. Every card still ends with two images (George, 14 Dec 2026).
 
 A post's image is fitted whole into the 5:7 slot on a blurred copy of itself (a centre crop would cut its words)
@@ -32,7 +37,8 @@ from pathlib import Path
 from typing import Any
 
 from .context import Desk
-from .util import safe_id
+from .store import CACHE
+from .util import iso, safe_id
 
 ENGINE = Path(__file__).resolve().parent.parent
 ART_DIR = ENGINE / "assets" / "events"
@@ -47,6 +53,12 @@ OFFICIAL = "official"
 _MEDIA = re.compile(r"^https://pbs\.twimg\.com/media/[A-Za-z0-9_-]+")
 _VALORANT = re.compile(r"valorant|\bvct\b|#val\b|\bvcl\b|champions tour", re.I)
 _REGIONS = {"americas": r"americas?|amer", "pacific": r"pacific|apac", "emea": r"emea", "china": r"china|cn"}
+POST_FACES = 2                          # photographed faces a post image needs: a photo of people (a team, a duo)
+POST_FACE_PX = 40                       # each this wide or more on the 1000 px card the image is fitted into
+POST_SKIN = 0.5                         # and at least half its middle skin-toned: drawn agents in grey or white are not
+NO_POST_LANES = ("results", "stats")    # those cards take their score from vlr.gg, never from a post's graphic
+POST_VERDICTS = "postfaces"             # cache/postfaces: {"<post id>-<n>": {"faces", "ok", "at"}}, kept VERDICT_DAYS
+VERDICT_DAYS = 30
 _lock = threading.Lock()
 
 
@@ -144,20 +156,99 @@ def fit_card(data: bytes) -> tuple[bytes, bytes]:
     return _encode(bg, SIZE), _encode(bg, THUMB)
 
 
+def posts_allowed(doc: dict | None) -> bool:
+    """A post's image may stand in on this card: never on a results or stats card."""
+    return str((doc or {}).get("lane") or "") not in NO_POST_LANES
+
+
+def post_faces(data: bytes) -> int | None:
+    """How many photographed faces a post's image shows: YuNet's faces (desk/facecrop.py) at least POST_FACE_PX wide
+    once the image is fitted into the 1000x1400 card, whose middle (eyes to mouth) is at least POST_SKIN skin-toned
+    (YCbCr). None when nothing could look (no detector, unreadable bytes): such an image is refused, never shown blind."""
+    from PIL import Image, ImageChops, ImageOps  # noqa: PLC0415
+
+    from . import facecrop  # noqa: PLC0415 - OpenCV loads only when a post image is looked at
+
+    try:
+        with Image.open(io.BytesIO(data)) as src:
+            im = ImageOps.exif_transpose(src).convert("RGB")
+    except Exception:  # noqa: BLE001 - not an image
+        return None
+    faces = facecrop.detect(im)
+    if faces is None:
+        return None
+    scale = min(SIZE[0] / im.width, SIZE[1] / im.height)
+    n = 0
+    for f in faces:
+        if f.score < facecrop.MIN_SCORE or f.w * scale < POST_FACE_PX:
+            continue
+        box = (max(0, int(f.x + f.w * 0.2)), max(0, int(f.y + f.h * 0.25)),
+               min(im.width, int(f.x + f.w * 0.8)), min(im.height, int(f.y + f.h * 0.85)))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            continue
+        y, cb, cr = im.crop(box).convert("YCbCr").split()
+        skin = ImageChops.multiply(ImageChops.multiply(y.point(lambda v: 255 if v > 30 else 0),
+                                                       cr.point(lambda v: 255 if 135 <= v <= 180 else 0)),
+                                   cb.point(lambda v: 255 if 85 <= v <= 135 else 0))
+        if skin.histogram()[255] >= POST_SKIN * skin.width * skin.height:
+            n += 1
+    return n
+
+
+def _verdict(desk: Desk, vid: str) -> dict | None:
+    got = (desk.store.get(CACHE, POST_VERDICTS) or {}).get(vid)
+    return got if isinstance(got, dict) else None
+
+
+def _remember_verdict(desk: Desk, vid: str, faces: int, ok: bool) -> None:
+    now = desk.now()
+
+    def fn(cur: dict | None) -> dict:
+        doc = {k: v for k, v in (cur or {}).items()
+               if isinstance(v, dict) and _age_days(v.get("at"), now) < VERDICT_DAYS}
+        doc[vid] = {"faces": int(faces), "ok": bool(ok), "at": iso(now)}
+        return doc
+    try:
+        desk.store.mutate(CACHE, POST_VERDICTS, fn)
+    except Exception:  # noqa: BLE001 - the image is only looked at again next time
+        pass
+
+
+def _age_days(at: Any, now: datetime) -> float:
+    try:
+        then = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        return (now - then).total_seconds() / 86400
+    except (TypeError, ValueError):
+        return 1e9
+
+
 def post_keys(pid: str, n: int) -> dict[str, str]:
     return {k: f"post/{safe_id(pid, 40)}-{int(n)}-{k}.jpg" for k in ("full", "thumb")}
 
 
 def post_choice(desk: Desk, item: dict, n: int, subject: str = "") -> dict | None:
-    """The post's n-th image as a slot choice with its bytes in the bucket (fetched and fitted once), else None."""
+    """The post's n-th image as a slot choice with its bytes in the bucket (fetched, looked at and fitted once),
+    else None: one with fewer than POST_FACES photographed faces is remembered as refused and never fetched again."""
     author, urls = post_media(item)
     pid = post_id(item) if author else ""
     if not pid or not 0 <= int(n) < len(urls):
         return None
     keys = post_keys(pid, n)
+    vid = f"{pid}-{int(n)}"
     try:
-        if not desk.images.exists(keys["full"]):
-            full, thumb = fit_card(fetch_image(urls[n]))
+        if not desk.images.exists(keys["full"]):      # stored only once it passed
+            seen = _verdict(desk, vid)
+            if seen is not None and not seen.get("ok"):
+                return None
+            data = fetch_image(urls[n])
+            faces = post_faces(data)
+            if faces is None:
+                return None                             # nothing looked: tried again next time, never shown blind
+            ok = faces >= POST_FACES
+            _remember_verdict(desk, vid, faces, ok)
+            if not ok:
+                return None
+            full, thumb = fit_card(data)
             desk.images.put(keys["full"], full, "image/jpeg")
             desk.images.put(keys["thumb"], thumb, "image/jpeg")
     except Exception:  # noqa: BLE001 - a post image that will not load is skipped; the next alternative stands
@@ -357,7 +448,17 @@ def art_keys(desk: Desk, key: str) -> dict[str, str] | None:
     return out
 
 
+def art_on() -> bool:
+    """news.photos.EVENT_ART_FRAMES, read when asked (George's "never a plain graphic": off)."""
+    from news import photos as news_photos  # noqa: PLC0415
+
+    return bool(news_photos.EVENT_ART_FRAMES)
+
+
 def art_choice(desk: Desk, key: str) -> dict | None:
+    """The event's art card as a slot choice, while EVENT_ART_FRAMES is on; else None."""
+    if not art_on():
+        return None
     row = art_row(key)
     keys = art_keys(desk, key) if row else None
     if not keys:
@@ -435,8 +536,8 @@ def before_logos(desk: Desk, doc: dict, pick: dict, args: dict, item: dict | Non
             got = own_photo(desk, doc, who, uses, out.get("slot2" if slot_key == "slot1" else "slot1"))
             if got:
                 _swap_in(out, cands, slot_key, got, f"{got['subject']}'s own banked photo instead of an event frame")
-    # (a) the official post's own image: one per card
-    author, urls = post_media(item)
+    # (a) the official post's own image: one per card, never on a results or stats card
+    author, urls = post_media(item) if posts_allowed(doc) else ("", [])
     if author and not any(str((out.get(s) or {}).get("src")) == "post" for s in ("slot1", "slot2")):
         frames = [s for s in ("slot1", "slot2") if is_frame(out.get(s))]
         plan = bool(args.get("note"))
@@ -457,8 +558,10 @@ def before_logos(desk: Desk, doc: dict, pick: dict, args: dict, item: dict | Non
 
 def after_logos(desk: Desk, doc: dict, pick: dict, texts: list[str], region: str = "",
                 now: datetime | None = None) -> dict:
-    """(e) the event's own art on a frame the logo cards left, one per card."""
+    """(e) the event's own art on a frame the logo cards left, one per card, while EVENT_ART_FRAMES is on."""
     out = dict(pick or {})
+    if not art_on():
+        return out
     frames = [s for s in ("slot1", "slot2") if is_frame(out.get(s))]
     if not frames or any(str((out.get(s) or {}).get("src")) == "art" for s in ("slot1", "slot2")):
         return out
@@ -499,7 +602,7 @@ def for_empty_slot(desk: Desk, doc: dict, slot_no: str, idx: Any = None, *, phas
             got = own_photo(desk, doc, who, uses, other if isinstance(other, dict) else None, skip)
             if got and str(got.get("flickr_id")) not in skip:
                 return {**got, "why": f"{got['subject']}'s own banked photo: nothing else of the card's own was left"}
-        author, urls = post_media(item)
+        author, urls = post_media(item) if posts_allowed(doc) else ("", [])
         if author and str((other or {}).get("src")) != "post":
             for n in range(len(urls)):
                 if f"post:{post_id(item)}-{n}" in skip:
@@ -508,7 +611,7 @@ def for_empty_slot(desk: Desk, doc: dict, slot_no: str, idx: Any = None, *, phas
                 if got:
                     return {**got, "why": f"@{author}'s own post image: nothing of the card's own was left"}
         return None
-    if str((other or {}).get("src")) == "art":
+    if not art_on() or str((other or {}).get("src")) == "art":
         return None
     row = art_for(art_texts(doc, extras.get("copy"), item, extras), region or card_league(doc), desk.now())
     if not row or f"art:{row['key']}" in skip:

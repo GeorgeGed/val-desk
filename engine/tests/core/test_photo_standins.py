@@ -342,17 +342,21 @@ def _tick(desk, monkeypatch, idx, rows):
     return t
 
 
-def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(desk, monkeypatch, idx):
+@pytest.mark.parametrize("art", [False, True])
+def test_a_pick_made_again_never_puts_a_second_stand_in_over_the_event_frame(desk, monkeypatch, idx, art):
     from tests.core.conftest import make_draft
+    monkeypatch.setattr(ph, "EVENT_ART_FRAMES", art)
     monkeypatch.setattr(logos, "manifest", lambda: {})                 # no logo card: the stand-in branch
     t = _tick(desk, monkeypatch, idx, LOUD_PEOPLE)
     doc = make_draft(desk, title="LOUD's Kickoff bracket", caption="LOUD's Kickoff bracket", photoSubject="LOUD",
                      secondSubject="", subjects=LOUD_SUBJECTS, photos={"1": _slot(DAVIH[0], "davih"), "2": _arena()})
     t._pick_again(get_draft(desk, doc["id"]), force=False)
     got = get_draft(desk, doc["id"])["photos"]
-    # Bati never joins DaviH. Since photos8 the arena gives way to the São Paulo Kickoff's own art (the card names
-    # the Kickoff, LOUD plays in the Americas), never to a second stand-in.
-    assert got["1"]["flickrId"] == "55551775956" and got["2"]["key"] == "art:VCT27-AMER-KO", "Bati never joins DaviH"
+    # Bati never joins DaviH. With news.photos.EVENT_ART_FRAMES on (photos8) the arena gives way to the São Paulo
+    # Kickoff's own art (the card names the Kickoff, LOUD plays in the Americas); off, the arena stays.
+    want = "art:VCT27-AMER-KO" if art else "stage"
+    assert got["1"]["flickrId"] == "55551775956" and want in (got["2"]["key"], got["2"].get("cardType")), \
+        "Bati never joins DaviH"
 
 
 def test_a_pick_made_again_never_puts_a_second_teammate_over_the_logo(desk, monkeypatch, idx, old_chain):
